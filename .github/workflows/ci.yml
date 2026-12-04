@@ -9,9 +9,9 @@ name: CI
 #                  floor and the project stages
 #   go-qa (arm64)  the same full run on an arm64 runner
 #   cross build    every package built static (CGO_ENABLED=0) for linux/amd64 and linux/arm64
-#   gitleaks       secrets, over the tree and the whole history
 #   actions-qa-ci  the workflows themselves
-# The sixth required check, public safety, is .github/workflows/public-safety.yml.
+# The other two required checks, gitleaks and public safety, are the leak scans of
+# .github/workflows/public-safety.yml, which runs on every push of any branch or tag.
 #
 # CI proves the change safe and tests nothing the change did not touch. Every push starts a run,
 # because branch protection needs the checks on every commit main moves to (the
@@ -27,7 +27,6 @@ name: CI
 #           has no go.sum until the module has a dependency, and qa/go.sum falls under qa/), a
 #           release tag, a release/** branch or a pull request from one (the branch a release
 #           reaches main from), a manual run, or a change with no passed commit to measure from.
-# gitleaks always runs in full: a leak in documentation is still a leak.
 on:
   push:
     branches: [main, "ci/**", "release/**"]
@@ -236,31 +235,6 @@ jobs:
             echo "cross build: linux/${arch} (scoped)" >&2
             CGO_ENABLED=0 GOOS=linux GOARCH="${arch}" "${RUNNER_TEMP}/go-qa" --root "${GITHUB_WORKSPACE}" run --ci --changed --base "${BASE}" -t build
           done
-
-  gitleaks:
-    name: gitleaks
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: qa/go.sum
-        env:
-          GOTOOLCHAIN: auto
-      # The version and the sha256 of the archive are go-qa-ci's tools.lock pins.
-      - name: Install gitleaks
-        run: go -C qa tool go-qa install-tools --print-path gitleaks >> "${GITHUB_PATH}"
-      - name: Scan the whole history
-        run: gitleaks git --no-banner --redact --exit-code 1 .
-      - name: Scan the working tree
-        run: gitleaks dir --no-banner --redact --exit-code 1 .
 
   # Judges the workflows, so it runs only in full mode: any workflow change makes the run full.
   actions-qa-ci:

@@ -56,8 +56,8 @@ docs, plans, journals, comments, commit messages, issues or pull requests. That 
 container, team, seat, host, user, network or checkout names, no project names other than this
 repository's own and its public sibling repositories, and no paths of a particular machine. Use
 placeholders (`team-A`, `seat-B`, `<checkout>`, `host.example`). Never commit credentials. The
-CI public-safety job scans the tree and the whole history against a denylist kept outside the
-repository; gitleaks scans for secrets.
+public-safety workflow scans the tree and the whole history on every push: its denylist job
+against terms kept outside the repository, its gitleaks job for secrets.
 
 ### QA before every commit, CI gates `main`
 
@@ -67,12 +67,12 @@ repository; gitleaks scans for secrets.
   into `GOQA_TOOLS_DIR` as the arm64 CI job does (`.github/workflows/ci.yml`), each archive
   checked against its sha256 first.
 - Work is committed and pushed to a `ci/<topic>` branch. CI runs on every push, documentation
-  included. Its `changes` job picks the mode: a docs-only change runs only that gate and
-  gitleaks; a code change runs go-qa's diff mode (changed packages and their importers); a change
+  included. Its `changes` job picks the mode: a docs-only change runs only that gate; a code
+  change runs go-qa's diff mode (changed packages and their importers); a change
   under `.github/` or `qa/`, to the root `go.mod`, `go.sum`, `go.work` or `go.work.sum` or to a
   `.golangci.*` file, a release tag, a `release/**` branch (or a pull request from one) or a
-  manual run gets the full suite (`.github/workflows/ci.yml`). The public-safety denylist scan
-  runs on every push of any branch or tag (`.github/workflows/public-safety.yml`).
+  manual run gets the full suite (`.github/workflows/ci.yml`). The leak scans, gitleaks and the
+  public-safety denylist, run on every push of any branch or tag (`.github/workflows/public-safety.yml`).
 - `main` is protected: it moves only by fast-forward to a commit CI passed (required checks,
   signed commits, no force push, no deletion).
 - Every commit is signed. Never amend, never force-push, never rewrite history.

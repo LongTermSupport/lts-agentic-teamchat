@@ -1,17 +1,23 @@
 name: Public safety
 
-# Keeps this public repository free of install-specific names: go-qa-ci's denylist scan over the
-# tree, every ref, commit, identity and tag message, and a pull request's title and body. The terms
-# come from the PRIVATE_TERMS repository secret at run time; they are written only to a private
-# file outside the checkout and never to the repository or the log, and a finding names the place
-# and the denylist line, never the term. A run without the secret (unset, or a pull request from a
-# fork) fails rather than passing unchecked.
+# Keeps this public repository free of secrets and install-specific names. Its two jobs are the
+# required checks "gitleaks" and "public safety" (keep the names literal and in step with
+# .github/actions-qa-ci.yml's requiredChecks).
+#
+#   gitleaks       secrets, over the tree and the whole history, with the gitleaks release
+#                  go-qa-ci's tools.lock pins.
+#   public safety  go-qa-ci's denylist scan over the tree, every ref, commit, identity and tag
+#                  message, and a pull request's title and body. The terms come from the
+#                  PRIVATE_TERMS repository secret at run time; they are written only to a private
+#                  file outside the checkout and never to the repository or the log, and a finding
+#                  names the place and the denylist line, never the term. A run without the secret
+#                  (unset, or a pull request from a fork) fails rather than passing unchecked.
 #
 # It runs on every push of any branch or tag and on every pull request, with no path filter,
-# documentation-only pushes included: plans, journals and READMEs are where a name is most likely
-# to be written. actionsqaci.docsOnlyPush is excepted for this workflow in
-# .github/actions-qa-ci.yml (the owner's decision, LongTermSupport/lts-agentic-go-kit issue 2). Its
-# job is the required check "public safety".
+# documentation-only pushes included: a leak in documentation is still a leak, and plans, journals
+# and READMEs are where a name is most likely to be written. actionsqaci.docsOnlyPush is excepted
+# for this workflow in .github/actions-qa-ci.yml (the owner's decision,
+# LongTermSupport/lts-agentic-go-kit issue 2).
 on:
   push:
     branches: ["**"]
@@ -26,6 +32,34 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    # Every go command runs with the Go setup-go installed, never a fetched one.
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: qa/go.sum
+        env:
+          GOTOOLCHAIN: auto
+      # The version and the sha256 of the archive are go-qa-ci's tools.lock pins.
+      - name: Install gitleaks
+        run: go -C qa tool go-qa install-tools --print-path gitleaks >> "${GITHUB_PATH}"
+      - name: Scan the whole history
+        run: gitleaks git --no-banner --redact --exit-code 1 .
+      - name: Scan the working tree
+        run: gitleaks dir --no-banner --redact --exit-code 1 .
+
   public-safety:
     name: public safety
     runs-on: ubuntu-24.04

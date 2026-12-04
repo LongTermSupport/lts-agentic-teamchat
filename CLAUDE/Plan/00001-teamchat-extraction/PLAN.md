@@ -180,10 +180,9 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   pull request from a `release/*` branch; and whenever there is no passed commit to measure from
   (a manual run, a `before` of all zeros, or a commit missing from the clone). The root has no
   `go.sum` until the module takes its first dependency; `qa/go.sum` is covered by `qa/`. The leak
-  scans are never mode-gated and always run in full: the public-safety denylist scan
-  (`public-safety.yml`) on every push of any branch or tag and on every pull request, with no
-  path filter; gitleaks, a `ci.yml` job, wherever `ci.yml` runs (pushes to `main`, `ci/**` and
-  `release/**`, `v*` tags, pull requests and manual runs).
+  scans are never mode-gated and always run in full: `public-safety.yml` (its `gitleaks` and
+  `public safety` jobs, both required checks) runs on every push of any branch or tag and on
+  every pull request, with no path filter.
   The released actions-qa-ci v0.2.0 reads only `exceptions`, so the two
   workflows are excepted from `actionsqaci.docsOnlyPush` there, each with its hazard and scope and
   that issue as the decision. When an actions-qa-ci release supports `docsOnly.exempt`, pin it and
