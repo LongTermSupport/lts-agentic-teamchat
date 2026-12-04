@@ -10,7 +10,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Active Plans
 
-- [00001-teamchat-extraction](00001-teamchat-extraction/PLAN.md) — Not Started: receive teamchat from fedora-desktop, gates, v0.1.0 release, consumers
+- [00001-teamchat-extraction](00001-teamchat-extraction/PLAN.md) — In Progress: receive teamchat from fedora-desktop, gates, v0.1.0 release, consumers
 
 ## Completed Plans
 

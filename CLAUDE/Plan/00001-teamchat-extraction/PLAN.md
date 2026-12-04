@@ -1,6 +1,6 @@
 # Plan 00001: teamchat extraction
 
-**Status**: Not Started
+**Status**: In Progress (Task 5.2 interim and Task 5.3 interim in place; Phase 1 waits on the dependencies)
 **Created**: 2026-12-04
 **Owner**: dev
 **Priority**: High
@@ -162,9 +162,21 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   the same change).
   - Acceptance: CI green on a `ci/` branch with the reusable workflows; `gh api` on the protection
     of `main` lists the new check names; the old jobs are gone.
-- [ ] ⬜ **Task 5.2**: When go-qa-ci pins linux/arm64 release tools (go-qa-ci pull request 24),
-  the arm64 job runs the full go-qa run instead of the Go-only tool list.
-  - Acceptance: the arm64 job's log shows fmt, golangci and ast-grep passing.
+- [ ] 🔄 **Task 5.2**: The arm64 job already runs the full go-qa run, with golangci-lint and
+  ast-grep seeded into `GOQA_TOOLS_DIR` from their linux/arm64 archives, each verified against the
+  sha256 go-qa-ci pull request 24 pins (head `eeba82ad`). When that pull request lands, move
+  `qa/go.mod` (and the public-safety scanner's ref) to a go-qa-ci commit that has the arm64 pins
+  and delete the seed step, so go-qa installs and verifies the tools itself.
+  - Acceptance: the arm64 job has no seed step; its log shows go-qa installing golangci-lint and
+    ast-grep for linux/arm64, and fmt, golangci and summary passing.
+- [ ] ⬜ **Task 5.3**: CI and the public-safety scan run on every push, documentation included
+  (issue 60, a reversible ruling pending the owner). The released actions-qa-ci v0.2.0 reads only
+  `exceptions`, so the two workflows are excepted from `actionsqaci.docsOnlyPush` there. When an
+  actions-qa-ci release supports `docsOnly.exempt`, pin it and turn the two exceptions into
+  `exempt` entries with the same reasons; if the owner reverses the ruling, restore the docs-only
+  filter on both workflows and route docs-only changes through pull requests.
+  - Acceptance: actions-qa-ci passes with `docsOnly.exempt` and no `exceptions` for
+    `actionsqaci.docsOnlyPush`; a docs-only push to a `ci/` branch runs both workflows.
 
 ### Phase 6: consumers move to the release
 

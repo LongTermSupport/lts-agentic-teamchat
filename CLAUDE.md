@@ -61,11 +61,13 @@ repository; gitleaks scans for secrets.
 
 ### QA before every commit, CI gates `main`
 
-- Before each commit run the Go gate locally:
-  `go tool -modfile=qa/go.mod go-qa run` (the tool is pinned by `qa/go.mod`). On an arm64
-  machine go-qa cannot yet install its release tools (golangci-lint, ast-grep); run the Go-only
-  set as the arm64 CI job does and let CI run the rest.
-- Work is committed and pushed to a `ci/<topic>` branch. CI runs on it.
+- Before each commit run the Go gate locally, from the repository root:
+  `go -C qa tool go-qa --root .. run` (the tool is pinned by `qa/go.mod`). On an arm64 machine
+  the pinned go-qa-ci cannot install its release tools yet (golangci-lint, ast-grep); seed them
+  into `GOQA_TOOLS_DIR` as the arm64 CI job does (`.github/workflows/ci.yml`), each archive
+  checked against its sha256 first.
+- Work is committed and pushed to a `ci/<topic>` branch. CI runs on every push, documentation
+  included.
 - `main` is protected: it moves only by fast-forward to a commit CI passed (required checks,
   signed commits, no force push, no deletion).
 - Every commit is signed. Never amend, never force-push, never rewrite history.

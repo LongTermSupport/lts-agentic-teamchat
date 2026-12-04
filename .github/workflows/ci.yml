@@ -7,28 +7,18 @@ name: CI
 #   go-qa (amd64)  go-qa-ci's full run (qa/go-qa.toml): format, golangci-lint, the analyzers, dead
 #                  code, govulncheck, module files, build, go test -race, the 90 percent coverage
 #                  floor and the project stages
-#   go-qa (arm64)  the same on an arm64 runner, less the tools go-qa-ci pins for linux/amd64 only
-#                  (fmt, golangci-lint, ast-grep, summary) until it pins arm64 archives
+#   go-qa (arm64)  the same full run on an arm64 runner
 #   cross build    every package built static (CGO_ENABLED=0) for linux/amd64 and linux/arm64
 #   gitleaks       secrets, over the tree and the whole history
-#   public safety  go-qa-ci's denylist scan over the tree and the whole history, the terms taken
-#                  from the PRIVATE_TERMS repository secret at run time and never written to the
-#                  repository or the log; a run without the secret fails
 #   actions-qa-ci  the workflows themselves
+# The sixth required check, public safety, is .github/workflows/public-safety.yml.
 #
-# A push of documentation alone starts no run (actionsqaci.docsOnlyPush); a pull request is never
-# filtered, so a docs-only change reaches main through a pull request's run.
+# Every push runs, documentation-only pushes included: branch protection needs the checks on every
+# commit main moves to. actionsqaci.docsOnlyPush is excepted for this workflow in
+# .github/actions-qa-ci.yml (decision: issue 60).
 on:
   push:
     branches: [main, "ci/**"]
-    paths:
-      - "**"
-      - "!**.md"
-      - "!docs/**"
-      - "**/CLAUDE.md"
-      - "**/AGENTS.md"
-      - ".claude/**"
-      - ".github/**"
   pull_request:
 
 permissions: {}
@@ -82,14 +72,33 @@ jobs:
           cache-dependency-path: qa/go.sum
         env:
           GOTOOLCHAIN: auto
-      # go-qa-ci pins its release tools (golangci-lint, ast-grep) for linux/amd64 only, so fmt,
-      # golangci and summary cannot run here yet; every Go-built tool and the stages do. The amd64
-      # job runs them all. Plan 00001 moves this job to the full run once go-qa-ci pins arm64.
-      - name: go-qa run --ci (the tools that run on arm64)
-        run: >-
+      # The go-qa-ci commit qa/go.mod pins knows only linux/amd64 archives of its release tools.
+      # Until it pins linux/arm64 (go-qa-ci pull request 24), the arm64 archives of golangci-lint
+      # and ast-grep are seeded into go-qa's tool directory, each verified against the sha256 that
+      # pull request 24 pins (head eeba82ad, tools.lock [checksums.linux_arm64]) before it is
+      # unpacked; go-qa then finds them installed and fetches nothing. Plan 00001 Task 5.2 removes
+      # this step when qa/go.mod moves to a go-qa-ci commit with the arm64 pins.
+      - name: Seed the arm64 release tools (go-qa-ci pull request 24 pins)
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl -fsSL -o golangci.tar.gz https://github.com/golangci/golangci-lint/releases/download/v2.14.0/golangci-lint-2.14.0-linux-arm64.tar.gz
+          curl -fsSL -o ast-grep.zip https://github.com/ast-grep/ast-grep/releases/download/0.50.0/app-aarch64-unknown-linux-gnu.zip
+          sha256sum -c - <<'SUMS'
+          ee7ec5f3453d15ddf106fae5a4d6c71737712348a979d1fe9cd52ec7ea299bae  golangci.tar.gz
+          3a4ad22dd1dca7a4900a173de65885578617af57fa13dd93b8d345d6b352770e  ast-grep.zip
+          SUMS
+          tar -xzf golangci.tar.gz golangci-lint-2.14.0-linux-arm64/golangci-lint
+          unzip -q -o ast-grep.zip ast-grep
+          install -D -m 0755 golangci-lint-2.14.0-linux-arm64/golangci-lint go-qa-tools/golangci-lint/2.14.0/golangci-lint
+          install -D -m 0755 ast-grep go-qa-tools/ast-grep/0.50.0/ast-grep
+      - name: go-qa run --ci
+        env:
+          GOQA_TOOLS_DIR: ${{ runner.temp }}/go-qa-tools
+        run: |
+          set -euo pipefail
+          go -C qa tool go-qa install-tools --check golangci-lint ast-grep
           go -C qa tool go-qa --root .. run --ci
-          -t record -t suppression -t docs -t ci -t analyzers -t deadcode
-          -t vuln -t mod -t build -t test -t coverage -t cross-build
 
   cross-build:
     name: cross build
@@ -135,52 +144,6 @@ jobs:
         run: gitleaks git --no-banner --redact --exit-code 1 .
       - name: Scan the working tree
         run: gitleaks dir --no-banner --redact --exit-code 1 .
-
-  public-safety:
-    name: public safety
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: repo
-          fetch-depth: 0
-          persist-credentials: false
-      # The scanner, at the go-qa-ci commit qa/go.mod requires.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: LongTermSupport/go-qa-ci
-          ref: 9e77e13913e62dab768b31fb96ff2d4ba4596205
-          path: go-qa-ci
-          persist-credentials: false
-      - name: Write the denylist outside the checkout
-        env:
-          PRIVATE_TERMS: ${{ secrets.PRIVATE_TERMS }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${PRIVATE_TERMS}" ]]; then
-            echo "::error::the PRIVATE_TERMS repository secret is not available (unset, or a pull request from a fork); the public-safety scan cannot run"
-            exit 1
-          fi
-          umask 077
-          path="${RUNNER_TEMP}/public-safety-denylist"
-          printf '%s\n' "${PRIVATE_TERMS}" > "${path}"
-          echo "GQACI_DENYLIST=${path}" >> "${GITHUB_ENV}"
-      - name: Scan the working tree
-        working-directory: repo
-        run: ../go-qa-ci/scripts/public-safety-scan.sh --tree
-      - name: Scan every ref, commit, identity and tag message
-        working-directory: repo
-        run: ../go-qa-ci/scripts/public-safety-scan.sh --history
-      - name: Scan the pull request title and body
-        if: github.event_name == 'pull_request'
-        working-directory: repo
-        env:
-          TITLE: ${{ github.event.pull_request.title }}
-          BODY: ${{ github.event.pull_request.body }}
-        run: printf '%s\n%s\n' "${TITLE}" "${BODY}" | ../go-qa-ci/scripts/public-safety-scan.sh --stdin
 
   actions-qa-ci:
     name: actions-qa-ci
