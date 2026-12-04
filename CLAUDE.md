@@ -67,7 +67,8 @@ repository; gitleaks scans for secrets.
   into `GOQA_TOOLS_DIR` as the arm64 CI job does (`.github/workflows/ci.yml`), each archive
   checked against its sha256 first.
 - Work is committed and pushed to a `ci/<topic>` branch. CI runs on every push, documentation
-  included.
+  included; on a docs-only change only its `changes` gate and gitleaks run, and the other jobs
+  report skipped, which counts as passed.
 - `main` is protected: it moves only by fast-forward to a commit CI passed (required checks,
   signed commits, no force push, no deletion).
 - Every commit is signed. Never amend, never force-push, never rewrite history.

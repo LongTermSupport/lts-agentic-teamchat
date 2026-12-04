@@ -22,8 +22,8 @@ requiredChecks:
 exceptions:
   - id: actionsqaci.docsOnlyPush
     path: .github/workflows/ci.yml
-    hazard: "A push that changes only documentation starts the whole CI pipeline and spends runner minutes on code that did not change"
-    scope: "Only the CI workflow, because branch protection requires its jobs on every commit main moves to, documentation commits included"
+    hazard: "A push that changes only documentation starts a CI run"
+    scope: "Only the CI workflow, which runs on every push because branch protection requires its jobs on every commit main moves to; on a docs-only push only its seconds-long changes job and gitleaks run, and the other jobs are skipped by their if:, which GitHub counts as passed"
     decision: https://github.com/LongTermSupport/lts-agentic-go-kit/issues/2
   - id: actionsqaci.docsOnlyPush
     path: .github/workflows/public-safety.yml

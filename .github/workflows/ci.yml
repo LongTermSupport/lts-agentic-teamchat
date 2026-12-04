@@ -13,10 +13,11 @@ name: CI
 #   actions-qa-ci  the workflows themselves
 # The sixth required check, public safety, is .github/workflows/public-safety.yml.
 #
-# Every push runs, documentation-only pushes included, with no docs-only path filter: branch
-# protection needs the checks on every commit main moves to. actionsqaci.docsOnlyPush is excepted
-# for this workflow in .github/actions-qa-ci.yml (the owner's decision,
-# LongTermSupport/lts-agentic-go-kit issue 2).
+# Every push starts a run, because branch protection needs the checks on every commit main moves
+# to (the actionsqaci.docsOnlyPush exception in .github/actions-qa-ci.yml). The seconds-long
+# `changes` job runs first; when the change touches only documentation it reports code=false and
+# go-qa, cross build and actions-qa-ci are skipped by their `if:`, which GitHub counts as passed.
+# gitleaks always runs: a leak in documentation is still a leak.
 on:
   push:
     branches: [main, "ci/**"]
@@ -35,8 +36,74 @@ env:
   GOTOOLCHAIN: local
 
 jobs:
+  # Does the change touch anything but documentation? Documentation is what actions-qa-ci's
+  # actionsqaci.docsOnlyPush counts as docs: Markdown anywhere and everything under docs/ (its
+  # default), plus each file the record's docsOnly.paths names (.github/actions-qa-ci.yml).
+  # The change is measured from a commit whose code CI has already passed: the push's `before` on
+  # main, the merge base with main on any other branch (its own earlier tip may have failed), the
+  # base of a pull request. With no such commit, every job runs.
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify the change
+        id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          from=""
+          case "${EVENT}" in
+            push)
+              if [[ "${GITHUB_REF}" == refs/heads/main ]]; then
+                from="${BEFORE}"
+              else
+                from="$(git merge-base origin/main "${GITHUB_SHA}")"
+              fi
+              ;;
+            pull_request) from="${PR_BASE}" ;;
+          esac
+          code=true
+          if [[ -z "${from}" || "${from}" =~ ^0+$ ]]; then
+            echo "no earlier commit to measure from (${EVENT}): every job runs" >&2
+          elif ! git cat-file -e "${from}^{commit}"; then
+            echo "${from} is not in the clone: every job runs" >&2
+          else
+            git diff --no-renames --name-only -z "${from}" "${GITHUB_SHA}" > "${RUNNER_TEMP}/changed"
+            yq '.docsOnly.paths // [] | .[]' .github/actions-qa-ci.yml > "${RUNNER_TEMP}/docs-paths"
+            mapfile -d '' -t changed < "${RUNNER_TEMP}/changed"
+            mapfile -t docs_paths < "${RUNNER_TEMP}/docs-paths"
+            code=false
+            for f in "${changed[@]}"; do
+              kind=code
+              case "${f}" in *.md | docs/*) kind=docs ;; esac
+              for p in "${docs_paths[@]}"; do
+                if [[ "${f}" == "${p}" ]]; then kind=docs; fi
+              done
+              echo "${kind}: ${f}" >&2
+              if [[ "${kind}" == code ]]; then code=true; fi
+            done
+          fi
+          echo "code=${code} (measured from ${from:-nothing})" >&2
+          echo "code=${code}" >> "${GITHUB_OUTPUT}"
+
   go-qa-amd64:
     name: go-qa (amd64)
+    needs: changes
+    # Runs unless the gate said documentation only: a failed gate leaves no output, so every job
+    # runs and gives a real verdict instead of a skip that counts as a pass.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -58,6 +125,8 @@ jobs:
 
   go-qa-arm64:
     name: go-qa (arm64)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     permissions:
@@ -103,6 +172,8 @@ jobs:
 
   cross-build:
     name: cross build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -148,6 +219,8 @@ jobs:
 
   actions-qa-ci:
     name: actions-qa-ci
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
