@@ -1,0 +1,16 @@
+version: 1
+# The status checks branch protection requires on main: each is a job name of
+# .github/workflows/ci.yml, which runs on pull_request as well as on push.
+requiredChecks:
+  - context: go-qa (amd64)
+    branch: default
+  - context: go-qa (arm64)
+    branch: default
+  - context: cross build
+    branch: default
+  - context: gitleaks
+    branch: default
+  - context: public safety
+    branch: default
+  - context: actions-qa-ci
+    branch: default
