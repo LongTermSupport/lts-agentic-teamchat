@@ -13,9 +13,10 @@ name: CI
 #   actions-qa-ci  the workflows themselves
 # The sixth required check, public safety, is .github/workflows/public-safety.yml.
 #
-# Every push runs, documentation-only pushes included: branch protection needs the checks on every
-# commit main moves to. actionsqaci.docsOnlyPush is excepted for this workflow in
-# .github/actions-qa-ci.yml (decision: issue 60).
+# Every push runs, documentation-only pushes included, with no docs-only path filter: branch
+# protection needs the checks on every commit main moves to. actionsqaci.docsOnlyPush is excepted
+# for this workflow in .github/actions-qa-ci.yml (the owner's decision,
+# LongTermSupport/lts-agentic-go-kit issue 2).
 on:
   push:
     branches: [main, "ci/**"]
@@ -72,12 +73,12 @@ jobs:
           cache-dependency-path: qa/go.sum
         env:
           GOTOOLCHAIN: auto
-      # The go-qa-ci commit qa/go.mod pins knows only linux/amd64 archives of its release tools.
-      # Until it pins linux/arm64 (go-qa-ci pull request 24), the arm64 archives of golangci-lint
-      # and ast-grep are seeded into go-qa's tool directory, each verified against the sha256 that
-      # pull request 24 pins (head eeba82ad, tools.lock [checksums.linux_arm64]) before it is
-      # unpacked; go-qa then finds them installed and fetches nothing. Plan 00001 Task 5.2 removes
-      # this step when qa/go.mod moves to a go-qa-ci commit with the arm64 pins.
+      # The go-qa-ci commit qa/go.mod pins knows only linux/amd64 archives of its release tools, so
+      # the arm64 archives of golangci-lint and ast-grep are seeded into go-qa's tool directory,
+      # each verified against the sha256 go-qa-ci pins in tools.lock [checksums.linux_arm64]
+      # before it is unpacked; go-qa then finds them installed and fetches nothing. Those pins are
+      # merged in go-qa-ci (pull request 24, merge commit 8fcbc37), so the switch is ready to do:
+      # Plan 00001 Task 5.2 moves qa/go.mod to 8fcbc37 or later and deletes this step.
       - name: Seed the arm64 release tools (go-qa-ci pull request 24 pins)
         working-directory: ${{ runner.temp }}
         run: |

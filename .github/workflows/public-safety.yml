@@ -9,7 +9,8 @@ name: Public safety
 #
 # It runs on every push, documentation-only pushes included: plans, journals and READMEs are where
 # a name is most likely to be written. actionsqaci.docsOnlyPush is excepted for this workflow in
-# .github/actions-qa-ci.yml (decision: issue 60). Its job is the required check "public safety".
+# .github/actions-qa-ci.yml (the owner's decision, LongTermSupport/lts-agentic-go-kit issue 2). Its
+# job is the required check "public safety".
 on:
   push:
     branches: [main, "ci/**"]

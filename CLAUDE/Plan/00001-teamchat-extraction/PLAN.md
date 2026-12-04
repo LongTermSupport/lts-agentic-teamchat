@@ -164,17 +164,18 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
     of `main` lists the new check names; the old jobs are gone.
 - [ ] 🔄 **Task 5.2**: The arm64 job already runs the full go-qa run, with golangci-lint and
   ast-grep seeded into `GOQA_TOOLS_DIR` from their linux/arm64 archives, each verified against the
-  sha256 go-qa-ci pull request 24 pins (head `eeba82ad`). When that pull request lands, move
-  `qa/go.mod` (and the public-safety scanner's ref) to a go-qa-ci commit that has the arm64 pins
-  and delete the seed step, so go-qa installs and verifies the tools itself.
+  sha256 go-qa-ci pins in tools.lock `[checksums.linux_arm64]`. Those pins are merged in go-qa-ci
+  (pull request 24, merge commit `8fcbc37`), so the switch is ready to do: move `qa/go.mod` (and
+  the public-safety scanner's ref) to `8fcbc37` or later and delete the seed step, so go-qa
+  installs and verifies the tools itself.
   - Acceptance: the arm64 job has no seed step; its log shows go-qa installing golangci-lint and
     ast-grep for linux/arm64, and fmt, golangci and summary passing.
 - [ ] ⬜ **Task 5.3**: CI and the public-safety scan run on every push, documentation included
-  (issue 60, a reversible ruling pending the owner). The released actions-qa-ci v0.2.0 reads only
-  `exceptions`, so the two workflows are excepted from `actionsqaci.docsOnlyPush` there. When an
-  actions-qa-ci release supports `docsOnly.exempt`, pin it and turn the two exceptions into
-  `exempt` entries with the same reasons; if the owner reverses the ruling, restore the docs-only
-  filter on both workflows and route docs-only changes through pull requests.
+  (the owner's decision, LongTermSupport/lts-agentic-go-kit issue 2, which covers all three
+  extracted repositories). The released actions-qa-ci v0.2.0 reads only `exceptions`, so the two
+  workflows are excepted from `actionsqaci.docsOnlyPush` there, each with its hazard and scope and
+  that issue as the decision. When an actions-qa-ci release supports `docsOnly.exempt`, pin it and
+  turn the two exceptions into `exempt` entries with the same reasons.
   - Acceptance: actions-qa-ci passes with `docsOnly.exempt` and no `exceptions` for
     `actionsqaci.docsOnlyPush`; a docs-only push to a `ci/` branch runs both workflows.
 

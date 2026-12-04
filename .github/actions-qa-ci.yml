@@ -15,7 +15,8 @@ requiredChecks:
     branch: default
   - context: actions-qa-ci
     branch: default
-# Both workflows run on every push, documentation-only pushes included (issue 60). These two
+# Both workflows run on every push, documentation-only pushes included: the owner's decision,
+# LongTermSupport/lts-agentic-go-kit issue 2, which covers all three extracted repositories. These two
 # entries become docsOnly.exempt entries once an actions-qa-ci release supports that key
 # (Plan 00001 Task 5.3); the released v0.2.0 reads exceptions only.
 exceptions:
@@ -23,9 +24,9 @@ exceptions:
     path: .github/workflows/ci.yml
     hazard: "A push that changes only documentation starts the whole CI pipeline and spends runner minutes on code that did not change"
     scope: "Only the CI workflow, because branch protection requires its jobs on every commit main moves to, documentation commits included"
-    decision: https://github.com/LongTermSupport/lts-agentic-teamchat/issues/60
+    decision: https://github.com/LongTermSupport/lts-agentic-go-kit/issues/2
   - id: actionsqaci.docsOnlyPush
     path: .github/workflows/public-safety.yml
     hazard: "A push that changes only documentation starts the public-safety denylist scan of the tree and the whole history"
     scope: "Only the public-safety workflow, because plans, journals and READMEs are where an install-specific name is most likely written"
-    decision: https://github.com/LongTermSupport/lts-agentic-teamchat/issues/60
+    decision: https://github.com/LongTermSupport/lts-agentic-go-kit/issues/2
