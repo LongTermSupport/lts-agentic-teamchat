@@ -80,7 +80,7 @@ committed with the work it tracks.
 
 ## Layout
 
-- `teamchat.go`, `doc.go` — the placeholder root package, until the code is imported.
+- `teamchat.go` — the placeholder root package, until the code is imported.
 - `qa/` — the nested QA module: the go-qa tool directive (`qa/go.mod`), its configuration
   (`qa/go-qa.toml`) and, once there are project rules, their driver.
 - `.github/workflows/` — CI.
