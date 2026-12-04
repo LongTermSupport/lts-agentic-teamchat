@@ -67,8 +67,10 @@ repository; gitleaks scans for secrets.
   into `GOQA_TOOLS_DIR` as the arm64 CI job does (`.github/workflows/ci.yml`), each archive
   checked against its sha256 first.
 - Work is committed and pushed to a `ci/<topic>` branch. CI runs on every push, documentation
-  included; on a docs-only change only its `changes` gate and gitleaks run, and the other jobs
-  report skipped, which counts as passed.
+  included. Its `changes` job picks the mode: a docs-only change runs only that gate and
+  gitleaks; a code change runs go-qa's diff mode (changed packages and their importers); a change
+  to the workflows, `qa/`, `go.mod` or `go.sum`, a release tag, a `release/**` branch or a manual
+  run gets the full suite (`.github/workflows/ci.yml`).
 - `main` is protected: it moves only by fast-forward to a commit CI passed (required checks,
   signed commits, no force push, no deletion).
 - Every commit is signed. Never amend, never force-push, never rewrite history.
