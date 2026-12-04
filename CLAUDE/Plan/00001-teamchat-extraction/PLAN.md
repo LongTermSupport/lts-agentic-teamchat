@@ -174,9 +174,17 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   (the owner's decision, LongTermSupport/lts-agentic-go-kit issue 2, which covers all three
   extracted repositories). CI's `changes` gate picks the mode: on a docs-only change go-qa,
   cross build and actions-qa-ci report skipped, so the run passes in seconds; a code change runs
-  go-qa's diff mode (the changed packages and their importers); a change to the workflows, `qa/`,
-  `go.mod` or `go.sum`, a release tag, a `release/**` branch or a manual run gets the full suite.
-  gitleaks and public safety always run in full. The released actions-qa-ci v0.2.0 reads only `exceptions`, so the two
+  go-qa's diff mode (the changed packages and their importers). The full suite runs on a changed
+  file under `.github/` or `qa/`, a root `go.mod`, `go.sum`, `go.work` or `go.work.sum`, or a
+  `.golangci.*` file at any depth; on a tag push (`v*`); on a push to a `release/**` branch or a
+  pull request from a `release/*` branch; and whenever there is no passed commit to measure from
+  (a manual run, a `before` of all zeros, or a commit missing from the clone). The root has no
+  `go.sum` until the module takes its first dependency; `qa/go.sum` is covered by `qa/`. The leak
+  scans are never mode-gated and always run in full: the public-safety denylist scan
+  (`public-safety.yml`) on every push of any branch or tag and on every pull request, with no
+  path filter; gitleaks, a `ci.yml` job, wherever `ci.yml` runs (pushes to `main`, `ci/**` and
+  `release/**`, `v*` tags, pull requests and manual runs).
+  The released actions-qa-ci v0.2.0 reads only `exceptions`, so the two
   workflows are excepted from `actionsqaci.docsOnlyPush` there, each with its hazard and scope and
   that issue as the decision. When an actions-qa-ci release supports `docsOnly.exempt`, pin it and
   turn the two exceptions into `exempt` entries with the same reasons.

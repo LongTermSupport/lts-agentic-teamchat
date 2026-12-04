@@ -7,13 +7,15 @@ name: Public safety
 # and the denylist line, never the term. A run without the secret (unset, or a pull request from a
 # fork) fails rather than passing unchecked.
 #
-# It runs on every push, documentation-only pushes included: plans, journals and READMEs are where
-# a name is most likely to be written. actionsqaci.docsOnlyPush is excepted for this workflow in
+# It runs on every push of any branch or tag and on every pull request, with no path filter,
+# documentation-only pushes included: plans, journals and READMEs are where a name is most likely
+# to be written. actionsqaci.docsOnlyPush is excepted for this workflow in
 # .github/actions-qa-ci.yml (the owner's decision, LongTermSupport/lts-agentic-go-kit issue 2). Its
 # job is the required check "public safety".
 on:
   push:
-    branches: [main, "ci/**"]
+    branches: ["**"]
+    tags: ["**"]
   pull_request:
 
 permissions: {}

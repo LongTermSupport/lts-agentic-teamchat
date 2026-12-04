@@ -22,8 +22,10 @@ name: CI
 #   scoped  go-qa runs in diff mode (`run --changed`): lint, vet, build and tests on the changed
 #           packages and the packages that import them; the cross build builds those same
 #           packages; actions-qa-ci is skipped, since no workflow changed.
-#   full    everything: a change to what judges the code (workflows, qa/, go.mod, go.sum, a
-#           golangci configuration), a release tag, a release/** branch (the branch a release
+#   full    everything: a change to what judges the code (anything under .github/ or qa/, the
+#           root go.mod, go.sum, go.work or go.work.sum, a .golangci.* file at any depth; the root
+#           has no go.sum until the module has a dependency, and qa/go.sum falls under qa/), a
+#           release tag, a release/** branch or a pull request from one (the branch a release
 #           reaches main from), a manual run, or a change with no passed commit to measure from.
 # gitleaks always runs in full: a leak in documentation is still a leak.
 on:
