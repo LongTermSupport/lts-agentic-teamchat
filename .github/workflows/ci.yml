@@ -46,7 +46,7 @@ jobs:
   go-qa:
     permissions:
       contents: read
-    uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-go-qa.yml@0b9a0f07b6269d75b4980177d338620049b82cb6
+    uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-go-qa.yml@62e7338268ab1b2b5c2dfcb624aa043ac4653db8
     with:
       module-dir: qa
       command: go tool go-qa --root .. run
@@ -57,7 +57,7 @@ jobs:
   cross-build:
     permissions:
       contents: read
-    uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-cross-build.yml@0b9a0f07b6269d75b4980177d338620049b82cb6
+    uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-cross-build.yml@62e7338268ab1b2b5c2dfcb624aa043ac4653db8
     with:
       commands: ./...
       tool-dir: qa
