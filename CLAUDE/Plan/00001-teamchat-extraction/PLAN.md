@@ -156,10 +156,14 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
 
 ### Phase 5: CI from go-qa-ci's reusable workflows
 
-- [ ] ⬜ **Task 5.1**: When go-qa-ci's reusable workflows land on its `main` (go-qa-ci issue 23),
+- [ ] 🔄 **Task 5.1**: When go-qa-ci's reusable workflows land on its `main` (go-qa-ci issue 23),
   replace this repository's go-qa, cross build, gitleaks and public-safety jobs with calls to them,
   pinned by sha, keeping the job names branch protection requires (or changing the protection in
   the same change).
+  - Built on `ci/go-qa-ci-reusable`, pinned at go-qa-ci `0b9a0f0` (its pull request 30) in every
+    `uses:`, `go-qa-ci-ref` and `qa/go.mod`. A called job reports as `<caller job> / <inner job>`,
+    so every name but `actions-qa-ci` changes: `main` moves once the owner has set protection to
+    the names in `.github/actions-qa-ci.yml`'s `requiredChecks`.
   - Acceptance: CI green on a `ci/` branch with the reusable workflows; `gh api` on the protection
     of `main` lists the new check names; the old jobs are gone.
 - [ ] 🔄 **Task 5.2**: The arm64 job already runs the full go-qa run, with golangci-lint and
@@ -167,7 +171,8 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   sha256 go-qa-ci pins in tools.lock `[checksums.linux_arm64]`. Those pins are merged in go-qa-ci
   (pull request 24, merge commit `8fcbc37`), so the switch is ready to do: move `qa/go.mod` (and
   the public-safety scanner's ref) to `8fcbc37` or later and delete the seed step, so go-qa
-  installs and verifies the tools itself.
+  installs and verifies the tools itself. Done on `ci/go-qa-ci-reusable` with Task 5.1: `qa/go.mod`
+  pins `0b9a0f0` and the reusable go-qa job has no seed step.
   - Acceptance: the arm64 job has no seed step; its log shows go-qa installing golangci-lint and
     ast-grep for linux/arm64, and fmt, golangci and summary passing.
 - [ ] ⬜ **Task 5.3**: CI and the public-safety scan run on every push, documentation included

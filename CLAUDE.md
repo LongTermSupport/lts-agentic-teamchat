@@ -62,17 +62,16 @@ against terms kept outside the repository, its gitleaks job for secrets.
 ### QA before every commit, CI gates `main`
 
 - Before each commit run the Go gate locally, from the repository root:
-  `go -C qa tool go-qa --root .. run` (the tool is pinned by `qa/go.mod`). On an arm64 machine
-  the pinned go-qa-ci cannot install its release tools yet (golangci-lint, ast-grep); seed them
-  into `GOQA_TOOLS_DIR` as the arm64 CI job does (`.github/workflows/ci.yml`), each archive
-  checked against its sha256 first.
-- Work is committed and pushed to a `ci/<topic>` branch. CI runs on every push, documentation
-  included. Its `changes` job picks the mode: a docs-only change runs only that gate; a code
-  change runs go-qa's diff mode (changed packages and their importers); a change
-  under `.github/` or `qa/`, to the root `go.mod`, `go.sum`, `go.work` or `go.work.sum` or to a
-  `.golangci.*` file, a release tag, a `release/**` branch (or a pull request from one) or a
-  manual run gets the full suite (`.github/workflows/ci.yml`). The leak scans, gitleaks and the
-  public-safety denylist, run on every push of any branch or tag (`.github/workflows/public-safety.yml`).
+  `go -C qa tool go-qa --root .. run` (the tool is pinned by `qa/go.mod`; it installs and
+  verifies its release tools for amd64 and arm64 itself).
+- Work is committed and pushed to a `ci/<topic>` branch. CI is go-qa-ci's reusable workflows,
+  pinned by sha (`.github/workflows/ci.yml`), and runs on every push, documentation included.
+  Their Scope jobs pick the mode: a docs-only change runs go-qa's repo-wide defences only; a code
+  change runs go-qa's diff mode (changed packages and their importers); a change to a workflow,
+  `qa/`, `go.mod`, `go.sum`, `go.work`, `go.work.sum` or a `.golangci*` file, a release tag, a
+  `release/**` branch (or a pull request from one), a manual run or the weekly schedule gets the
+  full suite. The leak scans, gitleaks and the public-safety denylist, run on every push of any
+  branch or tag (`.github/workflows/public-safety.yml`).
 - `main` is protected: it moves only by fast-forward to a commit CI passed (required checks,
   signed commits, no force push, no deletion).
 - Every commit is signed. Never amend, never force-push, never rewrite history.

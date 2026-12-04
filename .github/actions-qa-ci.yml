@@ -1,19 +1,24 @@
 version: 1
-# The status checks branch protection requires on main: each is a job name of
+# The status checks branch protection requires on main: each is a check of
 # .github/workflows/ci.yml or .github/workflows/public-safety.yml, both of which run on
-# pull_request as well as on push.
+# pull_request as well as on push. A job that calls a go-qa-ci reusable workflow reports each of
+# its jobs as `<caller job> / <inner job>` (go-qa-ci docs/consumer-starter.md).
 requiredChecks:
-  - context: go-qa (amd64)
+  - context: go-qa / Scope
     branch: default
-  - context: go-qa (arm64)
+  - context: go-qa / go-qa (ubuntu-24.04)
     branch: default
-  - context: cross build
+  - context: go-qa / go-qa (ubuntu-24.04-arm)
     branch: default
-  - context: gitleaks
+  - context: cross-build / Scope
     branch: default
-  - context: public safety
+  - context: cross-build / Cross build
     branch: default
   - context: actions-qa-ci
+    branch: default
+  - context: public-safety / Secret scan (gitleaks)
+    branch: default
+  - context: public-safety / Denylist scan (tree and history)
     branch: default
 # Both workflows run on every push, documentation-only pushes included: the owner's decision,
 # LongTermSupport/lts-agentic-go-kit issue 2, which covers all three extracted repositories. These two
@@ -23,7 +28,7 @@ exceptions:
   - id: actionsqaci.docsOnlyPush
     path: .github/workflows/ci.yml
     hazard: "A push that changes only documentation starts a CI run"
-    scope: "Only the CI workflow, which runs on every push because branch protection requires its jobs on every commit main moves to; on a docs-only push only its seconds-long changes job runs, and the other jobs are skipped by their if:, which GitHub counts as passed"
+    scope: "Only the CI workflow, which runs on every push because branch protection requires its jobs on every commit main moves to; on a docs-only push go-qa-ci's Scope jobs find documentation only, go-qa runs only its repo-wide defences (seconds) and the cross build's steps skip, so every required check still reports under its own name"
     decision: https://github.com/LongTermSupport/lts-agentic-go-kit/issues/2
   - id: actionsqaci.docsOnlyPush
     path: .github/workflows/public-safety.yml
