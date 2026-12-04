@@ -172,12 +172,15 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
     ast-grep for linux/arm64, and fmt, golangci and summary passing.
 - [ ] ⬜ **Task 5.3**: CI and the public-safety scan run on every push, documentation included
   (the owner's decision, LongTermSupport/lts-agentic-go-kit issue 2, which covers all three
-  extracted repositories). The released actions-qa-ci v0.2.0 reads only `exceptions`, so the two
+  extracted repositories). On a docs-only change CI's `changes` gate reports code=false and
+  go-qa, cross build and actions-qa-ci report skipped, so the run passes in seconds; gitleaks and
+  public safety run in full. The released actions-qa-ci v0.2.0 reads only `exceptions`, so the two
   workflows are excepted from `actionsqaci.docsOnlyPush` there, each with its hazard and scope and
   that issue as the decision. When an actions-qa-ci release supports `docsOnly.exempt`, pin it and
   turn the two exceptions into `exempt` entries with the same reasons.
   - Acceptance: actions-qa-ci passes with `docsOnly.exempt` and no `exceptions` for
-    `actionsqaci.docsOnlyPush`; a docs-only push to a `ci/` branch runs both workflows.
+    `actionsqaci.docsOnlyPush`; a docs-only push to a `ci/` branch runs both workflows, CI's
+    heavy jobs skipped by the `changes` gate.
 
 ### Phase 6: consumers move to the release
 
