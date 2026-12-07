@@ -255,7 +255,9 @@ func TestEveryUnitTextSourceIsJudged(t *testing.T) {
 		switch {
 		case err != nil:
 			return err
-		case d.IsDir() && d.Name() == "testdata":
+		// The module's own packages only: qa is a module of its own, and a dot directory or
+		// untracked/ is a checkout's tooling, never this module's source.
+		case d.IsDir() && (d.Name() == "testdata" || p == "qa" || p == "untracked" || (p != "." && strings.HasPrefix(d.Name(), "."))):
 			return fs.SkipDir
 		case d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go"):
 			return nil

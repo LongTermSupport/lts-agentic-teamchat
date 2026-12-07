@@ -156,7 +156,7 @@ func pt1Replay(seed uint64, point failpoint.Name) string {
 	if point != "" {
 		run = "'TestPT1Points/" + pt1RowName(point) + "$'"
 	}
-	return fmt.Sprintf("go test -race -tags busfailpoints -run %s ./internal/teamchat/member/wiring/ -pt1.seed=%d", run, seed)
+	return fmt.Sprintf("go test -race -tags busfailpoints -run %s ./internal/member/wiring/ -pt1.seed=%d", run, seed)
 }
 
 // pt1Provokers make each reachable failpoint fire, and wait for the kill. The link's points of a

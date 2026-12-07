@@ -21,7 +21,7 @@ func hostDeps() Deps {
 // TestSeatDaemonStaysUp is the host test of issue #531, against root's real LXC. Run it on the
 // host as the desktop user, after `sudo -v`, from src-go:
 //
-//	go test -tags lxchost -run TestSeatDaemonStaysUp -timeout 40m -count=1 -v ./internal/teamchat/host/lxc/seatsoak/
+//	go test -tags lxchost -run TestSeatDaemonStaysUp -timeout 40m -count=1 -v ./internal/host/lxc/seatsoak/
 func TestSeatDaemonStaysUp(t *testing.T) {
 	osRelease, err := os.ReadFile("/etc/os-release")
 	if err != nil {

@@ -55,13 +55,13 @@ func TestTheBinaryImportsNoFake(t *testing.T) {
 		if !all[module+"/member/cli"] {
 			t.Fatalf("%v: the walk did not reach cli: %d packages", tags, len(all))
 		}
-		if bad := testOnly(module, all); len(bad) > 0 {
+		if bad := testOnly(all); len(bad) > 0 {
 			t.Errorf("%v: cmd/teamchat imports %v", tags, bad)
 		}
 	}
 	// The check can fail: a fake's own walk holds the fake and what it imports for tests.
 	fake := deps(t, module, module+"/internal/member/fakeinbox", nil)
-	if bad := testOnly(module, fake); !slices.Contains(bad, module+"/internal/member/fakeinbox") {
+	if bad := testOnly(fake); !slices.Contains(bad, module+"/internal/member/fakeinbox") {
 		t.Errorf("the fake's own walk: %v", bad)
 	}
 }
@@ -70,7 +70,7 @@ func TestTheBinaryImportsNoFake(t *testing.T) {
 const reexecPkg = "github.com/LongTermSupport/lts-agentic-go-kit/reexec"
 
 // testOnly is the packages of all that only tests may import: a fake, testing, reexec.
-func testOnly(module string, all map[string]bool) []string {
+func testOnly(all map[string]bool) []string {
 	var bad []string
 	for p := range all {
 		base := p[strings.LastIndex(p, "/")+1:]

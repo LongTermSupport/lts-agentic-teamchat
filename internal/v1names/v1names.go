@@ -1,6 +1,6 @@
 // Package v1names holds the v1 names v2 holds on purpose, so that nothing else in v2 names one
 // (Plan 00209, DESIGN-v2-D-migration.md section 4.1). The gate teamchat-keeps-off-v1
-// (src-go/qa/teamchatseparate) scans every other v2 file for them and leaves this package out of
+// (fedora-desktop's src-go/qa/teamchatseparate) scans every other v2 file for them and leaves this package out of
 // its scope. A unit that needs a v1 name takes it from here and never writes it.
 package v1names
 
