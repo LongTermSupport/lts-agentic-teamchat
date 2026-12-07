@@ -548,6 +548,11 @@ handlers:
         #     - "^eslint-rules/.*\\.md$"                        # ESLint rule docs
         #     - "^src/claude_code_hooks_daemon/guides/.*\\.md$" # Shipped guides
         allowed_markdown_paths: null
+        # Additive to the built-ins. The teamchat Claude Code plugin and its skills
+        # (plugin/teamchat/, Plan 00001 Task 1.3): allowed before its
+        # .claude-plugin/plugin.json exists, which the plugin-root rule needs.
+        extra_allowed_markdown_paths:
+          - "^plugin/teamchat/.*\\.md$"
 
     # TOOL USAGE HANDLERS (Priority 50-60)
     web_search_year:       # Fixes year in web search queries (uses current year)
