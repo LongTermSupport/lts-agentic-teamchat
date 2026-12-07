@@ -11,16 +11,16 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/cli"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/client"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/exits"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/hooktext"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/kit"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/records"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/state"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/testfiles"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/hooktext"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/kit"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testfiles"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/client"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // maxSkill bounds the skill: it is loaded into every member's context (B 2.12, kept short).
@@ -260,7 +260,7 @@ func parses(t *testing.T, where string, args []string) {
 func agentTexts(t *testing.T) map[string]string {
 	t.Helper()
 	texts := map[string]string{"proto.FrameText": proto.FrameText}
-	const corpusDir = "../../proto/testdata/envelope"
+	const corpusDir = "../../../proto/testdata/envelope"
 	corpus, err := filepath.Glob(corpusDir + "/*.txt")
 	if err != nil {
 		t.Fatal(err)
@@ -655,7 +655,7 @@ func TestNoSkillHeadingAppearsTwice(t *testing.T) {
 }
 
 // pluginSkillDir is the checked-in plugin copy of the kit's skills, which the ccy image ships.
-const pluginSkillDir = "../../../../../files/opt/claude-yolo/optional/teamchat/plugin/teamchat/skills"
+const pluginSkillDir = imageKitFiles + "/plugin/teamchat/skills"
 
 // Plan 00265 R17: each skill's checked-in plugin copy is byte for byte the kit's embedded text,
 // so a change to one cannot leave the other saying something else.

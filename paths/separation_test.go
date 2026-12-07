@@ -16,7 +16,7 @@ import (
 // the gate's own test must judge alike. These are copies under v1names/testdata, the named home
 // of v1 names; the gate's own test fails when a copy differs from the gate's file.
 const (
-	gateDataDir  = "../v1names/testdata"
+	gateDataDir  = "../internal/v1names/testdata"
 	v1NamesFile  = "v1-names.txt"
 	v1CorpusFile = "v1-names-corpus.tsv"
 )

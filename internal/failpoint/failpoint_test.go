@@ -83,7 +83,7 @@ func TestAReleaseBuildHoldsNoPointName(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "teamchat")
 	if _, err := execx.Combined(t.Context(), execx.OS{}, execx.Cmd{
 		Name: "go",
-		Args: []string{"build", "-tags", "teamchatrelease", "-o", bin, "../../../cmd/teamchat"},
+		Args: []string{"build", "-tags", "teamchatrelease", "-o", bin, "../../cmd/teamchat"},
 	}); err != nil {
 		t.Fatalf("release build: %v", err)
 	}

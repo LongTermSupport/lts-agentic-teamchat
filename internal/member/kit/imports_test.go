@@ -52,7 +52,7 @@ func TestTheBinaryImportsNoFake(t *testing.T) {
 	module := modulePath(t)
 	for _, tags := range [][]string{nil, {"busfailpoints"}, {"teamchatrelease"}, {"tuwunel"}} {
 		all := deps(t, module, module+"/cmd/teamchat", tags)
-		if !all[module+"/internal/teamchat/member/cli"] {
+		if !all[module+"/member/cli"] {
 			t.Fatalf("%v: the walk did not reach cli: %d packages", tags, len(all))
 		}
 		if bad := testOnly(module, all); len(bad) > 0 {
@@ -60,18 +60,21 @@ func TestTheBinaryImportsNoFake(t *testing.T) {
 		}
 	}
 	// The check can fail: a fake's own walk holds the fake and what it imports for tests.
-	fake := deps(t, module, module+"/internal/teamchat/member/fakeinbox", nil)
-	if bad := testOnly(module, fake); !slices.Contains(bad, module+"/internal/teamchat/member/fakeinbox") {
+	fake := deps(t, module, module+"/internal/member/fakeinbox", nil)
+	if bad := testOnly(module, fake); !slices.Contains(bad, module+"/internal/member/fakeinbox") {
 		t.Errorf("the fake's own walk: %v", bad)
 	}
 }
+
+// reexecPkg is the kit's re-exec helper, which only tests may import.
+const reexecPkg = "github.com/LongTermSupport/lts-agentic-go-kit/reexec"
 
 // testOnly is the packages of all that only tests may import: a fake, testing, reexec.
 func testOnly(module string, all map[string]bool) []string {
 	var bad []string
 	for p := range all {
 		base := p[strings.LastIndex(p, "/")+1:]
-		if strings.HasPrefix(base, "fake") || p == "testing" || p == module+"/internal/reexec" {
+		if strings.HasPrefix(base, "fake") || p == "testing" || p == reexecPkg {
 			bad = append(bad, p)
 		}
 	}
