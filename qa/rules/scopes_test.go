@@ -69,7 +69,7 @@ func declaredScopes() []scopeRow {
 		add("project_coordinator_absence", scopePackage, a.pkg)
 	}
 	add("project_questions_item_by_room", scopePackage, questionsItemScope...)
-	add("project_inbox_socket_dir", scopeFile, inboxSocketFile, inboxSocketRuleFile)
+	add("project_inbox_socket_dir", scopeFile, inboxSocketFile)
 	add("project_room_default", scopePackage, teamchatProtoPkg)
 	add("project_room_default", scopePackage, roomDefaultScope...)
 	add("project_trust_class_unproven", scopePackage, trustProtoPkg)
@@ -251,6 +251,15 @@ func TestOwnedByIsAnchoredAtTheModuleRoot(t *testing.T) {
 	}
 	if !inModule(modulePath+"/cmd/teamchat-loadgen") || inModule("other/outsidetls") {
 		t.Error("inModule takes the whole module, and nothing outside it")
+	}
+	// qa is a module of its own below the root: the rules judge teamchat, not themselves.
+	for _, p := range []string{modulePath + "/qa", modulePath + "/qa/rules", modulePath + "/qa/rules_test"} {
+		if inModule(p) {
+			t.Errorf("inModule(%q): the qa module is not teamchat's", p)
+		}
+	}
+	if !inModule(modulePath + "/quota") {
+		t.Error(`inModule: a package whose name starts "qa" is not the qa module`)
 	}
 }
 

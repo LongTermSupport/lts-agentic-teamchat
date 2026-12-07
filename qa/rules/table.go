@@ -48,6 +48,10 @@ func All() []*analysis.Analyzer {
 // names a package by its path below it ("member/state", "internal/member/keeper").
 const modulePath = "github.com/LongTermSupport/lts-agentic-teamchat"
 
+// qaModulePath is the QA module below the root (the rules and their driver): go-qa runs the
+// analyzers over it too, and the rules judge teamchat, not themselves.
+const qaModulePath = modulePath + "/qa"
+
 // fixtureRoots are the roots the analysistest fixtures under testdata stand the module at, so the
 // fixtures and the real module share the tables. A fixture package outside every root (other/...)
 // is outside the module.
@@ -69,6 +73,9 @@ func basePackage(pkgPath string) string {
 // the package is in the module (or a fixture's stand-in for it) at all.
 func moduleRel(pkgPath string) (string, bool) {
 	path := basePackage(pkgPath)
+	if path == qaModulePath || strings.HasPrefix(path, qaModulePath+"/") {
+		return "", false
+	}
 	for _, root := range append([]string{modulePath}, fixtureRoots...) {
 		if path == root {
 			return "", true
