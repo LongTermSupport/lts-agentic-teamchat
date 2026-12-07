@@ -1364,3 +1364,9 @@ documentation:
 #         generator: "bin/hooks-daemon generate-docs"
 #     registered_module_docs: []
 #     resident_at_imports: ["CLAUDE.md"]
+
+# ccy container workflow. deploy_supervisor: true deploys claude-supervise and its launcher into
+# .claude/ccy/ on install/upgrade and arms them in .claude/ccy/ccy.env, so the supervisor wraps
+# the session and acts on the daemon's compact signal. The owner approved it: "yes to supervisor".
+ccy:
+  deploy_supervisor: true
