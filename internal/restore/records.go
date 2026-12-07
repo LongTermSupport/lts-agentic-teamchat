@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/health"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/state"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/status"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/teamlock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/health"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/teamlock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/status"
 )
 
 // Recorded is the guard of --resume and --discard (RG3): the opposite of Guard, it refuses

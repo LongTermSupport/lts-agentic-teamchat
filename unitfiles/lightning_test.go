@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/testfiles"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/v1names"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testfiles"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/v1names"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // The Lightning play installs these two user units, in this order, under the user's home.

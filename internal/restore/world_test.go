@@ -16,14 +16,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/apply"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/declare"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/status"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/teamlock"
 	"github.com/LongTermSupport/lts-agentic-go-kit/execx"
+	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/teamlock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/status"
 )
 
 // The world's backup: number 7, made at backupMS, and the pre-restore backup M the fake takes.

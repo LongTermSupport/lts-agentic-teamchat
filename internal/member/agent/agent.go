@@ -15,9 +15,9 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/exits"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/state"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // Agent is a run's launch value: the agent program CMD starts.

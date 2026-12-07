@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/exits"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // TeamUse is how a verb finds its team (B5, CL6).

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // colourOf is main's colour event as the server holds it, and whether there is one.

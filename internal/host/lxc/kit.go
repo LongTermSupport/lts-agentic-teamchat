@@ -11,12 +11,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host/lxc/guestfacts"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host/lxc/guestroot"
-	memberstate "github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/state"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/host/lxc/guestfacts"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host/lxc/guestroot"
+	memberstate "github.com/LongTermSupport/lts-agentic-teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/state"
 )
 
 // The host kit's walk bounds (n3-D27) and the guest listings' caps.

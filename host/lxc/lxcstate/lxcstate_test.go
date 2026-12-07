@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	memberstate "github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/state"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/state"
+	memberstate "github.com/LongTermSupport/lts-agentic-teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/state"
 )
 
 func team(t *testing.T, s string) paths.TeamID {

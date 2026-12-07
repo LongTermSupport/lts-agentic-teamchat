@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/matrix"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/matrix/fakehs"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/rooms"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/seat"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/rooms"
+	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/seat"
 )
 
 const (

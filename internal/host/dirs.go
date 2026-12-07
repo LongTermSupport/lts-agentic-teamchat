@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // The modes of the directories root makes (C 3.2.2): its own 0700, and 0755 for the drop-in

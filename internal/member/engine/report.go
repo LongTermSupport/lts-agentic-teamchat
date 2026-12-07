@@ -7,12 +7,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/cli"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/exits"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/state"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/wire"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // reportsVerifyWait is a send's deadline (LN2), which bounds the sender's verification of the

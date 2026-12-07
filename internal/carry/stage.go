@@ -9,10 +9,10 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/declare"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/restore"
+	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/restore"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // Stage is the import's own file effects (SI8-SI10), each a kill point of SM5: the staging

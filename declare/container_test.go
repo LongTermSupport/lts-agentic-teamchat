@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // A declared container is a paths.ContainerName, so every name the declaration accepts is one

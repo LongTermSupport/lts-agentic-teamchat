@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/admin"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/carry"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/admin"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/carry"
 )
 
 const (

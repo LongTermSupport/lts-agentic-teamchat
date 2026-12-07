@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/declare"
+	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
 )
 
 // valid is a host_vars file holding v1 keys, a vaulted value and anchors beside the v2 keys.

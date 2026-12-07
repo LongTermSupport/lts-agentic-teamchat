@@ -10,10 +10,10 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/carry"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/declare"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/teamlock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/carry"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/teamlock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 const digest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"

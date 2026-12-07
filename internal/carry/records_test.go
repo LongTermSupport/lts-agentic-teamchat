@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // SC3, SC7: the seal record at each step encodes to the spec's shape and decodes strictly back.

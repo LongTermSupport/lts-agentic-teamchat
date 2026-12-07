@@ -1,6 +1,6 @@
 package teamsync
 
-import "github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+import "github.com/LongTermSupport/lts-agentic-teamchat/proto"
 
 // budgeted is whether B 2.7.3's delivery budget counts v: an agent's PEER, PING or NOTICE.
 // HUMAN, TIMEOUT, the admin's and carried items are never held back (15b, 15c).

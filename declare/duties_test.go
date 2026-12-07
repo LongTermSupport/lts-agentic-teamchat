@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/duty"
+	"github.com/LongTermSupport/lts-agentic-teamchat/duty"
 )
 
 // The seat duties of PROPOSAL-seat-kinds.md (owner decisions OD1-OD5): a team's `duties`, a sparse

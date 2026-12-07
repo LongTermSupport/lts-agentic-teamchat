@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/state"
 )
 
 // Serve is C 3.5.2 steps 7 and 8 for a team already applied (SPEC-n2g SM3), under a lock the

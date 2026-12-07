@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/status"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/status"
 )
 
 // Refresh is host.Status.Refresh (SPEC-n2f HR1): the tick's steps for one stamped team while

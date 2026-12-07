@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/duty"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/duty"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // A team's `duties` (PROPOSAL-seat-kinds.md, OD1-OD5): a sparse map of member handle to duty,

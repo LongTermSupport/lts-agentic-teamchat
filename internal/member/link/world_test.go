@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/homefs"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 const startWall = int64(1_700_000_000_000)

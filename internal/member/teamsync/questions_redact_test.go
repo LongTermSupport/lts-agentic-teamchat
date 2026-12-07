@@ -3,7 +3,7 @@ package teamsync
 import (
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 )
 
 // owedBuild is a batch whose questions key is a build owed (QX5): no state, token or last event.

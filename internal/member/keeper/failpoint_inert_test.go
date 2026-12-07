@@ -6,9 +6,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/failpoint"
 	"github.com/LongTermSupport/lts-agentic-go-kit/execx"
 	"github.com/LongTermSupport/lts-agentic-go-kit/reexec"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failpoint"
 )
 
 // Without busfailpoints a point named in the environment is inert: the keeper in its own

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/pki"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/pki"
 )
 
 // The tests are Plan 00246 SPEC-cross-network X32 in the transport: one listen address probed

@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 const guestToken = "guest-token-1"

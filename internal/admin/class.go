@@ -3,7 +3,7 @@ package admin
 import (
 	"fmt"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // Class is who may run a verb (C 3.3).

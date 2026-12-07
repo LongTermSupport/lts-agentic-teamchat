@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host/lxc/guestbus"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host/lxc/lxcstate"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/host/lxc/lxcstate"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host/lxc/guestbus"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // stopVerb is every `lxc stop` error's verb, and reconcileVerb every `lxc reconcile` one's.

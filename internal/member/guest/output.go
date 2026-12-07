@@ -7,8 +7,8 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/exits"
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 )
 
 // What is one thing a guest op changed, the second field of its `CHANGED` line.

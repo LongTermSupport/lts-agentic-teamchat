@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/backup"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/backup"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // sampleTeam is the team every archive test carries.

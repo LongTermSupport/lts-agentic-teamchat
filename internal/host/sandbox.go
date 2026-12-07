@@ -3,8 +3,8 @@ package host
 import (
 	"strings"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/v1names"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/v1names"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // baseSandbox is the identity, hardening and deny lines of C 3.2.3's base unit, in its order

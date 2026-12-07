@@ -3,10 +3,10 @@ package state
 import (
 	"slices"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/colour"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/duty"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/duty"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/colour"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // MaxStatus bounds status.json (B 2.9: the status line reads at most 64 KiB).

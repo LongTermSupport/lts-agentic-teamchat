@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/matrix"
+	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 )
 
 // MO5: a `member add --seat S` that crashed, asked again the same way (lxc apply's retry),

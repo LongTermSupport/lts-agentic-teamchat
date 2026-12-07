@@ -3,7 +3,7 @@ package state
 import (
 	"slices"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // MaxKeeper bounds keeper.json (B 2.9: the status line reads at most 4 KiB).

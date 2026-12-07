@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // Plan 00267 Task 6.3, old-kit interop (DESIGN C7, D's last row), end to end. peer stands for a

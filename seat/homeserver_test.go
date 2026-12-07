@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // Plan 00246 X8, X9: the first bundle a checkout takes for a team records the team's server_name

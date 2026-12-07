@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
 )
 
 // routeWorld is a /proc holding the given route tables and the interfaces the host reports.

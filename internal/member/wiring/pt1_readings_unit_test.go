@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 )
 
 // P2's two readings (issue 156): when an item a failed recv handed back has a copy after its mark

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/colour"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/colour"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // FieldError is a declaration the reader refuses: the field by its path

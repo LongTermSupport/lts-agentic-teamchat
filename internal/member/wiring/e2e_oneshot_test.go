@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/testfiles"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testfiles"
 )
 
 // The scripted one-shot (Plan 00246, X30's message leg): a member with no session running sends

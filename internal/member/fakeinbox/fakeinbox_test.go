@@ -15,9 +15,9 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/fakeinbox"
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/testconn"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/fakeinbox"
 )
 
 const (

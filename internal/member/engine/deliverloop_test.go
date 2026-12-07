@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/fakeinbox"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/inbox"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/fakeinbox"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/inbox"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 )
 
 // DV1 end to end over the real dialer and fakeinbox: the auth line, then the user line carrying

@@ -3,7 +3,7 @@ package state
 import (
 	"slices"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // The recorded list (Plan 00267 finding F3): an entry is two event ids, as written with their

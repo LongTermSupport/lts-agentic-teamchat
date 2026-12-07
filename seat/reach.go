@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/matrix"
+	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 )
 
 // ErrUnreachable is a homeserver this machine cannot reach: a creation that found no answer from

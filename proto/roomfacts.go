@@ -1,6 +1,6 @@
 package proto
 
-import "github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/colour"
+import "github.com/LongTermSupport/lts-agentic-teamchat/internal/colour"
 
 // ColourType is a team's colour override (B27, Plan 00217 C8, n3e-D4): main room state under
 // key "", written by the admin alone (main's state_default is the closed level). It travels as

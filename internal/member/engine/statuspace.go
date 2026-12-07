@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 )
 
 // SL1: status.json is written at most once a second, and once a minute while a team is held,

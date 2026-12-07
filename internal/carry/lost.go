@@ -8,7 +8,7 @@ import (
 	"hash"
 	"io"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // stagedCtl is where an import stages the archive's ctl/ members (SI8).

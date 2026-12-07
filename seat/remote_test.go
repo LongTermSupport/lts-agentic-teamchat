@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/matrix/fakehs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 )
 
 // A seat on a machine that does not run the team's homeserver (Plan 00246 X7, X11).

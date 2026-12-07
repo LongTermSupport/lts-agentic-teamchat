@@ -1,7 +1,7 @@
 package restore
 
 import (
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // MaxEpoch is A 5.1's highest restore_epoch; a merge that would pass it refuses (n2g-D20).

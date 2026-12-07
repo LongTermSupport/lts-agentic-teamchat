@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"slices"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // The sent list (Plan 00267 C5): a row per addressee of each item this member sent in main, an

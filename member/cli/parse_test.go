@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 )
 
 const eventID = "$abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ"

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 )
 
 // verbWork is the work ledger's verb, built outside cli.

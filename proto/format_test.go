@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/richtext"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/richtext"
 )
 
 // formattedAs fails unless content carries body's HTML as its `formatted_body` (Plan 00241

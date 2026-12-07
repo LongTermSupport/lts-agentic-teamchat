@@ -3,7 +3,7 @@ package admin
 import (
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/reissue"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/reissue"
 )
 
 // A fix text that tells a person to reissue a seat names a verb this tool really has.

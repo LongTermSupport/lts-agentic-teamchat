@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/matrix"
+	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 )
 
 // cannedPages answers each read of /messages with the next of its pages, and an empty page

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 )
 
 const hookToken = "s3cr3t-inbox-token"

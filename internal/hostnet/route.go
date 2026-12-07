@@ -3,7 +3,7 @@ package hostnet
 import (
 	"net/netip"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
 )
 
 // loopbackDev is the loopback interface's name.

@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/forge"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/forge"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 )
 
 // n3d W: a Checker is the engine's and teamsync's team.Forge, so its outcomes and errors are
