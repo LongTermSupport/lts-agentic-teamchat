@@ -160,11 +160,14 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   sign it as Task 4.1 decided; attach all to a GitHub release. Actions pinned by sha.
   - Acceptance: actions-qa-ci passes on the workflow; a dry run on a test tag in a fork or a
     throwaway tag produces every asset and a signature that verifies.
-- [ ] ⬜ **Task 4.3**: Tag `v0.1.0` and publish. This repository's seat tags its own releases,
-  once CI passed on the commit and an independent review approved it. Owner, Q67, verbatim:
-  "Release tags must not be human gated. This is all highly AI driven stuff - human gating on this
-  stuff is not useful or desirable. we need to be abel to rapidly get this stuff updated this is
-  the goal of the extraction". Task 4.1's signing method is still an open question.
+- [ ] ⬜ **Task 4.3**: Tag `v0.1.0` and publish. The owner's ruling, Q67, in full and verbatim:
+  "erm i dont realy understand the question. Release tags must not be human gated. This is all
+  highly AI driven stuff - human gating on this stuff is not useful or desirable. we need to be
+  abel to rapidly get this stuff updated this is the goal of the extraction". The owner opened by
+  saying the question was not understood, so the ruling may not answer exactly what Q67 asked. This
+  plan's reading of it (not the owner's words): no human gates the tag, and this repository's seat
+  tags its own release. This plan's own gates: CI passed on the tagged commit (Task 4.2), and an
+  independent agent review approved it. Task 4.1's signing method is still an open question.
   - Acceptance: the release holds four binaries, `sha256sums.txt` and its signature; each
     binary's sha256 matches; `teamchat --version` prints `v0.1.0`.
 
@@ -183,7 +186,8 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   - `main` holds `1ec5cd1` and `d09ca01` (the `ci/go-qa-ci-reusable` tip is its ancestor); CI run
     47409270157 on that branch at `d09ca01` and the `main` runs after it are green. The protection
     of `main` requires exactly the eight names in `requiredChecks` (`actions-qa-ci`, `go-qa / Scope`, `go-qa / go-qa (ubuntu-24.04)`, `go-qa / go-qa (ubuntu-24.04-arm)`, `cross-build / Scope`, `cross-build / Cross build`, `public-safety / Secret scan (gitleaks)`, `public-safety / Denylist scan (tree and history)`), strict, signed commits, no force push, no deletion. The
-    workflows' only jobs are `go-qa`, `cross-build`, `actions-qa-ci` and `public-safety`.
+    workflows' only jobs are `scope` (the change's mode), `go-qa`, `cross-build`, `actions-qa-ci`
+    and `public-safety`.
 - [x] ✅ **Task 5.2**: The arm64 job already runs the full go-qa run, with golangci-lint and
   ast-grep seeded into `GOQA_TOOLS_DIR` from their linux/arm64 archives, each verified against the
   sha256 go-qa-ci pins in tools.lock `[checksums.linux_arm64]`. Those pins are merged in go-qa-ci
