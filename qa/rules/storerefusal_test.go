@@ -12,5 +12,5 @@ import (
 // cannot refuse, package state itself and a test file are not.
 func TestStoreRefusalLost(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), StoreRefusalLost,
-		"storeadd/internal/teamchat/member/engine", "storeadd/internal/teamchat/member/state")
+		"storeadd/internal/member/engine", "storeadd/member/state")
 }

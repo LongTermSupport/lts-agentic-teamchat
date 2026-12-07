@@ -5,13 +5,9 @@ import (
 	"go/token"
 	"regexp"
 	"strconv"
-	"strings"
 
 	"golang.org/x/tools/go/analysis"
 )
-
-// teamchatPkg is the tree the coordinator-absence rule judges.
-const teamchatPkg = "internal/teamchat"
 
 // absenceWording matches the wordings of an absence clause: a team that has no coordinator.
 var absenceWording = regexp.MustCompile(`(?i)\b(?:no|without a) coordinator\b|coordinator: none`)
@@ -20,9 +16,9 @@ var absenceWording = regexp.MustCompile(`(?i)\b(?:no|without a) coordinator\b|co
 // ClaimCoordinator case, each with why it is not a session being told an absence from a record
 // not known to be current.
 var absenceTexts = []struct{ pkg, name, reason string }{
-	{pkg: "internal/teamchat/member/hooktext", name: "tmplTeamNoCoordinator", reason: "the frame's absence clause; teamLines fills it only in the CoordinatorAbsent case of ClaimCoordinator"},
-	{pkg: "internal/teamchat/member/engine", name: "msgNoCoordinator", reason: "the refusal of a send or a reply to a coordinator, given only after the roster was judged verified and unverified teams were answered first"},
-	{pkg: "internal/teamchat/proto", name: "closedTopic", reason: "the topic of the questions room built from the roster, room state and not a claim made to a session"},
+	{pkg: "internal/member/hooktext", name: "tmplTeamNoCoordinator", reason: "the frame's absence clause; teamLines fills it only in the CoordinatorAbsent case of ClaimCoordinator"},
+	{pkg: "internal/member/engine", name: "msgNoCoordinator", reason: "the refusal of a send or a reply to a coordinator, given only after the roster was judged verified and unverified teams were answered first"},
+	{pkg: "proto", name: "closedTopic", reason: "the topic of the questions room built from the roster, room state and not a claim made to a session"},
 }
 
 // CoordinatorAbsence keeps every absence clause a session reads to the cases of ClaimCoordinator.
@@ -36,7 +32,7 @@ absence (issue 192). proto.ClaimCoordinator is the one decision of what a sessio
 team's coordinator, and every clause a session reads is written in the CoordinatorAbsent case of
 a switch on it.
 
-Flagged, under internal/teamchat in files that are not tests: a string literal containing "no
+Flagged, in teamchat's module (its commands included) in files that are not tests: a string literal containing "no
 coordinator", "without a coordinator" or "coordinator: none", whatever its case, unless it is
 inside a case clause naming CoordinatorAbsent of a switch whose tag is a call to ClaimCoordinator,
 or it initialises a constant or variable that absenceTexts names, each with its reason.
@@ -51,7 +47,7 @@ case; for text that is not a claim to a session, name it in absenceTexts with th
 }
 
 func runCoordinatorAbsence(pass *analysis.Pass) {
-	if !inTeamchat(pass.Pkg.Path()) {
+	if !inModule(pass.Pkg.Path()) {
 		return
 	}
 	for _, f := range pass.Files {
@@ -74,16 +70,6 @@ func runCoordinatorAbsence(pass *analysis.Pass) {
 			return true
 		})
 	}
-}
-
-// inTeamchat is whether the package path (the test variants of it included) is internal/teamchat
-// or under it, matched on whole path elements so the fixtures and the real module share it.
-func inTeamchat(pkgPath string) bool {
-	path := pkgPath
-	if i := strings.IndexByte(path, ' '); i >= 0 {
-		path = path[:i]
-	}
-	return strings.Contains("/"+path+"/", "/"+teamchatPkg+"/")
 }
 
 // absentCase is whether the case clause names CoordinatorAbsent.

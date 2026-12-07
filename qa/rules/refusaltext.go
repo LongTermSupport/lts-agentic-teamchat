@@ -4,16 +4,14 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
-	"slices"
 
 	"golang.org/x/tools/go/analysis"
 )
 
-// The packages the rule reads, matched as path suffixes so the fixtures and the real module
-// share them.
+// The packages the rule reads, by their paths below the module root (ownedBy).
 const (
-	refusalProtoPkg = "internal/teamchat/proto"
-	refusalExitsPkg = "internal/teamchat/member/exits"
+	refusalProtoPkg = "proto"
+	refusalExitsPkg = "internal/member/exits"
 )
 
 // refusalCodeParam is the parameter of an exits function that takes the error object's code,
@@ -25,8 +23,8 @@ const refusalTextFix = " (project_refusal_reason_text): the code is already the 
 // RefusalReasonText keeps a teamchat refusal's reason code out of the message it shows.
 var RefusalReasonText = &analysis.Analyzer{
 	Name: "project_refusal_reason_text",
-	Doc: `project_refusal_reason_text flags, in internal/teamchat, cmd/teamchat and cmd/teamchat-admin
-and below, outside test files, the Reason of a proto.RefusalError (a pointer or a value) put into
+	Doc: `project_refusal_reason_text flags, in teamchat's module (its commands included),
+outside test files, the Reason of a proto.RefusalError (a pointer or a value) put into
 an exits message: an argument of a function of package exits (New, Format, Words, Name, Join and
 the rest) holds a read of .Reason, or a local variable a read of .Reason was assigned to, other
 than the parameter named code (New's and ExitOf's), where the reason is the right value.
@@ -47,7 +45,7 @@ choose a template that names what is wrong and what to do.`,
 }
 
 func runRefusalReasonText(pass *analysis.Pass) {
-	if !slices.ContainsFunc(transportTrees, func(tree string) bool { return inTree(pass.Pkg.Path(), tree) }) {
+	if !inModule(pass.Pkg.Path()) {
 		return
 	}
 	for _, f := range pass.Files {

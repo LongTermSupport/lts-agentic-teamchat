@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"fix/internal/teamchat/proto"
+	"fix/proto"
 )
 
 // A test parses what it planted; tests are not judged.

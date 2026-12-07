@@ -35,7 +35,7 @@ func TestTestConnReadAllowancesAreOneRow(t *testing.T) {
 		t.Fatalf("want one allowance row, got %d", len(connReadAllowances))
 	}
 	a := connReadAllowances[0]
-	if a.pkg != "internal/teamchat/member/fakeinbox" || a.fn != "Inbox.accept" || a.reason == "" {
+	if a.pkg != "internal/member/fakeinbox" || a.fn != "Inbox.accept" || a.reason == "" {
 		t.Fatalf("row %+v", a)
 	}
 }
@@ -54,12 +54,14 @@ func TestOwnedBy(t *testing.T) {
 		pkg, owner string
 		want       bool
 	}{
-		{"github.com/x/internal/execx", "internal/execx", true},
-		{"internal/execx", "internal/execx", true},
-		{"github.com/x/internal/execx_test", "internal/execx", true},
-		{"github.com/x/internal/execx [github.com/x/internal/execx.test]", "internal/execx", true},
-		{"github.com/x/internal/notexecx", "internal/execx", false},
-		{"github.com/x/internal/execx/sub", "internal/execx", false},
+		{modulePath + "/internal/execx", "internal/execx", true},
+		{"fix/internal/execx", "internal/execx", true},
+		{modulePath + "/internal/execx_test", "internal/execx", true},
+		{modulePath + "/internal/execx [" + modulePath + "/internal/execx.test]", "internal/execx", true},
+		{modulePath + "/internal/notexecx", "internal/execx", false},
+		{modulePath + "/internal/execx/sub", "internal/execx", false},
+		{"github.com/x/internal/execx", "internal/execx", false},
+		{"internal/execx", "internal/execx", false},
 	}
 	for _, c := range cases {
 		if got := ownedBy(c.pkg, c.owner); got != c.want {

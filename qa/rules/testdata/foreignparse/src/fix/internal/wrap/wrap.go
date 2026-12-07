@@ -4,8 +4,8 @@ package wrap
 import (
 	"io"
 
-	"fix/internal/stdinread"
-	"fix/internal/teamchat/proto"
+	"fix/proto"
+	"github.com/LongTermSupport/lts-agentic-go-kit/stdinread"
 )
 
 // Decode parses b strictly.

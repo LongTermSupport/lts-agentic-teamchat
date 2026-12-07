@@ -14,5 +14,5 @@ import (
 // switch on it, a template chosen by it); a package outside teamchat completes the picture.
 func TestRefusalReasonText(t *testing.T) {
 	root := filepath.Join(analysistest.TestData(), "refusaltext")
-	analysistest.Run(t, root, RefusalReasonText, "fix/internal/teamchat/badrefusal", "fix/internal/outsiderefusal")
+	analysistest.Run(t, root, RefusalReasonText, "fix/internal/badrefusal", "other/outsiderefusal")
 }

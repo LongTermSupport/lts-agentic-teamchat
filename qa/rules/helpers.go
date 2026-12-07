@@ -8,13 +8,11 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-// The packages and names the rules use by path suffix, so the fixtures and the real module share
-// the tables.
+// The packages (by their path below the module root, as for an owner) and names the rules use.
 const (
-	rulesPkg         = "qa/rules"
-	keeperPkg        = "internal/teamchat/member/keeper"
-	matrixPkg        = "internal/teamchat/matrix"
-	teamchatAdminPkg = "internal/teamchat/admin"
+	keeperPkg        = "internal/member/keeper"
+	matrixPkg        = "matrix"
+	teamchatAdminPkg = "internal/admin"
 	stringsPkg       = "strings"
 	syscallPkg       = "syscall"
 	methodRead       = "Read"
@@ -22,7 +20,7 @@ const (
 )
 
 // allowance excuses one function of one package from a rule. It is data, with the reason,
-// never a comment in the code. pkg is a package path suffix, as for an owner.
+// never a comment in the code. pkg is a package path below the module root, as for an owner.
 type allowance struct {
 	pkg    string
 	fn     string // the enclosing function; "" is a package-level declaration
@@ -38,11 +36,11 @@ type classRecord struct {
 // classRecords are the records project_class_without_detail lets hold matrix.Class.
 var classRecords = []classRecord{
 	{
-		pkg: "internal/teamchat/status", typ: "Problem",
+		pkg: "status", typ: "Problem",
 		reason: "a problem is one line of at most 512 bytes, or the team's whole record is lost (project_problem_error_text): the class is what a problem holds when the cause does not fit (health's viewProblem tries matrix.Cause first)",
 	},
 	{
-		pkg: "internal/teamchat/seat", typ: "NoticeRecord",
+		pkg: "seat", typ: "NoticeRecord",
 		reason: "notice.json's why is refused unless one line; the failed call itself is returned beside the record",
 	},
 }
@@ -52,22 +50,22 @@ var classRecords = []classRecord{
 // A row excuses an assertion of the count, never a wait on it.
 var waiterCountAllowances = []allowance{
 	{
-		pkg:    "internal/teamchat/member/client",
+		pkg:    "member/client",
 		fn:     "world.noLink",
 		reason: "LN3: with no link the client answers at once and never waits, so any armed timer is a wait it must not make",
 	},
 	{
-		pkg:    "internal/teamchat/member/client",
+		pkg:    "member/client",
 		fn:     "TestASendNeverRetries",
 		reason: "a send never reconnects or waits, so any armed timer is a wait it must not make",
 	},
 	{
-		pkg:    "internal/teamchat/member/inbox",
+		pkg:    "internal/member/inbox",
 		fn:     "TestOneDeliveryRecordsTheAuthFrameThenTheContent",
 		reason: "the inbox client is the only code on its clock, and a finished delivery leaves no phase timer of any kind armed",
 	},
 	{
-		pkg:    "internal/teamchat/member/faketranscript",
+		pkg:    "internal/member/faketranscript",
 		fn:     "TestRecordNeverWritesNothing",
 		reason: "a record whose delay is Never arms nothing at all on the transcript's clock",
 	},
@@ -88,13 +86,13 @@ var agentBranches = []allowance{
 // connReadAllowances are the functions project_test_conn_read does not judge, each with its
 // reason; the owner decided each row (the one row and no other).
 var connReadAllowances = []allowance{
-	{pkg: "internal/teamchat/member/fakeinbox", fn: "Inbox.accept", reason: "the fake inbox's accept loop runs in its own goroutine for the inbox's life and ends when Close closes the listener, which every test's cleanup does; it holds no test's wait, and binding it to a test's TB was tried and does not compile"},
+	{pkg: "internal/member/fakeinbox", fn: "Inbox.accept", reason: "the fake inbox's accept loop runs in its own goroutine for the inbox's life and ends when Close closes the listener, which every test's cleanup does; it holds no test's wait, and binding it to a test's TB was tried and does not compile"},
 }
 
 // identityFoldAllowances are the functions project_identity_fold does not judge: each reads a
 // GitHub name back from a file the program wrote in the folded form.
 var identityFoldAllowances = []allowance{
-	{pkg: "internal/teamchat/member/state", fn: "validRef", reason: "validates the member's own state file, whose references the sender wrote after proto.LowercaseRefRepo folded them; a person never writes it"},
+	{pkg: "member/state", fn: "validRef", reason: "validates the member's own state file, whose references the sender wrote after proto.LowercaseRefRepo folded them; a person never writes it"},
 }
 
 // allowedIn is whether the allowance table excuses the function of this package.

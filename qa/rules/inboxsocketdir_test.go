@@ -17,5 +17,5 @@ import (
 func TestInboxSocketDir(t *testing.T) {
 	root := filepath.Join(analysistest.TestData(), "inboxsocketdir")
 	analysistest.Run(t, root, InboxSocketDir,
-		"fix/internal/teamchat/link", "fix/internal/teamchat/paths", "fix/internal/elsewhere", "fix/cmd/tool")
+		"fix/internal/link", "fix/paths", "fix/internal/elsewhere", "fix/cmd/tool")
 }

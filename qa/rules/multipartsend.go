@@ -14,7 +14,7 @@ import (
 var MultipartSendUnchecked = &analysis.Analyzer{
 	Name: "project_multipart_send_unchecked",
 	Doc: `project_multipart_send_unchecked flags, in the non-test files of teamchat's engine
-package (internal/teamchat/member/engine), a send made inside a for or range loop, when the
+package (internal/member/engine), a send made inside a for or range loop, when the
 function the loop is in makes no whole check before the loop: a call of (*Engine).admitsAll, or
 of a function of the package that calls it itself (digestFits). A send is a call of
 (*Engine).send or of a function of the package that calls it itself (a one-part wrapper); a call

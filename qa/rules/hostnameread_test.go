@@ -20,6 +20,6 @@ import (
 func TestHostnameRead(t *testing.T) {
 	root := filepath.Join(analysistest.TestData(), "hostnameread")
 	analysistest.Run(t, root, HostnameRead,
-		"fix/internal/teamchat/badhost", "fix/internal/teamchat/declare", "fix/internal/teamchat/other",
-		"fix/internal/outsidehost", "fix/cmd/teamchat", "fix/cmd/teamchat-admin")
+		"fix/internal/badhost", "fix/declare", "fix/internal/other",
+		"other/outsidehost", "fix/cmd/teamchat", "fix/cmd/teamchat-admin")
 }

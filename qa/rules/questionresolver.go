@@ -11,14 +11,14 @@ const (
 	fieldQuestion = "Question"
 	fieldHeadline = "Headline"
 	inQuestion    = "InQuestion"
-	teamchatTeam  = "internal/teamchat/member/team"
+	teamchatTeam  = "internal/member/team"
 )
 
 // questionCarriers are the types that show which question an event is in, by package and name.
 var questionCarriers = []struct{ pkg, name string }{
-	{"internal/teamchat/member/records", "Human"},
-	{"internal/teamchat/member/records", "Verified"},
-	{"internal/teamchat/member/deliver", "Item"},
+	{"internal/member/records", "Human"},
+	{"internal/member/records", "Verified"},
+	{"internal/member/deliver", "Item"},
 }
 
 // QuestionUnresolved keeps every shown question to the one resolver's answer.
@@ -32,7 +32,7 @@ record of a human's reply in a question's thread were built with no question at 
 verify derived it on a path of its own: the envelope said "question: none" for a reply verify
 named Q8, and the coordinator answered in the wrong thread (Plan 00265 R34).
 
-Flagged, under internal/teamchat in files that are not tests: a composite literal of
+Flagged, in teamchat's module (its commands included) in files that are not tests: a composite literal of
 records.Human, records.Verified or deliver.Item with elements but no Question key; and a value of
 a Question or Headline field of one of those types, in a literal or an assignment, that is not
 a call of a team.InQuestion method.
@@ -48,7 +48,7 @@ its Entry, Name and HeadlineName.`,
 }
 
 func runQuestionUnresolved(pass *analysis.Pass) {
-	if !inTeamchat(pass.Pkg.Path()) {
+	if !inModule(pass.Pkg.Path()) {
 		return
 	}
 	for _, f := range pass.Files {

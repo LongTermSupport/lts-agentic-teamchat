@@ -14,6 +14,6 @@ import (
 // Covers and Max, an equality, a since cut by <, a test file and a package outside teamchat are not.
 func TestFloorByTime(t *testing.T) {
 	analysistest.Run(t, filepath.Join(analysistest.TestData(), "floor"), FloorByTime,
-		"fix/internal/teamchat/member/state", "fix/internal/teamchat/member/badfloor",
-		"fix/internal/teamchat/admin/badsince", "fix/internal/floorelsewhere")
+		"fix/member/state", "fix/internal/member/badfloor",
+		"fix/internal/admin/badsince", "other/floorelsewhere")
 }

@@ -10,6 +10,7 @@ package rules
 import (
 	"go/ast"
 	"go/types"
+	pathpkg "path"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -43,15 +44,68 @@ func All() []*analysis.Analyzer {
 	}
 }
 
-// ownedBy is whether the package path (the test variants of it included) is owner, matched
-// as a path suffix on a whole element so the fixtures and the real module share the table.
-func ownedBy(pkgPath, owner string) bool {
+// modulePath is teamchat's module, the one the rules judge. Every owner, scope and allowance row
+// names a package by its path below it ("member/state", "internal/member/keeper").
+const modulePath = "github.com/LongTermSupport/lts-agentic-teamchat"
+
+// fixtureRoots are the roots the analysistest fixtures under testdata stand the module at, so the
+// fixtures and the real module share the tables. A fixture package outside every root (other/...)
+// is outside the module.
+var fixtureRoots = []string{
+	"fix", "ledger", "memahead", "messagesloop", "multipart", "pendingloss", "qitem", "qres",
+	"seathold/bad", "seathold/good", "seathold/late", "storeadd", "trustclass",
+}
+
+// basePackage is the package path without its test variant: "p [p.test]" and "p_test" are p.
+func basePackage(pkgPath string) string {
 	path := pkgPath
 	if i := strings.IndexByte(path, ' '); i >= 0 {
 		path = path[:i]
 	}
-	path = strings.TrimSuffix(path, "_test")
-	return path == owner || strings.HasSuffix(path, "/"+owner)
+	return strings.TrimSuffix(path, "_test")
+}
+
+// moduleRel is the package's path below the module root ("" for the root itself), and whether
+// the package is in the module (or a fixture's stand-in for it) at all.
+func moduleRel(pkgPath string) (string, bool) {
+	path := basePackage(pkgPath)
+	for _, root := range append([]string{modulePath}, fixtureRoots...) {
+		if path == root {
+			return "", true
+		}
+		if rel, ok := strings.CutPrefix(path, root+"/"); ok {
+			return rel, true
+		}
+	}
+	return "", false
+}
+
+// ownedBy is whether the package (the test variants of it included) is owner, a path below the
+// module root: anchored at the root, so "state" is never also "member/state".
+func ownedBy(pkgPath, owner string) bool {
+	rel, ok := moduleRel(pkgPath)
+	return ok && rel == owner
+}
+
+// inModule is whether the package (the test variants of it included) is in teamchat's module.
+func inModule(pkgPath string) bool {
+	_, ok := moduleRel(pkgPath)
+	return ok
+}
+
+// inTree is whether the package (the test variants of it included) is the module's tree, a path
+// below the module root, or a package below it.
+func inTree(pkgPath, tree string) bool {
+	rel, ok := moduleRel(pkgPath)
+	return ok && (rel == tree || strings.HasPrefix(rel, tree+"/"))
+}
+
+// inFile is whether f is the file, a path below the module root: the file of that name in the
+// package that owns its directory, and no other.
+func inFile(pass *analysis.Pass, f *ast.File, file string) bool {
+	dir, name := pathpkg.Split(file)
+	return ownedBy(pass.Pkg.Path(), strings.TrimSuffix(dir, "/")) &&
+		filepath.Base(pass.Fset.Position(f.Pos()).Filename) == name
 }
 
 // ownedByAny is whether the package path is any of the owners.

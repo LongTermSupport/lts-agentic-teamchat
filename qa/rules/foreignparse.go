@@ -9,7 +9,8 @@ import (
 )
 
 const (
-	stdinreadPkg = "internal/stdinread"
+	// stdinreadPkg is the go-kit's stdin reader, a package of another module, by its full path.
+	stdinreadPkg = "github.com/LongTermSupport/lts-agentic-go-kit/stdinread"
 	// foreignRemedy is proto's tolerant decoder of a foreign object: it parses the keys it is
 	// asked for strictly and skips the rest, so its own parse of a key's value is not a sink.
 	foreignRemedy = "ForeignObject"
@@ -24,9 +25,9 @@ const (
 // protocol's own rule, not a foreign producer's field refusing the rest. The producer is the
 // reason.
 var protocolStdin = []struct{ pkg, producer string }{
-	{pkg: "internal/teamchat/element", producer: "the Element play writes teamchat-admin element's EL1 team list"},
-	{pkg: "internal/teamchat/member/guest", producer: "the host's teamchat writes the guest ops' facts, issued bundle and desired membership over lxc-attach (GU1-GU5)"},
-	{pkg: "internal/teamchat/member/placeissued", producer: "teamchat-admin member add, return or reissue writes the issued seat a person pipes in"},
+	{pkg: "element", producer: "the Element play writes teamchat-admin element's EL1 team list"},
+	{pkg: "internal/member/guest", producer: "the host's teamchat writes the guest ops' facts, issued bundle and desired membership over lxc-attach (GU1-GU5)"},
+	{pkg: "member/placeissued", producer: "teamchat-admin member add, return or reissue writes the issued seat a person pipes in"},
 	{pkg: teamchatAdminPkg, producer: "teamchat-admin's root parent writes ctl-child's request (CC2)"},
 }
 
@@ -36,11 +37,11 @@ const foreignParseFix = " parsed by teamchat's strict wire parser (project_forei
 var ForeignStrictParse = &analysis.Analyzer{
 	Name: "project_foreign_strict_parse",
 	Doc: `project_foreign_strict_parse flags, in non-test files, input from outside teamchat's
-protocol handed to teamchat's strict wire parser: a call of internal/teamchat/proto's Parse, or
+protocol handed to teamchat's strict wire parser: a call of proto's Parse, or
 of a function (of any package) that hands that parameter on to it, whose argument holds
 stdin or an environment variable.
 
-Stdin is the result of internal/stdinread's Read or ReadLine (project_stdin_seam holds every
+Stdin is the result of the go-kit's stdinread's Read or ReadLine (project_stdin_seam holds every
 read of stdin to that package). An environment variable is os.Getenv, os.LookupEnv, or a call of
 a function value named Getenv or LookupEnv (an Env's). A value holds one when it is built from
 one: a local assigned an expression that names it (a slice of it, a concatenation), a
@@ -331,7 +332,7 @@ func (r *foreignRun) sourceOf(call *ast.CallExpr) string {
 	switch {
 	case isPkgFunc(f, "os", "Getenv"), isPkgFunc(f, "os", "LookupEnv"), isPkgFunc(f, "syscall", "Getenv"):
 		return fromEnv
-	case f.Pkg() != nil && ownedBy(f.Pkg().Path(), stdinreadPkg) && (f.Name() == "Read" || f.Name() == "ReadLine"):
+	case f.Pkg() != nil && f.Pkg().Path() == stdinreadPkg && (f.Name() == "Read" || f.Name() == "ReadLine"):
 		return fromStdin
 	}
 	if from := r.sources[f]; from != "" {

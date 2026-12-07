@@ -95,7 +95,7 @@ func declaredHere(pass *analysis.Pass, fn *types.Func) bool {
 	if fn.Pkg() == nil {
 		return false
 	}
-	return ownedBy(pass.Pkg.Path(), fn.Pkg().Path())
+	return basePackage(pass.Pkg.Path()) == fn.Pkg().Path()
 }
 
 // reportReturnedCounts reports each count read in a return of lit itself (a predicate polled by

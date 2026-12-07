@@ -11,20 +11,20 @@ import (
 
 // The packages whose sends pick a room, and the package that owns the room purposes.
 const (
-	teamchatProtoPkg = "internal/teamchat/proto"
+	teamchatProtoPkg = "proto"
 	purposePrefix    = "Purpose"
 	purposeMain      = "PurposeMain"
 )
 
 // roomDefaultScope is the member code that posts to a room or handles a post's answer: the
 // engine's sender and verbs, and the team goroutine's.
-var roomDefaultScope = []string{"internal/teamchat/member/engine", "internal/teamchat/member/teamsync"}
+var roomDefaultScope = []string{"internal/member/engine", "internal/member/teamsync"}
 
 // RoomDefault forbids a room decision that gives every room but one side room main's path.
 var RoomDefault = &analysis.Analyzer{
 	Name: "project_room_default",
-	Doc: `project_room_default flags, in teamchat's engine and teamsync (internal/teamchat/member/engine,
-internal/teamchat/member/teamsync; not their tests), a test of a room against a side room's
+	Doc: `project_room_default flags, in teamchat's engine and teamsync (internal/member/engine,
+internal/member/teamsync; not their tests), a test of a room against a side room's
 purpose (a proto.Purpose* constant other than proto.PurposeMain) whose other path is every other
 room: a != comparison anywhere; an == comparison that is the condition, or one of the && terms of
 the condition, of an if that has an else or whose body ends in a return, a break, a continue, a

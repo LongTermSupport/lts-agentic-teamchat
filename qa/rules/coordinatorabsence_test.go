@@ -11,6 +11,6 @@ import (
 // must tell from the one decided by ClaimCoordinator.
 func TestCoordinatorAbsence(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), CoordinatorAbsence,
-		"fix/internal/teamchat/badabsence", "fix/internal/teamchat/proto", "fix/internal/teamchat/member/hooktext",
-		"fix/internal/unrelated")
+		"fix/internal/badabsence", "fix/proto", "fix/internal/member/hooktext",
+		"other/unrelated")
 }

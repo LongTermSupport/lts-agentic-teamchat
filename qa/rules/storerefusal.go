@@ -13,7 +13,7 @@ import (
 var StoreRefusalLost = &analysis.Analyzer{
 	Name: "project_store_refusal_lost",
 	Doc: `project_store_refusal_lost flags, outside teamchat's store package
-(internal/teamchat/member/state) and outside test files, a call of a state.Store method named
+(member/state) and outside test files, a call of a state.Store method named
 Add... whose last result is an error, when that error reaches no return statement of the
 function (or function literal) the call is in: the result discarded as a statement or into _,
 held in a variable no return names (the if-init form with a log line in its body among them),

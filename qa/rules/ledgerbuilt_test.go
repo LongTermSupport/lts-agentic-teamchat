@@ -12,5 +12,5 @@ import (
 // returned for "none", package state itself and a test file are not.
 func TestLedgerBuilt(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), LedgerBuilt,
-		"ledger/internal/teamchat/member/engine", "ledger/internal/teamchat/member/state")
+		"ledger/internal/member/engine", "ledger/member/state")
 }
