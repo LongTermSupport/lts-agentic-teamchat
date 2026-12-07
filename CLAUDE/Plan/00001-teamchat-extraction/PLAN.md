@@ -1,6 +1,6 @@
 # Plan 00001: teamchat extraction
 
-**Status**: In Progress (Task 5.2 interim and Task 5.3 interim in place; Phase 1 waits on the dependencies)
+**Status**: In Progress (Tasks 1.3, 5.1 and 5.2 done; Task 1.2's layout written; Task 5.3 interim in place; Task 1.1 waits on the dependencies)
 **Created**: 2026-12-04
 **Owner**: dev
 **Priority**: High
@@ -49,7 +49,9 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
 
 - **lts-agentic-go-kit** (LongTermSupport/lts-agentic-go-kit): its `v0.1.0` must be released
   first. teamchat imports `execx`, `term`, `ui`, `stdinread`, `fsx`, `duration`, the generic half
-  of `systemd`, and `clock` (which moves from teamchat to kit, fedora-desktop Plan 00270 Task 1.2).
+  of `systemd`, and `clock` (which moves from teamchat to kit, fedora-desktop Plan 00270 Task 1.2),
+  and the test and process helpers `fifotest`, `leakcheck`, `procend`, `reexec`, `sudo`,
+  `testchild`, `testconn` and `unitsandbox` ([LAYOUT.md](LAYOUT.md)).
 - **lts-agentic-ccy** (LongTermSupport/lts-agentic-ccy) depends on this repository: ccy-teams
   imports the public packages below, so ccy's import waits for this repository's `v0.1.0`.
 - **fedora-desktop Plan 00270**: Phase 1 (the boundary rule, every cross-boundary edge cut, Task
@@ -75,18 +77,28 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   ratchet); the teamchat freeze row ready in fedora-desktop's `src-go/extracted-trees.tsv`.
   - Acceptance: a journal entry naming the kit tag, the fedora-desktop commit at which Phase 1
     closed, and the freeze row, each checked by a command whose output is quoted.
-- [ ] ⬜ **Task 1.2**: Decide the package layout (an owner decision only where it changes the
-  public API). Proposal: the packages ccy imports become public at the module root (`proto`,
-  `paths`, `seat`, `status`, `state`, `matrix`, `declare`, `declare/hostvars`, `sweep`, `duty`,
-  `member/state`, `member/cli`, `member/client`, `member/placeissued`, `host/lxc/lxcstate`,
-  `host/lxc/guestfacts`); everything else under `internal/`; the commands under `cmd/teamchat`
-  and `cmd/teamchat-admin`; the plugin and skill under `plugin/teamchat/`.
+- [ ] 🔄 **Task 1.2**: Decide the package layout (an owner decision only where it changes the
+  public API). The public packages are fedora-desktop's `teamchatAPI` list (`src-go/qa/rules/table.go`,
+  its Plan 00270 Task 1.3), at the module root: `declare`, `declare/hostvars`, `duty`, `element`,
+  `host/lxc/guestfacts`, `host/lxc/lxcset`, `host/lxc/lxcstate`, `matrix`, `member/cli`,
+  `member/client`, `member/placeissued`, `member/state`, `paths`, `pinnote`, `proto`, `seat`,
+  `seatchoice`, `state`, `staterefusal`, `status`, `sweep`, `transcript`, `tripwire`,
+  `unitfiles`; everything else under `internal/`; the commands under `cmd/teamchat`,
+  `cmd/teamchat-admin` and `cmd/teamchat-loadgen`; the plugin and skills under `plugin/teamchat/`.
   - Acceptance: the layout is written as a table (source path, destination path, public or
     internal) in this folder's `LAYOUT.md`, and each public package's doc comment states it is a
     stable surface.
-- [ ] ⬜ **Task 1.3**: Allow the plugin and skill markdown where it lands: add its path to
+  - [LAYOUT.md](LAYOUT.md) holds the table, read at fedora-desktop `a588f2e9e`, and the imports
+    out of the trees (all kit). Each of the 24 public packages' doc comments already says it is
+    teamchat's published API at that commit; it is seen here once Task 2.1 imports it. Open for the
+    reviewer: the two v1 packages moving packages import (`migrate/v1`, `v1names`), and whether
+    the member kit's `settings.json` stays with the plugin.
+- [x] ✅ **Task 1.3**: Allow the plugin and skill markdown where it lands: add its path to
   `markdown_organization`'s `extra_allowed_markdown_paths` in `.claude/hooks-daemon.yaml`.
   - Acceptance: a probe Write of a markdown file at that path is allowed, one elsewhere is denied.
+  - `^plugin/teamchat/.*\.md$`. The handler (daemon 3.76.0), run on a Write payload against this
+    repository's config: before the entry both `plugin/teamchat/skills/*/SKILL.md` were denied;
+    after it they are allowed, and `plugin/notes.md` and `src/notes.md` stay denied (journal).
 
 ### Phase 2: the import
 
@@ -156,7 +168,7 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
 
 ### Phase 5: CI from go-qa-ci's reusable workflows
 
-- [ ] 🔄 **Task 5.1**: When go-qa-ci's reusable workflows land on its `main` (go-qa-ci issue 23),
+- [x] ✅ **Task 5.1**: When go-qa-ci's reusable workflows land on its `main` (go-qa-ci issue 23),
   replace this repository's go-qa, cross build, gitleaks and public-safety jobs with calls to them,
   pinned by sha, keeping the job names branch protection requires (or changing the protection in
   the same change).
@@ -166,7 +178,14 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
     the names in `.github/actions-qa-ci.yml`'s `requiredChecks`.
   - Acceptance: CI green on a `ci/` branch with the reusable workflows; `gh api` on the protection
     of `main` lists the new check names; the old jobs are gone.
-- [ ] 🔄 **Task 5.2**: The arm64 job already runs the full go-qa run, with golangci-lint and
+  - `main` holds `1ec5cd1` and `d09ca01` (the `ci/go-qa-ci-reusable` tip is its ancestor); CI run
+    47409270157 on that branch at `d09ca01` and the `main` runs after it are green. The protection
+    of `main` requires exactly the eight names in `requiredChecks` (`actions-qa-ci`, `go-qa /
+    Scope`, `go-qa / go-qa (ubuntu-24.04)`, `go-qa / go-qa (ubuntu-24.04-arm)`, `cross-build /
+    Scope`, `cross-build / Cross build`, `public-safety / Secret scan (gitleaks)`, `public-safety /
+    Denylist scan (tree and history)`), strict, signed commits, no force push, no deletion. The
+    workflows' only jobs are `go-qa`, `cross-build`, `actions-qa-ci` and `public-safety`.
+- [x] ✅ **Task 5.2**: The arm64 job already runs the full go-qa run, with golangci-lint and
   ast-grep seeded into `GOQA_TOOLS_DIR` from their linux/arm64 archives, each verified against the
   sha256 go-qa-ci pins in tools.lock `[checksums.linux_arm64]`. Those pins are merged in go-qa-ci
   (pull request 24, merge commit `8fcbc37`), so the switch is ready to do: move `qa/go.mod` (and
@@ -175,6 +194,9 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   pins `62e7338` and the reusable go-qa job has no seed step.
   - Acceptance: the arm64 job has no seed step; its log shows go-qa installing golangci-lint and
     ast-grep for linux/arm64, and fmt, golangci and summary passing.
+  - No seed step in `.github/`. Run 47409270157's `go-qa / go-qa (ubuntu-24.04-arm)` job, `MODE:
+    full`: `installed ast-grep 0.50.0`, `installed golangci-lint 2.14.0`; `fmt`, `summary` and
+    `golangci` passed (ast-grep skipped: the repository has no rules yet).
 - [ ] ⬜ **Task 5.3**: CI and the public-safety scan run on every push, documentation included
   (the owner's decision, LongTermSupport/lts-agentic-go-kit issue 2, which covers all three
   extracted repositories). CI's `changes` gate picks the mode: on a docs-only change go-qa,
