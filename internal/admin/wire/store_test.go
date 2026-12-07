@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -91,7 +92,7 @@ func alphaID(t *testing.T) paths.TeamID {
 
 func heldLock(t *testing.T, team paths.TeamID) *teamlock.Lock {
 	t.Helper()
-	lock, err := teamlock.Take(t.Context(), t.TempDir(), team, "backup", 0, systemClock{}, teamlock.Unguarded)
+	lock, err := teamlock.Take(t.Context(), filepath.Join(t.TempDir(), "run"), team, "backup", 0, systemClock{}, teamlock.Unguarded)
 	if err != nil {
 		t.Fatal(err)
 	}

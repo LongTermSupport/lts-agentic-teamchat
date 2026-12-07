@@ -275,6 +275,11 @@ type world struct {
 func newWorld(t *testing.T, names ...string) *world {
 	t.Helper()
 	dir := t.TempDir()
+	// The team lock directory is this one and must be 0700: t.TempDir's own mode is the
+	// umask's, so a runner with umask 022 would make it 0755 and the lock refuse it.
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	w := &world{
 		dir:   dir,
 		clock: &clock{now: t0},

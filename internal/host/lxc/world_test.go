@@ -596,10 +596,14 @@ type world struct {
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	host := t.TempDir()
-	for _, d := range []string{paths.StatusRoot, paths.AdminStateRoot, "lock"} {
+	for _, d := range []string{paths.StatusRoot, paths.AdminStateRoot} {
 		if err := os.MkdirAll(filepath.Join(host, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// The lock directory is 0700 whatever the umask: the team lock refuses any other mode.
+	if err := os.Mkdir(filepath.Join(host, "lock"), 0o700); err != nil {
+		t.Fatal(err)
 	}
 	writeTree(t, host, map[string]string{"kit/bin/teamchat": "binary", "kit/plugin/hooks.json": "{}"})
 	w := &world{
