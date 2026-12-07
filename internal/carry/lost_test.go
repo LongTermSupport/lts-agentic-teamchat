@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // lostWorld is an import's staged ctl/ directory with lost exports in it.

@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/matrix"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/restore"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/teamlock"
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/restore"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/teamlock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // stepClock is a clock whose Sleep moves it on, so a lock wait ends.

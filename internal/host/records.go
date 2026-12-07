@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/state"
 )
 
 // recordVersion is the `v` of units.json, firewall.json and the stamp.

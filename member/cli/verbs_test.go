@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/kit"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/kit"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 func mustTeam(t *testing.T, s string) paths.TeamID {

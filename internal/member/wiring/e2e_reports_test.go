@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/matrix"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/matrix/fakehs"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // The reports room end to end (SPEC-n3f RP1, RP3, RP5, n3f-D1, OF1-n3f): the real binary's

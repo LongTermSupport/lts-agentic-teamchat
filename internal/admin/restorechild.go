@@ -7,11 +7,11 @@ import (
 	"io"
 	"slices"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/apply"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/restore"
 	"github.com/LongTermSupport/lts-agentic-go-kit/execx"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/restore"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // RestoreChild is restore.Child (RC1-RC8): each op asked of the teamchat-ctl child, through

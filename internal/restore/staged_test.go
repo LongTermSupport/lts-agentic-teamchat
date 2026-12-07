@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // stagedDuring runs a fresh restore whose OnStaged brings the staged copy up with Staged and

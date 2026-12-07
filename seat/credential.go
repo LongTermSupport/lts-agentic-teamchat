@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/matrix"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // ErrReissue is a seat whose pool credential is refused at sign-in, or a handle marked

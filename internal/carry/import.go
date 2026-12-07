@@ -10,13 +10,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/apply"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/declare"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/health"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/restore"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/health"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/restore"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/state"
 )
 
 // The age limits of an export at its import (SI7, O1), and how far a seal's time may run ahead

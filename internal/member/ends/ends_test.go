@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/state"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/team"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/wire"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/notice"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/notice"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 var txnRe = regexp.MustCompile(`^tc[0-9a-f]{32}$`)

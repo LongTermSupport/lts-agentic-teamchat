@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/exits"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/records"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/wire"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // DESIGN-questions-v2 2.1-2.7: each questions verb's op, args and stdin, on the send deadline

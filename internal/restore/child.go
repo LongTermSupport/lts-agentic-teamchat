@@ -3,9 +3,9 @@ package restore
 import (
 	"context"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/apply"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // Child is the teamchat-ctl child's restore ops (RC1-RC8), which admin.RestoreChild

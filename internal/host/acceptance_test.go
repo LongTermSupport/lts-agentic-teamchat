@@ -14,15 +14,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/matrix"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/matrix/fakehs"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/cli"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/tlsverb"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/tlsterm"
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/tlsverb"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/tlsterm"
+	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // filterMatches is whether some entry of the unit's directive key (IPAddressAllow= or

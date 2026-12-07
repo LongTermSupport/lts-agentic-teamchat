@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/restore"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/restore"
 )
 
 // RS8, RS9: an answer is printed when the restore ran, or beside the failure that marks it

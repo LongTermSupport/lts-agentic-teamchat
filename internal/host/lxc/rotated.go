@@ -1,6 +1,6 @@
 package lxc
 
-import "github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host/lxc/lxcstate"
+import "github.com/LongTermSupport/lts-agentic-teamchat/host/lxc/lxcstate"
 
 // WhyCARotated is the why of an LXC seat whose placed bundle holds a team CA that a rotation
 // replaced (Plan 00246 SPEC-cross-network X33): the next apply reissues the seat, so its new

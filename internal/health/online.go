@@ -11,12 +11,12 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/apply"
-	memberstate "github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/state"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/state"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/status"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	memberstate "github.com/LongTermSupport/lts-agentic-teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/status"
 )
 
 // GuestProbe is an LXC member's seat lock as the guest probe found it (C 3.9.2): the container

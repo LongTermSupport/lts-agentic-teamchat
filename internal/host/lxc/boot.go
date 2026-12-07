@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host/lxc/lxccmd"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host/lxc/lxcset"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host/lxc/lxcstate"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/host/lxc/lxcset"
+	"github.com/LongTermSupport/lts-agentic-teamchat/host/lxc/lxcstate"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host/lxc/lxccmd"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // The boot unit's two container operations (Plan 00266 C.2): paths.LXCRecordService runs

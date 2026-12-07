@@ -14,15 +14,15 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/apply"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/carry"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/health"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/restore"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/traffic"
 	"github.com/LongTermSupport/lts-agentic-go-kit/stdinread"
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/carry"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/health"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/restore"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/traffic"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // The pipe's limits (CC3, CC6).

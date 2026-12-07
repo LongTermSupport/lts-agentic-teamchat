@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/exits"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // CL6: every single-team verb with two active teams and no --team is 64 ambiguous-team, the

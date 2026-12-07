@@ -10,9 +10,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/loadgen"
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/loadgen"
 )
 
 func main() {

@@ -17,7 +17,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // The ustar framing of SX1, as backup's BK1 has it, generalised to directories and to members of

@@ -3,7 +3,7 @@ package state
 import (
 	"encoding/json"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // MaxRosterCache bounds roster.json as it is written: a roster is a state event, which Matrix

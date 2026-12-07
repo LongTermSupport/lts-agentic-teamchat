@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/matrix"
+	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 )
 
 // Plan 00246 X10: creating a seat for a URL this machine cannot reach fails fast and names the

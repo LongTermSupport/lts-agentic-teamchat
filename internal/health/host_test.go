@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/teamlock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/teamlock"
 )
 
 func TestStatfsSpace(t *testing.T) {

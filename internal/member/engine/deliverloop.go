@@ -8,13 +8,13 @@ import (
 	"slices"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/deliver"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/inbox"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/records"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/state"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/team"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/deliver"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/inbox"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // B 2.7.3's pace, on the boot clock: one delivery (or membership notice) per paceWait; after a

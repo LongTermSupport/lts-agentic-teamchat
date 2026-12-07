@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/pki"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/pki"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // fixedWall is the one clock reading pki takes, held at testNow.

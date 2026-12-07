@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/proof"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/testfiles"
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/proof"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testfiles"
 )
 
 const (

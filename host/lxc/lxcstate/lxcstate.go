@@ -26,11 +26,11 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	memberstate "github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/state"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/state"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/status"
+	memberstate "github.com/LongTermSupport/lts-agentic-teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/status"
 )
 
 // An entry's status (C 3.9.3, n3b-D1), and the caps of the two files.

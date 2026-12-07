@@ -13,15 +13,15 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/colour"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/matrix/fakehs"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/hooktext"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/kit"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/state"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/testfiles"
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/testchild"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/colour"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/hooktext"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/kit"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testfiles"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // The member end to end under --claude (SPEC-n3 n3e): the keeper, its link and the client verbs

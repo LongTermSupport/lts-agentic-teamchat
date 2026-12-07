@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/richtext"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/richtext"
 )
 
 // The typed keys of A 7.1 and 7.7: exactly one is the meaning of an agent event.

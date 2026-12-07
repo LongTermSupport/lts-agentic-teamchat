@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	v1 "github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/migrate/v1"
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
+	v1 "github.com/LongTermSupport/lts-agentic-teamchat/internal/migrate/v1"
 )
 
 // HistoryExport is the export of a v1 team's room history and its verification (Plan 00178

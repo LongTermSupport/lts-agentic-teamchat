@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/v1names"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/v1names"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // sandbox is C 3.2.3's identity, hardening and deny lines for ops, as host.BaseSandbox gives

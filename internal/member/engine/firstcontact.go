@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // firstContactWait bounds how long a send waits for its team's first contact in the run. A

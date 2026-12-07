@@ -11,13 +11,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/backup"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/testfiles"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/tlsterm"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/v1names"
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/unitsandbox"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/backup"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testfiles"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/tlsterm"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/v1names"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files from the texts")

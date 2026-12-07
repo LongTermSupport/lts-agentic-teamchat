@@ -14,13 +14,13 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/fakeinbox"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/faketranscript"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/hook"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/testfiles"
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-go-kit/execx"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/fakeinbox"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/faketranscript"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/hook"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testfiles"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // The fake Claude Code: the test binary run as `claude`, a --claude session's CMD (SPEC-n3 CL5).

@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/status"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/status"
 )
 
 // RestoreState is a team's recorded restore (SPEC-n2g HB2): nil Restore when no restore.json

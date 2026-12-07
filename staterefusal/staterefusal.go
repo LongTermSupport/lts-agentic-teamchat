@@ -12,7 +12,7 @@ package staterefusal
 import (
 	"bytes"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // class is teamchat-admin's error class of a refusal by the handle's state (admin.ClassState).

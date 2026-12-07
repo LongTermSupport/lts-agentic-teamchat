@@ -28,8 +28,8 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // Systemd is the guest's own systemd over its private socket (C 3.9.4, DC17).

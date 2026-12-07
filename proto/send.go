@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/richtext"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/richtext"
 )
 
 // Outgoing is one composed event: the room it goes to (a purpose), its content, and the forge

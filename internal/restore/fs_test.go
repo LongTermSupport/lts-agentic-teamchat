@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // osTree is an OS FS over a temp root with ops's state directory and admin directory made.

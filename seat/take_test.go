@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/matrix/fakehs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 )
 
 // ST2, ST4, ST5: a take writes held/ and the session's copy; the pool record is untouched.

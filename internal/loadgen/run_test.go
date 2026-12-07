@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/traffic"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/traffic"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // The replay's round trip: the probe's counts of what a replay made are the counts replayed.

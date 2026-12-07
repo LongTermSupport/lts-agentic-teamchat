@@ -27,7 +27,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/homefs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
 )
 
 // ErrRefused is a transcript that is not as a proof may be read from, or a call that cannot

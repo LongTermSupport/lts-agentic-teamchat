@@ -3,7 +3,7 @@ package engine
 import (
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/failpoint"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failpoint"
 )
 
 // Every engine point names its own failpoint, so a hit reaches the point PT1 arms.

@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/unitfiles"
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
+	"github.com/LongTermSupport/lts-agentic-teamchat/unitfiles"
 )
 
 // The `units` verbs are how the play learns the files it installs (Plan 00246 INSTALL-PATH.md,

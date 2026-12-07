@@ -1,8 +1,8 @@
 package teamsync
 
 import (
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/team"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // roomFacts are what a verification reads of main besides the roster, each nil for none: the

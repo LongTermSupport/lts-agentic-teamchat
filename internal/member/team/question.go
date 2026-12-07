@@ -1,8 +1,8 @@
 package team
 
 import (
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/records"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // InQuestion is which question an event of the questions room is in (Plan 00265 R34), in the one

@@ -6,9 +6,9 @@ import (
 	"io"
 	"os"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/cli"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/wiring"
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wiring"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
 )
 
 // SourceDigest is the binary's source digest, set at build time with

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/pki"
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/pki"
 )
 
 // tlsWall is the certificates' clock: 2026-10-21 12:00:00 UTC, a whole second.

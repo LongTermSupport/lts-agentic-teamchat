@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // SPEC-carry SC4: StopTeamUnits is remove's stop, the terminator then the homeserver, each

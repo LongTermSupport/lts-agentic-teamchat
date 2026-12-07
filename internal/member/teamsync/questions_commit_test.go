@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 )
 
 // backedOff waits for the team's next backoff, failing fast when the team

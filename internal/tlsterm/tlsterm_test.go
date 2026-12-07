@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/pki"
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/testconn"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/pki"
 )
 
 // fixedNow is the instant the fake clock reads, and the client's view of the time: a leaf made

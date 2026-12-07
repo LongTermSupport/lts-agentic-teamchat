@@ -1,6 +1,6 @@
 package engine
 
-import "github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/failpoint"
+import "github.com/LongTermSupport/lts-agentic-teamchat/internal/failpoint"
 
 // point is one of the engine's failpoints. Its call sites pass the number, never the name: only
 // the busfailpoints build (hitPoint) and the tests resolve the name, so a release binary holds

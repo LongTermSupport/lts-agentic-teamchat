@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // QS5, A 10.6 (Plan 00209, project_floor_by_time): an owner's answer posted in the same

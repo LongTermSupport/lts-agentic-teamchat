@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/v1names"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/v1names"
 )
 
 // baseUnitText is C 3.2.3's base unit as DESIGN-v2-C-host.md gives it, ending with D 4.2's

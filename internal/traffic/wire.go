@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // Encode is the counts on the child's wire.

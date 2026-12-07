@@ -3,8 +3,8 @@ package lxc
 import (
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host/lxc/guestroot"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host/lxc/guestroot"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 func TestLineString(t *testing.T) {

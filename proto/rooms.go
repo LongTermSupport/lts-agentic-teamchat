@@ -7,7 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/colour"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/colour"
 )
 
 // The room purposes of A 4.1, and meta, the agents' own room for their traffic to each other

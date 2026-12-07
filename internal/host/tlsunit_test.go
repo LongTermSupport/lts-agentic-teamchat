@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // X4, X18: the team's TLS terminator is a second unit, teamchat-tls@<team>. The homeserver binds

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // MaxOperatorSignal bounds operator-signal.json.

@@ -1,8 +1,8 @@
 package backup
 
 import (
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/v1names"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/v1names"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // TimerUnit is `teamchat-backup.timer` (C 3.12.1, BU1). Nothing installs it here (gate A):

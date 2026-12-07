@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // layout makes each named entry of the state directory: "d" a directory, "f" a file, "l" a
