@@ -133,8 +133,7 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   packages, Plan 00270 Task 1.4's sort) move into `qa/rules` with a driver in `qa/driver`, named in
   `qa/go-qa.toml` (`[analyzers] driver`, `module = "qa"`). Each keeps its `analysistest` proof.
   - Acceptance: `go-qa rules` lists each moved rule; each rule's red fixture fails it here.
-- [ ] ⬜ **Task 3.2**: The tagged stages: `busfailpoints` (lint, vet, `go test -race -shuffle=on
-  -count=2`), the project rules over the `busfailpoints` and `tuwunel` builds, and the
+- [ ] ⬜ **Task 3.2**: The tagged stages: `busfailpoints` (lint, vet, `go test -race -shuffle=on -count=2`), the project rules over the `busfailpoints` and `tuwunel` builds, and the
   `teamchatrelease` build's failpoint-free check, as `[[stage]]` entries of `qa/go-qa.toml`,
   `when = "full"`.
   - Acceptance: each stage is listed by `go-qa tools`, runs in the amd64 CI job, and is proved red
@@ -157,12 +156,15 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   repository secret, as fedora-desktop's release workflow does, or keyless signing with GitHub's
   OIDC). Record the answer verbatim.
 - [ ] ⬜ **Task 4.2**: A release workflow on a `v*.*.*` tag: the tag must point at a commit on
-  `main` that CI passed; build `teamchat` and `teamchat-admin` with `CGO_ENABLED=0 -trimpath
-  -buildvcs=false -tags teamchatrelease` for linux/amd64 and linux/arm64; write `sha256sums.txt`;
+  `main` that CI passed; build `teamchat` and `teamchat-admin` with `CGO_ENABLED=0 -trimpath -buildvcs=false -tags teamchatrelease` for linux/amd64 and linux/arm64; write `sha256sums.txt`;
   sign it as Task 4.1 decided; attach all to a GitHub release. Actions pinned by sha.
   - Acceptance: actions-qa-ci passes on the workflow; a dry run on a test tag in a fork or a
     throwaway tag produces every asset and a signature that verifies.
-- [ ] ⬜ **Task 4.3**: Tag `v0.1.0` (the owner tags, or approves the tag) and publish.
+- [ ] ⬜ **Task 4.3**: Tag `v0.1.0` and publish. This repository's seat tags its own releases,
+  once CI passed on the commit and an independent review approved it. Owner, Q67, verbatim:
+  "Release tags must not be human gated. This is all highly AI driven stuff - human gating on this
+  stuff is not useful or desirable. we need to be abel to rapidly get this stuff updated this is
+  the goal of the extraction". Task 4.1's signing method is still an open question.
   - Acceptance: the release holds four binaries, `sha256sums.txt` and its signature; each
     binary's sha256 matches; `teamchat --version` prints `v0.1.0`.
 
@@ -180,10 +182,7 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
     of `main` lists the new check names; the old jobs are gone.
   - `main` holds `1ec5cd1` and `d09ca01` (the `ci/go-qa-ci-reusable` tip is its ancestor); CI run
     47409270157 on that branch at `d09ca01` and the `main` runs after it are green. The protection
-    of `main` requires exactly the eight names in `requiredChecks` (`actions-qa-ci`, `go-qa /
-    Scope`, `go-qa / go-qa (ubuntu-24.04)`, `go-qa / go-qa (ubuntu-24.04-arm)`, `cross-build /
-    Scope`, `cross-build / Cross build`, `public-safety / Secret scan (gitleaks)`, `public-safety /
-    Denylist scan (tree and history)`), strict, signed commits, no force push, no deletion. The
+    of `main` requires exactly the eight names in `requiredChecks` (`actions-qa-ci`, `go-qa / Scope`, `go-qa / go-qa (ubuntu-24.04)`, `go-qa / go-qa (ubuntu-24.04-arm)`, `cross-build / Scope`, `cross-build / Cross build`, `public-safety / Secret scan (gitleaks)`, `public-safety / Denylist scan (tree and history)`), strict, signed commits, no force push, no deletion. The
     workflows' only jobs are `go-qa`, `cross-build`, `actions-qa-ci` and `public-safety`.
 - [x] ✅ **Task 5.2**: The arm64 job already runs the full go-qa run, with golangci-lint and
   ast-grep seeded into `GOQA_TOOLS_DIR` from their linux/arm64 archives, each verified against the
@@ -194,8 +193,7 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   pins `62e7338` and the reusable go-qa job has no seed step.
   - Acceptance: the arm64 job has no seed step; its log shows go-qa installing golangci-lint and
     ast-grep for linux/arm64, and fmt, golangci and summary passing.
-  - No seed step in `.github/`. Run 47409270157's `go-qa / go-qa (ubuntu-24.04-arm)` job, `MODE:
-    full`: `installed ast-grep 0.50.0`, `installed golangci-lint 2.14.0`; `fmt`, `summary` and
+  - No seed step in `.github/`. Run 47409270157's `go-qa / go-qa (ubuntu-24.04-arm)` job, `MODE: full`: `installed ast-grep 0.50.0`, `installed golangci-lint 2.14.0`; `fmt`, `summary` and
     `golangci` passed (ast-grep skipped: the repository has no rules yet).
 - [ ] ⬜ **Task 5.3**: CI and the public-safety scan run on every push, documentation included
   (the owner's decision, LongTermSupport/lts-agentic-go-kit issue 2, which covers all three
