@@ -163,19 +163,6 @@ func readGoMod(t *testing.T) string {
 	return string(gomod)
 }
 
-// hasGoFiles is whether the directory below the module root holds a .go file.
-func hasGoFiles(t *testing.T, rel string) bool {
-	t.Helper()
-	entries, err := os.ReadDir(filepath.Join(moduleRoot, filepath.FromSlash(rel)))
-	if errors.Is(err, fs.ErrNotExist) {
-		return false
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	return slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return !e.IsDir() && strings.HasSuffix(e.Name(), ".go") })
-}
-
 // matching is the module packages ownedBy takes a package owner to be.
 func matching(modPath string, pkgs []string, owner string) []string {
 	var got []string
@@ -266,10 +253,8 @@ func TestOwnedByIsAnchoredAtTheModuleRoot(t *testing.T) {
 // checkPackageOwner is the check of one package owner: it exists, and ownedBy takes it to it alone.
 func checkPackageOwner(t *testing.T, modPath string, pkgs []string, r scopeRow) {
 	t.Helper()
-	if strings.HasPrefix(r.owner, "qa/") {
-		if !hasGoFiles(t, r.owner) {
-			t.Errorf("%s: package %q is not in the repository", r.rule, r.owner)
-		}
+	if r.owner == "qa" || strings.HasPrefix(r.owner, "qa/") {
+		t.Errorf("%s: %q is in the qa module, which no rule judges, so the row would match nothing", r.rule, r.owner)
 		return
 	}
 	if !slices.Contains(pkgs, r.owner) {
