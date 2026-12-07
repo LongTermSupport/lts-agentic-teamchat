@@ -14,9 +14,6 @@ import (
 // root (inFile).
 const inboxSocketFile = "paths/inboxsocket.go"
 
-// inboxSocketRuleFile is this rule, which names the directory to find it.
-const inboxSocketRuleFile = "qa/rules/inboxsocketdir.go"
-
 // inboxSocketDirName is the directory name Claude Code keeps its inbox sockets in, under the
 // directory its order picks (and, as cc-socks-<uid>, its fallback for a path too long to bind).
 const inboxSocketDirName = "cc-socks"
@@ -59,9 +56,12 @@ one's shape with paths.IsInboxSocket; never build or match the path in place.`,
 }
 
 func runInboxSocketDir(pass *analysis.Pass) {
+	if !inModule(pass.Pkg.Path()) {
+		return
+	}
 	for _, f := range pass.Files {
 		name := filepath.ToSlash(pass.Fset.Position(f.Pos()).Filename)
-		if strings.HasSuffix(name, "_test.go") || inFile(pass, f, inboxSocketFile) || inFile(pass, f, inboxSocketRuleFile) {
+		if strings.HasSuffix(name, "_test.go") || inFile(pass, f, inboxSocketFile) {
 			continue
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
