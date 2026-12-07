@@ -23,10 +23,9 @@ const inboxSocketFix = " (project_inbox_socket_dir): Claude Code picks the direc
 // InboxSocketDir confines the naming of Claude Code's inbox socket directory to its one resolver.
 var InboxSocketDir = &analysis.Analyzer{
 	Name: "project_inbox_socket_dir",
-	Doc: `project_inbox_socket_dir flags, in every package of both modules, a constant string
+	Doc: `project_inbox_socket_dir flags, in every package of teamchat's module, a constant string
 expression whose value contains "cc-socks", the directory Claude Code keeps its inbox sockets
-in, except in the one file paths/inboxsocket.go, the resolver (and this rule's
-own file, qa/rules/inboxsocketdir.go).
+in, except in the one file paths/inboxsocket.go, the resolver.
 
 Claude Code places the socket of session process pid at <dir>/cc-socks/<pid>.sock, where dir is
 XDG_RUNTIME_DIR, else CLAUDE_CODE_TMPDIR, else the temporary directory (TMPDIR, TMP, TEMP, else
