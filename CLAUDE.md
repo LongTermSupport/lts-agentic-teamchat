@@ -86,9 +86,14 @@ committed with the work it tracks.
 
 ## Layout
 
-- `teamchat.go` — the placeholder root package, until the code is imported.
+- `cmd/` — the commands: `teamchat` (the member binary), `teamchat-admin`, `teamchat-loadgen`.
+- The module root's packages (`proto`, `paths`, `member/cli`, ...) — the published API another
+  module may import; everything else is under `internal/`
+  ([LAYOUT.md](CLAUDE/Plan/00001-teamchat-extraction/LAYOUT.md)).
+- `plugin/` — the member kit's tree as the ccy image ships it: the Claude Code plugin and its
+  skills under `plugin/plugin/teamchat/`, and the status-line `settings.json`.
 - `qa/` — the nested QA module: the go-qa tool directive (`qa/go.mod`), its configuration
-  (`qa/go-qa.toml`) and, once there are project rules, their driver.
+  (`qa/go-qa.toml`), and the project rules (`qa/rules`) with their driver (`qa/driver`).
 - `.github/workflows/` — CI.
 - `CLAUDE/Plan/` — plans.
 

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 )
 
 // modulePath is the path of the module this test is built in, read from the test binary's build
@@ -71,17 +71,17 @@ func selected(f ast.Node, x string) []string {
 // guest check, and the keeper uses its types alone: it calls no cli function.
 func TestNoNetwork(t *testing.T) {
 	w := importWalk{module: modulePath(t)}
-	w.cli = w.module + "/internal/teamchat/member/cli"
+	w.cli = w.module + "/member/cli"
 	for _, tags := range [][]string{nil, {"tuwunel", "busfailpoints"}} {
 		seen := map[string]bool{}
-		for _, bad := range w.forbiddenImports(t, tags, seen, w.module+"/internal/teamchat/member/keeper") {
+		for _, bad := range w.forbiddenImports(t, tags, seen, w.module+"/internal/member/keeper") {
 			t.Errorf("tags %v: %s", tags, bad)
 		}
-		if !seen[w.module+"/internal/teamchat/member/wire"] {
+		if !seen[w.module+"/internal/member/wire"] {
 			t.Fatal("the import walk missed the wire package")
 		}
 	}
-	if len(w.forbiddenImports(t, nil, map[string]bool{}, w.module+"/internal/teamchat/member/guest")) == 0 {
+	if len(w.forbiddenImports(t, nil, map[string]bool{}, w.module+"/internal/member/guest")) == 0 {
 		t.Fatal("the walk cannot see the guest check's client, so it proves nothing")
 	}
 	for name, f := range sources(t) {

@@ -1,6 +1,6 @@
 # Plan 00001: teamchat extraction
 
-**Status**: In Progress (Tasks 1.3, 5.1 and 5.2 done; Task 1.2's layout written; Task 5.3 interim in place; Task 1.1 waits on the dependencies)
+**Status**: In Progress (Tasks 1.3, 2.1 to 2.4, 5.1 and 5.2 done; Task 1.2's layout written; Task 5.3 interim in place; Task 1.1 waits on the dependencies)
 **Created**: 2026-12-04
 **Owner**: dev
 **Priority**: High
@@ -102,7 +102,7 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
 
 ### Phase 2: the import
 
-- [ ] ⬜ **Task 2.1**: Clean import, no history. fedora-desktop's plan-folder script
+- [x] ✅ **Task 2.1**: Clean import, no history. fedora-desktop's plan-folder script
   (`extract.bash teamchat`, Plan 00270 Task 2.2) copies the teamchat paths as they stand at one
   named fedora-desktop commit into a clone of this repository, runs the private-names scan and
   gitleaks over the tree, and refuses before any commit if either finds something, or if the tree
@@ -110,22 +110,34 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   message names the source sha. No `git filter-repo`, no `git subtree`.
   - Acceptance: one commit on a `ci/import` branch; its message names the source sha; the
     public-safety and gitleaks jobs pass on it; the v1 refusal is proved red on a fixture.
-- [ ] ⬜ **Task 2.2**: The module path and the imports, rewritten by a Go tool over `go/ast`
+  - Import commit `aa4f1ce` on `ci/import`, from fedora-desktop `9dd09a206503024bbf543a765d1a5b8c026106fd`
+    (on its `F44`): 91 units, 1181 files; the private-names scan (27 terms) and gitleaks found
+    nothing. v1, changed by the owner after this task was written: the dormant v1 code
+    (`internal/migrate/v1`, `internal/v1names` and the v1 fakehs test) moves as it is and is
+    removed here later ("for now we skip removal and just "deactivate"", fedora-desktop Plan 00270
+    Task 3.1), so there is no v1 refusal to prove.
+- [x] ✅ **Task 2.2**: The module path and the imports, rewritten by a Go tool over `go/ast`
   (never `sed`): every `github.com/LongTermSupport/fedora-desktop/src-go/internal/...` import
   becomes this module's or kit's path. The tool is the one Plan 00270 Phase 2 builds for kit.
   `go.mod` requires kit at its pinned tag.
   - Acceptance: `go build ./...` and `go vet ./...` pass; `go list -deps ./...` names no
     fedora-desktop path and names kit at the pinned tag; `git grep fedora-desktop/src-go` finds
     nothing in Go source.
-- [ ] ⬜ **Task 2.3**: Tests that read fedora-desktop checkout paths (two in teamchat, INVENTORY.md
+  - fedora-desktop's `go-import-rewrite` over the extraction's import map (111 rows), one run;
+    `go.mod` requires kit `v0.1.0` and the other modules at fedora-desktop's versions.
+- [x] ✅ **Task 2.3**: Tests that read fedora-desktop checkout paths (two in teamchat, INVENTORY.md
   of Plan 00270) read their own `testdata/` instead; `declare/hostvars` is tested on fixtures of
   the declarations file, never on a real `host_vars`.
   - Acceptance: `go test -race ./...` passes in a clone with no fedora-desktop checkout beside it.
-- [ ] ⬜ **Task 2.4**: `HANDOVER.md` in this folder: the fedora-desktop commit sha the code was
+  - Eight tests in five packages named fedora-desktop's layout by a relative path or a string
+    (failpoint, member/keeper, member/kit, v1names, paths); each now names this repository's.
+    `declare/hostvars` is tested on inline fixtures already.
+- [x] ✅ **Task 2.4**: `HANDOVER.md` in this folder: the fedora-desktop commit sha the code was
   taken from, each source path and where it landed, and the exact commands to read a file's history
   in a fedora-desktop clone (`git log --follow <sha> -- <path>`, `git blame <sha> -- <path>`).
   - Acceptance: each command in it, run in a fresh fedora-desktop clone, prints the history of the
     file it names.
+  - [HANDOVER.md](HANDOVER.md); its two example commands were run at the source commit.
 
 ### Phase 3: the gates move with the code
 

@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/backup"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/host"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/restore"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/unitfiles"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/v1names"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/backup"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/restore"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/v1names"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/unitfiles"
 )
 
 // unit is one unit text the Go code makes, as the directive lines systemd would read from it.
@@ -233,15 +233,15 @@ func TestTheFilterCheckDiscriminates(t *testing.T) {
 	}
 }
 
-// unitSources are the Go files of internal/teamchat that make unit text (they hold a [Service]
+// unitSources are the Go files of this module that make unit text (they hold a [Service]
 // section or a --property= argument), and why each is, or is not, one of madeUnits.
 var unitSources = []struct{ file, why string }{
-	{"backup/units.go", "the backup service, in madeUnits"},
-	{"host/healthfilter.go", "the health unit's drop-in of every applied team's listen addresses, which extends the health service unitfiles makes, in madeUnits; the drop-in's filter is judged alone, in filteredUnits"},
-	{"host/lxc/unit/unit.go", "a seat's session unit, which runs inside an LXC guest (C 3.9.4): not a host unit D 4.2 names"},
-	{"host/render.go", "a team's drop-in, which extends the base unit that carries the six paths; its filter is judged alone, in filteredUnits"},
-	{"host/tlsunit.go", "the terminator's per-team drop-in, which extends the base unit teamchat-tls@ that unitfiles makes, in madeUnits; the drop-in's filter is judged alone, in filteredUnits"},
-	{"restore/argv.go", "the restore's staging and secure units, in madeUnits"},
+	{"internal/backup/units.go", "the backup service, in madeUnits"},
+	{"internal/host/healthfilter.go", "the health unit's drop-in of every applied team's listen addresses, which extends the health service unitfiles makes, in madeUnits; the drop-in's filter is judged alone, in filteredUnits"},
+	{"internal/host/lxc/unit/unit.go", "a seat's session unit, which runs inside an LXC guest (C 3.9.4): not a host unit D 4.2 names"},
+	{"internal/host/render.go", "a team's drop-in, which extends the base unit that carries the six paths; its filter is judged alone, in filteredUnits"},
+	{"internal/host/tlsunit.go", "the terminator's per-team drop-in, which extends the base unit teamchat-tls@ that unitfiles makes, in madeUnits; the drop-in's filter is judged alone, in filteredUnits"},
+	{"internal/restore/argv.go", "the restore's staging and secure units, in madeUnits"},
 	{"unitfiles/lightning.go", "the desktop user's two Lightning units, in madeUnits as userUnits"},
 	{"unitfiles/unitfiles.go", "every file the play installs: each service (the homeserver's and the terminator's base units, the health and backup services, the LXC record and boot units) in madeUnits as installedServices; the timers and lxc@'s drop-in run nothing and the resolver stub is no unit (TestEveryInstalledFileIsJudgedOrRunsNothing)"},
 }
@@ -249,7 +249,7 @@ var unitSources = []struct{ file, why string }{
 // A file that makes unit text and is in no row of unitSources is a unit nobody has judged: a new
 // unit's text must join madeUnits (or say here why D 4.2 does not apply) before it can pass.
 func TestEveryUnitTextSourceIsJudged(t *testing.T) {
-	root := os.DirFS("..")
+	root := os.DirFS("../..")
 	var found []string
 	err := fs.WalkDir(root, ".", func(p string, d fs.DirEntry, err error) error {
 		switch {

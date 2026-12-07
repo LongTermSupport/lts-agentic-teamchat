@@ -16,8 +16,10 @@ API. Read at fedora-desktop `F44` commit `a588f2e9e3df5291ad8ced8582810d22b4c085
 - **Internal**: every other teamchat package lands under `internal/`, at its path below
   `internal/teamchat/`.
 - **Commands**: `src-go/cmd/<name>` lands at `cmd/<name>`.
-- **Plugin**: `files/opt/claude-yolo/optional/teamchat/` lands at `plugin/`, its inner layout
-  kept, so the plugin root is `plugin/teamchat/`.
+- **Plugin**: `files/opt/claude-yolo/optional/teamchat/` (the member kit's tree in the ccy image)
+  lands at `plugin/`, its inner layout kept, so the plugin root is `plugin/plugin/teamchat/`, and
+  `plugin/` is the kit `internal/member/kit` assembles, the binary aside (its test
+  `TestTheImageKitFilesAreTheKitAssembledForTheImage` holds the two equal).
 - **Stays in fedora-desktop**: `src-go/internal/teamchat/installplay` (it tests fedora-desktop's
   play; Non-Goals).
 - A package's non-Go files (`testdata/` and the like) move with it.
@@ -38,15 +40,15 @@ with it. It is not a release binary (Task 4.2 builds `teamchat` and `teamchat-ad
 
 | Source (fedora-desktop)                                                               | Destination                                   |
 | ------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `files/opt/claude-yolo/optional/teamchat/plugin/teamchat/.claude-plugin/plugin.json` | `plugin/teamchat/.claude-plugin/plugin.json` |
-| `files/opt/claude-yolo/optional/teamchat/plugin/teamchat/hooks/hooks.json`           | `plugin/teamchat/hooks/hooks.json`           |
-| `files/opt/claude-yolo/optional/teamchat/plugin/teamchat/skills/coordinator/SKILL.md` | `plugin/teamchat/skills/coordinator/SKILL.md` |
-| `files/opt/claude-yolo/optional/teamchat/plugin/teamchat/skills/teamchat/SKILL.md`    | `plugin/teamchat/skills/teamchat/SKILL.md`    |
+| `files/opt/claude-yolo/optional/teamchat/plugin/teamchat/.claude-plugin/plugin.json` | `plugin/plugin/teamchat/.claude-plugin/plugin.json` |
+| `files/opt/claude-yolo/optional/teamchat/plugin/teamchat/hooks/hooks.json`           | `plugin/plugin/teamchat/hooks/hooks.json`           |
+| `files/opt/claude-yolo/optional/teamchat/plugin/teamchat/skills/coordinator/SKILL.md` | `plugin/plugin/teamchat/skills/coordinator/SKILL.md` |
+| `files/opt/claude-yolo/optional/teamchat/plugin/teamchat/skills/teamchat/SKILL.md`    | `plugin/plugin/teamchat/skills/teamchat/SKILL.md`    |
 | `files/opt/claude-yolo/optional/teamchat/settings.json`                               | `plugin/settings.json`                        |
 
 `settings.json` is the member kit's status-line setting and names the ccy image's install path of
 the `teamchat` binary; whether it stays with the plugin here or moves to the ccy repository's
-image is for the reviewer. Task 1.3 allows the markdown under `plugin/teamchat/`.
+image is for the reviewer. Task 1.3 allows the markdown under `plugin/plugin/teamchat/`.
 
 ## Packages
 

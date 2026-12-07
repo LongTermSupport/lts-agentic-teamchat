@@ -7,14 +7,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/member/kit"
-	"github.com/LongTermSupport/fedora-desktop/src-go/internal/teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/kit"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // imageKitFiles is where the repository keeps the ccy image's kit, all of it but the binary
-// (Plan 00209 Task 4.1, D 3.6): tasks/teamchat-ccy-kit.yml copies these files into the image's
-// build context, and the Dockerfile's builder stage builds bin/teamchat beside them.
-const imageKitFiles = "../../../../../files/opt/claude-yolo/optional/" + paths.Product
+// (Plan 00209 Task 4.1, D 3.6): the ccy image's build copies these files into its build context,
+// and its builder stage builds bin/teamchat beside them.
+const imageKitFiles = "../../../plugin"
 
 // tree is every regular file below root, by its path relative to root, with its bytes.
 func tree(t *testing.T, root string) map[string]string {
