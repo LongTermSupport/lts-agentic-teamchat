@@ -1,5 +1,5 @@
 // Command teamchat-admin is the host program of the agent-team bus v2 (Plan 00209, C 3.3). The
-// flow is internal/teamchat/admin.
+// flow is internal/admin.
 package main
 
 import (

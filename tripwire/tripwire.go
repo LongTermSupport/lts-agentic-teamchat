@@ -2,7 +2,7 @@
 // its lightning_tripwire key, the rule they must keep (a limit MinMargin or more above the trip
 // line) and the text of the tripwire file the Lightning apply writes and its watch reads back.
 //
-// It is pure and in the teamchat group so that the declaration reader (internal/teamchat/declare)
+// It is pure and in the teamchat group so that the declaration reader (declare)
 // and the Lightning tools (internal/lightning, internal/lightning/watch) judge a key by one rule.
 //
 // This package is teamchat's published API (Plan 00270 Task 1.3): another repository's code

@@ -1,5 +1,5 @@
 // Command teamchat is the member binary of the agent-team bus v2 (Plan 00209, B 2.2). The
-// command line is internal/teamchat/member/cli.
+// command line is member/cli.
 package main
 
 import (

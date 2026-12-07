@@ -1,6 +1,6 @@
 // Command teamchat-loadgen is Plan 00268's load generator: a test team on a lab homeserver and
 // teamchat's traffic sent into it. A test tool, run from the checkout and never deployed; the
-// flow and its target rule are internal/teamchat/loadgen.
+// flow and its target rule are internal/loadgen.
 package main
 
 import (
