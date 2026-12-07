@@ -1,0 +1,159 @@
+name: Release
+
+# A release, cut when a v<major>.<minor>.<patch> tag is pushed (Plan 00001 Tasks 4.2 and 4.3; the
+# repository's seat tags its own releases, the owner's ruling Q67). It publishes, as a GitHub
+# release of the tag:
+#
+#   teamchat-linux-amd64, teamchat-linux-arm64,
+#   teamchat-admin-linux-amd64, teamchat-admin-linux-arm64
+#                     static (CGO_ENABLED=0), -trimpath -buildvcs=false, the teamchatrelease build
+#   sha256sums.txt    the sha256 of each binary, in sha256sum's format
+#   sha256sums.txt.sig
+#                     an SSH signature of sha256sums.txt (ssh-keygen -Y sign, namespace "file") by
+#                     the release key, the signing route of fedora-desktop's release workflow
+#
+# A consumer pins the version and each binary's sha256 (fedora-desktop Plan 00270 Q5) and checks
+# the signature against the release key's public half it pins too:
+#   ssh-keygen -Y verify -f allowed_signers -I release -n file -s sha256sums.txt.sig < sha256sums.txt
+#
+# Refusals, each before anything is published: the tag's commit is not on main; CI or the public
+# safety scans have not passed on that commit; a release test fails; a binary is not static; the
+# release key is missing or its signature does not verify. A release that exists is never
+# replaced.
+#
+# What only the owner can create: the environment "release" (deployment tags v*) and its secret
+# RELEASE_SIGNING_KEY, an unencrypted SSH private key. Until both exist a run stops at the key
+# step: a missing key is a failure, never a skip.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions: {}
+
+# A release run is never cancelled: a cancelled run could leave a release half made.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Tagged commit passed CI on main
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The listing is unfiltered and matched here: a filtered one (--commit) is answered from an
+      # index that can lag by hours.
+      - name: Check the tag's commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.sha }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$COMMIT" origin/main || {
+            echo "::error::$TAG points at $COMMIT, which is not on main"
+            exit 1
+          }
+          for workflow in ci.yml public-safety.yml; do
+            state=$(gh run list --workflow "$workflow" --branch main --event push --limit 300 \
+              --json headSha,status,conclusion --jq '
+              map(select(.headSha == env.COMMIT)) |
+              if length == 0 then "no run"
+              elif any(.[]; .status != "completed") then "still running"
+              elif any(.[]; .conclusion == "success") then "passed"
+              else "failed" end')
+            if [ "$state" != passed ]; then
+              echo "::error::$workflow has not passed on $COMMIT as a push to main: $state"
+              exit 1
+            fi
+            echo "$workflow passed on $COMMIT" >&2
+          done
+
+  release:
+    name: Build, sign and publish
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # The release build's own tests: every verb built (member/cli, CL2) and no failpoint name in
+      # the release binary (internal/failpoint).
+      - name: Release tests
+        run: |
+          set -euo pipefail
+          go test -tags teamchatrelease ./member/cli/... ./internal/failpoint/...
+
+      # SourceDigest is the tagged commit's tree, so `teamchat --version` names the exact source.
+      - name: Build the binaries
+        run: |
+          set -euo pipefail
+          digest="$(git rev-parse "${GITHUB_SHA}^{tree}")"
+          mkdir dist
+          for arch in amd64 arm64; do
+            for cmd in teamchat teamchat-admin; do
+              CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -buildvcs=false \
+                -tags teamchatrelease -ldflags "-X main.SourceDigest=${digest}" \
+                -o "dist/${cmd}-linux-${arch}" "./cmd/${cmd}"
+              if readelf --dynamic "dist/${cmd}-linux-${arch}" | grep --quiet NEEDED; then
+                echo "::error::dist/${cmd}-linux-${arch} is dynamically linked"
+                exit 1
+              fi
+            done
+          done
+          (cd dist && sha256sum teamchat-* > sha256sums.txt)
+          cat dist/sha256sums.txt >&2
+
+      - name: Sign the checksums
+        env:
+          RELEASE_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$RELEASE_KEY" ]; then
+            echo "::error::the release key is not set: the release environment needs its RELEASE_SIGNING_KEY secret"
+            exit 1
+          fi
+          dir="$RUNNER_TEMP/release-key"
+          mkdir -m 700 "$dir"
+          umask 077
+          printf '%s\n' "$RELEASE_KEY" > "$dir/key"
+          ssh-keygen -y -f "$dir/key" > "$dir/key.pub"
+          printf 'release %s\n' "$(cat "$dir/key.pub")" > "$dir/allowed_signers"
+          ssh-keygen -Y sign -q -f "$dir/key" -n file dist/sha256sums.txt
+          ssh-keygen -Y verify -f "$dir/allowed_signers" -I release -n file \
+            -s dist/sha256sums.txt.sig < dist/sha256sums.txt
+          rm -f "$dir/key"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          status=0
+          gh release view "$TAG" --json tagName > /dev/null 2>&1 || status=$?
+          if [ "$status" -eq 0 ]; then
+            echo "::error::a release $TAG exists already; a release is never replaced"
+            exit 1
+          fi
+          gh release create "$TAG" --verify-tag --title "$TAG" \
+            --notes "teamchat $TAG: static linux/amd64 and linux/arm64 binaries, sha256sums.txt and its SSH signature by the release key." \
+            dist/teamchat-linux-amd64 dist/teamchat-linux-arm64 \
+            dist/teamchat-admin-linux-amd64 dist/teamchat-admin-linux-arm64 \
+            dist/sha256sums.txt dist/sha256sums.txt.sig
