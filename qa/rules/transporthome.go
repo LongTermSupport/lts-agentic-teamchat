@@ -3,15 +3,14 @@ package rules
 import (
 	"go/ast"
 	"go/types"
-	"slices"
 
 	"golang.org/x/tools/go/analysis"
 )
 
 // pkiPkg is teamchat's certificate package, and tlstermPkg its TLS terminator.
 const (
-	pkiPkg     = "internal/teamchat/pki"
-	tlstermPkg = "internal/teamchat/tlsterm"
+	pkiPkg     = "internal/pki"
+	tlstermPkg = "internal/tlsterm"
 )
 
 // transportOwners are the packages that may build a transport or a TLS configuration: matrix,
@@ -20,9 +19,6 @@ const (
 // 00246 X18, which builds the one server configuration (TLS 1.3, the leaf, no client
 // authentication).
 var transportOwners = []string{matrixPkg, pkiPkg, tlstermPkg}
-
-// transportTrees are what the rule judges: teamchat's packages and its two commands.
-var transportTrees = []string{teamchatTree, "cmd/teamchat", "cmd/teamchat-admin"}
 
 // transportTypes are the types whose construction is a trust or transport decision, by package.
 var transportTypes = map[string]string{"net/http": "Transport", "crypto/tls": "Config"}
@@ -33,8 +29,8 @@ const transportFix = " outside package matrix (project_transport_home): ask matr
 // matrix.
 var TransportHome = &analysis.Analyzer{
 	Name: "project_transport_home",
-	Doc: `project_transport_home flags, in the non-test files of internal/teamchat, cmd/teamchat and
-cmd/teamchat-admin and below, the building of an http.Transport or a tls.Config outside package
+	Doc: `project_transport_home flags, in the non-test files of teamchat's module (its commands included),
+the building of an http.Transport or a tls.Config outside package
 matrix (and pki, the certificate package, and tlsterm, the terminator):
 
 - a composite literal of either type, by value or by pointer, through any alias, nested or with
@@ -65,7 +61,7 @@ there for a case it does not cover.`,
 }
 
 func runTransportHome(pass *analysis.Pass) {
-	inScope := slices.ContainsFunc(transportTrees, func(tree string) bool { return inTree(pass.Pkg.Path(), tree) })
+	inScope := inModule(pass.Pkg.Path())
 	if !inScope || ownedByAny(pass.Pkg.Path(), transportOwners) {
 		return
 	}

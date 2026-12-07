@@ -12,6 +12,6 @@ import (
 // outside the rule's scope are not.
 func TestQuestionsItem(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), QuestionsItem,
-		"qitem/internal/teamchat/member/engine", "qitem/internal/teamchat/member/teamsync",
-		"qitem/internal/teamchat/member/state", "qitem/internal/teamchat/member/deliver")
+		"qitem/internal/member/engine", "qitem/internal/member/teamsync",
+		"qitem/member/state", "qitem/internal/member/deliver")
 }

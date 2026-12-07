@@ -14,5 +14,5 @@ import (
 // is package state or a test file.
 func TestPendingLossUnsettled(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), PendingLossUnsettled,
-		"pendingloss/internal/teamchat/member/engine", "pendingloss/internal/teamchat/member/state")
+		"pendingloss/internal/member/engine", "pendingloss/member/state")
 }

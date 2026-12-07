@@ -16,11 +16,11 @@ import (
 func TestIdentityFold(t *testing.T) {
 	root := filepath.Join(analysistest.TestData(), "identityfold")
 	allow := []allowance{
-		{pkg: "internal/teamchat/member/state", fn: "validRef", reason: "the member's own file, written in the folded form"},
+		{pkg: "member/state", fn: "validRef", reason: "the member's own file, written in the folded form"},
 	}
 	analysistest.Run(t, root, newIdentityFold(allow),
-		"fix/internal/teamchat/proto", "fix/internal/teamchat/declare",
-		"fix/internal/teamchat/member/engine", "fix/internal/teamchat/member/state")
+		"fix/proto", "fix/declare",
+		"fix/internal/member/engine", "fix/member/state")
 }
 
 func TestEveryIdentityFoldAllowanceHasAReason(t *testing.T) {

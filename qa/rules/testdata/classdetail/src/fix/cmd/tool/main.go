@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"fix/internal/teamchat/matrix"
+	"fix/matrix"
 )
 
 func main() {

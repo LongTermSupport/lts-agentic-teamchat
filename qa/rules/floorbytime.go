@@ -5,14 +5,14 @@ import (
 	"go/token"
 	"go/types"
 	"regexp"
-	"strings"
+	"slices"
 
 	"golang.org/x/tools/go/analysis"
 )
 
 const (
 	// floorStatePkg is the package whose Floor type is a room's floor as a (time, event IDs) pair.
-	floorStatePkg = "internal/teamchat/member/state"
+	floorStatePkg = "member/state"
 	floorType     = "Floor"
 )
 
@@ -26,7 +26,7 @@ var (
 // FloorByTime forbids an event-ordering cutoff held as a millisecond alone.
 var FloorByTime = &analysis.Analyzer{
 	Name: "project_floor_by_time",
-	Doc: `project_floor_by_time flags, in internal/teamchat outside test files, an event-ordering
+	Doc: `project_floor_by_time flags, in teamchat's module (its commands included) outside test files, an event-ordering
 cutoff held as a millisecond alone:
 
 - an ordered comparison (<, <=, >, >=), or an argument of the max or min builtin, that is an
@@ -37,9 +37,9 @@ cutoff held as a millisecond alone:
 - a comparison by <= or > (the two that drop the boundary millisecond) of an integer named for a
   "since" bound with an integer named for a time (ending in ts or ms, any case).
 
-The floor checks judge internal/teamchat/member only: elsewhere in teamchat a "floor" is an age
-threshold (health, status) or a question number (proto), which carry no event-ordering hazard. A
-since compared with a stream position (fakehs's pos) is a position, the right form, and is not
+The floor checks judge the member trees (member and internal/member) only: elsewhere in
+teamchat a "floor" is an age threshold (health, status) or a question number (proto), which
+carry no event-ordering hazard. A since compared with a stream position (fakehs's pos) is a position, the right form, and is not
 judged.
 
 Two Matrix events can share an origin_server_ts. A floor raised to the newest event's
@@ -60,7 +60,7 @@ Max. A wall-clock "since" bound keeps its boundary millisecond: drop by ts < sin
 }
 
 func runFloorByTime(pass *analysis.Pass) {
-	if !inTeamchat(pass.Pkg.Path()) {
+	if !inModule(pass.Pkg.Path()) {
 		return
 	}
 	for _, f := range pass.Files {
@@ -136,14 +136,14 @@ func isTimeFloor(pass *analysis.Pass, e ast.Expr) bool {
 	return inMember(pass.Pkg.Path()) && isIntegerExpr(pass, e) && floorName.MatchString(lastName(e))
 }
 
-// inMember is whether pkgPath is teamchat's member tree, the one that judges event streams by
-// floors; elsewhere in teamchat a "floor" is an age threshold or a question number.
+// memberTrees are teamchat's member trees, public and internal: the code that judges event
+// streams by floors.
+var memberTrees = []string{"member", "internal/member"}
+
+// inMember is whether pkgPath is in teamchat's member trees; elsewhere in teamchat a "floor" is
+// an age threshold or a question number.
 func inMember(pkgPath string) bool {
-	path := pkgPath
-	if i := strings.IndexByte(path, ' '); i >= 0 {
-		path = path[:i]
-	}
-	return strings.Contains("/"+path+"/", "/"+teamchatPkg+"/member/")
+	return slices.ContainsFunc(memberTrees, func(tree string) bool { return inTree(pkgPath, tree) })
 }
 
 // lastName is the identifier an expression ends in: a variable, a field, or a called function.

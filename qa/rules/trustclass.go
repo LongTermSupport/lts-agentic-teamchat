@@ -10,7 +10,7 @@ import (
 )
 
 // trustProtoPkg owns the trust classes and the one proof that decides one.
-const trustProtoPkg = "internal/teamchat/proto"
+const trustProtoPkg = "proto"
 
 // trustClassConsts are proto's names of the two classes of a proven reference.
 var trustClassConsts = map[string]bool{"TrustTrusted": true, "TrustExternal": true}
@@ -30,7 +30,7 @@ trusted and external are the two classes of a reference the member's forge check
 (DESIGN-v2-A 9.3, 13.2); proto.ForgeCheck.Trust() alone decides one. History, which proves
 nothing, labelled every reference external, so "not checked" read as a verdict (Plan 00265 R16).
 
-Flagged, under internal/teamchat but outside internal/teamchat/proto, in files that are not
+Flagged, in teamchat's module (its commands included) but outside proto, in files that are not
 tests: any use of proto.TrustTrusted or proto.TrustExternal (assigned, a composite literal key,
 compared, passed); and the string literal "trusted" or "external" given to a field named Trust
 (an assignment to x.Trust or a Trust: key).
@@ -45,7 +45,7 @@ reference, say so with proto.TrustUnproven.`,
 }
 
 func runTrustClassUnproven(pass *analysis.Pass) {
-	if !inTeamchat(pass.Pkg.Path()) || ownedBy(pass.Pkg.Path(), trustProtoPkg) {
+	if !inModule(pass.Pkg.Path()) || ownedBy(pass.Pkg.Path(), trustProtoPkg) {
 		return
 	}
 	for _, f := range pass.Files {

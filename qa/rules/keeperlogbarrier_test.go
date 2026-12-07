@@ -12,11 +12,11 @@ import (
 // file of the run and another package's tests are not.
 func TestKeeperLogBarrier(t *testing.T) {
 	allow := []allowance{
-		{pkg: "internal/teamchat/member/keeper", fn: "world.keeperLog", reason: "the one reader"},
-		{pkg: "internal/teamchat/member/keeper", fn: "world.turned", reason: "the turn-end copy"},
+		{pkg: "internal/member/keeper", fn: "world.keeperLog", reason: "the one reader"},
+		{pkg: "internal/member/keeper", fn: "world.turned", reason: "the turn-end copy"},
 	}
 	analysistest.Run(t, analysistest.TestData(), newKeeperLogBarrier(allow),
-		"fix/internal/teamchat/member/keeper", "fix/internal/teamchat/member/elsewhere")
+		"fix/internal/member/keeper", "fix/internal/member/elsewhere")
 }
 
 func TestEveryKeeperLogReaderHasAReason(t *testing.T) {

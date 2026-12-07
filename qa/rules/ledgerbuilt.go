@@ -14,7 +14,7 @@ const ledgerType = "Ledger"
 var LedgerBuilt = &analysis.Analyzer{
 	Name: "project_ledger_built_by_hand",
 	Doc: `project_ledger_built_by_hand flags, outside teamchat's store package
-(internal/teamchat/member/state) and outside test files, a state.Ledger built field by field: a
+(member/state) and outside test files, a state.Ledger built field by field: a
 composite literal with any element (keyed or positional, as a value, through & or as the
 element of a slice or map literal), or an assignment to a field of one.
 

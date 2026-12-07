@@ -4,7 +4,7 @@ package main
 import (
 	"os"
 
-	"fix/internal/teamchat/member/wire"
+	"fix/internal/member/wire"
 )
 
 func main() {

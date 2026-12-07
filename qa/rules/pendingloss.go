@@ -14,7 +14,7 @@ import (
 var PendingLossUnsettled = &analysis.Analyzer{
 	Name: "project_pending_loss_unsettled",
 	Doc: `project_pending_loss_unsettled flags, outside teamchat's store package
-(internal/teamchat/member/state) and outside test files, a function that takes items out of a
+(member/state) and outside test files, a function that takes items out of a
 state.Store's Pending list and neither settles them nor hands them on.
 
 A function removes items when it assigns a state.Store's Pending field (growth goes through

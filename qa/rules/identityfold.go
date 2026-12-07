@@ -33,7 +33,7 @@ func newIdentityFold(allow []allowance) *analysis.Analyzer {
 	return &analysis.Analyzer{
 		Name: "project_identity_fold",
 		Doc: `project_identity_fold flags, in every non-test file outside teamchat's proto package
-(internal/teamchat/proto) and outside the identityFoldAllowances table of the rules package:
+(proto) and outside the identityFoldAllowances table of the rules package:
 
 - a use of proto.ValidOwner, proto.ValidOwnerRepo, proto.ParseRef or proto.DecodeForge, unless it
   is called with a first argument that is a call of proto.LowercaseRefRepo (a function value of

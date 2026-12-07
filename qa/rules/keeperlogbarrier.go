@@ -9,7 +9,7 @@ import (
 
 // The package and type whose method names keeper.log.
 const (
-	teamchatPathsPkg = "internal/teamchat/paths"
+	teamchatPathsPkg = "paths"
 	teamchatRunType  = "Run"
 )
 
@@ -31,7 +31,7 @@ func newKeeperLogBarrier(allow []allowance) *analysis.Analyzer {
 	return &analysis.Analyzer{
 		Name: "project_keeper_log_barrier",
 		Doc: `project_keeper_log_barrier flags a use of paths.Run's KeeperLog in the _test.go files of
-teamchat's keeper (internal/teamchat/member/keeper) outside the harness functions named in the
+teamchat's keeper (internal/member/keeper) outside the harness functions named in the
 keeperLogReaders table of the rules package.
 
 A loop turn of the keeper may log a line and then do more: the owed notice's timer logs "not

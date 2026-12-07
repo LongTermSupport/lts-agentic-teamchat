@@ -6,9 +6,9 @@ import (
 	"io"
 	"os"
 
-	"fix/internal/stdinread"
-	"fix/internal/teamchat/proto"
 	"fix/internal/wrap"
+	"fix/proto"
+	"github.com/LongTermSupport/lts-agentic-go-kit/stdinread"
 )
 
 // Env is what a command is given.

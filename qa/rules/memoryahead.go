@@ -13,7 +13,7 @@ import (
 var MemoryAheadOfStore = &analysis.Analyzer{
 	Name: "project_memory_ahead_of_store",
 	Doc: `project_memory_ahead_of_store flags, in the non-test files of teamchat's engine package
-(internal/teamchat/member/engine), a write of engine memory made inside the change function of a
+(internal/member/engine), a write of engine memory made inside the change function of a
 store write: the function literal passed to (*Engine).change or (*Engine).changeLocked, and every
 function of the package it calls, followed through. Engine memory is whatever is reached through
 a *Engine or a *held: an assignment, ++ or -- whose target is rooted at one, and a delete or
@@ -38,7 +38,7 @@ write returned nil.`,
 }
 
 const (
-	teamchatEnginePkg = "internal/teamchat/member/engine"
+	teamchatEnginePkg = "internal/member/engine"
 	memoryAheadMsg    = "engine memory written inside a store write's change function (project_memory_ahead_of_store): a refused write leaves memory ahead of the disk; change it after the write returns nil"
 )
 

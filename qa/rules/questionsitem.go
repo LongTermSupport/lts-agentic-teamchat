@@ -16,14 +16,14 @@ const (
 
 // questionsItemScope is the member code that drops or keeps the questions room's items: the
 // engine's writes and the team goroutine's.
-var questionsItemScope = []string{"internal/teamchat/member/engine", "internal/teamchat/member/teamsync"}
+var questionsItemScope = []string{"internal/member/engine", "internal/member/teamsync"}
 
 // QuestionsItem forbids deciding by a pending item's room alone whether it is the questions
 // room's own, which cannot tell a relayed answer in flight from the room's stale state.
 var QuestionsItem = &analysis.Analyzer{
 	Name: "project_questions_item_by_room",
 	Doc: `project_questions_item_by_room flags, in teamchat's engine and teamsync
-(internal/teamchat/member/engine, internal/teamchat/member/teamsync; not their tests), a == or !=
+(internal/member/engine, internal/member/teamsync; not their tests), a == or !=
 comparison of a state.Pending's Room field with proto.PurposeQuestions, either way round, by
 value or through a pointer.
 

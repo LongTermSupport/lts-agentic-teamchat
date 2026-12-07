@@ -12,5 +12,5 @@ import (
 // and the host's callers are outside the rule's scope and carry no want.
 func TestLifecycleTurn(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), LifecycleTurn,
-		"fix/internal/teamchat/member/ends", "fix/internal/teamchat/notice", "fix/internal/teamchat/notice/elsewhere")
+		"fix/internal/member/ends", "fix/internal/notice", "fix/internal/notice/elsewhere")
 }

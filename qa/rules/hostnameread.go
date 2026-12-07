@@ -4,20 +4,15 @@ import (
 	"go/ast"
 	"go/constant"
 	"go/types"
-	"path/filepath"
 	"slices"
-	"strings"
 
 	"golang.org/x/tools/go/analysis"
 )
 
 // hostnameFile is the one file of teamchat that may read the machine's hostname: the reader of
 // the declaration reads it to refuse a site that spells it (Plan 00246 SPEC-cross-network X26).
-// It is matched as a path suffix on a whole element, so the fixtures and the real module share it.
-const hostnameFile = "internal/teamchat/declare/machinehost.go"
-
-// hostnameTrees are what the rule judges: teamchat's packages and its two commands.
-var hostnameTrees = transportTrees
+// It is a path below the module root (inFile).
+const hostnameFile = "declare/machinehost.go"
 
 // hostnameReads are the functions and methods that name a machine, by package path: the machine's
 // own hostname, and an address's name by reverse lookup. recv is the receiver type name of a
@@ -46,10 +41,10 @@ const hostnameFix = " (project_hostname_read): a handle's site is declared per m
 // address, to one file of teamchat.
 var HostnameRead = &analysis.Analyzer{
 	Name: "project_hostname_read",
-	Doc: `project_hostname_read flags, in internal/teamchat, cmd/teamchat and cmd/teamchat-admin and
-below, every use of os.Hostname, syscall.Uname, unix.Uname, net.LookupAddr and
+	Doc: `project_hostname_read flags, in teamchat's module (its commands included),
+every use of os.Hostname, syscall.Uname, unix.Uname, net.LookupAddr and
 (*net.Resolver).LookupAddr, and every constant string that names where the hostname is kept,
-except in the one file internal/teamchat/declare/machinehost.go:
+except in the one file declare/machinehost.go:
 
 - a call, and a reference that is not called (a function value, a package-level seam), through
   any import name;
@@ -84,7 +79,7 @@ is made.`,
 }
 
 func runHostnameRead(pass *analysis.Pass) {
-	if !slices.ContainsFunc(hostnameTrees, func(tree string) bool { return inTree(pass.Pkg.Path(), tree) }) {
+	if !inModule(pass.Pkg.Path()) {
 		return
 	}
 	for _, f := range pass.Files {
@@ -109,10 +104,7 @@ func runHostnameRead(pass *analysis.Pass) {
 }
 
 // hostnameExempt is whether f is the one file that reads the machine's hostname.
-func hostnameExempt(pass *analysis.Pass, f *ast.File) bool {
-	name := filepath.ToSlash(pass.Fset.Position(f.Pos()).Filename)
-	return name == hostnameFile || strings.HasSuffix(name, "/"+hostnameFile)
-}
+func hostnameExempt(pass *analysis.Pass, f *ast.File) bool { return inFile(pass, f, hostnameFile) }
 
 // hostnameName is the hostname source n names, when n is an expression whose constant value is
 // one of hostnameNames. A constant's declaration is where it is reported; its uses are not

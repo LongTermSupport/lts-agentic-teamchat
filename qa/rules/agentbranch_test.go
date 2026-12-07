@@ -14,9 +14,9 @@ import (
 // rows, the owner, the tests and a package outside teamchat are not, and a function beside a row is.
 func TestAgentBranch(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), newAgentBranch(agentBranches),
-		"fix/internal/teamchat/member/agent", "fix/internal/teamchat/member/state",
-		"fix/internal/teamchat/member/wire", "fix/internal/teamchat/member/cli",
-		"fix/internal/teamchat/member/launchuse", "fix/internal/elsewhereagent",
+		"fix/internal/member/agent", "fix/member/state",
+		"fix/internal/member/wire", "fix/member/cli",
+		"fix/internal/member/launchuse", "other/elsewhereagent",
 		"fix/cmd/teamchat", "fix/cmd/teamchat-admin")
 }
 

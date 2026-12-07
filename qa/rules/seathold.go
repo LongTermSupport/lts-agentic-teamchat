@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	seatPkg          = "internal/teamchat/seat"
+	seatPkg          = "seat"
 	seatStoreType    = "Store"
 	seatHoldMethod   = "hold"
 	seatTakeMethod   = "Take"
@@ -21,7 +21,7 @@ const (
 // without asking is moved out from under its session a minute later.
 var SeatHoldUnrecorded = &analysis.Analyzer{
 	Name: "project_seat_hold_unrecorded",
-	Doc: `project_seat_hold_unrecorded flags, in teamchat's seat store (internal/teamchat/seat) and
+	Doc: `project_seat_hold_unrecorded flags, in teamchat's seat store (seat) and
 outside test files, a call of (*Store).hold, the one step that makes a seat holding (held/ and
 held.json), that is not in (*Store).Take, or that is in Take with no call of the session records'
 Restorable before it.

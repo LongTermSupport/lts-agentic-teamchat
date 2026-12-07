@@ -15,5 +15,5 @@ import (
 // a package outside teamchat completes the picture.
 func TestProblemErrorText(t *testing.T) {
 	root := filepath.Join(analysistest.TestData(), "problemtext")
-	analysistest.Run(t, root, ProblemErrorText, "fix/internal/teamchat/badproblem", "fix/internal/outsideproblem")
+	analysistest.Run(t, root, ProblemErrorText, "fix/internal/badproblem", "other/outsideproblem")
 }

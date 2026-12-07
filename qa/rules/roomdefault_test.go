@@ -14,5 +14,5 @@ import (
 // not judged.
 func TestRoomDefault(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), RoomDefault,
-		"fix/internal/teamchat/member/engine", "fix/internal/teamchat/member/roomelsewhere")
+		"fix/internal/member/engine", "fix/internal/member/roomelsewhere")
 }

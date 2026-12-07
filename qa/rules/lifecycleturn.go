@@ -11,8 +11,8 @@ import (
 // The package the rule judges, and the package whose client and calls read and post a
 // member's lifecycle notices.
 const (
-	lifecycleEndsPkg   = "internal/teamchat/member/ends"
-	lifecycleNoticePkg = "internal/teamchat/notice"
+	lifecycleEndsPkg   = "internal/member/ends"
+	lifecycleNoticePkg = "internal/notice"
 )
 
 // LifecycleTurn holds every lifecycle notice read and post of teamchat's ends inside the
@@ -20,7 +20,7 @@ const (
 var LifecycleTurn = &analysis.Analyzer{
 	Name: "project_lifecycle_turn",
 	Doc: `project_lifecycle_turn flags a read or post of a member's lifecycle notice in teamchat's
-ends package (internal/teamchat/member/ends) that is not inside the team's turn.
+ends package (internal/member/ends) that is not inside the team's turn.
 
 A lifecycle notice (left, disconnected, back) is decided from what main says and posted later.
 The ends of one run post from several goroutines: back from the team's goroutine at the run's

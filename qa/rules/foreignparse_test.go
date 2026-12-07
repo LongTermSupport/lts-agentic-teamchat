@@ -19,6 +19,6 @@ import (
 func TestForeignStrictParse(t *testing.T) {
 	root := filepath.Join(analysistest.TestData(), "foreignparse")
 	analysistest.Run(t, root, ForeignStrictParse,
-		"fix/internal/badforeign", "fix/internal/goodforeign", "fix/internal/teamchat/element",
-		"fix/internal/teamchat/proto", "fix/internal/wrap", "fix/internal/stdinread")
+		"fix/internal/badforeign", "fix/internal/goodforeign", "fix/element",
+		"fix/proto", "fix/internal/wrap", "github.com/LongTermSupport/lts-agentic-go-kit/stdinread")
 }

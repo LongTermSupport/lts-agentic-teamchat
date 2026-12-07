@@ -9,7 +9,7 @@ import (
 )
 
 // classPackage is teamchat's Matrix client, whose Class reduces a failed call to its class.
-const classPackage = "internal/teamchat/matrix"
+const classPackage = "matrix"
 
 const classDetailFix = " (project_class_without_detail): the class reads the same for a TLS pin failure, a timeout and a refused connection; name the cause with matrix.Cause(err), the class and the failed call's fixed detail"
 

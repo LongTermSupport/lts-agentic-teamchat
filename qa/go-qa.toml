@@ -3,6 +3,10 @@
 # Run from the repository root:  go -C qa tool go-qa --root .. run
 # The defaults are go-qa-ci's (its README, "Configuration"); only what differs is set here.
 
+# qa is a module of its own: listing it runs lint, build, the tests (each rule's fixtures and
+# the scope detector of qa/rules) and the coverage floor over it as over the root module.
+modules = ["qa"]
+
 # The project rules (qa/rules) run through the driver, a go vet tool go-qa builds for each run and
 # runs over the root module beside its bundled analyzers.
 [analyzers]

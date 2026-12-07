@@ -13,10 +13,10 @@ import (
 
 // The packages of teamchat's launch values, and the agent seam that owns every branch on one.
 const (
-	teamchatAgentPkg = "internal/teamchat/member/agent"
-	teamchatStatePkg = "internal/teamchat/member/state"
-	teamchatWirePkg  = "internal/teamchat/member/wire"
-	teamchatCLIPkg   = "internal/teamchat/member/cli"
+	teamchatAgentPkg = "internal/member/agent"
+	teamchatStatePkg = "member/state"
+	teamchatWirePkg  = "internal/member/wire"
+	teamchatCLIPkg   = "member/cli"
 	agentTypeName    = "Agent"
 	launchFieldName  = "Launch"
 )
@@ -35,23 +35,6 @@ var launchStructs = map[string]string{teamchatWirePkg: "Launch", teamchatStatePk
 // launchValues are the launch values as they are spelled.
 var launchValues = []string{"claude", "plain"}
 
-// teamchatTree is v2's package tree.
-const teamchatTree = "internal/teamchat"
-
-// agentBranchTrees are what the rule judges: teamchat's packages and its two commands.
-var agentBranchTrees = []string{teamchatTree, "cmd/teamchat", "cmd/teamchat-admin"}
-
-// inTree reports whether a package (or its test variant) is the tree or below it, wherever the
-// module puts it.
-func inTree(pkgPath, tree string) bool {
-	path := pkgPath
-	if i := strings.IndexByte(path, ' '); i >= 0 {
-		path = path[:i]
-	}
-	path = strings.TrimSuffix(path, "_test")
-	return ownedBy(path, tree) || strings.HasPrefix(path, tree+"/") || strings.Contains(path, "/"+tree+"/")
-}
-
 // launchListSeparators split a string that spells a list of launch values ("claude,plain").
 const launchListSeparators = ",|;"
 
@@ -63,9 +46,9 @@ var AgentBranch = newAgentBranch(agentBranches)
 func newAgentBranch(allow []allowance) *analysis.Analyzer {
 	return &analysis.Analyzer{
 		Name: "project_agent_branch",
-		Doc: `project_agent_branch flags, in the non-test files of internal/teamchat, cmd/teamchat and
-cmd/teamchat-admin and below, a branch on the run's launch value outside the agent seam
-(internal/teamchat/member/agent), which owns it, and outside the agentBranches table of the
+		Doc: `project_agent_branch flags, in the non-test files of teamchat's module (its commands
+included), a branch on the run's launch value outside the agent seam
+(internal/member/agent), which owns it, and outside the agentBranches table of the
 rules package:
 
 - a use of state.LaunchClaude, state.LaunchPlain, state.Launches, cli.LaunchClaude,
@@ -102,8 +85,7 @@ its case in agent.For and its adapter in agent, and one entry in state.Launches.
 }
 
 func runAgentBranch(pass *analysis.Pass, allow []allowance) {
-	inScope := slices.ContainsFunc(agentBranchTrees, func(tree string) bool { return inTree(pass.Pkg.Path(), tree) })
-	if !inScope || ownedBy(pass.Pkg.Path(), teamchatAgentPkg) {
+	if !inModule(pass.Pkg.Path()) || ownedBy(pass.Pkg.Path(), teamchatAgentPkg) {
 		return
 	}
 	lines := map[token.Position]bool{}

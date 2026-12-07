@@ -3,26 +3,21 @@ package rules
 import (
 	"go/ast"
 	"go/types"
-	"slices"
 	"strings"
 
 	"golang.org/x/tools/go/analysis"
 )
 
-// problemPackage is teamchat's status package, matched as a path suffix so the fixtures and the
-// real module share it.
-const problemPackage = "internal/teamchat/status"
-
-// problemTrees are what the rule judges: teamchat's packages and its two commands.
-var problemTrees = transportTrees
+// problemPackage is teamchat's status package, by its path below the module root (ownedBy).
+const problemPackage = "status"
 
 const problemFix = " (project_problem_error_text): the record refuses a problem over 512 bytes or with a control character, and then the whole team's record is not written; name the cause as a fixed class (a sentinel, matrix.Class, a cause string the failing step returns)"
 
 // ProblemErrorText keeps an error's own text out of a status problem.
 var ProblemErrorText = &analysis.Analyzer{
 	Name: "project_problem_error_text",
-	Doc: `project_problem_error_text flags, in internal/teamchat, cmd/teamchat and cmd/teamchat-admin and
-below, an error's own text in the What or the Fix of a status.Problem: in a literal of the type
+	Doc: `project_problem_error_text flags, in teamchat's module (its commands included),
+an error's own text in the What or the Fix of a status.Problem: in a literal of the type
 (by field name or by position, a pointer literal too) and in the two arguments of
 status.NewProblem, an expression that holds
 
@@ -48,7 +43,7 @@ string the failing step returns beside its error.`,
 }
 
 func runProblemErrorText(pass *analysis.Pass) {
-	if !slices.ContainsFunc(problemTrees, func(tree string) bool { return inTree(pass.Pkg.Path(), tree) }) {
+	if !inModule(pass.Pkg.Path()) {
 		return
 	}
 	for _, f := range pass.Files {

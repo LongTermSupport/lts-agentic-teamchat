@@ -17,7 +17,7 @@ import (
 func TestTransportHome(t *testing.T) {
 	root := filepath.Join(analysistest.TestData(), "transporthome")
 	analysistest.Run(t, root, TransportHome,
-		"fix/internal/teamchat/badtls", "fix/internal/teamchat/matrix", "fix/internal/teamchat/matrix/below",
-		"fix/internal/teamchat/pki", "fix/internal/teamchat/tlsterm", "fix/internal/outsidetls", "fix/cmd/teamchat",
+		"fix/internal/badtls", "fix/matrix", "fix/matrix/below",
+		"fix/internal/pki", "fix/internal/tlsterm", "other/outsidetls", "fix/cmd/teamchat",
 		"fix/cmd/teamchat-admin")
 }

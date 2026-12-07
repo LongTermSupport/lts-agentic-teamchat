@@ -12,5 +12,5 @@ import (
 // written, and the resolver's answer used everywhere, which is not flagged.
 func TestQuestionUnresolved(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), QuestionUnresolved,
-		"qres/internal/teamchat/member/engine", "qres/internal/teamchat/member/team")
+		"qres/internal/member/engine", "qres/internal/member/team")
 }

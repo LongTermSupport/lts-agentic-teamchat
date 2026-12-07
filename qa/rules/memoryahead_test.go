@@ -13,5 +13,5 @@ import (
 // another package are not.
 func TestMemoryAheadOfStore(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), MemoryAheadOfStore,
-		"memahead/internal/teamchat/member/engine", "memahead/internal/teamchat/member/other")
+		"memahead/internal/member/engine", "memahead/internal/member/other")
 }

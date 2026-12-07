@@ -10,9 +10,9 @@ import (
 )
 
 // inboxSocketFile is the one file that may name Claude Code's inbox socket directory: the
-// resolver that applies Claude Code's own order of places for it. It is matched as a path suffix
-// on a whole element, so the fixtures and the real module share it.
-const inboxSocketFile = "internal/teamchat/paths/inboxsocket.go"
+// resolver that applies Claude Code's own order of places for it. It is a path below the module
+// root (inFile).
+const inboxSocketFile = "paths/inboxsocket.go"
 
 // inboxSocketRuleFile is this rule, which names the directory to find it.
 const inboxSocketRuleFile = "qa/rules/inboxsocketdir.go"
@@ -28,7 +28,7 @@ var InboxSocketDir = &analysis.Analyzer{
 	Name: "project_inbox_socket_dir",
 	Doc: `project_inbox_socket_dir flags, in every package of both modules, a constant string
 expression whose value contains "cc-socks", the directory Claude Code keeps its inbox sockets
-in, except in the one file internal/teamchat/paths/inboxsocket.go, the resolver (and this rule's
+in, except in the one file paths/inboxsocket.go, the resolver (and this rule's
 own file, qa/rules/inboxsocketdir.go).
 
 Claude Code places the socket of session process pid at <dir>/cc-socks/<pid>.sock, where dir is
@@ -61,7 +61,7 @@ one's shape with paths.IsInboxSocket; never build or match the path in place.`,
 func runInboxSocketDir(pass *analysis.Pass) {
 	for _, f := range pass.Files {
 		name := filepath.ToSlash(pass.Fset.Position(f.Pos()).Filename)
-		if strings.HasSuffix(name, "_test.go") || exemptFile(name, inboxSocketFile) || exemptFile(name, inboxSocketRuleFile) {
+		if strings.HasSuffix(name, "_test.go") || inFile(pass, f, inboxSocketFile) || inFile(pass, f, inboxSocketRuleFile) {
 			continue
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
@@ -83,6 +83,3 @@ func runInboxSocketDir(pass *analysis.Pass) {
 		})
 	}
 }
-
-// exemptFile is whether name is file, matched as a path suffix on a whole element.
-func exemptFile(name, file string) bool { return name == file || strings.HasSuffix(name, "/"+file) }
