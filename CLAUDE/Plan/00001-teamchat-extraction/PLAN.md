@@ -157,7 +157,10 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   OIDC). Record the answer verbatim.
 - [ ] ⬜ **Task 4.2**: A release workflow on a `v*.*.*` tag: the tag must point at a commit on
   `main` that CI passed; build `teamchat` and `teamchat-admin` with `CGO_ENABLED=0 -trimpath -buildvcs=false -tags teamchatrelease` for linux/amd64 and linux/arm64; write `sha256sums.txt`;
-  sign it as Task 4.1 decided; attach all to a GitHub release. Actions pinned by sha.
+  sign it as Task 4.1 decided; attach all to a GitHub release. Actions pinned by sha. Before
+  anything is signed, the release tests run on amd64 and on arm64 (ubuntu-24.04-arm), and each
+  architecture's built binaries are executed on a runner of that architecture and must name the
+  tagged tree: arm64 is the primary deployment target, so it is run, not only cross-compiled.
   - Acceptance: actions-qa-ci passes on the workflow; a dry run on a test tag in a fork or a
     throwaway tag produces every asset and a signature that verifies.
 - [ ] ⬜ **Task 4.3**: Tag `v0.1.0` and publish. The owner's ruling, Q67, in full and verbatim:

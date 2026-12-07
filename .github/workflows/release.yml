@@ -16,8 +16,13 @@ name: Release
 # the signature against the release key's public half it pins too:
 #   ssh-keygen -Y verify -f allowed_signers -I release -n file -s sha256sums.txt.sig < sha256sums.txt
 #
+# Jobs: verify (the tag's commit), build (every binary, on amd64), smoke (on ubuntu-24.04 and on
+# ubuntu-24.04-arm: the release tests natively, and each architecture's binaries executed on a
+# runner of that architecture), release (checksums, signature, publish: only the files smoke ran).
+#
 # Refusals, each before anything is published: the tag's commit is not on main; CI or the public
-# safety scans have not passed on that commit; a release test fails; a binary is not static; the
+# safety scans have not passed on that commit; a release test fails on either architecture; a
+# binary is not static, or does not run and name the tagged tree on its own architecture; the
 # release key is missing or its signature does not verify. A release that exists is never
 # replaced.
 #
@@ -76,14 +81,13 @@ jobs:
             echo "$workflow passed on $COMMIT" >&2
           done
 
-  release:
-    name: Build, sign and publish
+  build:
+    name: Build
     needs: verify
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    environment: release
+    timeout-minutes: 20
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,13 +96,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-
-      # The release build's own tests: every verb built (member/cli, CL2) and no failpoint name in
-      # the release binary (internal/failpoint).
-      - name: Release tests
-        run: |
-          set -euo pipefail
-          go test -tags teamchatrelease ./member/cli/... ./internal/failpoint/...
 
       # SourceDigest is the tagged commit's tree, so `teamchat --version` names the exact source.
       - name: Build the binaries
@@ -117,6 +114,97 @@ jobs:
               fi
             done
           done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Each architecture on a runner of that architecture (arm64 is the primary deployment target):
+  # the release build's own tests run natively, and the very binaries the release job publishes
+  # are executed, so an arm64 binary is run before it is published, not only cross-compiled.
+  smoke:
+    name: Smoke test (${{ matrix.arch }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+            machine: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            machine: aarch64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # The release build's own tests: every verb built (member/cli, CL2) and no failpoint name in
+      # the release binary (internal/failpoint).
+      - name: Release tests
+        run: |
+          set -euo pipefail
+          go test -tags teamchatrelease ./member/cli/... ./internal/failpoint/...
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      - name: Run the binaries built for this architecture
+        env:
+          ARCH: ${{ matrix.arch }}
+          MACHINE: ${{ matrix.machine }}
+        run: |
+          set -euo pipefail
+          # The binaries run natively, never under emulation: the runner is the architecture.
+          if [ "$(uname -m)" != "$MACHINE" ]; then
+            echo "::error::runner is $(uname -m), not $MACHINE: the $ARCH binaries would not run natively"
+            exit 1
+          fi
+          digest="$(git rev-parse "${GITHUB_SHA}^{tree}")"
+          chmod 755 "dist/teamchat-linux-$ARCH" "dist/teamchat-admin-linux-$ARCH"
+          got="$("dist/teamchat-linux-$ARCH" --version)"
+          if [ "$got" != "$digest" ]; then
+            echo "::error::teamchat-linux-$ARCH --version printed '$got', not the tree $digest"
+            exit 1
+          fi
+          got="$("dist/teamchat-admin-linux-$ARCH" version)"
+          if [ "$got" != "$digest" ]; then
+            echo "::error::teamchat-admin-linux-$ARCH version printed '$got', not the tree $digest"
+            exit 1
+          fi
+          echo "teamchat and teamchat-admin for $ARCH name the tree $digest" >&2
+
+  release:
+    name: Sign and publish
+    needs: smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      - name: Write the checksums
+        run: |
+          set -euo pipefail
           (cd dist && sha256sum teamchat-* > sha256sums.txt)
           cat dist/sha256sums.txt >&2
 
@@ -147,12 +235,12 @@ jobs:
         run: |
           set -euo pipefail
           status=0
-          gh release view "$TAG" --json tagName > /dev/null 2>&1 || status=$?
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName > /dev/null 2>&1 || status=$?
           if [ "$status" -eq 0 ]; then
             echo "::error::a release $TAG exists already; a release is never replaced"
             exit 1
           fi
-          gh release create "$TAG" --verify-tag --title "$TAG" \
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" \
             --notes "teamchat $TAG: static linux/amd64 and linux/arm64 binaries, sha256sums.txt and its SSH signature by the release key." \
             dist/teamchat-linux-amd64 dist/teamchat-linux-arm64 \
             dist/teamchat-admin-linux-amd64 dist/teamchat-admin-linux-arm64 \
