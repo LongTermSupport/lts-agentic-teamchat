@@ -1,6 +1,6 @@
 # Plan 00010: coordinator assist review
 
-**Status**: Not Started
+**Status**: In Progress (the review is done except Task 1.2, which waits on Plan 00008's counters; Task 3.1, the report, follows)
 **Created**: 2026-12-08
 **Owner**: dev
 **Priority**: Medium
@@ -39,17 +39,19 @@ takes in [issue 102](https://github.com/LongTermSupport/lts-agentic-teamchat/iss
 
 ### Phase 1: gather
 
-- [ ] ⬜ **Task 1.1**: list the steps of the coordinator skill (`internal/member/kit/coordinator.txt`) as a table of
-  what the coordinator does and what teamchat does for it today.
+- [x] ✅ **Task 1.1**: the steps of the coordinator skill (`internal/member/kit/coordinator.txt`) as a table of
+  what the coordinator does and what teamchat does for it today: [ANALYSIS.md](ANALYSIS.md).
 - [ ] ⬜ **Task 1.2**: after Plan 00008's turn counters exist, measure which coordinator actions take the most
   turns in a recorded log.
-- [ ] ⬜ **Task 1.3**: read the issues named above and record what each already proposes, so nothing is filed twice.
+- [x] ✅ **Task 1.3**: all open and closed issues were read by title and the nearest by body; what each already
+  proposes is in the table's last column of [ANALYSIS.md](ANALYSIS.md).
 
 ### Phase 2: propose
 
-- [ ] ⬜ **Task 2.1**: for each gap in the table with no issue, file one with the evidence, after searching open
-  and closed issues; link each from issue 103.
-- [ ] ⬜ **Task 2.2**: a ranked summary in this plan's journal: value, cost, and what it depends on.
+- [x] ✅ **Task 2.1**: the two gaps with no issue are filed after searching open and closed issues:
+  [105](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/105) (launch brief) and
+  [106](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/106) (seat request item); a comment on issue 103 links both.
+- [x] ✅ **Task 2.2**: the ranked list is in [ANALYSIS.md](ANALYSIS.md).
 
 ### Phase 3: report
 
@@ -63,4 +65,5 @@ takes in [issue 102](https://github.com/LongTermSupport/lts-agentic-teamchat/iss
 
 ## Delivery & Milestones
 
-- Not started. Task 1.2 waits on Plan 00008's counters; the rest can start now.
+- The review is done except Task 1.2, which waits on Plan 00008's counters, and Task 3.1, the report to the
+  coordinator for the owner.
