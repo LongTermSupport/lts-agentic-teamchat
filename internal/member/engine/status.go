@@ -222,6 +222,8 @@ type teamView struct {
 	answers   map[string][]answerNote
 	sending   []state.Sending
 	unsent    int64
+	// deliveries and deliveredItems are the team's turn counters (Plan 00008 D5).
+	deliveries, deliveredItems int64
 	// presence is each roster agent's presence as the homeserver answered status (A 6.6).
 	presence map[string]string
 	// kits is each member's highest kit seen since the link started (Plan 00267 C7).
@@ -333,7 +335,7 @@ func (e *Engine) snapshot(only *paths.TeamID) ([]teamView, []paths.TeamID) {
 		v := teamView{
 			id: id, tm: h.team, userID: h.userID, handle: h.handle(), mainRoom: h.anchors.MainRoom, health: h.shown(),
 			counts: h.counts, pending: h.pending(), pings: pings, answers: answers, unsent: h.unsent,
-			seenTwice: h.seenTwice,
+			seenTwice: h.seenTwice, deliveries: h.deliveries, deliveredItems: h.deliveredItems,
 		}
 		if h.store != nil {
 			v.sending = slices.Clone(h.store.Outbox.Sending)
@@ -372,6 +374,7 @@ func teamRecords(v teamView, delivery string, live bool) []records.Record {
 			Ignored: v.counts.Ignored, Dropped: v.counts.Dropped, DroppedBy: droppedBy(v.counts), Unheard: v.counts.Unheard,
 			Gaps: v.counts.Gaps, Redacted: v.counts.Redacted, Unsent: v.unsent,
 			SeenTwice: v.seenTwice, HumanOverLimit: v.counts.HumanOverLimit,
+			Deliveries: v.deliveries, DeliveredItems: v.deliveredItems,
 		},
 	}
 	tr.Problems = teamProblems(v)

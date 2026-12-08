@@ -108,7 +108,9 @@ with that line's body as its stdin.
 
 ### Phase 4: measure (issue 15)
 
-- [ ] ⬜ **Task 4.1**: the delivery counters of D5 and their display in `teamchat status`.
+- [x] ✅ **Task 4.1**: the delivery counters of D5 and their display in `teamchat status`: the team record's
+  `counts` carry `deliveries` and `delivered_items` since the link started, counted where the delivery's write
+  is recorded (`engine.delivered`); a delivery of facts alone is not counted.
 - [ ] ⬜ **Task 4.2**: report the Task 0.2 baseline against real use after Phases 1 to 3.
 
 ## Success Criteria

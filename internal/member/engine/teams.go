@@ -57,6 +57,9 @@ type held struct {
 	// find (P9).
 	shownMissing map[string]bool
 	seenTwice    int64
+	// deliveries counts the deliveries that woke the session, and deliveredItems the items they
+	// carried (Plan 00008 D5), since the link started.
+	deliveries, deliveredItems int64
 	// uncounted are this run's own questions posts not counted (QX3), oldest first, whose hook
 	// line may still be owed; the store's count and `said` say how many are.
 	uncounted []proto.Dropped

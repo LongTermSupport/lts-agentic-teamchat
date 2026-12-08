@@ -551,6 +551,8 @@ func (e *Engine) delivered(j *job, d dial) {
 	if len(ids) == 0 {
 		return
 	}
+	h.deliveries++
+	h.deliveredItems += int64(len(ids))
 	now := e.cfg.Clock.WallMS()
 	if err := e.changeLocked(j.id, func(_ *held, s *state.Store) (bool, error) {
 		i := slices.IndexFunc(s.Awaiting, func(a state.Awaiting) bool { return a.Nonce == d.built.Delivery.Nonce })
