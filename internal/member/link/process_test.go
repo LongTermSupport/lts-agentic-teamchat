@@ -15,6 +15,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/engine"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
 )
 
@@ -93,7 +94,7 @@ func (w *linkWorld) await(done <-chan struct{}) {
 	w.t.Helper()
 	select {
 	case <-done:
-	case <-w.t.Context().Done():
+	case <-testwait.Done(w.t):
 		w.t.Fatal("the link process never exited")
 	}
 }

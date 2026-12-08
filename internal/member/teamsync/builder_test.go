@@ -13,6 +13,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -38,7 +39,7 @@ func (b builds) ended(t *testing.T) {
 	t.Helper()
 	select {
 	case <-b.ends:
-	case <-t.Context().Done():
+	case <-testwait.Done(t):
 		t.Fatal("the build never ended")
 	}
 }
@@ -50,7 +51,7 @@ func (b builds) waited(t *testing.T) time.Duration {
 		return d
 	case <-b.ends:
 		t.Fatal("the build ended with no backoff wait")
-	case <-t.Context().Done():
+	case <-testwait.Done(t):
 		t.Fatal("no backoff wait")
 	}
 	return 0
@@ -257,7 +258,7 @@ func TestQX1ABuildOver10500EventsDeliversMainsItemsDuringIt(t *testing.T) {
 		case <-w.eng.batches:
 		case <-b.ends:
 			done = true
-		case <-t.Context().Done():
+		case <-testwait.Done(t):
 			t.Fatal("the build never ended")
 		}
 	}
@@ -285,7 +286,7 @@ func (w *world) mainItemIn(r *running, id string) {
 				return
 			}
 		case <-r.polls:
-		case <-w.t.Context().Done():
+		case <-testwait.Done(w.t):
 			w.t.Fatalf("main's item %s never reached the store", id)
 		}
 	}

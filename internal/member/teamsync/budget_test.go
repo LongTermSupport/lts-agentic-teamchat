@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
@@ -16,7 +17,7 @@ func (w *world) gated(tm *Team) (*running, func()) {
 	tm.onPoll = func(string) {
 		select {
 		case <-gate:
-		case <-w.t.Context().Done():
+		case <-testwait.Done(w.t):
 		}
 	}
 	r := w.startTeam(tm)

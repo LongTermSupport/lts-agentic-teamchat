@@ -40,7 +40,7 @@ func All() []*analysis.Analyzer {
 		ClassWithoutDetail, FloorByTime, QuestionsItem, LedgerBuilt, SeatHoldUnrecorded,
 		ForeignStrictParse, RefusalReasonText, QuestionUnresolved, StoreRefusalLost,
 		PendingLossUnsettled, MemoryAheadOfStore, TrustClassUnproven, MultipartSendUnchecked,
-		MessagesLoop, SeatNumberText,
+		MessagesLoop, SeatNumberText, TestWaitUnbounded,
 	}
 }
 

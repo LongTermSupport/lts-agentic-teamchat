@@ -15,6 +15,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
@@ -27,7 +28,7 @@ func (w *world) waitHealth(ok func(team.Health) bool) {
 			return
 		}
 		select {
-		case <-w.t.Context().Done():
+		case <-testwait.Done(w.t):
 			w.t.Fatalf("no such health in %+v", hs)
 		case <-w.eng.healthed:
 		}
@@ -392,7 +393,7 @@ func TestClosesThePreviousRunAndPostsBack(t *testing.T) {
 	close(first)
 	select {
 	case <-w.ends.backed:
-	case <-t.Context().Done():
+	case <-testwait.Done(t):
 		t.Fatal("no back")
 	}
 	if _, backs := w.ends.runs(); len(backs) != 1 || backs[0].ID != runID(t, linkRun) {
@@ -407,7 +408,7 @@ func TestPlainPostsBackAtOnce(t *testing.T) {
 	w.start(func(c *Config) { c.Plain, c.FirstSessionStart = true, nil })
 	select {
 	case <-w.ends.backed:
-	case <-t.Context().Done():
+	case <-testwait.Done(t):
 		t.Fatal("no back")
 	}
 }

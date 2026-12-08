@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -79,7 +80,7 @@ func (w *world) settled(r *running, bs []team.Batch) {
 			}
 		case err := <-r.done:
 			w.t.Fatalf("the team ended before it polled from %q: %v", next, err)
-		case <-w.t.Context().Done():
+		case <-testwait.Done(w.t):
 			w.t.Fatalf("the team never polled from %q", next)
 		}
 	}
@@ -189,7 +190,7 @@ func (w *world) committed(r *running) team.Batch {
 	case <-r.polls:
 	case err := <-r.done:
 		w.t.Fatalf("the team ended before its next long-poll: %v", err)
-	case <-w.t.Context().Done():
+	case <-testwait.Done(w.t):
 		w.t.Fatal("no long-poll after the answer")
 	}
 	select {

@@ -23,6 +23,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -360,7 +361,7 @@ func (w *linkWorld) next(kind string) wire.Msg {
 				w.t.Fatalf("got %s, want %s", g.m, kind)
 			}
 			return g.m
-		case <-w.t.Context().Done():
+		case <-testwait.Done(w.t):
 			w.t.Fatalf("no %s", kind)
 		}
 	}
@@ -371,7 +372,7 @@ func (w *linkWorld) exited() int {
 	select {
 	case code := <-w.exit:
 		return code
-	case <-w.t.Context().Done():
+	case <-testwait.Done(w.t):
 		w.t.Fatal("the link never exited")
 	}
 	return 0

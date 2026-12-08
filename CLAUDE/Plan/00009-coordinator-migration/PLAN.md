@@ -1,6 +1,6 @@
 # Plan 00009: coordinator migration
 
-**Status**: Not Started (design only; the extraction is done, so this can start once the owner has read the open questions)
+**Status**: In Progress (Phase 1 was found built; Phase 2, the handover itself, is to build)
 **Created**: 2026-12-08
 **Owner**: dev
 **Priority**: Medium
@@ -14,12 +14,15 @@ machine changes, a session is replaced, the work moves. It is not the automatic 
 the role when a standby finds the primary absent, but the two share the roster change and the hand-back, so
 this plan is built on Plan 00002's switch and does not invent a second one.
 
-Today the coordinator is a declared field of the team, and the roster is derived from the declaration
-(`internal/apply/apply.go`, `DeriveRoster`). A migration is therefore a change of the declaration that the
-owner approves, followed by the roster change that follows from it. What is missing is everything around the
+Today the coordinator is a declared field of the team, and the roster is derived from the roster file's
+coordinator field (`internal/apply/apply.go`, `DeriveRoster`), which the declaration's coordinator reaches
+through apply's convergence step. A migration is therefore a change of the declaration that the owner
+approves, followed by the roster change that follows from it. The two-step switch (Task 2.2) needs the switch
+of Plan 00002 Phase 1, which is not built, so Phase 2 waits on it or builds the roster change itself. What is missing is everything around the
 change: the hand-over of what the old coordinator knows, the notice to every seat, and the old coordinator's
-new duty. [Issue 3](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/3) records that a change of
-coordinator is never re-told to the seats; a migration needs that fixed first.
+new duty. [Issue 3](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/3) recorded that a change of
+coordinator was never re-told to the seats; that is built in this repository already (Phase 1 below), so a
+migration starts from a team whose seats are told of a change.
 
 ## Goals
 
@@ -48,17 +51,21 @@ coordinator is never re-told to the seats; a migration needs that fixed first.
 
 ### Phase 0: facts
 
-- [ ] ⬜ **Task 0.1**: read where a change of coordinator reaches a session (`proto/membership.go`,
-  `internal/member/link/membership.go`) and record in the journal exactly what a seat is told today, as the
-  baseline for issue 3.
+- [x] ✅ **Task 0.1**: where a change of coordinator reaches a session was read: `proto/membership.go`
+  (`ClaimCoordinator`, `Membership.Coordinators`, `coordinatorLine`) and `internal/member/link/membership.go`
+  (`told.Coordinators`, a worker whose role is unchanged is told a different coordinator).
 
-### Phase 1: tell every seat (issue 3)
+### Phase 1: tell every seat (issue 3), built before this plan was written
 
-- [ ] ⬜ **Task 1.1**: test first, `proto`: a membership notice carries the team's coordinator when it changes,
-  whatever the receiving seat's own role.
-- [ ] ⬜ **Task 1.2**: test first, `hooktext`: a session start from a record not known to be current says the
-  coordinator is not known yet, never that there is none.
-- [ ] ⬜ **Task 1.3**: the link tells a seat of a coordinator change, and the status line shows it.
+- [x] ✅ **Task 1.1**: a membership notice carries the coordinator when it changes for a worker
+  (`TestMembershipCoordinatorChange`, `TestMembershipFirstLineNamesACoordinatorOnlyChange`).
+- [x] ✅ **Task 1.2**: a record not verified current is told as not known, never as no coordinator
+  (`TestClaimCoordinator`, `TestStaleStartCoordinator`).
+- [x] ✅ **Task 1.3**: the link tells a worker of a coordinator change, a removal, and stays quiet when it is
+  unchanged (`TestCoordinatorHandover`, `TestCoordinatorRemoved`, `TestSameCoordinatorQuiet`).
+- [ ] ⬜ **Task 1.4**: check the open items of issue 3 against this and close it only on the owner's word: whether
+  a promoted seat and a seat demoted to worker are both told (`roleLine` tells a role change, a coordinator is
+  told to load its skill).
 
 ### Phase 2: the handover
 

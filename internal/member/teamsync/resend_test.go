@@ -7,6 +7,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 // pendingOnce is whether id is pending in the engine's store exactly once.
@@ -29,7 +30,7 @@ func (w *world) batchOrWait(r *running) team.Batch {
 			return b
 		case d := <-r.waits:
 			w.clk.Advance(d)
-		case <-w.t.Context().Done():
+		case <-testwait.Done(w.t):
 			w.t.Fatal("no batch")
 		}
 	}
@@ -80,7 +81,7 @@ func TestARestartedServerBetweenPolls(t *testing.T) {
 			close(writing)
 			select {
 			case <-restarted:
-			case <-t.Context().Done():
+			case <-testwait.Done(t):
 			}
 		}
 		return nil

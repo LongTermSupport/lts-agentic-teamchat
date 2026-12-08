@@ -11,6 +11,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
@@ -24,7 +25,7 @@ func (w *world) held(tm *Team) (*running, func()) {
 		if calls++; calls == 1 {
 			select {
 			case <-release:
-			case <-w.t.Context().Done():
+			case <-testwait.Done(w.t):
 			}
 		}
 	}

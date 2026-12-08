@@ -18,6 +18,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/rooms"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -319,7 +320,7 @@ func (r *running) poll(t *testing.T) string {
 		return s
 	case err := <-r.done:
 		t.Fatalf("Run ended: %v", err)
-	case <-t.Context().Done():
+	case <-testwait.Done(t):
 		t.Fatal("no long-poll")
 	}
 	return ""
@@ -344,7 +345,7 @@ func (r *running) wait(t *testing.T) time.Duration {
 		return d
 	case err := <-r.done:
 		t.Fatalf("Run ended: %v", err)
-	case <-t.Context().Done():
+	case <-testwait.Done(t):
 		t.Fatal("no wait")
 	}
 	return 0
@@ -356,7 +357,7 @@ func (w *world) batch() team.Batch {
 	select {
 	case b := <-w.eng.batches:
 		return b
-	case <-w.t.Context().Done():
+	case <-testwait.Done(w.t):
 		w.t.Fatal("no batch")
 	}
 	return team.Batch{}

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 // ask makes one backward /messages of the team's room as its agent, under ctx, and sends its
@@ -55,7 +57,7 @@ func TestAHeldRequestEndsWithItsCaller(t *testing.T) {
 	go tm.ask(ctx, answered)
 	select {
 	case <-g.Arrived():
-	case <-t.Context().Done():
+	case <-testwait.Done(t):
 		t.Fatal("the request was never held")
 	}
 	cancel()

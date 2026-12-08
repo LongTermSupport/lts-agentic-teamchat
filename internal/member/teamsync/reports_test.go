@@ -12,6 +12,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
@@ -68,7 +69,7 @@ func nextReports(t *testing.T, ch <-chan team.ReportsRoom) team.ReportsRoom {
 	select {
 	case rr := <-ch:
 		return rr
-	case <-t.Context().Done():
+	case <-testwait.Done(t):
 		t.Fatal("the reports room's state did not change")
 	}
 	return team.ReportsRoom{}
@@ -103,7 +104,7 @@ func sideRoomsSettled(t *testing.T, tm *Team, reports, meta <-chan team.ReportsR
 		select {
 		case side.sr.try <- struct{}{}:
 			<-side.sr.try
-		case <-t.Context().Done():
+		case <-testwait.Done(t):
 			t.Fatalf("the %s try did not end", side.sr.purpose)
 		}
 	}

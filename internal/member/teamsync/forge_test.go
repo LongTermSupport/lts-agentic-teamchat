@@ -10,6 +10,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
@@ -281,7 +282,7 @@ func TestSD5r4AHungForgeCostsOneBudget(t *testing.T) {
 	for range forgeParallel {
 		select {
 		case <-f.started:
-		case <-t.Context().Done():
+		case <-testwait.Done(t):
 			t.Fatal("the checks did not start")
 		}
 	}

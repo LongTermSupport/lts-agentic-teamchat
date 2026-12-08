@@ -11,6 +11,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
@@ -77,7 +78,7 @@ func gateFilter(t *testing.T, tm *Team, want string) *filterGate {
 		g.held <- struct{}{}
 		select {
 		case <-rel:
-		case <-t.Context().Done():
+		case <-testwait.Done(t):
 		}
 	}
 	return g
@@ -95,7 +96,7 @@ func (g *filterGate) isHeld() {
 	g.t.Helper()
 	select {
 	case <-g.held:
-	case <-g.t.Context().Done():
+	case <-testwait.Done(g.t):
 		g.t.Fatal("the request was never held")
 	}
 }
@@ -127,7 +128,7 @@ func (w *world) persistedBefore(r *running) team.Batch {
 		default:
 		}
 		w.t.Fatal("the answer was handled and nothing was persisted")
-	case <-w.t.Context().Done():
+	case <-testwait.Done(w.t):
 		w.t.Fatal("no batch")
 	}
 	return team.Batch{}
@@ -314,7 +315,7 @@ func TestQS7ATransientFillFailureHoldsTheWholeAnswer(t *testing.T) {
 		}
 	case b := <-w.eng.batches:
 		t.Fatalf("the answer was persisted (%+v) though its questions fill failed", b)
-	case <-t.Context().Done():
+	case <-testwait.Done(t):
 		t.Fatal("no backoff")
 	}
 	w.noBatch()

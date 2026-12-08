@@ -9,6 +9,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/reexec"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 func TestTheWatchFiresWhenTheProcessEnds(t *testing.T) {
@@ -26,7 +27,7 @@ func TestTheWatchFiresWhenTheProcessEnds(t *testing.T) {
 	p.Kill()
 	select {
 	case <-w.Exited():
-	case <-t.Context().Done():
+	case <-testwait.Done(t):
 		t.Fatal("the watch never fired")
 	}
 	check(t, w.Close())

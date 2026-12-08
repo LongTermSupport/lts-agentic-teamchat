@@ -18,6 +18,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/hooktext"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -158,7 +159,7 @@ func (w *linkWorld) awaitKind(kind string) wire.Msg {
 			if g.m.Kind == kind {
 				return g.m
 			}
-		case <-w.t.Context().Done():
+		case <-testwait.Done(w.t):
 			w.t.Fatalf("no %s", kind)
 		}
 	}

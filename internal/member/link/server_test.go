@@ -22,6 +22,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
@@ -356,7 +357,7 @@ func (w *serverWorld) settled(t *testing.T) (int, int) {
 	t.Helper()
 	select {
 	case <-w.eng.settled:
-	case <-t.Context().Done():
+	case <-testwait.Done(t):
 		t.Fatal("never settled")
 	}
 	w.eng.mu.Lock()

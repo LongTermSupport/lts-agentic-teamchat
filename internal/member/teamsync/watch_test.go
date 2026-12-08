@@ -8,6 +8,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
@@ -30,7 +31,7 @@ func TestWatchSeat(t *testing.T) {
 	check(t, os.Rename(tmp, s.Token()))
 	select {
 	case <-w.Changes():
-	case <-t.Context().Done():
+	case <-testwait.Done(t):
 		t.Fatal("no change for a token placed")
 	}
 	check(t, w.Close())

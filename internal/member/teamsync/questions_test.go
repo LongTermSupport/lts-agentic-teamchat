@@ -14,6 +14,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -56,7 +57,7 @@ func (b *fakeBuilder) jobsReach(t *testing.T, n int) []IndexJob {
 		b.mu.Unlock()
 		select {
 		case <-begun:
-		case <-t.Context().Done():
+		case <-testwait.Done(t):
 			t.Fatalf("%d builder job(s) begun, want %d", len(b.jobs()), n)
 		}
 	}
@@ -88,7 +89,7 @@ func nextFilter(t *testing.T, ch <-chan json.RawMessage) string {
 	select {
 	case f := <-ch:
 		return string(f)
-	case <-t.Context().Done():
+	case <-testwait.Done(t):
 		t.Fatal("no request")
 	}
 	return ""

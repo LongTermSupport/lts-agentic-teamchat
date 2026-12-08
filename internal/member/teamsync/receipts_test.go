@@ -15,6 +15,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -137,7 +138,7 @@ func (w *world) sentReceipt(rc *fakeReceipts) string {
 	select {
 	case id := <-rc.sent:
 		return id
-	case <-w.t.Context().Done():
+	case <-testwait.Done(w.t):
 		w.t.Fatal("no receipt sent")
 	}
 	return ""
@@ -296,7 +297,7 @@ func (w *world) sentOwed(rc *fakeReceipts) state.Owed {
 	select {
 	case o := <-rc.owedSent:
 		return o
-	case <-w.t.Context().Done():
+	case <-testwait.Done(w.t):
 		w.t.Fatal("no owed receipt posted")
 	}
 	return state.Owed{}

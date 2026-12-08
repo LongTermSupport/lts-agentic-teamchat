@@ -18,6 +18,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -211,7 +212,7 @@ func (dw *dworld) next() dialEvent {
 	select {
 	case ev := <-dw.dial.events:
 		return ev
-	case <-dw.t.Context().Done():
+	case <-testwait.Done(dw.t):
 		dw.t.Fatal("no connection was made")
 	}
 	return dialEvent{}

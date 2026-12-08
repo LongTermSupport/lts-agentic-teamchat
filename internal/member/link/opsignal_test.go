@@ -8,6 +8,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 )
 
@@ -30,7 +31,7 @@ func (w *linkWorld) taken() string {
 			case g.m.Kind == wire.KindTaken:
 				return g.m.Taken.ID
 			}
-		case <-w.t.Context().Done():
+		case <-testwait.Done(w.t):
 			w.t.Fatal("no taken")
 		}
 	}

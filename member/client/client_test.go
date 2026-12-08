@@ -21,6 +21,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/lock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -321,7 +322,7 @@ func (l *link) request(t *testing.T) wire.Request {
 	select {
 	case r := <-l.reqs:
 		return r
-	case <-t.Context().Done():
+	case <-testwait.Done(t):
 		t.Fatal("no request")
 	}
 	return wire.Request{}
@@ -332,7 +333,7 @@ func (l *link) ack(t *testing.T) string {
 	select {
 	case a := <-l.acks:
 		return a
-	case <-t.Context().Done():
+	case <-testwait.Done(t):
 		t.Fatal("no ack read")
 	}
 	return ""

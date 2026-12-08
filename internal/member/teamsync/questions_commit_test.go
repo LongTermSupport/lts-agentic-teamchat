@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 // backedOff waits for the team's next backoff, failing fast when the team
@@ -19,7 +20,7 @@ func (r *running) backedOff(t *testing.T) {
 		t.Fatalf("a long-poll from %q before any backoff: the failed write went on", since)
 	case err := <-r.done:
 		t.Fatalf("Run ended: %v", err)
-	case <-t.Context().Done():
+	case <-testwait.Done(t):
 		t.Fatal("no backoff")
 	}
 }
