@@ -30,6 +30,34 @@ func TestTheWindowsAreTheAgreedValues(t *testing.T) {
 	}
 }
 
+// Plan 00008 Task 2.2: a team's roster limits set its windows; a limit the roster does not carry
+// (zero) is the engine's, a ceiling never falls under its settle, and an engine that holds nothing
+// holds nothing whatever the roster says.
+func TestTheWindowsFollowTheTeamsLimits(t *testing.T) {
+	s := time.Second
+	e := &Engine{coalescing: coalesce}
+	h := &held{roster: &proto.Roster{Limits: proto.Limits{
+		HumanSettleS: 7, HumanCeilingS: 20, TypingCapS: 90, CoalesceQuietS: 4, CoalesceCeilingS: 30,
+	}}}
+	want := window{quiet: 4 * s, ceiling: 30 * s, settle: 7 * s, settleCeiling: 20 * s, typingCap: 90 * s}
+	if got := e.windowOf(h); got != want {
+		t.Errorf("windowOf = %+v, want %+v", got, want)
+	}
+	if got := e.windowOf(&held{roster: &proto.Roster{}}); got != coalesce {
+		t.Errorf("a roster with no limits = %+v, want the engine's %+v", got, coalesce)
+	}
+	if got := e.windowOf(&held{}); got != coalesce {
+		t.Errorf("no roster yet = %+v, want the engine's %+v", got, coalesce)
+	}
+	low := &held{roster: &proto.Roster{Limits: proto.Limits{HumanSettleS: 30, HumanCeilingS: 10, CoalesceQuietS: 20, CoalesceCeilingS: 5}}}
+	if got := e.windowOf(low); got.settleCeiling != 30*s || got.ceiling != 20*s {
+		t.Errorf("a ceiling under its settle = %+v, want the settle as the ceiling", got)
+	}
+	if got := (&Engine{}).windowOf(h); got != (window{}) {
+		t.Errorf("an engine that holds nothing = %+v", got)
+	}
+}
+
 // dueAt is the window's rule on its own: a halt ping goes now; with a HUMAN item the human
 // settle decides (the agent window is skipped); else the agent window.
 func TestDueAt(t *testing.T) {

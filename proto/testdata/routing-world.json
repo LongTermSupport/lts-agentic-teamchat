@@ -105,7 +105,12 @@
       "human_max_age_s": 86400,
       "report_per_hour": 6,
       "deliver_per_sender": 10,
-      "receipt_warn_s": 600
+      "receipt_warn_s": 600,
+      "human_settle_s": 3,
+      "human_ceiling_s": 10,
+      "typing_cap_s": 60,
+      "coalesce_quiet_s": 2,
+      "coalesce_ceiling_s": 10
     }
   },
   "server": "myteam.teamchat.internal"

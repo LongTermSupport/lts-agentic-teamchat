@@ -44,6 +44,30 @@ var coalesce = window{
 	quiet: coalesceQuiet, ceiling: coalesceCeiling, settle: humanSettle, settleCeiling: humanCeiling, typingCap: typingCap,
 }
 
+// windowOf is the window a team's deliveries wait out: the engine's, with each bound the team's
+// roster sets (roster limits, Plan 00008) in its place. A limit the roster does not carry (zero)
+// stays the engine's, and a ceiling is never under the settle it bounds. An engine that holds
+// nothing holds nothing for any team.
+func (e *Engine) windowOf(h *held) window {
+	w := e.coalescing
+	if w == (window{}) || h.roster == nil {
+		return w
+	}
+	l := h.roster.Limits
+	seconds := func(n int64, def time.Duration) time.Duration {
+		if n <= 0 {
+			return def
+		}
+		return time.Duration(n) * time.Second
+	}
+	w.quiet = seconds(l.CoalesceQuietS, w.quiet)
+	w.ceiling = max(seconds(l.CoalesceCeilingS, w.ceiling), w.quiet)
+	w.settle = seconds(l.HumanSettleS, w.settle)
+	w.settleCeiling = max(seconds(l.HumanCeilingS, w.settleCeiling), w.settle)
+	w.typingCap = seconds(l.TypingCapS, w.typingCap)
+	return w
+}
+
 // typing is what the link knows of the team's humans typing: whether one is now, and when the
 // last typing ended (0 for none), on the boot clock.
 type typing struct {
