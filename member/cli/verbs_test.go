@@ -154,7 +154,7 @@ func TestUsageSpellsBsForms(t *testing.T) {
 		"work":              "teamchat work add|update|done|list [W<n>...] [--what TEXT] [--owner SEAT] [--waits-on TEXT] [--next-check TIME] [--link URL...] [--status S] [--team T]",
 		"version":           "teamchat version",
 		"help":              "teamchat help [<verb>|exit-codes]",
-		"run":               "teamchat run --claude|--plain --kind ccy|lxc|host|other [--key K] [--desired DIR] [--seat T/S...] [--state DIR] [--resume-recorded] [--kit DIR] [--extra-settings FILE] -- CMD",
+		"run":               "teamchat run --claude|--plain --kind ccy|lxc|host|other [--key K] [--desired DIR] [--seat T/S...] [--state DIR] [--resume-recorded] [--kit DIR] [--extra-settings FILE] [--role coordinator|worker|deployer] [--floor MODEL] [--floor-effort EFFORT] -- CMD",
 		"seat set-aside":    "teamchat seat set-aside --team T [--state DIR]",
 		"seat place-issued": "teamchat seat place-issued --checkout DIR",
 		"seat disconnected": "teamchat seat disconnected --bundle DIR --since MS --seed ID",
