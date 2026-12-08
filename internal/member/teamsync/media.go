@@ -74,6 +74,9 @@ func (t *Team) media(ctx context.Context, id string, room, out *string) (records
 	if err != nil {
 		return records.Media{}, err
 	}
+	if ref.size > matrix.MaxMediaBytes {
+		return records.Media{}, t.mediaFailure(id, matrix.ErrTooLarge)
+	}
 	dst, err := t.mediaFileFor(out, ref)
 	if err != nil {
 		return records.Media{}, err

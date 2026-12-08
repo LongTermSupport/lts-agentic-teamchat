@@ -60,7 +60,7 @@ func TestE2EAHumansImageIsDelivered(t *testing.T) {
 // `teamchat media <id>` of a delivered image downloads its file through the member's own token
 // into the member's media directory and prints the file's path, SHA-256 and size; to an --out
 // path it never overwrites.
-func TestE2EMediaFetchesAnImageThroughTheMembersCredentials(t *testing.T) {
+func TestE2EMediaFetchesAnImage(t *testing.T) {
 	w := newWorld(t, fakeServer(t))
 	s := w.seated()
 	data := []byte("\x89PNG\r\n\x1a\n not a real picture, only bytes")

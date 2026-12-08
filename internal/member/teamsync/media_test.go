@@ -203,6 +203,19 @@ func TestMediaOverTheLimitIsRefusedAndNothingIsKept(t *testing.T) {
 	}
 }
 
+// A declared size over the limit is refused before a byte is asked for: no file or directory is made.
+func TestMediaDeclaredOverTheLimitIsRefusedBeforeTheRequest(t *testing.T) {
+	w := newWorld(t)
+	tm := w.newTeam()
+	id := w.say(alice, mediaContent("m.video", "film.mp4", w.srv.StoreMedia([]byte("small")), map[string]any{"size": matrix.MaxMediaBytes + 1}))
+	if _, err := tm.Media(t.Context(), id, nil, nil); !isCode(err, exits.CodeSize) {
+		t.Errorf("a declared size over the limit: %v", err)
+	}
+	if _, err := os.Stat(w.seat.Dir() + "/media"); !os.IsNotExist(err) {
+		t.Errorf("a refused declaration made the media directory: %v", err)
+	}
+}
+
 func TestMediaOfADifferentSizeThanDeclaredIsRefusedAndNothingIsKept(t *testing.T) {
 	w := newWorld(t)
 	tm := w.newTeam()

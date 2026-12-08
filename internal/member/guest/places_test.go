@@ -728,6 +728,21 @@ func TestRemoveRefusesADirectory(t *testing.T) {
 	}
 }
 
+// GU5: the directory of files the member fetched (teamchat media) is the member's own and goes
+// with its seat; any other directory is still refused.
+func TestRemoveTakesTheDirectoryOfFetchedFiles(t *testing.T) {
+	w := newWorld(t)
+	w.placed(1, loginOne)
+	check(t, os.Mkdir(w.seat.Dir()+"/media", 0o700))
+	check(t, os.WriteFile(w.seat.Dir()+"/media/fetched.png", []byte("bytes"), 0o600))
+	whats, err := w.remove()
+	check(t, err)
+	wantWhats(t, whats, WhatSeat)
+	if w.exists(w.seat.Dir()+"/media") || w.exists(w.seat.Token()) {
+		t.Fatal("the seat's files or its media directory are left")
+	}
+}
+
 // GU5, LK3: removal against a held seat is 75, removes nothing and keeps seat.lock's inode.
 func TestRemoveUnderAHeldLock(t *testing.T) {
 	w := newWorld(t)

@@ -322,6 +322,10 @@ func removeDesired(root *homefs.Root, l paths.Layout, out changes) error {
 	return out.Changed(WhatDesired)
 }
 
+// fetchedDirectory is the member's own directory of files it fetched with `teamchat media`
+// (internal/member/teamsync's mediaDirectoryName), in the seat directory: removed with the seat.
+const fetchedDirectory = "media"
+
 func removeFiles(dir *homefs.Root, s paths.Seat, team paths.TeamID, out changes) error {
 	entries, err := dir.Entries(s.Dir())
 	if err != nil {
@@ -332,13 +336,20 @@ func removeFiles(dir *homefs.Root, s paths.Seat, team paths.TeamID, out changes)
 		if s.Dir()+"/"+e.Name == s.Lock() {
 			continue
 		}
-		if e.Type.IsDir() {
+		if e.Type.IsDir() && e.Name != fetchedDirectory {
 			return exits.New(exits.CodeBundle, &team, msgSeatSubdir, exits.Team(team))
 		}
 		names = append(names, e.Name)
 	}
 	for _, name := range names {
-		if err := dir.Unlink(s.Dir() + "/" + name); err != nil {
+		full := s.Dir() + "/" + name
+		if name == fetchedDirectory {
+			if err := dir.RemoveTree(full); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := dir.Unlink(full); err != nil {
 			return err
 		}
 	}
