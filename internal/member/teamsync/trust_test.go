@@ -17,10 +17,13 @@ import (
 func TestTheCoordinatorJoinsTheQuestionsRoom(t *testing.T) {
 	w := newWorld(t)
 	w.asCoordinator()
-	joins := w.joinsExceptReports()
-	w.start()
+	joins := w.joinsExceptSideRooms()
+	tm := w.newTeam()
+	reports, meta := watchSideRooms(tm)
+	w.startTeam(tm)
 	w.batch()
-	if n := w.joinsExceptReports(); n != joins+1 {
+	sideRoomsSettled(t, tm, reports, meta)
+	if n := w.joinsExceptSideRooms(); n != joins+1 {
 		t.Errorf("%d joins, want %d", n, joins+1)
 	}
 	if n := w.requests("/state"); n < 3 {

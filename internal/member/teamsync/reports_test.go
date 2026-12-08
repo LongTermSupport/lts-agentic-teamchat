@@ -30,9 +30,26 @@ func (w *world) reportsJoins() int {
 	return n
 }
 
-// joinsExceptReports are the joins fakehs received for any room but the reports room, which the
-// team's eager join (RP1) makes at a time of its own.
-func (w *world) joinsExceptReports() int { return w.requests("/join") - w.reportsJoins() }
+// joinsExceptSideRooms are the joins fakehs received for any room but the reports room and the
+// meta room, which the team joins in the background at times of their own. They are counted in
+// one read of the request log, so a side join cannot land between two reads; a test that counts
+// them waits with sideRoomsSettled first.
+func (w *world) joinsExceptSideRooms() int {
+	n := 0
+	for _, r := range w.srv.Requests() {
+		if !strings.Contains(r.Path, "/join") {
+			continue
+		}
+		side := false
+		for _, room := range []string{w.ids.Reports, w.ids.Meta} {
+			side = side || strings.Contains(r.Path, url.PathEscape(room)) || strings.Contains(r.Path, room)
+		}
+		if !side {
+			n++
+		}
+	}
+	return n
+}
 
 // watchReports is the stream of states the team put the reports room in.
 func watchReports(tm *Team) chan team.ReportsRoom {
