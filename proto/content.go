@@ -66,6 +66,13 @@ const (
 // the bytes.
 var mediaTypes = []string{"m.image", "m.file", "m.audio", "m.video"}
 
+// IsMediaType is whether msgtype is a human's media type: m.image, m.file, m.audio or m.video.
+func IsMediaType(msgtype string) bool { return slices.Contains(mediaTypes, msgtype) }
+
+// IsMimeType is whether s is a media type as a media message's info declares it, `type/subtype`
+// and nothing more (no parameter).
+func IsMimeType(s string) bool { return mimeType.MatchString(s) }
+
 // mimeType is the form of a declared media type, `type/subtype`; anything else is not shown.
 var mimeType = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$`)
 

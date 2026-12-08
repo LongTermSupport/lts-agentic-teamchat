@@ -214,6 +214,7 @@ type Server struct {
 	uiaSessions   map[string]uiaGrant
 	unmodelled    []string
 	loginFailures map[string]int
+	media         map[string][]byte
 	pos           int
 	ids           uint64
 	changed       chan struct{}
@@ -251,6 +252,7 @@ func New(opts Options) *Server {
 		activeMS:      map[string]int64{},
 		uiaSessions:   map[string]uiaGrant{},
 		loginFailures: map[string]int{},
+		media:         map[string][]byte{},
 		changed:       make(chan struct{}),
 	}
 	s.routes = s.routeTable()
@@ -480,9 +482,10 @@ func staticAnswer(name string) handler {
 
 // outcome is what one request came to, before HTTP writes it.
 type outcome struct {
-	status int
-	body   []byte
-	fault  *Fault
+	status      int
+	body        []byte
+	fault       *Fault
+	contentType string
 }
 
 func (s *Server) process(ctx context.Context, method, path string, query url.Values, body []byte, token string) outcome {
@@ -494,6 +497,9 @@ func (s *Server) process(ctx context.Context, method, path string, query url.Val
 	f := s.takeFault(method, path)
 	switch {
 	case f == nil:
+		if out, ok := s.mediaAnswer(method, path, body, token); ok {
+			return out
+		}
 		return s.answer(ctx, method, path, query, body, token)
 	case f.Drop:
 		return outcome{fault: f}
