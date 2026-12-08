@@ -11,7 +11,18 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 ## Active Plans
 
 - [00001-teamchat-extraction](00001-teamchat-extraction/PLAN.md) — In Progress: receive teamchat from fedora-desktop, gates, v0.1.0 release, consumers
+
 - [00002-seat-levels-and-coordinator-failover](00002-seat-levels-and-coordinator-failover/PLAN.md) — In Progress: seat levels and coordinator failover (issue 18)
+
+- [00003-team-roles-and-minimum-models](00003-team-roles-and-minimum-models/PLAN.md) — Not Started: roles with contracts and minimum models (issue 91)
+
+- [00004-team-liaison-role](00004-team-liaison-role/PLAN.md) — Not Started: a liaison seat for the human interface (issue 92)
+
+- [00005-subagents-cannot-speak-for-their-seat](00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Not Started: a sub-agent cannot speak for its parent's seat (issue 93)
+
+- [00006-bus-retention](00006-bus-retention/PLAN.md) — Not Started: bounded storage, a per-team retention (issue 94)
+
+- [00007-runtime-ad-hoc-teams](00007-runtime-ad-hoc-teams/PLAN.md) — Not Started: runtime ad hoc teams on a bus guest (issue 95)
 
 ## Completed Plans
 
@@ -19,6 +30,6 @@ _No completed plans yet._
 
 ## Statistics
 
-- **Total**: 2
-- **Active**: 2
+- **Total**: 7
+- **Active**: 7
 - **Completed**: 0

@@ -1,0 +1,160 @@
+# Plan 00003: team roles and minimum models
+
+**Status**: Not Started (designed against this repository's code; every open decision takes its recommended default, flagged below)
+**Created**: 2026-12-08
+**Owner**: dev
+**Priority**: Medium
+
+## Overview
+
+A team has two roles on the wire today, `coordinator` and `worker` (`proto/roster.go`: `RoleCoordinator`, `RoleWorker`, `RoleProbe`), and three duties in the declaration (`duty/duty.go`: `Coordinator`, `Worker`, `Host`). Issue [91](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/91) asks for explicit roles with written contracts, two new roles, and a **minimum model and effort** per role enforced at assignment, at launch and at run time. The new roles are an **outside collaborator** (an agent from a repository outside the team, a colleague and not a teammate) and a **deployer** (a host session holding the owner's permissions, whose job is to deploy and to be the last sanity check before anything is deployed). A **reviewer** role rides along (D1).
+
+An earlier design, written in the repository this code was extracted from, was read as background only. It was Python and shell and described launchers and a pane this repository does not hold; nothing in it is carried over except the questions it posed. Every claim about code below was checked against this repository.
+
+The work is built in slices that each ship alone. Phase 1 is the model ladder and the per-team policy with no behaviour change. Phase 2 enforces floors at assignment and launch. Phase 3 enforces at run time. Phase 4 adds the roles and their communication gates on the wire. Phase 5 is the deployer's gate. Rooms for channels and the management room are Phase 6, and depend on how plans for the questions and reports rooms have landed.
+
+## Goals
+
+- A closed role set with a written contract each: coordinator, worker, reviewer, outside collaborator, deployer.
+- A model and effort ladder: one pure package that orders models, parses an observed model id, and answers "does this meet that floor"; an unknown id fails closed, by name.
+- A floor per role, per team, declared and approved like the rest of the declaration; a team that declares none behaves exactly as today.
+- Enforcement at assignment (a declaration that gives a role to a seat below the floor is refused), at launch (the keeper refuses, or pins `--model` and `--effort`), and at run time (an observed model below the floor demotes the seat, loudly).
+- Communication gates: hub and spoke by default, the deployer locked harder, at send and at delivery, so a disallowed envelope never reaches a conversation.
+- A deployer whose pre-deploy verdict is a Go command with a closed result.
+- A team that sets no policy sees no change.
+
+## Non-Goals
+
+- Drawing a settings pane or any interface; this repository holds the declaration and the commands.
+- A security boundary against a hostile session on the owner's account. This is a control against mistakes and silent fallbacks.
+- Changing a running session's model from outside. Claude Code cannot be told to; a session below a new floor is relaunched.
+- A protocol major bump. New keys and role values follow the upgrade-first rule: every decoder learns them before any writer writes them.
+- The external tool that writes declarations and launches seats; this plan names the contract and cannot build that side.
+- Standby and level roles, which are [plan 00002](../00002-seat-levels-and-coordinator-failover/PLAN.md); Task 4.1 places this plan's roles in that model so no two plans define one role.
+
+## Decisions (owner may change; each is the issue's recommended default)
+
+| #       | Decision                                                                                                 | Default                                                                                                                                     | Reason                                                                       |
+| ------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| D1      | Add a reviewer role now                                                                                  | Yes                                                                                                                                         | Every new role costs one fleet-wide decoder upgrade; one upgrade carries all |
+| D2      | Does a higher family meet a floor whatever its version                                                   | Yes, family first, version only within a family                                                                                             | A newer family is not a downgrade                                            |
+| D3      | Absolute deployer floor no team may go below                                                             | Yes, `sonnet` at medium; the smallest family never deploys; default stays `opus-5.5` at medium                                              | A hard bottom stops a team policy undoing the point                          |
+| D4      | Default coordinator floor                                                                                | None at rollout                                                                                                                             | No existing coordinator is demoted by an upgrade                             |
+| D5      | Deployers per team                                                                                       | Default 1, a team may allow up to 4                                                                                                         | One gate, one last check                                                     |
+| D6      | Deployer only on a host session                                                                          | Yes                                                                                                                                         | A container member never runs deploys                                        |
+| D7      | Deploy authority per deploy or standing                                                                  | Per deploy: a human's post naming the commit, verified in history                                                                           | Standing authority is silent authority                                       |
+| D8      | Who may authorise a deploy                                                                               | An explicit `authorisers` list, required when the deployer is enabled                                                                       | No default human                                                             |
+| D9      | May the deployer answer a human who addressed it                                                         | Yes, answers only; it starts messages to the coordinator alone                                                                              | Courtesy without a new channel                                               |
+| D10     | Optional allowances: workers talk, reviewers talk, collaborators with workers, collaborators with humans | Offered, all off by default, none can name the deployer                                                                                     | Hub and spoke stays the default                                              |
+| D11     | Existing teams: hub and spoke at first policy write                                                      | Yes, for every team                                                                                                                         | The safe default; one toggle opens it                                        |
+| D12     | Collaborator: may send `review`, may start messages to humans                                            | `review` to the coordinator yes; to humans answers only unless the allowance is on                                                          | A colleague reports to the lead                                              |
+| D13     | Restoring a demoted role                                                                                 | By hand, through the full assignment check                                                                                                  | Automatic restore hides a flapping model                                     |
+| D14     | Maximum model enforced at run time                                                                       | No; enforced at launch and assignment, reported at run time                                                                                 | A cap is cost control, not safety                                            |
+| D15     | Gate check with no QA record for the commit                                                              | The gate runs the QA                                                                                                                        | A missing record is not a pass                                               |
+| D16     | A delivery-gate drop tells the sender                                                                    | No; logged and counted                                                                                                                      | The sender was already refused at send                                       |
+| D17     | An effort the status line does not report                                                                | Fails the floor, closed                                                                                                                     | The launcher pins effort under a floor, so it is reported                    |
+| D18     | Which process demotes at run time                                                                        | The host health tick (the one writer of the roster), never the session itself                                                               | One writer, as plan 00002 settles                                            |
+| D20-D26 | Management room, room history visibility, terminal notes                                                 | Taken at Phase 6 only; defaults: the coordinator posts the terminal note itself as a labelled claim, never authority and never a human post | The owner asked for a record, not proof                                      |
+
+D19 (collaborator confidentiality, private invite-only channel rooms enforced by the homeserver beside the send and delivery gate) was decided by the owner and is Phase 6.
+
+## Dependencies
+
+- Issue [18](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/18) (plan 00002): the roster role convergence is replaced there, in `internal/apply` and the copy in `internal/health/view`. Sequence so one plan edits it at a time; Phase 4 here follows it.
+- Issue [23](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/23): the coordinator floor is Task 2.4 here and closes it.
+- Issue [57](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/57): the role frame edits `internal/member/hooktext` and `proto/membership.go`, which Phase 4 also edits.
+- The external declaration and launch tool must learn the new declaration keys; Task 6.1 writes the contract.
+
+## Tasks
+
+Every task: the test file first, seen failing, then the code. Coverage floor 90 percent. A path named in a guard test calls `internal/pkgexists.Named` first.
+
+### Phase 0: facts
+
+- [ ] ⬜ **Task 0.1**: Settle what the member can observe. Read the status line input and the conversation record in `internal/member/statusline` and `internal/member/faketranscript`; record in the plan's journal whether the observed model id and effort are present in each, and how a fallback is shown. A tagged test against a real Claude session if one is available, otherwise a fixture the owner supplies is a parked item.
+- [ ] ⬜ **Task 0.2**: Confirm how `internal/member/agent` `claude.Prepare` builds its argv and where `--model` and `--effort` can be appended, and which environment variables override them; the answer decides Task 2.2.
+- [ ] ⬜ **Task 0.3**: Detector first (Defence Before Fix): a rule in `qa/rules` that no role string literal is compared outside the role package's table, so a role named in two places cannot drift. Red on a planted case, swept, blocking; then Phase 1.
+
+### Phase 1: the ladder and the declared policy (no behaviour change)
+
+- [ ] ⬜ **Task 1.1**: New package `modelladder` (module root, a published pure package; or under `internal/` if the owner prefers no import by another module). Test first: id grammar, families in order, versions within a family, effort levels in order, `Meets(observed, floor)` per D2, unknown id or family returns a named error never a pass. Fuzz the parser.
+- [ ] ⬜ **Task 1.2**: New package `roles` holding the closed role set and each role's contract as data: the verbs it may send, to which classes, what it may do, its default floor (D3, D4) and absolute floor. Test first with a table over every role. `duty` maps onto it; `duty.All` and `proto.Role*` are checked equal to it by one test.
+- [ ] ⬜ **Task 1.3**: Declaration field `policy` in `declare` (`declare/declare.go`, `values.go`, `gate.go`): per-role floors, deployer count, authorisers, allowances; every rule checked at decode (floor not below the absolute floor, count at most 4, authorisers non-empty when the deployer is on). Optional in an old approval file, so an old approval approves no policy; gated as an ordered value like the duties. Table test first.
+- [ ] ⬜ **Task 1.4**: A read-only command in `teamchat-admin` that prints a team's effective policy and each seat's role against it (`internal/admin` verbs). No writes yet. Golden test for the output.
+- [ ] ⬜ **Task 1.5**: Documentation for a team's owner: what a floor is, the default of none, the absolute deployer floor.
+
+Ships: a release with the ladder, the policy declaration and the read-only view.
+
+### Phase 2: enforcement at assignment and launch
+
+- [ ] ⬜ **Task 2.1**: Assignment check, one function `roles.CheckAssign(role, observedOrDeclared, policy)`; wired into the declaration apply path (`internal/apply`) so a declaration that names a seat below the floor is refused with the seat and role named. Test first with a fake apply world.
+- [ ] ⬜ **Task 2.2**: Launch check in the keeper (`internal/member/keeper`, `prepare.go`): the launch frame carries the seat's role and floor; `agent.claude.Prepare` appends `--model` and `--effort` when a floor exists, refuses a launch whose argument or environment would override them below the floor, and names the cause on stderr with the keeper's exit-code convention (`internal/member/exits`). Golden launch test beside `launch_golden_test.go`.
+- [ ] ⬜ **Task 2.3**: The deployer's launch is refused unless the member is a host handle (`duty.HostHandle`) (D6).
+- [ ] ⬜ **Task 2.4**: Coordinator floor and closing issue 23: with a coordinator floor declared, the coordinator's assignment and launch both use Task 2.1 and 2.2; the default stays none (D4).
+- [ ] ⬜ **Task 2.5**: Session frame text states the role, its contract and its floor (`internal/member/hooktext`); every wording passes the existing `qa/rules` wording rules.
+
+Ships: floors enforced for any team that declares one.
+
+### Phase 3: enforcement at run time
+
+- [ ] ⬜ **Task 3.1**: The status line input's model and effort are read in `internal/member/statusline` and written to a run file the keeper owns; fixtures for present, absent and fallback shapes. An absent effort under a floor fails the floor (D17).
+- [ ] ⬜ **Task 3.2**: The keeper evaluates `ok`, `unverified` and `below` against the floor on each observation and writes the result beside the run state; fake clock and fake transcript, never a sleep.
+- [ ] ⬜ **Task 3.3**: Wire the result into the health tick (`internal/health`, the view in `internal/health/view`): `below` for a role marks the seat suspended in the roster through the one role writer (D18); a suspended seat's privileged sends are refused. Crash points tested: a half-written demotion is finished by the next run.
+- [ ] ⬜ **Task 3.4**: Notices: the seat is told once, the team's main room is told, the status line shows the mark (`internal/member/statusline/segment.go`). Restore is by hand through Task 2.1 (D13).
+
+Ships: a session that falls below its floor loses the role and everyone is told.
+
+### Phase 4: new roles and communication gates on the wire
+
+- [ ] ⬜ **Task 4.1**: Place reviewer, collaborator and deployer in plan 00002's level model; settle the role names with it. One role definition only.
+- [ ] ⬜ **Task 4.2**: Decode first (upgrade-first). `proto/roster.go` learns the role values `reviewer`, `collaborator`, `deployer` and an optional roster `policy` key; `Encode`, validation, the frozen old-decoder fixture and `proto/roster_test.go`: an older kit still trusts a roster carrying them. Writers wait for Task 4.3.
+- [ ] ⬜ **Task 4.3**: The matrix of who may send to whom, as data in `roles`, and its use in `proto` (`reach.go`, `verbs.go`: `VerbRule.SentBy`, `Roster.AddressableFor`) at send and at delivery (`internal/member/deliver`). Full table test (every role pair, every verb); the deployer receives only from the coordinator and humans and sends only to the coordinator; no allowance can name it (D10).
+- [ ] ⬜ **Task 4.4**: Hub and spoke becomes the default for every team at its first policy write (D11), announced in the main room. A delivery drop is logged and counted, the sender not told (D16).
+- [ ] ⬜ **Task 4.5**: Role frame lines, the membership notice (`proto/membership.go` `roleLine`) and both coordinator skill copies learn the roles and the copy-to-coordinator rule for non-coordinators.
+- [ ] ⬜ **Task 4.6**: Collaborator rules: `review` to the coordinator, answers to humans only (D12), relay through the coordinator.
+
+Ships: the new roles exist and the gates hold.
+
+### Phase 5: the deployer's gate
+
+- [ ] ⬜ **Task 5.1**: A `deploy-gate` command (a package and a thin `cmd/` entry) with a closed result set `pass`, `refuse`, `blocked`. Checks run against fixture repositories; each check names an item id; a pass with any concern is refused; evidence resolves at the commit.
+- [ ] ⬜ **Task 5.2**: Deploy authority per deploy (D7, D8): a human's post naming the commit, verified in the room history against the authorisers list; a post by a non-authoriser, or an edited one, refuses.
+- [ ] ⬜ **Task 5.3**: The `deploy` verb and the deployer's skill section; a suspended deployer answers `blocked`.
+- [ ] ⬜ **Task 5.4**: The guard that a deploy command run by an agent requires a fresh `pass` verdict; its contract is written for the external deploy tool.
+
+Ships: a deployer that cannot deploy without a verified human and a pass.
+
+### Phase 6: rooms and the management room
+
+- [ ] ⬜ **Task 6.1**: The contract for the external declaration and launch tool: the new keys, the seat store for deployer tokens kept outside any shared checkout.
+- [ ] ⬜ **Task 6.2**: Channel rooms (workers, management, deployment, one liaison room per collaborator) created and reconciled by one function in `internal/rooms`; removes before adds, a read-only mode for health, drift denied at send and delivery. Fake-homeserver tests first.
+- [ ] ⬜ **Task 6.3**: Management room: capped briefs and questions, human replies recorded, a terminal answer noted by the coordinator as its own labelled claim (D26 default). Built on the questions and reports rooms, not beside them.
+
+### Phase 7: review
+
+- [ ] ⬜ **Task 7.1**: An independent review of the whole diff as the final step; findings resolved or put to the owner.
+
+## Success Criteria
+
+- [ ] A session below a role's floor cannot be assigned it, cannot launch into it, and loses it at run time, with the seat, the room and the status line told.
+- [ ] A worker's message to the deployer is refused at send with the rule named, and a raw one is dropped at delivery.
+- [ ] An agent cannot deploy without a fresh pass carrying a verified human's authority.
+- [ ] A team that declares no policy behaves exactly as today; no existing coordinator is demoted by the upgrade.
+- [ ] A kit that predates a phase still trusts a roster carrying its new keys.
+- [ ] A worker's account cannot read, join or post in the deployment room, and room drift is reported and denied.
+- [ ] Coverage at the floor and the Go gate green at every phase.
+
+## Risks and Mitigations
+
+| Risk                                                | Impact | Mitigation                                                                      |
+| --------------------------------------------------- | ------ | ------------------------------------------------------------------------------- |
+| The status line omits model or effort in some cases | Medium | Task 0.1 settles it; the launcher pins effort and an unknown fails closed (D17) |
+| Hub and spoke breaks a working team                 | Medium | Applied at first policy write, announced, one toggle (D11)                      |
+| A mixed fleet sees a new roster as untrusted        | High   | Decode first, writers wait, frozen old-decoder fixture (Task 4.2)               |
+| A usage-limit downgrade demotes a deployer mid-run  | Medium | A suspended deployer answers `blocked`; the half-run is visible                 |
+| Two plans define one role                           | Medium | Task 4.1 and the Task 0.3 detector                                              |
+| A new model family name                             | Low    | Fails closed, named; one table line and a test                                  |
+
+## Delivery & Milestones
+
+- Plan filed; phases ship in order, each as its own merged slice.

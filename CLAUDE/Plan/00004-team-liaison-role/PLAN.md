@@ -1,0 +1,217 @@
+# Plan 00004: team liaison seat
+
+**Status**: Not Started
+**Created**: 2026-12-08
+**Owner**: dev
+**Priority**: Medium
+
+## Overview
+
+On a busy team the coordinator is the only seat that talks to the humans, and between two human
+messages it receives many from agents, so a question meant for a human is buried in its thread.
+Issue [92](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/92) asks for a
+**liaison** seat per team: it gives the humans progress updates and asks their questions on the
+coordinator's behalf. It does no development, has read-only code and no write credentials. While a
+liaison is active the coordinator hands human-facing work to it and loses `AskUserQuestion`.
+
+This plan builds it in steps, each released alone. Step one adds the role and the hand-off, so a
+coordinator can give the liaison a question and the liaison asks it. Later steps add progress
+updates, the tool guard, and the read-only mount. An earlier design written in the repository this
+code came from was read as background only; every claim about code was checked against this
+repository. Nothing of it is copied: the names below are this repository's.
+
+What exists today and is touched: roles are `proto.RoleCoordinator`, `RoleWorker`, `RoleProbe`
+(`proto/roster.go`); `questionsSpec` in `proto/rooms.go` makes the coordinator the only agent poster
+in the questions room; `proto/filter.go` wakes only the coordinator for questions-room posts; the
+human verbs are `ask-human`, `thread`, `questions`, `reply` (`internal/member/engine/questionsverbs.go`,
+`member/cli/verbs.go`, `internal/member/wire/request.go`); role text for the session frame is in
+`internal/member/hooktext/hooktext.go`; the kit hook list (`internal/member/kit/kit.go`) has four
+events and no PreToolUse guard; the coordinator skill is `internal/member/kit/coordinator.txt`
+with its shipped copy under `plugin/plugin/teamchat/skills/coordinator`; roles are assigned in
+`internal/apply` and `internal/health/view`; `duty/duty.go` has the closed set coordinator, worker,
+host.
+
+## Goals
+
+- A team may name one liaison seat; a liaison without a coordinator is refused.
+- The coordinator's `ask-human` goes to the liaison while one is active; the liaison posts it in the
+  questions room verbatim and passes the answer back.
+- The liaison gives a progress update on request or at hand-over, read from the reports room.
+- A liaison cannot edit, commit or dispatch; a coordinator with an active liaison cannot ask the
+  human directly except by `--direct`.
+- A team with no liaison behaves byte for byte as today.
+
+## Non-Goals
+
+- A liaison that serves more than one team.
+- Timed digests: updates come on request or at hand-over only.
+- Building the declaration writer and the launcher: outside this repository; this plan names the
+  contract (Task 1.8).
+- Failover of the liaison seat; a lost liaison means the coordinator asks directly.
+- Roles of issues [91](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/91) and
+  [18](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/18) beyond placing the liaison
+  in plan 00002's level model (Task 5.2).
+
+## Dependencies
+
+- Plan 00002 (seat levels and coordinator failover) also changes role assignment, the roster and
+  the frame texts; issue [57](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/57)
+  edits the same frame texts. Sequence so only one edits `hooktext` and `proto/roster.go` at a time.
+- The external declaration and launch tool must learn the liaison seat (Task 1.8).
+
+## Decisions (owner may change any; each is the issue's default)
+
+- **D1. One liaison per team, one session per liaison seat.** Keeps every relay and the guard
+  inside one team. Owner may change.
+- **D2. A liaison without a coordinator is refused** at apply. A coordinator removed later leaves the
+  liaison told so; it tells the human rather than act. Owner may change.
+- **D3. The coordinator's `ask-human` goes to the liaison; `--direct` only after a hand-off timeout
+  or while the liaison is inactive.** The coordinator stays unbusy; a stuck liaison cannot trap a
+  question. Owner may change.
+- **D4. An answer typed in the liaison's terminal is information only;** a decision needing
+  authority is confirmed in the questions room. Keeps authority on the HUMAN/PEER rule. Owner may
+  change.
+- **D5. A hand-off is posted verbatim**, with a separate liaison note allowed. The coordinator's
+  words are not reworded. Owner may change.
+- **D6. Progress updates on request or hand-over, no timed digests.** Nothing wakes agents on a clock.
+  Owner may change.
+- **D7. Timers per team: offline 600 s, relay 900 s, hand-off 1800 s,** stated as roster limits with
+  these defaults. Owner may change.
+- **D8. Built in teamchat only, all Go.** No other implementation.
+- **D9. (not in the issue) `liaison` is a new roster role value, not only a duty.** The questions
+  room's power levels and wake filter read the roster, which carries roles, so the role must be on
+  the wire. Old kits that see an unknown role must treat it as a worker (Task 1.2). Owner may change.
+- **D10. (not in the issue) The liaison is active when it is non-parked and present,** by the same
+  presence reading the coordinator uses; inactive means `--direct` is allowed. Owner may change.
+
+## Tasks
+
+Each task: the test file first, seen failing, then the code. Each phase ends merged to `main`
+through its `ci/<topic>` branch.
+
+### Phase 1: the role (smallest useful slice, released alone)
+
+- [ ] ⬜ **Task 1.0**: Golden tests that pin a roster with no liaison: envelopes, wake decisions,
+  `questionsSpec` output, frame text, status line and `ask-human` outcomes are unchanged. They are
+  written first and stay green through every later phase.
+- [ ] ⬜ **Task 1.1**: Name the defect class before the fix (Defence Before Fix): "a role compared
+  with `RoleCoordinator` or `RoleWorker` where a third role would fall into the worker branch"
+  (`internal/apply/apply.go`, `internal/apply/member.go`, `internal/health/view/view.go`,
+  `internal/loadgen/team.go`, `internal/member/link/membership.go`, `internal/member/guest/handle.go`,
+  `internal/member/statusline/segment.go`). Write the `qa/rules` analyzer, prove it red, sweep, make
+  it blocking, then proceed.
+- [ ] ⬜ **Task 1.2**: `proto.RoleLiaison` and roster decode, encode and validation (`proto/roster.go`):
+  at most one; refused with no coordinator (D2); refused when the member is declared `human_text`
+  false. The frozen old-decoder fixture proves an old kit still trusts the roster and treats the
+  liaison as a worker.
+- [ ] ⬜ **Task 1.3**: `duty` gains `liaison`; `declare` (`declare/duties.go`, `declare/gate.go`,
+  `declare/values.go`) accepts one liaison per team, gated like a coordinator and optional in an old
+  approval file. Role convergence in `internal/apply` and `internal/health/view` assigns roles in one
+  function.
+- [ ] ⬜ **Task 1.4**: Questions room (`questionsSpec`, `proto/filter.go`): the liaison is a poster
+  at the coordinator's level and is the one woken for human posts while active; the coordinator stays
+  a member, quietly. Without a liaison the output is as today (Task 1.0). The room topic names the
+  liaison.
+- [ ] ⬜ **Task 1.5**: Verb rules (`internal/member/engine/questionsverbs.go`, `member/cli/verbs.go`,
+  `internal/member/wire/request.go`): `thread`, `questions` and `reply` accept the liaison;
+  `ask-human` accepts it only with `--handoff`; every other agent verb from a liaison is refused on
+  send and dropped on receipt (the sender-class table in `proto`). One refusal test per verb first.
+- [ ] ⬜ **Task 1.6**: Session frame, status line and guest: `hooktext` role line for the liaison
+  (read-only, no development, hands answers back), the letter `l` in `statusline/segment.go`, the
+  liaison in `internal/member/guest/handle.go`, `internal/loadgen/team.go` for the rig.
+- [ ] ⬜ **Task 1.7**: Kit text: a liaison skill (a new text under `internal/member/kit`, shipped in
+  `plugin/plugin/teamchat/skills`) and the placement test (`kit/place_test.go`) extended; within the
+  skill size cap.
+- [ ] ⬜ **Task 1.8**: Documentation: declaring a liaison, the one-session rule, and the contract the
+  external declaration and launch tool must meet.
+
+### Phase 2: the hand-off
+
+- [ ] ⬜ **Task 2.1**: `ask-human` from a coordinator with an active liaison becomes a hand-off
+  envelope to the liaison, carrying the question verbatim (D5); the liaison posts it in the questions
+  room and the thread records both the coordinator and the liaison. A hand-off with no active liaison
+  is refused with the reason.
+- [ ] ⬜ **Task 2.2**: `--direct` on `ask-human`: allowed when the liaison is inactive (D10) or the
+  hand-off timeout has passed (D7); refused otherwise, naming the remaining wait. The timeout is a
+  recorded fact in the hand-off, not a saved time on the coordinator side.
+- [ ] ⬜ **Task 2.3**: Relay of the human's answer: the coordinator's own `teamchat` fetches and
+  verifies the answer event (as `verify` does) before it carries authority; a liaison's paraphrase
+  never does (D4). A relay older than 900 s is flagged stale.
+- [ ] ⬜ **Task 2.4**: `thread --ask` from a coordinator with an active liaison is a hand-off like
+  `ask-human`; the coordinator's `AskUserQuestion` stays allowed until Phase 4.
+- [ ] ⬜ **Task 2.5**: Coordinator skill: hand human-facing work to the liaison, when to use
+  `--direct`, what to do when it times out; both copies, within the size cap.
+
+### Phase 3: progress updates
+
+- [ ] ⬜ **Task 3.1**: A liaison read of the reports room and the open thread index
+  (`internal/member/teamsync`, `internal/member/team`) giving the facts for an update; a pure
+  function builds the summary skeleton, tested on fixtures.
+- [ ] ⬜ **Task 3.2**: Update on a human's request in the questions room, and at a hand-over
+  (a coordinator `ask-human --update` is a hand-off of kind update); no timed digest exists (D6).
+- [ ] ⬜ **Task 3.3**: Liaison skill: how to write an update for a human and how to say "I do not know,
+  I will ask the coordinator".
+
+### Phase 4: the tool guard and the read-only mount
+
+- [ ] ⬜ **Task 4.1**: A PreToolUse event added to `kit.Hooks` and `hook.go` (`ops`, `eventOf`) and
+  the link op behind it; a pure `Decide` function (role, team facts, tool, command) with a table test.
+  The kit hooks file and its shipped copy change together.
+- [ ] ⬜ **Task 4.2**: The liaison's denied set: edit and write tools, git writes, anything that
+  needs a credential. The default is deny; a tool that cannot be classified is denied, and the
+  denial is named.
+- [ ] ⬜ **Task 4.3**: `AskUserQuestion` denied for a coordinator while a liaison is active, naming
+  `teamchat ask-human`; allowed again when the liaison is inactive. The link supplies the active fact
+  per decision, never cached.
+- [ ] ⬜ **Task 4.4**: Read-only code and no write credentials for the liaison seat: the host side
+  mounts the checkout read-only and omits forge credentials (`internal/host/lxc/apply.go`,
+  `internal/apply/files.go`). A test proves a write fails and no credential file is present.
+- [ ] ⬜ **Task 4.5**: Hook and mount behaviour is proved against the fakes; a tagged test against the
+  real container driver is added if the repository has one for mounts.
+
+### Phase 5: timers, display, review
+
+- [ ] ⬜ **Task 5.1**: Roster limits for the three timers (`proto/limits.go`) with D7 defaults,
+  decoded, bounded and shown by the health view.
+- [ ] ⬜ **Task 5.2**: Place the liaison in plan 00002's level model so no two plans define one role;
+  the status line and board show liaison apart from workers.
+- [ ] ⬜ **Task 5.3**: End-to-end test over the fake homeserver and fake clock: coordinator hands off,
+  liaison posts, human answers, coordinator receives the verified answer; then the liaison goes
+  absent and `--direct` opens.
+- [ ] ⬜ **Task 5.4**: An independent review of the whole diff as the final step.
+
+## Success Criteria
+
+- [ ] A roster with no liaison produces identical envelopes, wakes, room state, frame text and verb
+  outcomes (Task 1.0 goldens green at every phase).
+- [ ] The roster refuses a second liaison, a liaison with no coordinator and a liaison that refuses
+  human text.
+- [ ] A coordinator's question reaches the human through the liaison, verbatim, and the answer carries
+  authority only when the coordinator's own `teamchat` has verified it.
+- [ ] `--direct` works exactly when the liaison is inactive or the hand-off timeout has passed.
+- [ ] A liaison tool call that edits, commits or needs a credential is denied by name; an unclassified
+  tool is denied.
+- [ ] A coordinator with an active liaison cannot call `AskUserQuestion`.
+- [ ] An older kit still trusts a roster that names a liaison.
+- [ ] Coverage stays at or above the 90 percent floor; the Go gate passes.
+
+## Risks
+
+- **Old kits and an unknown role.** An older kit may drop or distrust a roster with a new role value.
+  Mitigation: Task 1.2's frozen decoder fixture; release the kit before any team declares a liaison.
+- **Role branches that default to worker** silently give a liaison worker behaviour. Mitigation: the
+  Task 1.1 analyzer.
+- **A stuck or absent liaison traps questions.** Mitigation: the hand-off timeout and `--direct`
+  (Task 2.2); the liaison is inactive when absent (D10).
+- **Authority laundering.** A liaison relay could be read as a human decision. Mitigation: D4 and Task 2.3;
+  the HUMAN/PEER rule is unchanged.
+- **Collision with plan 00002 and issue 57** on roster and frame text. Mitigation: the Dependencies
+  sequencing.
+- **A tool guard that fails open** would leave `AskUserQuestion` usable. Mitigation: default deny and
+  a guard that cannot reach a verdict is a failure (Fail Fast), tested in Task 4.2.
+- **The mount and credential facts live outside this repository's tests** for a real container.
+  Mitigation: Task 4.4 proves them on fakes and Task 4.5 adds the real check where one exists.
+
+## Delivery & Milestones
+
+- Plan and its independent review: the commit that merges this plan.
