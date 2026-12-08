@@ -361,7 +361,7 @@ func handleArg(v string) (proto.Value, error) {
 		return proto.Value{}, usagef("--handle is empty: the command that names the seat (teamchat seat handle) failed or printed nothing; nothing is reissued")
 	}
 	if h, ok := proto.ParseHandle(v); !ok || h.String() != v {
-		return proto.Value{}, usagef("--handle %q is not a member handle", v)
+		return proto.Value{}, usagef("the value %q given for --handle is not a member handle", v)
 	}
 	return proto.Str(v), nil
 }

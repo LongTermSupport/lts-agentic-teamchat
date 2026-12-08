@@ -95,6 +95,8 @@ func declaredScopes() []scopeRow {
 	add("project_transport_home", scopePackage, transportOwners...)
 	add("project_foreign_strict_parse", scopePackage, teamchatAdminPkg)
 	allow("project_test_conn_read", connReadAllowances)
+	add("project_seat_number_text", scopeTree, seatTextTrees...)
+	allow("project_seat_number_text", seatTextAllowances)
 	add("fixtures", scopeFixture, fixtureRoots...)
 	return rows
 }
