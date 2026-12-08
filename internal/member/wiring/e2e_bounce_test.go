@@ -250,8 +250,9 @@ func (s *session) inboxHolds(id string) bool {
 }
 
 // awaitStatus waits until the session's `status <id>` shows K's (me's) receipt in state, with
-// reason ("" for none).
-func (s *session) awaitStatus(id, state, reason string) {
+// reason ("" for none). A receipt is made on the addressee's side, so a failure prints each
+// receiver session's logs after the sender's: the sender's alone never show why none came.
+func (s *session) awaitStatus(id, state, reason string, receivers ...*session) {
 	const to = me
 	s.w.t.Helper()
 	var last []map[string]any
@@ -261,7 +262,13 @@ func (s *session) awaitStatus(id, state, reason string) {
 			reasonIs := r["reason"] == reason || reason == "" && r["reason"] == nil
 			return r["kind"] == "receipt" && r["id"] == id && r["to"] == to && r["state"] == state && reasonIs
 		})
-	}, func() string { return "status " + id + ": " + describeRecords(last) + "\n" + s.describe() })
+	}, func() string {
+		out := "status " + id + ": " + describeRecords(last) + "\n" + s.describe()
+		for _, r := range receivers {
+			out += "\nreceiver:\n" + r.describe()
+		}
+		return out
+	})
 }
 
 func describeRecords(recs []map[string]any) string {

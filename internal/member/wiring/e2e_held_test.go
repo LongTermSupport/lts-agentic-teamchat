@@ -36,9 +36,9 @@ func TestE2EAnAbsentSessionHoldsThenDelivers(t *testing.T) {
 	ks.seatedIn()
 	cs := k.member(coord, coordSeat, "c").seated()
 	said := cs.posted(new("said while your session is away\n"), "say", "--to", kShort, "--team", teamName)
-	cs.awaitStatus(said, proto.ReceiptHeld, proto.ReasonAbsent)
+	cs.awaitStatus(said, proto.ReceiptHeld, proto.ReasonAbsent, ks)
 	ks.startAnswered()
-	cs.awaitStatus(said, proto.ReceiptDelivered, "")
+	cs.awaitStatus(said, proto.ReceiptDelivered, "", ks)
 }
 
 // statusReads is how many times the socket-write row reads C's status after the write.
@@ -64,7 +64,7 @@ func TestE2EASocketWriteAloneIsNeverDelivered(t *testing.T) {
 	}
 	ccAsk[bool](ks, "hear")
 	seen := cs.posted(new("written and seen\n"), "say", "--to", kShort, "--team", teamName)
-	cs.awaitStatus(seen, proto.ReceiptDelivered, "")
+	cs.awaitStatus(seen, proto.ReceiptDelivered, "", ks)
 	if r := cs.statusOf(unseen); r["state"] == proto.ReceiptDelivered {
 		t.Fatalf("the unseen write was delivered with the seen one: %v", r)
 	}
@@ -82,5 +82,5 @@ func TestE2EARestartingSessionGetsItOnceBack(t *testing.T) {
 		t.Fatalf("before K is back: %v", r)
 	}
 	k.seated().recvUntil(said)
-	cs.awaitStatus(said, proto.ReceiptDelivered, "")
+	cs.awaitStatus(said, proto.ReceiptDelivered, "", ks)
 }
