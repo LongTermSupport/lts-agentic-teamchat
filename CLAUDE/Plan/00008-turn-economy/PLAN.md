@@ -1,6 +1,6 @@
 # Plan 00008: turn economy
 
-**Status**: Not Started (the owner asked for this after the extraction, priority high: "we MUST get some turn optimisation/efficiency stuff in")
+**Status**: In Progress (the owner asked for this after the extraction, priority high: "we MUST get some turn optimisation/efficiency stuff in"; Phases 1 and 2 are built on branch ci/turn-economy and wait for CI)
 **Created**: 2026-12-08
 **Owner**: dev
 **Priority**: High
@@ -68,22 +68,22 @@ section. What is not built, and what this plan covers:
 
 ### Phase 1: typing extends the human hold (issue 42)
 
-- [ ] ⬜ **Task 1.1**: test first, `matrix`: a sync answer's `ephemeral.events` of `m.typing` is read into
+- [x] ✅ **Task 1.1**: test first, `matrix`: a sync answer's `ephemeral.events` of `m.typing` is read into
   `RoomUpdate.Typing` (the user ids); a malformed one is a malformed answer; an absent one is none.
-- [ ] ⬜ **Task 1.2**: test first, `proto`: the member's sync filter golden asks `ephemeral` for `m.typing` in the main
+- [x] ✅ **Task 1.2**: test first, `proto`: the member's sync filter golden asks `ephemeral` for `m.typing` in the main
   and questions rooms and for nothing else; update the golden files.
-- [ ] ⬜ **Task 1.3**: test first, `engine`: `window.dueAt` given a typing human holds the delivery until the typing
+- [x] ✅ **Task 1.3**: test first, `engine`: `window.dueAt` given a typing human holds the delivery until the typing
   has ended plus the settle, never past `typing_cap_s` from the first HUMAN item; no typing gives today's answer
   exactly.
-- [ ] ⬜ **Task 1.4**: `teamsync` hands each room update's typing list to the engine, which keeps for each team the
+- [x] ✅ **Task 1.4**: `teamsync` hands each room update's typing list to the engine, which keeps for each team the
   humans typing now; a typing event older than its own timeout is not typing.
 - [ ] ⬜ **Task 1.5**: release when green and report the version.
 
 ### Phase 2: the windows are team limits, edits fold (issues 42 and 33)
 
-- [ ] ⬜ **Task 2.1**: test first, `proto/limits.go`: the five limits of D3 with bounds and defaults, in the roster
+- [x] ✅ **Task 2.1**: test first, `proto/limits.go`: the five limits of D3 with bounds and defaults, in the roster
   and the limits table; a value out of its bounds is refused at the declaration.
-- [ ] ⬜ **Task 2.2**: `coalesce` takes its window from the team's limits, with today's constants as the defaults.
+- [x] ✅ **Task 2.2**: `coalesce` takes its window from the team's limits, with today's constants as the defaults.
 - [ ] ⬜ **Task 2.3**: test first, a human's edit of a held message is delivered once, as the original's id with the
   final text; a reply to either id is accepted (`TestReplyToAnEditAnswersTheOriginal` covers the reply, this covers
   the hold).

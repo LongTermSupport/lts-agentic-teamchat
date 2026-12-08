@@ -24,7 +24,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00007-runtime-ad-hoc-teams](00007-runtime-ad-hoc-teams/PLAN.md) — Not Started: runtime ad hoc teams on a bus guest (issue 95)
 
-- [00008-turn-economy](00008-turn-economy/PLAN.md) — Not Started: typing-aware hold, windows as limits, batch verb, measure (issues 42, 33, 15)
+- [00008-turn-economy](00008-turn-economy/PLAN.md) — In Progress: typing-aware hold and windows as limits built; batch verb and measure to do (issues 42, 33, 15)
 
 ## Completed Plans
 
