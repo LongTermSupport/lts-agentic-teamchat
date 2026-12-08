@@ -128,6 +128,66 @@ func TestParseFloorRefusesAnUnknownEffortOrModel(t *testing.T) {
 	}
 }
 
+// A floor is spelt as ParseFloor reads it, so a policy written out reads back to the same floor.
+func TestAFloorsTextReadsBack(t *testing.T) {
+	for _, model := range []string{"sonnet", "opus", "opus-5.5", "fable-5.2", "haiku-1.0"} {
+		for _, effort := range []modelladder.Effort{modelladder.Low, modelladder.Medium, modelladder.Max} {
+			f, err := modelladder.ParseFloor(model, effort)
+			if err != nil {
+				t.Fatalf("%q: %v", model, err)
+			}
+			again, err := modelladder.ParseFloor(f.Model(), mustEffort(t, effort.String()))
+			if err != nil || again != f {
+				t.Errorf("%q at %v: text %q reads back as %+v, %v, want %+v", model, effort, f.Model(), again, err, f)
+			}
+		}
+	}
+	if modelladder.EffortUnknown.String() != "unknown" {
+		t.Error("an effort not reported is named unknown")
+	}
+}
+
+func mustEffort(tb testing.TB, s string) modelladder.Effort {
+	tb.Helper()
+	e, err := modelladder.ParseEffort(s)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return e
+}
+
+// AtLeast: a floor is not below another when its family is higher, or equal and its version and
+// effort are not lower; a family-only floor is below a versioned one of the same family.
+func TestFloorAtLeast(t *testing.T) {
+	floor := func(model string, effort modelladder.Effort) modelladder.Floor {
+		f, err := modelladder.ParseFloor(model, effort)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	for _, tc := range []struct {
+		name  string
+		f, of modelladder.Floor
+		want  bool
+	}{
+		{"the same floor", floor("opus-5.5", modelladder.Medium), floor("opus-5.5", modelladder.Medium), true},
+		{"a higher family", floor("fable", modelladder.Medium), floor("opus-5.5", modelladder.Medium), true},
+		{"a lower family", floor("sonnet", modelladder.Max), floor("opus", modelladder.Low), false},
+		{"a newer version", floor("opus-5.6", modelladder.Medium), floor("opus-5.5", modelladder.Medium), true},
+		{"an older version", floor("opus-5.2", modelladder.Medium), floor("opus-5.5", modelladder.Medium), false},
+		{"a versioned floor over a family floor", floor("sonnet-1.0", modelladder.Medium), floor("sonnet", modelladder.Medium), true},
+		{"a family floor under a versioned floor", floor("opus", modelladder.Medium), floor("opus-5.5", modelladder.Medium), false},
+		{"a lower effort", floor("opus-5.5", modelladder.Low), floor("opus-5.5", modelladder.Medium), false},
+		{"a higher effort", floor("opus-5.5", modelladder.High), floor("opus-5.5", modelladder.Medium), true},
+		{"no floor is below nothing", modelladder.Floor{}, floor("sonnet", modelladder.Low), false},
+	} {
+		if got := tc.f.AtLeast(tc.of); got != tc.want {
+			t.Errorf("%s: AtLeast = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
 // The parser never panics and a model it accepts prints back to one that parses to the same.
 func FuzzParseModel(f *testing.F) {
 	for _, seed := range []string{"claude-opus-5-5", "opus-5.5", "sonnet", "", "claude-opus-5-5[1m]", "[", "claude--"} {

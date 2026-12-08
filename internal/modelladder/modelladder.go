@@ -65,6 +65,17 @@ var effortNames = []struct {
 	{"low", Low}, {"medium", Medium}, {"high", High}, {"xhigh", XHigh}, {"max", Max},
 }
 
+// String is the effort as the status line and a policy spell it; an effort not reported is
+// "unknown".
+func (e Effort) String() string {
+	for _, n := range effortNames {
+		if n.effort == e {
+			return n.name
+		}
+	}
+	return "unknown"
+}
+
 // ParseEffort is the effort named s, exactly as the status line and a policy spell it.
 func ParseEffort(s string) (Effort, error) {
 	for _, n := range effortNames {
@@ -178,6 +189,34 @@ func ParseFloor(model string, effort Effort) (Floor, error) {
 		return Floor{}, err
 	}
 	return Floor{Family: m.Family, Versioned: true, Major: m.Major, Minor: m.Minor, Effort: effort}, nil
+}
+
+// Model is the floor's model as ParseFloor reads it: the family alone, or the family from a version
+// as "opus-5.5".
+func (f Floor) Model() string {
+	if !f.Versioned {
+		return f.Family.String()
+	}
+	return f.Family.String() + "-" + strconv.Itoa(f.Major) + "." + strconv.Itoa(f.Minor)
+}
+
+// AtLeast is whether f is not below of: its family is higher, or equal with a version not below a
+// versioned of's (a family-only f is below a versioned of), and its effort is not lower. No floor is
+// at least nothing, and every floor is at least no floor.
+func (f Floor) AtLeast(of Floor) bool {
+	switch {
+	case f.Family == 0:
+		return false
+	case of.Family == 0:
+		return true
+	case f.Effort < of.Effort:
+		return false
+	case f.Family != of.Family:
+		return f.Family > of.Family
+	case !of.Versioned:
+		return true
+	}
+	return f.Versioned && (f.Major > of.Major || f.Major == of.Major && f.Minor >= of.Minor)
 }
 
 // Meets is whether a session running observed at effort meets f (D2, D17): its family is higher,

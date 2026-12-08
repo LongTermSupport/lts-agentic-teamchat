@@ -115,6 +115,8 @@ type Team struct {
 	// Duties are the declared duty overrides by member handle, nil when the team declares none
 	// (PROPOSAL-seat-kinds.md); DutyOf is a member's duty.
 	Duties map[string]duty.Duty
+	// Policy is the declared policy (Plan 00003), the zero value when the team declares none.
+	Policy Policy
 	Trust  proto.Forge
 	// Colour is the colour override as stored hex (n3e-D4), empty when the team declares none.
 	Colour string
@@ -346,7 +348,7 @@ func ValidRoute(s string) bool {
 
 var teamOptional = []string{
 	keyName, keyPurge, keyPort, keyServerName, keyDescription, keyNetworks, keyURL,
-	keyHumans, keyCoordinator, keyDuties, keyTrust, keyColour, keyCarriedFrom, keyConnectionsPerSource,
+	keyHumans, keyCoordinator, keyDuties, keyPolicy, keyTrust, keyColour, keyCarriedFrom, keyConnectionsPerSource,
 }
 
 // readTeam reads one team entry (DR3).
@@ -426,6 +428,7 @@ func readValues(t *Team, f fields, address string) error {
 		{keyHumans, func(n node) error { t.Humans, err = n.humans(); return err }},
 		{keyCoordinator, func(n node) error { t.Coordinator, err = n.coordinator(); return err }},
 		{keyDuties, func(n node) error { t.Duties, err = n.duties(); return err }},
+		{keyPolicy, func(n node) error { t.Policy, err = n.policy(t.Humans); return err }},
 		{keyTrust, func(n node) error { t.Trust, err = n.trust(); return err }},
 		{keyColour, func(n node) error { t.Colour, err = n.colour(); return err }},
 		{keyConnectionsPerSource, func(n node) error { t.ConnectionsPerSource, err = connectionsPerSource(n); return err }},
