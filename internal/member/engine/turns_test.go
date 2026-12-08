@@ -20,8 +20,8 @@ func TestStatusCountsDeliveriesAndTheirItems(t *testing.T) {
 	if got.Deliveries != 1 || got.DeliveredItems != 2 {
 		t.Fatalf("after one delivery of two items: deliveries %d, items %d, want 1 and 2", got.Deliveries, got.DeliveredItems)
 	}
-	dw.advance(paceWait)
 	dw.persist(a, humanItem(a, 3, startWall+5, "three"))
+	dw.advance(paceWait)
 	dw.next()
 	dw.settle()
 	got = dw.statusTeamRecord().Counts

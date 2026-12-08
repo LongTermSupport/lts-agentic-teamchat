@@ -316,6 +316,27 @@ func TestASendCutOffAfterItsRequestSaysCheckStatus(t *testing.T) {
 	}
 }
 
+// Issue 107: a send the link took and did not answer in time, while the link is up and running
+// (busy, or the machine is loaded), is not exit 69: that exit tells an agent to stop using
+// teamchat, and the send may already be posted. It is a wait-class answer that names status, so
+// the agent checks before it sends again.
+func TestASendCutOffByABusyLinkIsAWaitNotNoLink(t *testing.T) {
+	w := newWorld(t)
+	w.keeper()
+	w.linkLock()
+	w.keeperJSON(state.LinkRunning, state.KindCCY, nil)
+	l := w.listen()
+	w.stdin = strings.NewReader("hi")
+	if code := w.do("say", "--to", "bob"); code != exits.ExitUnreachable {
+		t.Fatalf("exit %d %q, want the wait-class unreachable", code, w.stderr.String())
+	}
+	l.request(t)
+	e := w.errorObject()
+	if e.Code != exits.CodeUnreachable || !strings.Contains(e.Message, "may already") || !strings.Contains(e.Message, "status") {
+		t.Fatalf("error %+v", e)
+	}
+}
+
 // n3f RP3, RP6: report's request is its op, its --team alone, a send's 30 s deadline, and its
 // text on stdin with one trailing newline removed.
 func TestN3fReportRequest(t *testing.T) {
