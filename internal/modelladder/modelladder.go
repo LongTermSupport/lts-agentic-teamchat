@@ -1,0 +1,199 @@
+// Package modelladder orders Claude models and efforts, so a floor ("opus 5.5 at medium") can be
+// asked of what a session reports (Plan 00003). It is pure: no clock, no file, no environment.
+//
+// A higher family meets a floor whatever its version, and a version counts only within a family
+// (D2). A model or effort that is not on the ladder is a named error, never a pass, and an effort
+// that was not reported fails a floor (D17).
+package modelladder
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+// ErrNotOnTheLadder is the error of every id, family or effort the ladder does not know.
+var ErrNotOnTheLadder = errors.New("not on the model ladder")
+
+// Family is a model family; a higher one is a stronger family. The zero value is no family.
+type Family int
+
+// The families, weakest first.
+const (
+	Haiku Family = iota + 1
+	Sonnet
+	Opus
+	Fable
+)
+
+var familyNames = []struct {
+	name   string
+	family Family
+}{
+	{"haiku", Haiku}, {"sonnet", Sonnet}, {"opus", Opus}, {"fable", Fable},
+}
+
+// String is the family's name in a model id.
+func (f Family) String() string {
+	for _, n := range familyNames {
+		if n.family == f {
+			return n.name
+		}
+	}
+	return "unknown"
+}
+
+// Effort is a reasoning effort level; a higher one is more. The zero value is an effort that was
+// not reported.
+type Effort int
+
+// The efforts, lowest first; EffortUnknown is an effort not reported.
+const (
+	EffortUnknown Effort = iota
+	Low
+	Medium
+	High
+	XHigh
+	Max
+)
+
+var effortNames = []struct {
+	name   string
+	effort Effort
+}{
+	{"low", Low}, {"medium", Medium}, {"high", High}, {"xhigh", XHigh}, {"max", Max},
+}
+
+// ParseEffort is the effort named s, exactly as the status line and a policy spell it.
+func ParseEffort(s string) (Effort, error) {
+	for _, n := range effortNames {
+		if n.name == s {
+			return n.effort, nil
+		}
+	}
+	return EffortUnknown, fmt.Errorf("%w: effort %q", ErrNotOnTheLadder, s)
+}
+
+// maxVersion bounds a version number, so no parser input is a number that could overflow.
+const maxVersion = 1000
+
+// Model is a family and its version.
+type Model struct {
+	Family       Family
+	Major, Minor int
+}
+
+// String is the model's id in the long spelling, which ParseModel reads back to the same model.
+func (m Model) String() string {
+	return "claude-" + m.Family.String() + "-" + strconv.Itoa(m.Major) + "-" + strconv.Itoa(m.Minor)
+}
+
+// ParseModel reads a model id: "claude-opus-5-5", "opus-5.5" or "claude-opus-5" (minor 0), with an
+// optional trailing "[...]" such as "[1m]". Anything else, a date suffix included, is not on the
+// ladder.
+func ParseModel(id string) (Model, error) {
+	bad := func(why string) (Model, error) {
+		return Model{}, fmt.Errorf("%w: model %q: %s", ErrNotOnTheLadder, id, why)
+	}
+	rest := id
+	if i := strings.IndexByte(rest, '['); i >= 0 {
+		if !strings.HasSuffix(rest, "]") || i == 0 {
+			return bad("an unclosed or empty bracket suffix")
+		}
+		rest = rest[:i]
+	}
+	rest = strings.TrimPrefix(rest, "claude-")
+	parts := strings.Split(rest, "-")
+	family, ok := familyOf(parts[0])
+	if !ok {
+		return bad("an unknown family")
+	}
+	nums := parts[1:]
+	if len(nums) == 1 && strings.Contains(nums[0], ".") {
+		nums = strings.Split(nums[0], ".")
+	}
+	if len(nums) < 1 || len(nums) > 2 {
+		return bad("a version of one or two numbers is needed")
+	}
+	major, ok := versionNumber(nums[0])
+	if !ok {
+		return bad("a version that is not a number")
+	}
+	minor := 0
+	if len(nums) == 2 {
+		if minor, ok = versionNumber(nums[1]); !ok {
+			return bad("a version that is not a number")
+		}
+	}
+	return Model{Family: family, Major: major, Minor: minor}, nil
+}
+
+func familyOf(name string) (Family, bool) {
+	for _, n := range familyNames {
+		if n.name == name {
+			return n.family, true
+		}
+	}
+	return 0, false
+}
+
+// versionNumber is s as a version number: one to four digits, at most maxVersion.
+func versionNumber(s string) (int, bool) {
+	if s == "" || len(s) > 4 {
+		return 0, false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return 0, false
+		}
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil || n > maxVersion {
+		return 0, false
+	}
+	return n, true
+}
+
+// Floor is the least a seat may run: a family, optionally from a version, at an effort. The zero
+// value is no floor and is met by nothing.
+type Floor struct {
+	Family       Family
+	Versioned    bool
+	Major, Minor int
+	Effort       Effort
+}
+
+// ParseFloor is the floor of model ("sonnet" for a family, "opus-5.5" from a version) at effort,
+// which must be on the ladder.
+func ParseFloor(model string, effort Effort) (Floor, error) {
+	if effort < Low || effort > Max {
+		return Floor{}, fmt.Errorf("%w: a floor needs an effort", ErrNotOnTheLadder)
+	}
+	if family, ok := familyOf(strings.TrimPrefix(model, "claude-")); ok {
+		return Floor{Family: family, Effort: effort}, nil
+	}
+	m, err := ParseModel(model)
+	if err != nil {
+		return Floor{}, err
+	}
+	return Floor{Family: m.Family, Versioned: true, Major: m.Major, Minor: m.Minor, Effort: effort}, nil
+}
+
+// Meets is whether a session running observed at effort meets f (D2, D17): its family is higher,
+// or equal and its version is not below a versioned floor's, and its effort, which must have been
+// reported, is not below the floor's.
+func Meets(observed Model, effort Effort, f Floor) bool {
+	if f.Family == 0 || effort < f.Effort || effort == EffortUnknown {
+		return false
+	}
+	switch {
+	case observed.Family > f.Family:
+		return true
+	case observed.Family < f.Family:
+		return false
+	case !f.Versioned:
+		return true
+	}
+	return observed.Major > f.Major || observed.Major == f.Major && observed.Minor >= f.Minor
+}
