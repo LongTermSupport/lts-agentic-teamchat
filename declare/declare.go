@@ -117,6 +117,9 @@ type Team struct {
 	Duties map[string]duty.Duty
 	// Policy is the declared policy (Plan 00003), the zero value when the team declares none.
 	Policy Policy
+	// Models are the model and effort each seat declares it runs, by member handle, nil when the
+	// team declares none (Plan 00003 Task 2.1).
+	Models map[string]SeatModel
 	Trust  proto.Forge
 	// Colour is the colour override as stored hex (n3e-D4), empty when the team declares none.
 	Colour string
@@ -348,7 +351,7 @@ func ValidRoute(s string) bool {
 
 var teamOptional = []string{
 	keyName, keyPurge, keyPort, keyServerName, keyDescription, keyNetworks, keyURL,
-	keyHumans, keyCoordinator, keyDuties, keyPolicy, keyTrust, keyColour, keyCarriedFrom, keyConnectionsPerSource,
+	keyHumans, keyCoordinator, keyDuties, keyPolicy, keyModels, keyTrust, keyColour, keyCarriedFrom, keyConnectionsPerSource,
 }
 
 // readTeam reads one team entry (DR3).
@@ -429,6 +432,7 @@ func readValues(t *Team, f fields, address string) error {
 		{keyCoordinator, func(n node) error { t.Coordinator, err = n.coordinator(); return err }},
 		{keyDuties, func(n node) error { t.Duties, err = n.duties(); return err }},
 		{keyPolicy, func(n node) error { t.Policy, err = n.policy(t.Humans); return err }},
+		{keyModels, func(n node) error { t.Models, err = n.models(); return err }},
 		{keyTrust, func(n node) error { t.Trust, err = n.trust(); return err }},
 		{keyColour, func(n node) error { t.Colour, err = n.colour(); return err }},
 		{keyConnectionsPerSource, func(n node) error { t.ConnectionsPerSource, err = connectionsPerSource(n); return err }},
@@ -445,6 +449,9 @@ func readValues(t *Team, f fields, address string) error {
 		}
 	}
 	if err := checkDuties(t.Coordinator, t.Duties, f); err != nil {
+		return err
+	}
+	if err := checkModels(*t, f); err != nil {
 		return err
 	}
 	if t.State != StatePresent {
