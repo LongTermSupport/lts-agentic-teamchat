@@ -20,7 +20,8 @@ func (w *world) applyWith(t *testing.T, edit func(team map[string]any)) {
 }
 
 // The golden output of a team with a declared policy: the deployer's declared floor beats its
-// contract default, every other role shows none, and the seat shows its role.
+// contract default, every other role shows none, and the first seat, the roster's coordinator,
+// and the second, a worker, show their roles.
 func TestTeamPolicyPrintsTheEffectivePolicy(t *testing.T) {
 	w := newWorld(t)
 	w.applyWith(t, func(team map[string]any) {
@@ -32,6 +33,7 @@ func TestTeamPolicyPrintsTheEffectivePolicy(t *testing.T) {
 		}
 	})
 	w.ok(t, "", addArgs("1", "password")...)
+	w.ok(t, "", addArgs("2", "password")...)
 	out := w.ok(t, "", "team", "policy", "--team", "alpha")
 	want := strings.Join([]string{
 		"team\talpha",
@@ -43,7 +45,8 @@ func TestTeamPolicyPrintsTheEffectivePolicy(t *testing.T) {
 		"deployers\t2",
 		"authorisers\talice,bob",
 		"allow\tworkers_talk",
-		"seat\tmyrepo.1+desk.podman\tworker\tenrolled",
+		"seat\tmyrepo.1+desk.podman\tcoordinator\tenrolled",
+		"seat\tmyrepo.2+desk.podman\tworker\tenrolled",
 		"",
 	}, "\n")
 	if out.stdout != want {
