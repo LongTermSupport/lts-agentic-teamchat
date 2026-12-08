@@ -22,6 +22,22 @@ func formattedAs(t *testing.T, name string, content Value, body string) {
 	}
 }
 
+// alicePill is the link a Matrix client draws as a mention of the team's human, which a post that
+// mentions that human carries at the head of its formatted_body.
+const alicePill = `<a href="https://matrix.to/#/@alice:` + testServer + `">alice</a> `
+
+// formattedPilled is formattedAs for a post that mentions the human: the pill, then the HTML, and
+// the plain body unchanged (no pill in it).
+func formattedPilled(t *testing.T, name string, content Value, body string) {
+	t.Helper()
+	if got := at(t, content, "body").Str(); got != body {
+		t.Errorf("%s: body %q, want the markdown %q", name, got, body)
+	}
+	if got, want := at(t, content, keyFormattedBody).Str(), alicePill+richtext.HTML(body); got != want {
+		t.Errorf("%s: formatted_body %q, want %q", name, got, want)
+	}
+}
+
 func plain(t *testing.T, name string, content Value) {
 	t.Helper()
 	for _, key := range []string{keyFormat, keyFormattedBody} {
@@ -43,17 +59,21 @@ func TestComposeFormatsWhatPeopleRead(t *testing.T) {
 
 	c := composer(t, coordID)
 	out = mustSend(t)(c.Question(QuestionPost{Text: goodQuestion, AskedBy: []string{workerID}}))
-	formattedAs(t, "question", out.Content, "Q1 "+goodQuestion)
+	formattedPilled(t, "question", out.Content, "Q1 "+goodQuestion)
 	if v := receive(t, out, coordID, coordID); v.Outcome != Index {
 		t.Errorf("a formatted question is not indexed: %v %q", v.Outcome, v.Reason)
 	}
 
 	out = mustSend(t)(asked(t).Thread(ThreadPost{N: 1, Text: "Relayed:\n\n- MIT\n- `CC-BY`"}))
-	formattedAs(t, "thread", out.Content, "Relayed:\n\n- MIT\n- `CC-BY`")
+	formattedPilled(t, "thread", out.Content, "Relayed:\n\n- MIT\n- `CC-BY`")
+	out = mustSend(t)(asked(t).Thread(ThreadPost{N: 1, Text: "An update", Note: true}))
+	formattedAs(t, "thread note", out.Content, "An update")
 
 	text := "Branch pushed: *see* <b>this</b>"
 	out = mustSend(t)(composer(t, workerID).Text(Text{To: []string{aliceID}, Text: text}, "", text))
-	formattedAs(t, "text", out.Content, text)
+	formattedPilled(t, "text", out.Content, text)
+	out = mustSend(t)(composer(t, workerID).Text(Text{To: []string{coordID}, Text: text}, "", text))
+	formattedAs(t, "text to an agent", out.Content, text)
 	if v := receive(t, out, workerID, coordID); v.Reason != "" {
 		t.Errorf("formatted text is dropped %q", v.Reason)
 	}

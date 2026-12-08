@@ -1,6 +1,7 @@
 package proto
 
 import (
+	"html"
 	"slices"
 	"strings"
 
@@ -150,7 +151,7 @@ func (c Composer) Text(t Text, replyTo, display string) (Outgoing, error) {
 	if r := t.Relay; r != nil {
 		members = append(members, M("relay", Obj(M("room", Str(r.Room)), M("id", Str(r.ID)), M("q", Int(r.Q)))))
 	}
-	content := formatted(agentContent(msgtype, display, t.To, rel, KeyText, kitted(members)))
+	content := c.pilled(agentContent(msgtype, display, t.To, rel, KeyText, kitted(members)), t.To)
 	if _, err := c.checkMain(class, content); err != nil {
 		return Outgoing{}, err
 	}
@@ -265,7 +266,7 @@ func (c Composer) Question(q QuestionPost) (Outgoing, error) {
 	if q.RemindAfterS != 0 {
 		obj = append(obj, M("remind_after_s", Int(q.RemindAfterS)))
 	}
-	content := formatted(agentContent(MsgText, body, c.Roster.Humans, Relation{}, KeyQuestion, kitted(obj)))
+	content := c.pilled(agentContent(MsgText, body, c.Roster.Humans, Relation{}, KeyQuestion, kitted(obj)), c.Roster.Humans)
 	if _, err := decodeSent(content, QuestionKeys); err != nil {
 		return Outgoing{}, err
 	}
@@ -317,7 +318,7 @@ func (c Composer) Thread(t ThreadPost) (Outgoing, error) {
 		msgtype, mentioned = MsgText, c.Roster.Humans
 		obj = append(obj, M("wait", Bool(true)))
 	}
-	content := formatted(agentContent(msgtype, body, mentioned, rel, KeyThread, kitted(obj)))
+	content := c.pilled(agentContent(msgtype, body, mentioned, rel, KeyThread, kitted(obj)), mentioned)
 	if _, err := decodeSent(content, QuestionKeys); err != nil {
 		return Outgoing{}, err
 	}
@@ -346,7 +347,7 @@ func (c Composer) LinkBack(l LinkPost) (Outgoing, error) {
 	}
 	body := QuestionName(int(l.N)) + ": answered in its thread: " + l.Permalink
 	obj := kitted([]Member{M("v", Int(WireMajor)), M("n", Int(l.N)), M("link", Str(l.Link))})
-	content := formatted(agentContent(MsgText, body, []string{l.To}, ReplyTo(l.Post), KeyThread, obj))
+	content := c.pilled(agentContent(MsgText, body, []string{l.To}, ReplyTo(l.Post), KeyThread, obj), []string{l.To})
 	if _, err := decodeSent(content, QuestionKeys); err != nil {
 		return Outgoing{}, err
 	}
@@ -603,12 +604,31 @@ func decodeSent(content Value, keys []string) (Content, error) {
 // Phase 3), for the posts a person reads as an agent wrote them: reports, questions, thread posts
 // and agent text. The HTML is display only, so when it would take the content past MaxContent
 // the content goes as it was, its plain body complete, rather than being refused for it.
-func formatted(content Value) Value {
+func formatted(content Value) Value { return formattedAfter(content, "") }
+
+// pilled is formatted with a pill, the link a Matrix client draws as a mention, at the head of the
+// HTML for each human of the team record among mentioned, so a client highlights the post whatever
+// its text says. An id that is no human of the record gets none, and a post that mentions no
+// human (a note, a close, a report) is as formatted makes it. The plain body is never changed.
+func (c Composer) pilled(content Value, mentioned []string) Value {
+	var lead strings.Builder
+	for _, id := range sortedStrs(mentioned) {
+		name, ok := Localpart(id, c.Server)
+		if !ok || !c.Roster.IsHuman(id) {
+			continue
+		}
+		lead.WriteString(`<a href="https://matrix.to/#/` + html.EscapeString(id) + `">` + html.EscapeString(name) + `</a> `)
+	}
+	return formattedAfter(content, lead.String())
+}
+
+// formattedAfter is formatted with lead, HTML, ahead of the body's own.
+func formattedAfter(content Value, lead string) Value {
 	members := make([]Member, 0, len(content.Members())+2)
 	for _, m := range content.Members() {
 		members = append(members, m)
 		if m.Key == "body" {
-			members = append(members, M(keyFormat, Str(richtext.Format)), M(keyFormattedBody, Str(richtext.HTML(m.Val.Str()))))
+			members = append(members, M(keyFormat, Str(richtext.Format)), M(keyFormattedBody, Str(lead+richtext.HTML(m.Val.Str()))))
 		}
 	}
 	if with := Obj(members...); with.Size() <= MaxContent {

@@ -128,10 +128,10 @@ means and what to do next.
   question or message id, or the terminal and the time when they said it there), and the work that
   delivers it, or "not tracked yet", which is then your open work.
 
-- **`teamchat thread Q<n>` is for what waits on the humans:** it tells every human, and marks it
+- **`teamchat thread Q<n>` is for what waits on the humans:** it mentions every human, and marks it
   waiting (`teamchat bump --waiting` reminds them) once no human post in its thread is unanswered;
-  answer one posted outside the thread with `teamchat reply '<id>'`. An update that needs no
-  answer is `teamchat thread Q<n> --note`.
+  answer one posted outside the thread with `teamchat reply '<id>'`. Only an update that needs no
+  answer goes `teamchat thread Q<n> --note` (quiet, no mention).
 
 - **"Open a thread for X"** means one numbered question in the questions room, not a repository
   plan. Write it in the form `teamchat ask-human --skeleton` prints, with these two lines:

@@ -163,6 +163,9 @@ func TestAskHumanPostsANotifyingQuestion(t *testing.T) {
 	if c.MsgType != proto.MsgText || !slices.Equal(c.mentioned(), []string{alice(ops)}) || c.Question.Why != "decision" {
 		t.Errorf("the question = %v", c)
 	}
+	if !strings.Contains(c.Formatted, `href="https://matrix.to/#/`+alice(ops)+`"`) {
+		t.Errorf("the question has no pill for the human: %q", c.Formatted)
+	}
 	q := recordsOf[records.Question](a)[0]
 	if q.N == nil || *q.N != 1 || q.Why == nil || *q.Why != "decision" || !slices.Equal(q.For, []string{"repo.3"}) || q.WaitingSinceMS == nil {
 		t.Errorf("the question record = %+v", q)
@@ -387,11 +390,16 @@ func TestThreadNotifiesByDefaultAndNoteIsQuiet(t *testing.T) {
 	if c.MsgType != proto.MsgText || !c.Thread.Wait || !slices.Equal(c.mentioned(), []string{alice(ops)}) || c.Rel.EventID != evID(qOwnEv) {
 		t.Errorf("a default thread post = %v", c)
 	}
+	if !strings.Contains(c.Formatted, `href="https://matrix.to/#/`+alice(ops)+`"`) {
+		t.Errorf("a default thread post has no pill for the human: %q", c.Formatted)
+	}
 	if a := w.q(wire.OpThread, wire.ThreadArgs{Q: "Q1", Note: true}, new("Relayed to repo.3.")); a.d.Error != nil {
 		t.Fatalf("thread --note = %v", a.d.Error)
 	}
 	if c := sentContent(t, f, 1); c.MsgType != proto.MsgNotice || len(c.mentioned()) != 0 {
 		t.Errorf("a note = %v", c)
+	} else if strings.Contains(c.Formatted, "matrix.to") {
+		t.Errorf("a note carries a pill: %q", c.Formatted)
 	}
 	refusedCode(t, "Q9", firstOf(w.q(wire.OpThread, wire.ThreadArgs{Q: "Q9"}, new("x"))), exits.CodeNotFound)
 	refusedCode(t, "blank", firstOf(w.q(wire.OpThread, wire.ThreadArgs{Q: "Q1"}, new("  "))), exits.CodeBody)
