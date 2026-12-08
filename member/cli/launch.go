@@ -80,7 +80,6 @@ const (
 	flagKit            = "kit"
 	flagLaunchKey      = "key"
 	flagExtraSettings  = "extra-settings"
-	flagRole           = "role"
 	flagFloor          = "floor"
 	flagFloorEffort    = "floor-effort"
 )
