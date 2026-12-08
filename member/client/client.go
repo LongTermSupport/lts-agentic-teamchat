@@ -134,6 +134,12 @@ func request(e cli.Env, inv cli.Invocation, op string, clk clock.Clock) (wire.Re
 		args = wire.VerifyArgs{Team: inv.Team, ID: inv.Args[0], Room: optionalFlag(inv, "room")}
 	case wire.OpPermalink:
 		args = wire.PermalinkArgs{Team: inv.Team, ID: inv.Args[0]}
+	case wire.OpMedia:
+		out, err := mediaOut(inv)
+		if err != nil {
+			return wire.Request{}, 0, err
+		}
+		args = wire.MediaArgs{Team: inv.Team, ID: inv.Args[0], Room: optionalFlag(inv, "room"), Out: out}
 	case wire.OpHistory:
 		var err error
 		if args, err = historyArgs(inv, clk); err != nil {
@@ -162,6 +168,22 @@ func request(e cli.Env, inv cli.Invocation, op string, clk clock.Clock) (wire.Re
 		return wire.Request{}, 0, exits.New(exits.CodeInternal, inv.Team, msgInternal, exits.Words("frame its request"))
 	}
 	return req, timeout, nil
+}
+
+const msgOut exits.Template = "media --out is the path of a file that does not exist yet, in a directory that does"
+
+// mediaOut is media's --out as an absolute, clean path, nil when it is not given: the link runs in
+// another directory than the caller's, so a relative path is made absolute here.
+func mediaOut(inv cli.Invocation) (*string, error) {
+	out := optionalFlag(inv, "out")
+	if out == nil {
+		return out, nil
+	}
+	abs, err := filepath.Abs(*out)
+	if *out == "" || err != nil {
+		return nil, exits.New(exits.CodeUsage, inv.Team, msgOut)
+	}
+	return &abs, nil
 }
 
 // historyArgs are history's: the latest --limit (20, at most 100), or with --since the window

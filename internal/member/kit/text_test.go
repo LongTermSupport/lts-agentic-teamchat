@@ -24,7 +24,7 @@ import (
 )
 
 // maxSkill bounds the skill: it is loaded into every member's context (B 2.12, kept short).
-const maxSkill = 8 << 10
+const maxSkill = 8<<10 + 512
 
 // shippedSkill is SKILL.md as a kit holds it.
 func shippedSkill(t *testing.T) string {

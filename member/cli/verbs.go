@@ -334,6 +334,12 @@ var table = []Verb{
 		Does: "the matrix.to link, for a human to open, of a message this member holds a record of: delivered to it, pending or dropped, a say or ping it sent to an agent, or a question it coordinates; its room from that record, the team's server as via",
 	},
 	{
+		Name: "media", Team: TeamOne, Agent: true, Args: []Arg{eventArg},
+		Flags: []Flag{{Name: "room", Value: "main|questions", check: checkRoom}, {Name: "out", Value: "PATH"}},
+		Does: "downloads the file of a human's image, file, audio or video event through this member's own credentials, to --out (a path that does not exist yet) or the member's own media directory, and prints its path, sha256 and size; " +
+			"it refuses a file over 20 MiB, an encrypted one, and an event that is not a human's media",
+	},
+	{
 		Name: "status", Team: TeamMulti, Agent: true,
 		Args:  []Arg{{Name: "event-id", Optional: true, check: checkEvent}},
 		Flags: []Flag{{Name: flagAllOpen}},

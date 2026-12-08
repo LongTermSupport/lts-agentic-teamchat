@@ -36,7 +36,7 @@ func TestEverySingleTeamVerbWithTwoTeamsAndNoTeamIsAmbiguous(t *testing.T) {
 			t.Errorf("%s: %q", v.Name, e.Message)
 		}
 	}
-	if n != 12 {
+	if n != 13 {
 		t.Errorf("%d single-team verbs", n)
 	}
 }
@@ -45,7 +45,7 @@ func TestEverySingleTeamVerbWithTwoTeamsAndNoTeamIsAmbiguous(t *testing.T) {
 // `--to` case.
 func singleTeamLine(verb string) []string {
 	switch verb {
-	case "reply", "verify", "permalink":
+	case "reply", "verify", "permalink", "media":
 		return []string{verb, eventID}
 	case "say":
 		return []string{verb, "--to", "repo.2"}
