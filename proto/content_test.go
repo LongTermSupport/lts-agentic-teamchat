@@ -230,23 +230,22 @@ func TestDecodeHuman(t *testing.T) {
 // A human's media message is delivered, never dropped: its text names the kind, the declared
 // type and size when they are well formed, and the file name; the bytes are never read.
 func TestDecodeHumanMedia(t *testing.T) {
-	cases := map[string]struct{ json, want string }{
-		"image": {`{"msgtype":"m.image","body":"photo.png","url":"mxc://hs.example/abc","info":{"mimetype":"image/png","size":1234}}`,
-			"media: image; type: image/png; size: 1234 bytes; file: photo.png"},
-		"file, no info":   {`{"msgtype":"m.file","body":"report.pdf","url":"mxc://hs.example/abc"}`, "media: file; file: report.pdf"},
-		"audio, no name":  {`{"msgtype":"m.audio","body":" ","info":{"size":0}}`, "media: audio; size: 0 bytes"},
-		"video":           {`{"msgtype":"m.video","body":"clip.mp4","info":{"mimetype":"video/mp4","size":99}}`, "media: video; type: video/mp4; size: 99 bytes; file: clip.mp4"},
-		"bad type":        {`{"msgtype":"m.image","body":"a.png","info":{"mimetype":"image/png\nbody: x"}}`, "media: image; file: a.png"},
-		"type not string": {`{"msgtype":"m.image","body":"a.png","info":{"mimetype":5}}`, "media: image; file: a.png"},
-		"negative size":   {`{"msgtype":"m.image","body":"a.png","info":{"size":-4}}`, "media: image; file: a.png"},
-		"size not number": {`{"msgtype":"m.image","body":"a.png","info":{"size":"big"}}`, "media: image; file: a.png"},
-		"info not object": {`{"msgtype":"m.image","body":"a.png","info":"x"}`, "media: image; file: a.png"},
-		"name with lines": {`{"msgtype":"m.file","body":"a\nb; type: x"}`, "media: file; file: a\nb; type: x"},
+	cases := []struct{ name, json, want string }{
+		{"image", `{"msgtype":"m.image","body":"photo.png","url":"mxc://hs.example/abc","info":{"mimetype":"image/png","size":1234}}`, "media: image; type: image/png; size: 1234 bytes; file: photo.png"},
+		{"file, no info", `{"msgtype":"m.file","body":"report.pdf","url":"mxc://hs.example/abc"}`, "media: file; file: report.pdf"},
+		{"audio, no name", `{"msgtype":"m.audio","body":" ","info":{"size":0}}`, "media: audio; size: 0 bytes"},
+		{"video", `{"msgtype":"m.video","body":"clip.mp4","info":{"mimetype":"video/mp4","size":99}}`, "media: video; type: video/mp4; size: 99 bytes; file: clip.mp4"},
+		{"bad type", `{"msgtype":"m.image","body":"a.png","info":{"mimetype":"image/png\nbody: x"}}`, "media: image; file: a.png"},
+		{"type not string", `{"msgtype":"m.image","body":"a.png","info":{"mimetype":5}}`, "media: image; file: a.png"},
+		{"negative size", `{"msgtype":"m.image","body":"a.png","info":{"size":-4}}`, "media: image; file: a.png"},
+		{"size not number", `{"msgtype":"m.image","body":"a.png","info":{"size":"big"}}`, "media: image; file: a.png"},
+		{"info not object", `{"msgtype":"m.image","body":"a.png","info":"x"}`, "media: image; file: a.png"},
+		{"name with lines", `{"msgtype":"m.file","body":"a\nb; type: x"}`, "media: file; file: a\nb; type: x"},
 	}
-	for name, tc := range cases {
+	for _, tc := range cases {
 		h, reason := DecodeHuman(mustParse(t, tc.json))
 		if reason != "" || h.Body != tc.want {
-			t.Errorf("%s: body %q reason %q, want %q", name, h.Body, reason, tc.want)
+			t.Errorf("%s: body %q reason %q, want %q", tc.name, h.Body, reason, tc.want)
 		}
 	}
 	h := mustHuman(t, `{"msgtype":"m.image","body":"a.png","m.mentions":{"user_ids":["`+coordID+`"]},"m.relates_to":{"rel_type":"m.thread","event_id":"`+pingEvent+`","is_falling_back":true,"m.in_reply_to":{"event_id":"`+replyEvent+`"}}}`)
@@ -256,15 +255,15 @@ func TestDecodeHumanMedia(t *testing.T) {
 }
 
 func TestDecodeHumanMediaRefuses(t *testing.T) {
-	cases := map[string]struct{ json, want string }{
-		"body absent":   {`{"msgtype":"m.image","url":"mxc://hs.example/abc"}`, ReasonSchema},
-		"too big":       {`{"msgtype":"m.image","body":"` + strings.Repeat("a", MaxHumanBody+1) + `"}`, ReasonSize},
-		"location":      {`{"msgtype":"m.location","body":"here","geo_uri":"geo:1,2"}`, IgnoreType},
-		"edit of media": {`{"msgtype":"m.image","body":"* a.png","m.new_content":{"msgtype":"m.image","body":"a.png"},"m.relates_to":{"rel_type":"m.replace","event_id":"` + otherEvent + `"}}`, IgnoreType},
+	cases := []struct{ name, json, want string }{
+		{"body absent", `{"msgtype":"m.image","url":"mxc://hs.example/abc"}`, ReasonSchema},
+		{"too big", `{"msgtype":"m.image","body":"` + strings.Repeat("a", MaxHumanBody+1) + `"}`, ReasonSize},
+		{"location", `{"msgtype":"m.location","body":"here","geo_uri":"geo:1,2"}`, IgnoreType},
+		{"edit of media", `{"msgtype":"m.image","body":"* a.png","m.new_content":{"msgtype":"m.image","body":"a.png"},"m.relates_to":{"rel_type":"m.replace","event_id":"` + otherEvent + `"}}`, IgnoreType},
 	}
-	for name, tc := range cases {
+	for _, tc := range cases {
 		if _, reason := DecodeHuman(mustParse(t, tc.json)); reason != tc.want {
-			t.Errorf("%s: reason %q, want %q", name, reason, tc.want)
+			t.Errorf("%s: reason %q, want %q", tc.name, reason, tc.want)
 		}
 	}
 }
