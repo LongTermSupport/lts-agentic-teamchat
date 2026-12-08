@@ -1,7 +1,9 @@
 package roles_test
 
 import (
+	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/duty"
@@ -74,6 +76,75 @@ func TestOnlyTheDeployerNeedsAHost(t *testing.T) {
 	for _, r := range roles.All {
 		if c := contract(t, r); c.NeedsHost != (r == roles.Deployer) {
 			t.Errorf("role %q: NeedsHost %v", r, c.NeedsHost)
+		}
+	}
+}
+
+func floorOf(t *testing.T, model string, effort modelladder.Effort) modelladder.Floor {
+	t.Helper()
+	f, err := modelladder.ParseFloor(model, effort)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+func modelOf(t *testing.T, id string) modelladder.Model {
+	t.Helper()
+	m, err := modelladder.ParseModel(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// Plan 00003 Task 2.1: the floor in force is the team's declared one, else the contract's default,
+// else none.
+func TestEffectiveFloor(t *testing.T) {
+	declared := map[roles.Role]modelladder.Floor{roles.Worker: floorOf(t, "sonnet", modelladder.High)}
+	if f, ok := roles.EffectiveFloor(roles.Worker, declared); !ok || f != declared[roles.Worker] {
+		t.Errorf("a declared floor: %+v, %v", f, ok)
+	}
+	if f, ok := roles.EffectiveFloor(roles.Deployer, declared); !ok || f != floorOf(t, "opus-5.5", modelladder.Medium) {
+		t.Errorf("the deployer's default: %+v, %v", f, ok)
+	}
+	if f, ok := roles.EffectiveFloor(roles.Coordinator, declared); ok {
+		t.Errorf("the coordinator has a floor at rollout: %+v", f)
+	}
+	if _, ok := roles.EffectiveFloor("probe", declared); ok {
+		t.Error("an unknown role has a floor")
+	}
+}
+
+// CheckAssign refuses a seat whose model or effort is below the role's floor, naming the role and the
+// floor; a role with no floor takes any seat; an unknown role is refused.
+func TestCheckAssign(t *testing.T) {
+	declared := map[roles.Role]modelladder.Floor{roles.Worker: floorOf(t, "opus-5.5", modelladder.Medium)}
+	cases := []struct {
+		name   string
+		role   roles.Role
+		model  string
+		effort modelladder.Effort
+		err    error
+	}{
+		{"meets the declared floor", roles.Worker, "claude-opus-5-5", modelladder.Medium, nil},
+		{"a higher family", roles.Worker, "claude-fable-5-2", modelladder.Medium, nil},
+		{"an older version", roles.Worker, "claude-opus-5-2", modelladder.Medium, roles.ErrBelowFloor},
+		{"a lower effort", roles.Worker, "claude-opus-5-5", modelladder.Low, roles.ErrBelowFloor},
+		{"an effort not reported", roles.Worker, "claude-opus-5-5", modelladder.EffortUnknown, roles.ErrBelowFloor},
+		{"no floor on the coordinator", roles.Coordinator, "claude-haiku-5-5", modelladder.Low, nil},
+		{"the deployer's default", roles.Deployer, "claude-sonnet-5-5", modelladder.Medium, roles.ErrBelowFloor},
+		{"the deployer meets its default", roles.Deployer, "claude-opus-5-5", modelladder.Medium, nil},
+		{"an unknown role", "probe", "claude-opus-5-5", modelladder.Medium, roles.ErrNotARole},
+	}
+	for _, tc := range cases {
+		err := roles.CheckAssign(tc.role, modelOf(t, tc.model), tc.effort, declared)
+		if !errors.Is(err, tc.err) {
+			t.Errorf("%s: error %v, want %v", tc.name, err, tc.err)
+			continue
+		}
+		if errors.Is(tc.err, roles.ErrBelowFloor) && !strings.Contains(err.Error(), string(tc.role)) {
+			t.Errorf("%s: the refusal %q does not name the role", tc.name, err)
 		}
 	}
 }

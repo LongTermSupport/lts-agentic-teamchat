@@ -8,6 +8,9 @@
 package roles
 
 import (
+	"errors"
+	"fmt"
+
 	"github.com/LongTermSupport/lts-agentic-teamchat/duty"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/modelladder"
 )
@@ -72,6 +75,42 @@ func ContractOf(r Role) (Contract, bool) {
 		}
 	}
 	return Contract{}, false
+}
+
+// EffectiveFloor is the floor in force for role: the team's declared one, else the contract's
+// default, and whether there is one. An unknown role has none.
+func EffectiveFloor(role Role, declared map[Role]modelladder.Floor) (modelladder.Floor, bool) {
+	if f, ok := declared[role]; ok {
+		return f, true
+	}
+	c, ok := ContractOf(role)
+	if !ok {
+		return modelladder.Floor{}, false
+	}
+	return c.DefaultFloor()
+}
+
+// The refusals of CheckAssign.
+var (
+	// ErrNotARole is a role the closed set does not hold.
+	ErrNotARole = errors.New("not a role")
+	// ErrBelowFloor is a seat whose model or effort is below its role's floor.
+	ErrBelowFloor = errors.New("below the role's floor")
+)
+
+// CheckAssign is whether a seat running model at effort may hold role under the team's declared
+// floors (Plan 00003 D2, D17): nil when the role has no floor or the seat meets it, else an error
+// naming the role and its floor. An effort not reported fails a floor.
+func CheckAssign(role Role, model modelladder.Model, effort modelladder.Effort, declared map[Role]modelladder.Floor) error {
+	if _, ok := ContractOf(role); !ok {
+		return fmt.Errorf("%w: %q", ErrNotARole, string(role))
+	}
+	floor, has := EffectiveFloor(role, declared)
+	if !has || modelladder.Meets(model, effort, floor) {
+		return nil
+	}
+	return fmt.Errorf("%w: a %s needs at least %s at %s effort, and this seat runs %s at %s",
+		ErrBelowFloor, role, floor.Model(), floor.Effort, model.String(), effort)
 }
 
 // Parse is the role s names, exactly spelt.
