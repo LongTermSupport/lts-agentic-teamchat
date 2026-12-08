@@ -446,6 +446,29 @@ func (w *linkWorld) status() string {
 	return w.request(wire.OpStatus, w.clk.Boot()+2*time.Second)
 }
 
+// statusPolls and statusGap bound statusHolding: ten seconds of looking again.
+const (
+	statusPolls = 1000
+	statusGap   = 10 * time.Millisecond
+)
+
+// statusHolding is a status request, asked again until its answer holds want. A hook only fills
+// what the link owes the engine and answers (issue 73), so the engine's status takes a hook's
+// count a moment after the hook's answer; a test that asserts on status waits for it.
+func (w *linkWorld) statusHolding(want string) string {
+	w.t.Helper()
+	var s string
+	for range statusPolls {
+		s = w.status()
+		if strings.Contains(s, want) {
+			return s
+		}
+		time.Sleep(statusGap)
+	}
+	w.t.Fatalf("status never held %q: %q", want, s)
+	return s
+}
+
 // request is one request over link.sock with deadline on the boot clock, and its answer up to
 // and with its done line; a hand-out is left unacked, so closing returns it.
 func (w *linkWorld) request(op string, deadline time.Duration) string {

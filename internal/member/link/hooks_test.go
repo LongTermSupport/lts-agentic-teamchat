@@ -312,9 +312,7 @@ func TestAnUnusablePayloadIsCounted(t *testing.T) {
 			t.Fatalf("link.log lacks %q: %q", line, w.log.String())
 		}
 	}
-	if s := w.status(); !strings.Contains(s, `"hook_stdin":2`) {
-		t.Fatalf("status %q", s)
-	}
+	w.statusHolding(`"hook_stdin":2`)
 	// A restarted link reads the count back (and gives it the engine, as
 	// TestARestartedLinkDeliversOnTheToken shows).
 	again, err := newSession(sessionDeps{runRoot: w.root, stateRoot: w.root, layout: w.layout, run: w.run, clock: w.clk, log: w.log})
