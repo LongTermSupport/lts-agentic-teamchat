@@ -17,7 +17,8 @@ func TestBounceSelection(t *testing.T) {
 		version2  = `{"msgtype":"m.text","body":"x","teamchat.text":{"v":2,"to":["%s"],"text":"x"}}`
 		receiptIn = `{"msgtype":"m.notice","body":"x","teamchat.receipt":{"v":1,"of":"` + "$" + "0000000000000000000000000000000000000000001" + `","to":["%s"],"state":"delivered","at":1}}`
 	)
-	image := `{"msgtype":"m.image","body":"x"` + mention(workerID) + `}`
+	emote := `{"msgtype":"m.emote","body":"x"` + mention(workerID) + `}`
+	image := `{"msgtype":"m.image","body":"x.png","url":"mxc://hs.example/abc"` + mention(workerID) + `}`
 	for name, tc := range map[string]struct {
 		self, purpose, event string
 		reason               string
@@ -36,8 +37,9 @@ func TestBounceSelection(t *testing.T) {
 		"unheard is the coordinator's alone":     {workerID, PurposeMain, event(aliceID, 0, humanContent(mention(lxcWorkerID))), "", false},
 		"a human post delivered":                 {workerID, PurposeMain, event(aliceID, 0, humanContent(mention(workerID))), "", false},
 		"a stale human post":                     {workerID, PurposeMain, event(aliceID, 40*24*3600*1000, humanContent(mention(workerID))), ReasonStale, true},
-		"a human image, by the member it names":  {workerID, PurposeMain, event(aliceID, 0, image), IgnoreType, true},
-		"a human image, by another":              {lxcWorkerID, PurposeMain, event(aliceID, 0, image), "", false},
+		"a human emote, by the member it names":  {workerID, PurposeMain, event(aliceID, 0, emote), IgnoreType, true},
+		"a human emote, by another":              {lxcWorkerID, PurposeMain, event(aliceID, 0, emote), "", false},
+		"a human image is delivered":             {workerID, PurposeMain, event(aliceID, 0, image), "", false},
 		"an agent post in questions":             {coordID, PurposeQuestions, event(workerID, 0, textContent([]string{coordID}, "")), ReasonSender, true},
 		"a receipt in main is never receipted":   {workerID, PurposeMain, event(coordID, 0, sprintf(receiptIn, workerID)), "", false},
 		"a bad receipt in reports":               {coordID, PurposeReports, event(workerID, 0, `{"msgtype":"m.notice","body":"x","teamchat.receipt":{"v":2}}`), "", false},

@@ -3,6 +3,7 @@ package proto
 import (
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/richtext"
@@ -60,6 +61,13 @@ const (
 	MsgText   = "m.text"
 	MsgNotice = "m.notice"
 )
+
+// The message types of a human's media (Client-Server API): delivered as a description, never as
+// the bytes.
+var mediaTypes = []string{"m.image", "m.file", "m.audio", "m.video"}
+
+// mimeType is the form of a declared media type, `type/subtype`; anything else is not shown.
+var mimeType = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$`)
 
 const (
 	keyRelatesTo  = "m.relates_to"
@@ -594,12 +602,15 @@ type Human struct {
 // replyFallbackRe is the reply fallback's first line, `> <@user:server> ...` (P37).
 var replyFallbackRe = regexp.MustCompile(`^> <@[^\s>:]+:[^\s>]+> `)
 
-// DecodeHuman reads a human's message: `m.text` only (else ignore `type`), a string body of at
-// most MaxHumanBody bytes as sent (else `schema`, `size`), and nothing left after the reply fallback
-// (ignore `empty`). An edit without a well-formed original ID or new content is `edit`. A
+// DecodeHuman reads a human's message: `m.text` or a media type (else ignore `type`), a string
+// body of at most MaxHumanBody bytes as sent (else `schema`, `size`), and nothing left after the
+// reply fallback (ignore `empty`). A media message's text describes the media (mediaText); an edit
+// of one is ignored. An edit without a well-formed original ID or new content is `edit`. A
 // human's mentions and relation are read leniently: a malformed part is no mention, no relation.
 func DecodeHuman(content Value) (Human, string) {
-	if msgtype(content) != MsgText {
+	mt := msgtype(content)
+	media := slices.Contains(mediaTypes, mt)
+	if mt != MsgText && !media {
 		return Human{}, IgnoreType
 	}
 	f := readFields(content, ReasonSchema)
@@ -611,6 +622,9 @@ func DecodeHuman(content Value) (Human, string) {
 		return Human{}, ReasonSize
 	}
 	if relType(content) == relReplace {
+		if media {
+			return Human{}, IgnoreType
+		}
 		return decodeEdit(content)
 	}
 	h := Human{}
@@ -624,10 +638,31 @@ func DecodeHuman(content Value) (Human, string) {
 		}
 	}
 	h.ReplyTo = validID(inReply)
+	if media {
+		return humanBody(h, mediaText(mt, body, content))
+	}
 	if h.ReplyTo != "" && replyFallbackRe.MatchString(body) {
 		body = stripReplyFallback(body)
 	}
 	return humanBody(h, body)
+}
+
+// mediaText describes a media message for the agent: its kind, the declared type and size when
+// each is well formed (an absent or malformed one is left out, never guessed), and the file name
+// last, since it is the sender's text. The bytes are never read; the media is fetched by its event.
+func mediaText(msgType, name string, content Value) string {
+	info := readFields(readFields(content, "").optObject("info", ""), "")
+	text := "media: " + strings.TrimPrefix(msgType, "m.")
+	if mime := info.str("mimetype", false, ""); mimeType.MatchString(mime) {
+		text += "; type: " + mime
+	}
+	if size := info.integer("size", false, -1, ""); size >= 0 {
+		text += "; size: " + strconv.FormatInt(size, 10) + " bytes"
+	}
+	if strings.TrimSpace(name) != "" {
+		text += "; file: " + name
+	}
+	return text
 }
 
 func humanBody(h Human, body string) (Human, string) {
