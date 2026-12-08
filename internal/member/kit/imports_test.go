@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/pkgexists"
 )
 
 // modulePath is the path of the module this test is built in, read from the test binary's build
@@ -49,6 +51,7 @@ func deps(t *testing.T, module, pkg string, tags []string) map[string]bool {
 
 // n3e: the production binary imports no fake and no test support, under any of its tags.
 func TestTheBinaryImportsNoFake(t *testing.T) {
+	pkgexists.Named(t, reexecPkg, "testing")
 	module := modulePath(t)
 	for _, tags := range [][]string{nil, {"busfailpoints"}, {"teamchatrelease"}, {"tuwunel"}} {
 		all := deps(t, module, module+"/cmd/teamchat", tags)

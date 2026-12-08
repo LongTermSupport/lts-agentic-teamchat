@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/pkgexists"
 )
 
 // modulePath is the path of the module this test is built in, read from the test binary's build
@@ -70,6 +71,7 @@ func selected(f ast.Node, x string) []string {
 // import, reaches an HTTP or TLS client; cli is the exception, since it pulls in the attach's
 // guest check, and the keeper uses its types alone: it calls no cli function.
 func TestNoNetwork(t *testing.T) {
+	pkgexists.Named(t, forbidden...)
 	w := importWalk{module: modulePath(t)}
 	w.cli = w.module + "/member/cli"
 	for _, tags := range [][]string{nil, {"tuwunel", "busfailpoints"}} {

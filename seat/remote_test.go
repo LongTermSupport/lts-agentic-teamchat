@@ -10,10 +10,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"strings"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/pkgexists"
 )
 
 // A seat on a machine that does not run the team's homeserver (Plan 00246 X7, X11).
@@ -29,9 +31,12 @@ func TestASeatNeedsNoHomeserverUnit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	askers := unitAskers(modulePath(t))
+	// A path written here that names no package makes the guard hollow: it would never fail.
+	pkgexists.Named(t, askers...)
 	for _, imp := range pkg.Imports {
-		for _, askers := range []string{"internal/systemd", "internal/execx", "teamchat/host", "teamchat/admin", "teamchat/status", "teamchat/health", "teamchat/hostnet"} {
-			if strings.HasSuffix(imp, askers) || strings.Contains(imp, askers+"/") {
+		for _, asker := range askers {
+			if imp == asker || strings.HasPrefix(imp, asker+"/") {
 				t.Errorf("the seat store imports %s, which can ask about a unit", imp)
 			}
 		}
@@ -45,6 +50,31 @@ func TestASeatNeedsNoHomeserverUnit(t *testing.T) {
 		for _, use := range unitUses(file) {
 			t.Errorf("%s names paths.%s", fset.Position(use.Pos()), use.Sel.Name)
 		}
+	}
+}
+
+// modulePath is the path of the module this test is built in, from the test binary's build
+// information, so the guard follows the module wherever it lives and whatever it is called.
+func modulePath(t *testing.T) string {
+	t.Helper()
+	bi, ok := debug.ReadBuildInfo()
+	if !ok || bi.Main.Path == "" {
+		t.Fatal("the test binary carries no main module path")
+	}
+	return bi.Main.Path
+}
+
+// goKit is the module that provides the systemd and process-running packages.
+const goKit = "github.com/LongTermSupport/lts-agentic-go-kit"
+
+// unitAskers are the packages that can ask whether a unit is active, by import path, found from
+// the module's: the kit's systemd and execx, and this module's host, admin, status, health and
+// hostnet packages.
+func unitAskers(module string) []string {
+	return []string{
+		goKit + "/systemd", goKit + "/execx",
+		module + "/internal/host", module + "/internal/admin", module + "/status",
+		module + "/internal/health", module + "/internal/hostnet",
 	}
 }
 

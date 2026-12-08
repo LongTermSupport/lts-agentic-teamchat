@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/pkgexists"
 )
 
 // production is the package's non-test source files.
@@ -47,6 +49,7 @@ func production(t *testing.T) (*token.FileSet, []*ast.File) {
 // there for net.IP, the type a certificate's address names are, and for nothing else.
 func TestP11PkiImportsNoFileOrNetworkPackage(t *testing.T) {
 	forbidden := []string{"os", "io/ioutil", "io/fs", "path/filepath", "net/http", "syscall", "os/exec", "crypto/tls"}
+	pkgexists.Named(t, forbidden...)
 	fset, files := production(t)
 	for _, f := range files {
 		for _, imp := range f.Imports {
