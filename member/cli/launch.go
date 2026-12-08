@@ -193,7 +193,7 @@ func (l *Launch) floorFrame(got parsed) error {
 	if !got.has(flagRole) && !got.has(flagFloor) && !got.has(flagFloorEffort) {
 		return nil
 	}
-	if l.Mode != LaunchClaude || !got.has(flagRole) || !got.has(flagFloor) || !got.has(flagFloorEffort) {
+	if !got.has(flagClaude) || !got.has(flagRole) || !got.has(flagFloor) || !got.has(flagFloorEffort) {
 		return usage(msgLaunchFloor)
 	}
 	l.Role, l.Floor, l.FloorEffort = got.value(flagRole), got.value(flagFloor), got.value(flagFloorEffort)
