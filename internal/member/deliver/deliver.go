@@ -268,7 +268,8 @@ func order(entries []ranked) {
 
 // fold folds the notices from one sender about one subject, in time order, into the latest of
 // them (Plan 00267 Task 7.3), at most MaxFold to an entry; a carried item and `moved` never
-// fold, and a restored or repeated notice folds only with its like, so its line stays true.
+// fold, and a restored or repeated notice folds only with its like, so its line stays true. A
+// human's edit takes the place of the post it revises when both are in the delivery (revised).
 func fold(entries []ranked) []ranked {
 	type key struct {
 		from, subject    string
@@ -278,6 +279,12 @@ func fold(entries []ranked) []ranked {
 	open := map[key]int{}
 	for _, r := range entries {
 		e := r.entry
+		if at := revised(out, e); at >= 0 {
+			// A human's edit replaces the post it revises in this delivery (Plan 00008 Task 2.3):
+			// one entry with the final text, both items delivered.
+			out[at] = ranked{e, append(out[at].ids, r.ids...)}
+			continue
+		}
 		if e.Kind != proto.KindNotice || e.Carried != nil || e.Event == proto.EventMoved {
 			out = append(out, r)
 			continue
@@ -294,6 +301,20 @@ func fold(entries []ranked) []ranked {
 		out[at] = ranked{e, append(out[at].ids, r.ids...)}
 	}
 	return out
+}
+
+// revised is the place in out of the human entry that e, a human's edit, revises: the post itself
+// or an earlier edit of it, in the same room, with room under MaxFold items; -1 for none, or for an
+// entry that is no edit.
+func revised(out []ranked, e proto.Entry) int {
+	if e.Kind != proto.KindHuman || e.Revises == "" {
+		return -1
+	}
+	return slices.IndexFunc(out, func(o ranked) bool {
+		p := o.entry
+		return p.Kind == proto.KindHuman && p.Questions == e.Questions && len(o.ids) < MaxFold &&
+			(p.EventID == e.Revises || p.Revises == e.Revises)
+	})
 }
 
 // rank is the entry's group in A 13.7's order: HUMAN, then PEER and PING together, then

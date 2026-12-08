@@ -398,6 +398,44 @@ func TestNoticesAboutOneMemberFoldIntoOneEntry(t *testing.T) {
 	}
 }
 
+// humanEdit is alice's edit of the post revised, as the judge hands it: her new text, the original's id.
+func humanEdit(c byte, at int64, body string, revised byte) deliver.Item {
+	it := human(c, at, body)
+	it.Verdict.Human.Revises = id(revised)
+	return it
+}
+
+// Plan 00008 Task 2.3: a human's edit that rides in the delivery of the post it revises replaces
+// that post in it: one entry, carrying the final text, and both items are delivered. An edit
+// whose original is not in the delivery, or of another post, stays an entry of its own.
+func TestAnEditFoldsIntoThePostItRevises(t *testing.T) {
+	items := []deliver.Item{
+		human('a', sentMS, "a typo hree"),
+		human('c', sentMS+500, "another thought"),
+		humanEdit('b', sentMS+1_000, "a typo here", 'a'),
+	}
+	b := build(t, items, deliver.Facts{})
+	if len(b.Delivery.Entries) != 2 {
+		t.Fatalf("%d entries, want the edited post and the other thought:\n%s", len(b.Delivery.Entries), b.Text)
+	}
+	first := b.Delivery.Entries[0]
+	if first.Body != "a typo here" || first.Revises != id('a') {
+		t.Errorf("the folded entry = %q revising %q, want the final text revising the original", first.Body, first.Revises)
+	}
+	for _, want := range []string{id('a'), id('b'), id('c')} {
+		if !slices.Contains(b.IDs, want) {
+			t.Errorf("item %s is not among the delivered %v", want, b.IDs)
+		}
+	}
+	if strings.Contains(b.Text, "a typo hree") {
+		t.Errorf("the replaced text is still in the delivery:\n%s", b.Text)
+	}
+	alone := build(t, []deliver.Item{humanEdit('b', sentMS, "a typo here", 'z'), human('c', sentMS+1, "other")}, deliver.Facts{})
+	if len(alone.Delivery.Entries) != 2 {
+		t.Errorf("an edit of a post not in the delivery was folded:\n%s", alone.Text)
+	}
+}
+
 // Plan 00267 Task 7.3: one entry folds at most deliver.MaxFold notices, so a member that flaps
 // cannot make one entry unbounded; the rest fold into the next.
 func TestAFoldIsBounded(t *testing.T) {
