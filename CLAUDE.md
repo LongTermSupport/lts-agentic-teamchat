@@ -47,6 +47,9 @@ linter reports, or put the exception to the owner, who records it in `qa/record.
 - Diagnostics go to stderr; stdout is the payload a caller captures.
 - Secrets never in argv: a secret reaches its consumer on stdin or as a named environment
   variable, never on a command line.
+- **A guard that names a package path proves the package exists.** A test that forbids or
+  requires an import by a path written in the test passes for the wrong reason once the package
+  moves; call `internal/pkgexists.Named(t, paths...)` first so a path that is no package fails.
 - Coverage floor: 90 percent of statements (`qa/go-qa.toml`).
 
 ### Public repository — nothing install-specific
