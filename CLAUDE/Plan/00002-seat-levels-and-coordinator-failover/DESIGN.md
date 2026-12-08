@@ -15,8 +15,8 @@ itself from a lease (two clocks make two coordinators) and a vote (too much mach
 to be documented: the standby helps only when the homeserver is not on the machine that goes away.
 
 **Which signal.** Matrix presence as the homeserver ages it (its idle and offline timers are set in
-`internal/host/render.go:193`). A member can set only its own presence, so a standby cannot fake the
-primary's absence; a primary that lies "online" only delays takeover; a wrong "absent" costs one
+`internal/host/render.go:193`). A member can set only its own presence (true of the fake homeserver; unproven for the real one,
+Task 0.2), so a standby cannot fake the primary's absence; a primary that lies "online" only delays takeover; a wrong "absent" costs one
 announced, reversible switch between two approved seats. Rejected for step one: a heartbeat event per
 link (events in every room for ever), a lease state event (gives agents a state write), a probe the
 coordinator must answer (only if presence proves too weak: Task 2.4).
@@ -137,7 +137,7 @@ Recommended answer first. OQ1 and OQ7 are the owner's and gate Phase 1; OQ3 gate
 - **OQ8, a primary cut off from the bus while the owner works at it.** The standby takes over and the
   cut-off primary stands down until it reconnects (the fence, section 6).
 - **OQ9, parking the primary.** The standby takes over at once and the role returns on un-park. Today a
-  parked coordinator closes the questions room (`proto/roster.go:454`).
+  parked coordinator closes the questions room (`questionsSpec`, `proto/rooms.go:213`, opens the room only when `Coordinator()` finds a non-parked one).
 
 ## 5. Tests
 

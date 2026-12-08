@@ -60,7 +60,7 @@ the verdicts. The earlier text is not carried into this repository.
 ### Phase 0: decisions and facts
 
 - [ ] ⬜ **Task 0.1**: The owner answers OQ1 (a switch with no human present: approving the standby is the word for every switch between the two approved seats) and OQ7 (may the online indicator decide a takeover, which reverses the display-only wording in `member/cli/statusnotes.go`). OQ2, OQ4, OQ5, OQ6, OQ8 and OQ9 have recommended answers in DESIGN.md section 4 and stay the owner's to overrule.
-- [ ] ⬜ **Task 0.2**: Prove the facts DESIGN.md section 2 marks unproven: the real homeserver's presence ageing and what a kill leaves (a tagged test against the real server), whether any request other than a sync marks a member online, and that a homeserver restart is visible to the tick.
+- [ ] ⬜ **Task 0.2**: Prove the facts DESIGN.md section 2 marks unproven: the real homeserver's presence ageing and what a kill leaves (a tagged test against the real server), whether any request other than a sync marks a member online, that a member can set only its own presence, and that a homeserver restart is visible to the tick.
 - [ ] ⬜ **Task 0.3**: Settle where a "team is resting" fact lives (wind-down has no host-side state today); OQ5 depends on it.
 
 ### Phase 1: one standby
