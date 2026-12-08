@@ -202,7 +202,7 @@ func (e *Engine) look() ([]looked, time.Duration) {
 			continue
 		}
 		l, at := lookAt(h, now, wall)
-		if hold := e.coalescing.dueAt(h.delivery.arrivals(l.items, now)); hold > now {
+		if hold := e.coalescing.dueAtTyping(h.delivery.arrivals(l.items, now), h.delivery.typingNow(now)); hold > now {
 			// The team's items wait out the coalesce window (Plan 00267 Tasks 7.1, 7.5), its
 			// trailing facts with them.
 			at = hold

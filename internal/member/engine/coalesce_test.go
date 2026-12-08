@@ -19,7 +19,7 @@ import (
 // item, capped 10 s after its first; a human's posts settle 3 s after the last, capped 10 s after
 // the first; New gives every engine these.
 func TestTheWindowsAreTheAgreedValues(t *testing.T) {
-	want := window{quiet: 2 * time.Second, ceiling: 10 * time.Second, settle: 3 * time.Second, settleCeiling: 10 * time.Second}
+	want := window{quiet: 2 * time.Second, ceiling: 10 * time.Second, settle: 3 * time.Second, settleCeiling: 10 * time.Second, typingCap: 60 * time.Second}
 	if coalesce != want {
 		t.Fatalf("coalesce = %+v, want %+v", coalesce, want)
 	}
@@ -56,6 +56,37 @@ func TestDueAt(t *testing.T) {
 	}
 	if got := (window{}).dueAt([]arrival{agent(5 * s), human(6 * s)}); got > 6*s {
 		t.Errorf("no window holds until %s", got)
+	}
+}
+
+// Plan 00008 Task 1.3: a human who is typing holds the HUMAN items back past the settle and the
+// ceiling, to a cap from the first of them; typing that has ended extends the settle from its end,
+// to the same cap. Typing holds nothing for agent items, and a halt ping still goes at once.
+func TestDueAtWithTyping(t *testing.T) {
+	s := time.Second
+	agent := func(at time.Duration) arrival { return arrival{at: at} }
+	human := func(at time.Duration) arrival { return arrival{human: true, at: at} }
+	for _, tc := range []struct {
+		name  string
+		items []arrival
+		ty    typing
+		want  time.Duration
+	}{
+		{"nobody typing is the settle", []arrival{human(5 * s)}, typing{}, 8 * s},
+		{"typing now holds to the cap", []arrival{human(5 * s)}, typing{active: true}, 65 * s},
+		{"typing now, a later post", []arrival{human(5 * s), human(40 * s)}, typing{active: true}, 65 * s},
+		{"typing ended extends the settle", []arrival{human(5 * s)}, typing{ended: 20 * s}, 23 * s},
+		{"typing ended before the post", []arrival{human(5 * s)}, typing{ended: 2 * s}, 8 * s},
+		{"typing ended past the cap", []arrival{human(5 * s)}, typing{ended: 100 * s}, 65 * s},
+		{"typing holds no agent item", []arrival{agent(5 * s)}, typing{active: true}, 7 * s},
+		{"a halt goes now while typing", []arrival{human(5 * s), {halt: true, at: 6 * s}}, typing{active: true}, 0},
+	} {
+		if got := coalesce.dueAtTyping(tc.items, tc.ty); got != tc.want {
+			t.Errorf("%s: due at %s, want %s", tc.name, got, tc.want)
+		}
+	}
+	if got := (window{settle: 3 * s, settleCeiling: 10 * s}).dueAtTyping([]arrival{human(5 * s)}, typing{active: true}); got != 8*s {
+		t.Errorf("a window with no typing cap holds nothing extra: due at %s", got)
 	}
 }
 
@@ -176,6 +207,40 @@ func TestTheHumanCeiling(t *testing.T) {
 	dw.noDial()
 	dw.advance(time.Millisecond)
 	carries(t, dw.next().text, 1, 2, 3, 4)
+}
+
+// Plan 00008 Task 1.4: while a human types, their post is held past the settle and the ceiling;
+// when the typing stops, the settle runs from its end, and the post goes with the typing's last
+// word.
+func TestAHumansTypingHoldsTheirPostUntilItStops(t *testing.T) {
+	dw := newHeldWorld(t)
+	a := tid(t, "alpha")
+	room := "!room:example.org"
+	dw.live(a)
+	dw.facts(false)
+	dw.persist(a, humanItem(a, 1, startWall, "first thought"))
+	check(t, dw.e.SetTyping(t.Context(), a, room, []string{alice(a)}))
+	dw.short(typingCap, humanCeiling+time.Second)
+	dw.noDial()
+	check(t, dw.e.SetTyping(t.Context(), a, room, nil))
+	dw.short(humanSettle, humanSettle-time.Millisecond)
+	dw.noDial()
+	dw.advance(time.Millisecond)
+	carries(t, dw.next().text, 1)
+}
+
+// Plan 00008 Task 1.4: a typing flag that never clears holds a post to the cap and no longer.
+func TestAStuckTypingFlagHoldsOnlyToTheCap(t *testing.T) {
+	dw := newHeldWorld(t)
+	a := tid(t, "alpha")
+	dw.live(a)
+	dw.facts(false)
+	dw.persist(a, humanItem(a, 1, startWall, "first thought"))
+	check(t, dw.e.SetTyping(t.Context(), a, "!room:example.org", []string{alice(a)}))
+	dw.short(typingCap, typingCap-time.Millisecond)
+	dw.noDial()
+	dw.advance(time.Millisecond)
+	carries(t, dw.next().text, 1)
 }
 
 // Tasks 7.1, 7.5: a halt ping passes straight through both windows, and takes what is pending

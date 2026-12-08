@@ -308,6 +308,13 @@ type Engine interface {
 	RecoverSends(ctx context.Context, t paths.TeamID, n Notices) error
 }
 
+// TypingSink is an Engine that holds a human's delivery while they type (Plan 00008): a team
+// goroutine tells it, for each room, the users typing there now (none for nobody). An Engine
+// that is not one is told nothing.
+type TypingSink interface {
+	SetTyping(ctx context.Context, t paths.TeamID, room string, users []string) error
+}
+
 // Receipts is the engine's side of B 2.7.5's read receipts, as a team goroutine sends them.
 type Receipts interface {
 	// PendingReceipts is the team's receipts not yet sent, and a channel closed when they

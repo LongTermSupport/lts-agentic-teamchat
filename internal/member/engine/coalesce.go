@@ -1,10 +1,12 @@
 package engine
 
 import (
+	"context"
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
@@ -25,16 +27,29 @@ const (
 	coalesceCeiling = 10 * time.Second
 	humanSettle     = 3 * time.Second
 	humanCeiling    = 10 * time.Second
+	// typingCap bounds how long a human's typing holds their items (Plan 00008, issue 42): a
+	// typing flag the client never clears cannot hold a delivery past it.
+	typingCap = 60 * time.Second
 )
 
 // window is the hold a delivery waits out: quiet and ceiling for agent items, settle and
-// settleCeiling for HUMAN ones. The zero window holds nothing.
+// settleCeiling for HUMAN ones, typingCap for HUMAN ones while a human types. The zero window holds
+// nothing.
 type window struct {
-	quiet, ceiling, settle, settleCeiling time.Duration
+	quiet, ceiling, settle, settleCeiling, typingCap time.Duration
 }
 
 // coalesce is the window every engine holds by.
-var coalesce = window{quiet: coalesceQuiet, ceiling: coalesceCeiling, settle: humanSettle, settleCeiling: humanCeiling}
+var coalesce = window{
+	quiet: coalesceQuiet, ceiling: coalesceCeiling, settle: humanSettle, settleCeiling: humanCeiling, typingCap: typingCap,
+}
+
+// typing is what the link knows of the team's humans typing: whether one is now, and when the
+// last typing ended (0 for none), on the boot clock.
+type typing struct {
+	active bool
+	ended  time.Duration
+}
 
 // arrival is one deliverable item as the window weighs it: when the link first saw it pending,
 // on the boot clock, and whether it is a HUMAN item or a halt ping.
@@ -59,6 +74,13 @@ func arrivalOf(p state.Pending, at time.Duration) arrival {
 // human's posts are quiet, which is the same instant as the last HUMAN item's settle, and the
 // ceiling from the first HUMAN item still bounds it.
 func (w window) dueAt(items []arrival) time.Duration {
+	return w.dueAtTyping(items, typing{})
+}
+
+// dueAtTyping is dueAt while the team's humans are typing as ty says: HUMAN items are held while
+// one types, and for the settle after it stops, but never past typingCap from the first of them.
+// Agent items and a halt ping are not held by typing.
+func (w window) dueAtTyping(items []arrival, ty typing) time.Duration {
 	var (
 		all, human     span
 		quiet, ceiling = w.quiet, w.ceiling
@@ -79,7 +101,17 @@ func (w window) dueAt(items []arrival) time.Duration {
 	if !s.set {
 		return 0
 	}
-	return min(s.last+quiet, s.first+ceiling)
+	due := min(s.last+quiet, s.first+ceiling)
+	if !human.set || w.typingCap <= 0 {
+		return due
+	}
+	switch {
+	case ty.active:
+		return max(due, human.first+w.typingCap)
+	case ty.ended > 0:
+		return max(due, min(ty.ended+w.settle, human.first+w.typingCap))
+	}
+	return due
 }
 
 // span is the first and last of a set of arrival times.
@@ -94,6 +126,55 @@ func (s *span) add(at time.Duration) {
 		return
 	}
 	s.first, s.last = min(s.first, at), max(s.last, at)
+}
+
+// SetTyping is team.TypingSink: the users typing in a room of the team now (none for nobody). A
+// change in whether anyone types moves the hold a delivery waits out, so delivery looks again.
+func (e *Engine) SetTyping(ctx context.Context, t paths.TeamID, room string, users []string) error {
+	return e.do(ctx, func() {
+		h := e.teams[t]
+		if h == nil || h.removed {
+			return
+		}
+		if h.delivery.setTyping(room, users, e.cfg.Clock.Boot()) {
+			e.poke()
+		}
+	})
+}
+
+// setTyping records the humans typing in a room now (none for nobody) at now, on the boot clock,
+// and whether the team's humans started or stopped typing, which moves what a hold waits for. On
+// the state goroutine.
+func (d *deliveryState) setTyping(room string, users []string, now time.Duration) bool {
+	was := d.typingNow(now).active
+	if len(users) == 0 {
+		delete(d.typed, room)
+	} else {
+		if d.typed == nil {
+			d.typed = map[string]time.Duration{}
+		}
+		d.typed[room] = now
+	}
+	is := d.typingNow(now).active
+	if was && !is {
+		d.typingEnded = now
+	}
+	return was != is
+}
+
+// typingNow is what the team's humans are doing at now, as a window weighs it. A room's typing
+// the link was told of longer ago than typingCap is over: a client's typing flag lasts seconds, and
+// an answer lost to a restart must not leave a human typing for ever.
+func (d *deliveryState) typingNow(now time.Duration) typing {
+	ty := typing{ended: d.typingEnded}
+	for _, at := range d.typed {
+		if now < at+typingCap {
+			ty.active = true
+		} else {
+			ty.ended = max(ty.ended, at+typingCap)
+		}
+	}
+	return ty
 }
 
 // arrivals is the team's deliverable items as the window weighs them, each at the time the

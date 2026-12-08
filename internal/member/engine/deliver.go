@@ -65,6 +65,10 @@ type deliveryState struct {
 	trailingSent bool
 	// seen is when the link first saw each deliverable item pending (coalesce.go).
 	seen map[string]time.Duration
+	// typed are the rooms a human was last told typing in, at what boot time, and typingEnded when
+	// the last typing stopped (coalesce.go).
+	typed       map[string]time.Duration
+	typingEnded time.Duration
 	// noReceipt are the sends warned of (receiptwarn.go), oldest first, held until a delivery
 	// carries them.
 	noReceipt []proto.NoReceipt

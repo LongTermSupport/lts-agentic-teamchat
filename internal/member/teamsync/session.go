@@ -564,6 +564,9 @@ func (s *sess) handleHeld(ctx context.Context, since string, a answer) error {
 		}
 	}
 	s.faults(a.resp.Join)
+	if err := s.tellTyping(ctx, a.resp.Join); err != nil {
+		return err
+	}
 	promoted, err := s.qrole()
 	if err != nil {
 		return err
