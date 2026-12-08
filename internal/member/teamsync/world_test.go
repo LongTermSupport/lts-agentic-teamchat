@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"slices"
@@ -23,6 +24,11 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 	"github.com/LongTermSupport/lts-agentic-teamchat/seat"
 )
+
+// testBudget is how long one test of this package may run before the watchdog of newWorld ends
+// the run: the longest test takes seconds, and a loaded arm64 runner under the race detector a
+// few times that.
+const testBudget = 5 * time.Minute
 
 type noWait struct{}
 
@@ -70,7 +76,14 @@ func newWorld(t *testing.T) *world {
 		Now: func() time.Time { return time.UnixMilli(clk.WallMS()).UTC() },
 	})
 	check(t, srv.Start())
+	// The waits of this package end on t.Context(), which ends with the test, so a wait whose event
+	// never comes holds the test to the package timeout. The watchdog ends the run at once, naming
+	// the test, when a test outlasts its budget (issue 104).
+	dog := time.AfterFunc(testBudget, func() {
+		panic(fmt.Sprintf("%s: still running after %s, a wait for an event that did not come", t.Name(), testBudget))
+	})
 	t.Cleanup(func() {
+		dog.Stop()
 		if err := srv.CheckModelled(); err != nil {
 			t.Errorf("fakehs: %v", err)
 		}
