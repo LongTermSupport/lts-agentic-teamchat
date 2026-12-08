@@ -35,8 +35,8 @@ func floorDoc(model, effort string) map[string]any {
 	return map[string]any{"model": model, "effort": effort}
 }
 
-// inputWith is alpha's one-team input with the team edited.
-func inputWith(t *testing.T, edit func(map[string]any)) Input {
+// inputWithTeam is alpha's one-team input with the team edited.
+func inputWithTeam(t *testing.T, edit func(map[string]any)) Input {
 	t.Helper()
 	doc := inputDoc()
 	edit(docTeam(doc))
@@ -157,7 +157,7 @@ func TestPolicyRoundTripsThroughTeamJSON(t *testing.T) {
 // The gate: a policy is a security field, so a change of it is a SECURITY difference, an old
 // approval holds none, and an approval carries it.
 func TestPolicyIsGated(t *testing.T) {
-	in := inputWith(t, func(m map[string]any) {
+	in := inputWithTeam(t, func(m map[string]any) {
 		m["policy"] = policyDoc(nil, 1, []any{"alice"}, nil)
 	})
 	approved := in.Gated()
@@ -179,7 +179,7 @@ func TestPolicyIsGated(t *testing.T) {
 }
 
 func TestApprovedCarriesThePolicyAndAnOldOneHoldsNone(t *testing.T) {
-	in := inputWith(t, func(m map[string]any) {
+	in := inputWithTeam(t, func(m map[string]any) {
 		m["policy"] = policyDoc(map[string]any{"deployer": floorDoc("opus-5.5", "medium")}, 1, []any{"bob"}, nil)
 	})
 	id := in.ID()
@@ -191,7 +191,7 @@ func TestApprovedCarriesThePolicyAndAnOldOneHoldsNone(t *testing.T) {
 	if string(EncodeApproved(id, got)) != string(raw) {
 		t.Errorf("approved.json does not round trip:\n%s\n%s", raw, EncodeApproved(id, got))
 	}
-	old := inputWith(t, func(map[string]any) {})
+	old := inputWithTeam(t, func(map[string]any) {})
 	oldRaw := EncodeApproved(id, old.Gated())
 	if strings.Contains(string(oldRaw), "policy") {
 		t.Errorf("an approval of a team with no policy names one: %s", oldRaw)
@@ -203,7 +203,7 @@ func TestApprovedCarriesThePolicyAndAnOldOneHoldsNone(t *testing.T) {
 }
 
 func TestApproveSetsThePolicy(t *testing.T) {
-	in := inputWith(t, func(m map[string]any) {
+	in := inputWithTeam(t, func(m map[string]any) {
 		m["policy"] = policyDoc(nil, 1, []any{"alice"}, nil)
 	})
 	cur := in.Gated()
