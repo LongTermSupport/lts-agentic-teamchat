@@ -1,0 +1,121 @@
+# Plan 00008: turn economy
+
+**Status**: Not Started (the owner asked for this after the extraction, priority high: "we MUST get some turn optimisation/efficiency stuff in")
+**Created**: 2026-12-08
+**Owner**: dev
+**Priority**: High
+
+## Overview
+
+Every delivery to a session is a full model turn, so the cost of a team is the number of turns, not the number of
+messages. Three issues ask for fewer, fuller turns: [issue 42](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/42)
+(hold a human's messages and deliver them together, longer while the human types), [issue 33](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/33)
+(debounce a burst of agent messages) and [issue 15](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/15)
+(one turn sends a batch of replies and actions).
+
+Much of the inbound side is already in this code: `internal/member/engine/coalesce.go` holds a team's pending items
+until they are quiet (2 s quiet and 10 s ceiling for agent items, 3 s settle and 10 s ceiling for HUMAN items, a halt
+ping goes at once), `window.dueAt` weighs the arrivals, and one delivery carries every kind pending, each in its own
+section. What is not built, and what this plan covers:
+
+1. The human hold does not know the human is typing. The member's sync filter asks for no ephemeral events
+   (`proto/filter.go`, `syncFilter`: `M("ephemeral", none)`), so `m.typing` never reaches the engine.
+2. The windows are constants, not a team's limits, and a human's edit of a held message is not folded into it.
+3. There is no outbound batch verb: answering three messages and closing two threads is five commands.
+4. Nothing measures turns per human message, so no change here is known to help.
+
+## Goals
+
+- A human who is typing in a room has their held messages kept back, up to a cap, then delivered as one delivery.
+- The settle, ceiling and typing cap are team limits, with the present values as defaults, checked at the roster
+  like `receipt_warn_s` (`proto/limits.go`).
+- A human's edit of a held message is delivered as the final text of the original, once.
+- `teamchat batch` sends a list of actions from stdin in order, validated whole before any is sent, one result per
+  action.
+- Turns per human message are counted and shown, so the change is measured.
+
+## Non-Goals
+
+- Debouncing pings that must not wait: `halt` keeps going at once.
+- A model or prompt change: this plan changes when and how often a session is woken, not what it is told.
+
+## Decisions (the owner is away; each takes the issue's recommended default, owner may change)
+
+- **D1 Typing is a hold, not a delivery.** The human's typing extends the settle to a cap of 60 s from the first held
+  HUMAN item (issue 42's "up to about 60 seconds"). A typing flag stuck on cannot hold past the cap.
+- **D2 Where typing is read.** The member's own sync, with an ephemeral filter for `m.typing` in the main and the
+  questions rooms only (not reports, not meta). One source of truth, no second connection.
+- **D3 The windows are limits.** `human_settle_s` (default 3), `human_ceiling_s` (10), `typing_cap_s` (60),
+  `coalesce_quiet_s` (2), `coalesce_ceiling_s` (10), each bounded in `proto/limits.go`. Issue 33's 30 s quiet is not
+  the default: it would slow a coordinator waiting on its workers, and the present 2 s and 10 s already merge a
+  burst; a team may raise it.
+- **D4 The batch verb is `teamchat batch`.** JSON Lines on stdin, one action a line (`reply`, `say`, `ping`,
+  `thread`, `close`, `report`), the arguments of the single verb. Validation is whole before the first send, using the
+  composer's own checks; a send that then fails leaves the earlier ones sent and names the failed action, never a
+  silent partial.
+- **D5 The measure is a counter, not a trace.** The engine counts deliveries and items per delivery per team and shows
+  them in `teamchat status`.
+
+## Tasks
+
+### Phase 0: facts
+
+- [ ] ⬜ **Task 0.1**: prove on a real homeserver that a typing notification reaches a member's sync as an `m.typing`
+  ephemeral event in the room's `ephemeral` section with the filter of D2, and that a stale flag ends on its timeout.
+  Record the answer in this plan's journal. If the owner's client sends none, Phase 1 still ships: it holds nothing
+  extra.
+- [ ] ⬜ **Task 0.2**: count turns per human message in a recorded log, as the baseline for Phase 4.
+
+### Phase 1: typing extends the human hold (issue 42)
+
+- [ ] ⬜ **Task 1.1**: test first, `matrix`: a sync answer's `ephemeral.events` of `m.typing` is read into
+  `RoomUpdate.Typing` (the user ids); a malformed one is a malformed answer; an absent one is none.
+- [ ] ⬜ **Task 1.2**: test first, `proto`: the member's sync filter golden asks `ephemeral` for `m.typing` in the main
+  and questions rooms and for nothing else; update the golden files.
+- [ ] ⬜ **Task 1.3**: test first, `engine`: `window.dueAt` given a typing human holds the delivery until the typing
+  has ended plus the settle, never past `typing_cap_s` from the first HUMAN item; no typing gives today's answer
+  exactly.
+- [ ] ⬜ **Task 1.4**: `teamsync` hands each room update's typing list to the engine, which keeps for each team the
+  humans typing now; a typing event older than its own timeout is not typing.
+- [ ] ⬜ **Task 1.5**: release when green and report the version.
+
+### Phase 2: the windows are team limits, edits fold (issues 42 and 33)
+
+- [ ] ⬜ **Task 2.1**: test first, `proto/limits.go`: the five limits of D3 with bounds and defaults, in the roster
+  and the limits table; a value out of its bounds is refused at the declaration.
+- [ ] ⬜ **Task 2.2**: `coalesce` takes its window from the team's limits, with today's constants as the defaults.
+- [ ] ⬜ **Task 2.3**: test first, a human's edit of a held message is delivered once, as the original's id with the
+  final text; a reply to either id is accepted (`TestReplyToAnEditAnswersTheOriginal` covers the reply, this covers
+  the hold).
+
+### Phase 3: the outbound batch (issue 15)
+
+- [ ] ⬜ **Task 3.1**: test first, `cli`: `batch` reads JSON Lines, rejects a line that is not one known action, and
+  rejects the whole batch before any send when one action fails its composer's check.
+- [ ] ⬜ **Task 3.2**: `engine`: one op that sends the validated actions in order and answers one record per action;
+  a failed send is named by its line number.
+- [ ] ⬜ **Task 3.3**: the skill (both copies, inside the size caps, which are the owner's to raise) tells a session to
+  answer several deliveries with one batch.
+
+### Phase 4: measure (issue 15)
+
+- [ ] ⬜ **Task 4.1**: the delivery counters of D5 and their display in `teamchat status`.
+- [ ] ⬜ **Task 4.2**: report the Task 0.2 baseline against real use after Phases 1 to 3.
+
+## Success Criteria
+
+- [ ] A human typing two messages in a row, pausing less than the settle while typing, gets one delivery.
+- [ ] The windows are set by the team's limits and the defaults change nothing that exists.
+- [ ] A batch of five actions is one command and one turn.
+- [ ] Turns per human message are shown and fall.
+
+## Risks
+
+- A typing flag the client never clears: the cap bounds it (D1).
+- The homeserver does not forward typing to a member with the narrow filter: Task 0.1 settles it before Phase 1 is
+  built beyond the matrix test.
+- A new speaking verb widens the surface a sub-agent guard must classify (Plan 00005): `batch` is a speaking verb.
+
+## Delivery & Milestones
+
+- Not started.
