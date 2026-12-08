@@ -1,36 +1,114 @@
 # Plan 00002: seat levels and coordinator failover
 
-**Status**: Not Started
+**Status**: Not Started (designed against this repository's code; two owner decisions, OQ1 and OQ7, gate Phase 1)
 **Created**: 2026-12-08
 **Owner**: dev
 **Priority**: Medium
 
 ## Overview
 
-<!-- 2-3 paragraphs: what this plan achieves and why. -->
+A team has one coordinator. When the machine that seat runs on is off, the seats on other machines
+have nobody to report to and nobody answers the humans' questions room. Issue
+[18](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/18) asks for levelled seat roles
+(L1 worker or devops, L2 per-machine coordinator, L3 controller) with two-tier failover.
+
+This plan builds that in steps. Step one is small and useful alone: **one declared standby** that acts
+as a worker while the primary coordinator is present, becomes the roster's coordinator when the
+primary has been absent, and hands back when the primary has been present again. Levels (more than
+one standby, a lead per site) come after, once step one has run in use. [DESIGN.md](DESIGN.md) holds
+the model, the options with reasons, the failure modes and the tests.
+
+An earlier design for this work, written in the repository this code came from, was read as
+background only. Every claim it made about code was checked again here; DESIGN.md section 2 records
+the verdicts. The earlier text is not carried into this repository.
+
+## The model
+
+- A team declares its `coordinator` (the primary) and one `standbys` entry, both approved by the owner.
+- The roster names exactly one coordinator at every moment. The host health tick, the only process
+  that may write the roster, switches the role: to the standby when the primary has been absent, back
+  when the primary has stayed present. No seat promotes itself.
+- Absence is a run of consecutive presence readings, never one reading and never a saved time.
+- No new role value or notice event goes on the wire; one optional roster key says who is primary,
+  who stands in, and whether a hand-back is pending. Old kits keep working.
 
 ## Goals
 
-- <!-- clear, measurable goal -->
+- A team keeps a coordinator while either of two approved seats is present.
+- The roster never names two coordinators.
+- A human post made to a coordinator that had vanished is delivered to the seat that takes over.
+- Every switch shows in the main room and in the questions room's topic.
+- A team that declares no standby behaves exactly as today.
 
 ## Non-Goals
 
-- <!-- what this plan will NOT do -->
+- A team whose homeserver is on the machine that goes away: with no bus there is nothing to coordinate over.
+- A coordinator whose link is up but whose session is stuck (a later probe, Task 2.4).
+- Renaming `coordinator` on the wire.
+- The declaration writer and approval tool for hot edits, and the launcher: they are outside this repository.
+- Roles other than coordinator and worker (issues [91](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/91) and [92](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/92)) beyond placing them in the level model (Task 3.4).
+
+## Dependencies
+
+- Owner answers to OQ1 and OQ7 (Task 0.1), and later OQ3 (Task 3.1).
+- Issue [57](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/57) edits the same frame texts (`internal/member/hooktext`, `proto/membership.go`): sequence the two so only one edits them at a time.
+- Issue [23](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/23) (coordinator model floor): the standby's launch is held to it once it exists.
+- The external tool that writes declarations and launches seats must learn the `standbys` field and the `standby` duty. This plan names the contract; it cannot build that side.
 
 ## Tasks
 
-### Phase 1: <!-- phase name -->
+### Phase 0: decisions and facts
 
-- [ ] ⬜ **Task 1.1**: <!-- description -->
+- [ ] ⬜ **Task 0.1**: The owner answers OQ1 (a switch with no human present: approving the standby is the word for every switch between the two approved seats) and OQ7 (may the online indicator decide a takeover, which reverses the display-only wording in `member/cli/statusnotes.go`). OQ2, OQ4, OQ5, OQ6, OQ8 and OQ9 have recommended answers in DESIGN.md section 4 and stay the owner's to overrule.
+- [ ] ⬜ **Task 0.2**: Prove the facts DESIGN.md section 2 marks unproven: the real homeserver's presence ageing and what a kill leaves (a tagged test against the real server), whether any request other than a sync marks a member online, and that a homeserver restart is visible to the tick.
+- [ ] ⬜ **Task 0.3**: Settle where a "team is resting" fact lives (wind-down has no host-side state today); OQ5 depends on it.
+
+### Phase 1: one standby
+
+Each task: test first, seen failing, then the code. No Go toolchain is needed to write the plan; the tasks need CI or a toolchain.
+
+- [ ] ⬜ **Task 1.1**: Declaration field `standbys` (`declare`): one entry, held to every rule a coordinator passes; gated as an ordered value, optional in an old approval file so an old approval approves no standby; the edit table of DESIGN.md section 3.
+- [ ] ⬜ **Task 1.2**: The switch decision as one pure function (declaration, roster facts, saved runs, one reading), its table test written first.
+- [ ] ⬜ **Task 1.3**: The fake homeserver ages presence on the fake clock; the tagged test of Task 0.2 proves the real server does the same.
+- [ ] ⬜ **Task 1.4**: Role convergence (`internal/apply` `roles`, `DeriveRoster`, and the copy in `internal/health/view`) is replaced, not wrapped, so one function assigns roles; a switch is recorded with its target before any write; a caller that is not the tick passes no reading and never starts a switch. A detector for "a role assigned from the declaration in two places" lands first (Defence Before Fix).
+- [ ] ⬜ **Task 1.5**: The health tick reads presence state (the view child gains it), keeps its runs in its own file, takes a lock that respects the restore guard, and makes the switch; crash points tested.
+- [ ] ⬜ **Task 1.6**: The optional roster key in `proto` (decode, `Encode`, validation, the frozen old-decoder fixture, a standby on an older kit is not promoted); the host roster file field survives backup, carry and restore.
+- [ ] ⬜ **Task 1.7**: On promotion the link delivers every human post in the questions index that no coordinator has answered.
+- [ ] ⬜ **Task 1.8**: Notices and lines to a session: standing in, returning, withdrawn, "you no longer lead", and the fence when the bus is lost (DESIGN.md section 6); every "no coordinator" wording passes `qa/rules/coordinatorabsence.go`.
+- [ ] ⬜ **Task 1.9**: Duty `standby` (`duty`, desired state, keeper, status); the status line letters and marks; the session frame line; the questions room topic.
+- [ ] ⬜ **Task 1.10**: The tick reads the "team is resting" fact (Task 0.3) and acts as OQ5 is answered.
+- [ ] ⬜ **Task 1.11**: The coordinator skill, both copies: the "standing in" section, the hand-back step, the reworded rule on a change of coordinator, the stand-in's limits; within the skill size cap.
+- [ ] ⬜ **Task 1.12**: End-to-end test over the fake homeserver and fake clock (DESIGN.md section 5).
+- [ ] ⬜ **Task 1.13**: Documentation for a team's owner: declaring a standby, putting the homeserver on the machine that stays up, what to expect; and the contract for the external declaration and launch tool.
+
+### Phase 2: a smoother takeover
+
+- [ ] ⬜ **Task 2.1**: The standby's link follows the questions room and keeps the index while standing by.
+- [ ] ⬜ **Task 2.2**: The acting coordinator may retitle any open question.
+- [ ] ⬜ **Task 2.3**: A timeout on a ping to a coordinator that has since changed names the new coordinator.
+- [ ] ⬜ **Task 2.4**: A stuck primary: decide from Phase 1 in use whether a probe the coordinator's link must answer is worth building.
+
+### Phase 3: levels
+
+- [ ] ⬜ **Task 3.1**: The owner answers OQ3 (one stand-in for the team, or one lead per machine).
+- [ ] ⬜ **Task 3.2**: A standby order longer than one; the first present seat acts.
+- [ ] ⬜ **Task 3.3**: Site leads, one per site, leading their site's workers as OQ3 is answered; "report to" told to each worker.
+- [ ] ⬜ **Task 3.4**: Place the roles of issues 91 and 92 in the level model so no two plans define one role; settle OQ4 (role names) with them.
+- [ ] ⬜ **Task 3.5**: Display of levels.
+
+### Phase 4: review
+
+- [ ] ⬜ **Task 4.1**: An independent review of the whole diff as the final step.
 
 ## Success Criteria
 
-- [ ] <!-- criterion that must be met -->
+- [ ] With the primary absent and the standby present, the roster names the standby as coordinator after the absent run, proved end to end on the fake clock.
+- [ ] No test leaves the roster naming two coordinators.
+- [ ] A human post made to the vanished primary is delivered to the stand-in at its promotion.
+- [ ] A crash at any point of a switch is finished by the next run with no new reading.
+- [ ] A team that declares no standby behaves exactly as today.
+- [ ] A kit that predates the change still trusts a roster that carries the new key.
 
 ## Delivery & Milestones
 
-<!-- Curated milestones + delivery commit hashes only (git is the SSoT for
-     "when" — do not add dates). The blow-by-blow activity log lives in
-     JOURNAL/YYYY-MM-DD/<entry>.md — see CLAUDE/PlanJournalling.md. -->
-
-- <!-- milestone or delivery commit hash -->
+- Plan and its independent review: the commit that merges this plan.
