@@ -233,7 +233,7 @@ thread, in numbered parts when long. Any other digest is written by hand as abov
 - **Bump**: before any stop that waits on a human, `teamchat bump --waiting`. The bump note stands
   alone and names exactly what is awaited. Your stop text says why you stopped; it does not
   restate the questions. A thread whose decision is given is closed, never bumped or re-asked; one
-  waiting less than the minimum age (one hour; `--min-age` changes it) is skipped.
+  waiting less than the minimum age (one hour by default) is skipped.
 - **Close**: the moment a thread's decision is acted on and reported, or a tracker's work is done,
   `teamchat close Q<n>` with a one-line result piped to its stdin (the note is optional, but give
   it; a stdin with nothing on it for 0.9 s closes the thread with no note). A closed thread is
@@ -330,7 +330,7 @@ including every thread the outgoing seat left open.
 
 When a notice says you are now the coordinator of team <team>, first run
 `teamchat questions --team <team>`. Human posts made in the questions room while the coordinator
-changed are listed there and are not delivered to you; reply to each one. If it exits
+changed are listed there and are not delivered to you; answer or reply to each one. If it exits
 20 not-ready, run it again when a teamchat line says the questions room is ready for you as
 coordinator.
 
