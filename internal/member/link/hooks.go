@@ -178,8 +178,31 @@ func (l *link) sessionStart(ctx context.Context, v engine.HookView) hooktext.Ans
 	lines = append(lines, l.uncounted(ctx, v)...)
 	lines = append(lines, l.handover(ctx, v)...)
 	lines = append(lines, l.workLines(v)...)
+	lines = append(lines, l.floorLines()...)
 	l.logErr("record the frame told", l.tellFrame(v))
 	return hooktext.Context(eventSessionStart, strings.Join(lines, "\n"))
+}
+
+// maxFloorRecord bounds the launch's floor record: a role, a model and an effort.
+const maxFloorRecord = 128
+
+// floorLines is the line on the floor the launch recorded in the run (Plan 00003 Task 2.5): none for
+// a launch that recorded none, and a line saying so for a record that does not read.
+func (l *link) floorLines() []string {
+	f, err := l.cfg.RunRoot.Read(l.cfg.Layout.Run(l.cfg.Run).Floor(), maxFloorRecord)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		l.logf("link: the floor record: %v", err)
+		return []string{hooktext.FloorUnread()}
+	}
+	parts := strings.Fields(string(f.Data))
+	if len(parts) != 3 {
+		l.logf("link: the floor record holds %d fields, not 3", len(parts))
+		return []string{hooktext.FloorUnread()}
+	}
+	return []string{hooktext.FloorLine(parts[0], parts[1], parts[2])}
 }
 
 // maxWorkShown is how many rows of a team's work ledger SessionStart shows; the rest are a

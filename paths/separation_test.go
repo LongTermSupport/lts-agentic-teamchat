@@ -291,6 +291,7 @@ func layoutNames(t *testing.T) map[string][]string {
 			"Run.PID":                   {r.PID()},
 			"Run.Status":                {r.Status()},
 			"Run.StateRoot":             {r.StateRoot()},
+			"Run.Floor":                 {r.Floor()},
 		} {
 			names[name] = append(names[name], value...)
 		}

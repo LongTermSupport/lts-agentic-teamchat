@@ -686,6 +686,10 @@ func (r Run) Status() string { return r.Dir() + "/status.json" }
 // session runs (reach) reads the seats the keeper holds; absent for a run with none.
 func (r Run) StateRoot() string { return r.Dir() + "/state-root" }
 
+// Floor records the launch frame's floor for the session: one line, the wire role, the floor's
+// model and its effort, which the session's frame states; absent for a launch with no floor.
+func (r Run) Floor() string { return r.Dir() + "/floor" }
+
 // StateHome is the XDG state home: $XDG_STATE_HOME when it is absolute (the XDG spec ignores a
 // relative one), else <home>/.local/state.
 func StateHome(home, xdgStateHome string) (string, error) {

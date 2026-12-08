@@ -383,6 +383,9 @@ func TestDesiredAtLaunch(t *testing.T) {
 		if exists(t, w.runDir().StateRoot()) {
 			t.Fatal("a run with no --state recorded a state root")
 		}
+		if exists(t, w.runDir().Floor()) {
+			t.Fatal("a run with no floor recorded one")
+		}
 		c.code(0)
 		l.expect(t, wire.KindEnd)
 		l.code(0)
@@ -403,6 +406,22 @@ func TestDesiredAtLaunch(t *testing.T) {
 		l.code(0)
 		exitOf(t, res, term.ExitOK)
 	})
+}
+
+// Plan 00003 Task 2.5: a launch with a floor records its role, floor and effort in the run, one
+// line, for the session's frame to state.
+func TestARunRecordsItsFloor(t *testing.T) {
+	w := newWorld(t, "--claude", "--kind", "host", "--role", "worker", "--floor", "opus-5.5", "--floor-effort", "high", "--", "claude")
+	l, c, res := w.running(0)
+	data, err := os.ReadFile(w.runDir().Floor())
+	mustDo(t, err)
+	if string(data) != "worker opus-5.5 high\n" {
+		t.Fatalf("floor record %q", data)
+	}
+	c.code(0)
+	l.expect(t, wire.KindEnd)
+	l.code(0)
+	exitOf(t, res, term.ExitOK)
 }
 
 // T8: a runtime left behind is removed when its keeper.lock is free and its keeper and session

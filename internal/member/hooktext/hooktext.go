@@ -56,6 +56,8 @@ const (
 	tmplRecoveryUnknown  template = "teamchat's link does not answer and why could not be read; tell a human"
 	tmplUncounted        template = "teamchat: in team {} your {} sent as Q{} was not counted: Q{} is another question, so no answer attaches to yours; run teamchat questions --team {}, then ask it again."
 	tmplUncountedUnknown template = "teamchat: in team {} {} of your questions posts were not counted: another question holds each number, so no answer attaches to them; run teamchat questions --team {}, then ask again."
+	tmplFloor            template = "This session's role is {}, whose floor is {} at {} effort: a launch below either is refused, and the model and effort are held at the floor unless you name higher."
+	tmplFloorUnread      template = "teamchat: the floor record of this launch could not be read; tell a human."
 	tmplHandover         template = "teamchat: in team {} the questions room is ready for you as coordinator. To see its open questions and the human posts made while the coordinator changed, which were not delivered to you, run teamchat questions --team {}."
 	tmplWorkHead         template = "teamchat: team {}: your open work ({}), from teamchat work list --team {}; it outlives compaction, so trust it over any summary, and keep it current with its add, update and done:"
 	tmplWorkRow          template = "- {} [{}] {}"
@@ -116,6 +118,25 @@ func oneOf(s string, set ...string) string {
 	}
 	return unshown
 }
+
+// floorWord is a model or an effort as the policy spells it, else unshown.
+func floorWord(s string) string {
+	if floorGrammar.MatchString(s) {
+		return s
+	}
+	return unshown
+}
+
+var floorGrammar = regexp.MustCompile(`^[a-z0-9]+(?:[.-][a-z0-9]+)*$`)
+
+// FloorLine is the frame's line on the session's floor, from the launch's record of the role,
+// the floor's model and its effort; a part that is not in its spelling shows as unshown.
+func FloorLine(role, model, effort string) string {
+	return fill(tmplFloor, oneOf(role, proto.RoleCoordinator, proto.RoleWorker, "deployer"), floorWord(model), floorWord(effort))
+}
+
+// FloorUnread is the frame's line for a floor record that does not read.
+func FloorUnread() string { return string(tmplFloorUnread) }
 
 // Answer is one hook answer: a compact JSON object, all ASCII, without its newline.
 type Answer struct{ Line []byte }
@@ -403,7 +424,7 @@ func All() []string {
 		TeamFailed(alpha, state.FailedUnauthorized), TeamDown(beta), DesiredRefused("schema"), AddRefused(gamma),
 		Membership([]string{"MEMBERSHIP sample"}), Recovery(""),
 		Uncounted(alpha, 4, false), Uncounted(alpha, 5, true), UncountedUnknown(beta, 2),
-		QuestionsHandover(alpha),
+		QuestionsHandover(alpha), FloorLine("worker", "opus-5.5", "high"), FloorUnread(),
 		strings.Join(Work(alpha, workSamples(), 2, 1), "\n"), WorkUnread(beta, "schema"),
 	}
 }

@@ -325,6 +325,7 @@ func TestSessionRuntimeFiles(t *testing.T) {
 		{r.PID(), "session.pid"},
 		{r.Status(), "status.json"},
 		{r.StateRoot(), "state-root"},
+		{r.Floor(), "floor"},
 	} {
 		if want := r.Dir() + "/" + c.want; c.got != want {
 			t.Errorf("got %q, want %q", c.got, want)

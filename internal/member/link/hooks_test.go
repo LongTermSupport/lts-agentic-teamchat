@@ -241,6 +241,35 @@ func TestStartGivesWork(t *testing.T) {
 	}
 }
 
+// Plan 00003 Task 2.5: SessionStart states the floor the launch recorded, says so when the record
+// does not read, and adds nothing for a launch that recorded none.
+func TestStartStatesTheFloor(t *testing.T) {
+	a := tid(t, "alpha")
+	w := newHookWorld(t, a)
+	none := contextOf(t, w.hook(wire.OpHookSessionStart))
+	if strings.Contains(none, "whose floor is") || strings.Contains(none, "floor record") {
+		t.Fatalf("a launch with no floor states one: %q", none)
+	}
+	cfg := w.link().cfg
+	floor := cfg.Layout.Run(cfg.Run).Floor()
+	check(t, cfg.RunRoot.Create(floor, []byte("worker opus-5.5 high\n"), 0o600))
+	text := contextOf(t, w.hook(wire.OpHookSessionStart))
+	if !strings.Contains(text, "This session's role is worker, whose floor is opus-5.5 at high effort") {
+		t.Fatalf("SessionStart %q lacks the floor", text)
+	}
+}
+
+func TestStartSaysAFloorRecordDoesNotRead(t *testing.T) {
+	a := tid(t, "alpha")
+	w := newHookWorld(t, a)
+	cfg := w.link().cfg
+	check(t, cfg.RunRoot.Create(cfg.Layout.Run(cfg.Run).Floor(), []byte("SECRET\n"), 0o600))
+	text := contextOf(t, w.hook(wire.OpHookSessionStart))
+	if !strings.Contains(text, "the floor record of this launch could not be read") || strings.Contains(text, "SECRET") {
+		t.Fatalf("SessionStart %q", text)
+	}
+}
+
 // HK1: a forged op (a peer outside the session) is answered {} and records nothing.
 func TestAForgedOpIsAnsweredEmpty(t *testing.T) {
 	w := newHookWorld(t)

@@ -152,6 +152,20 @@ func TestTheFrameNeverClaimsARoleOrAnAbsenceFromARecordNotCurrent(t *testing.T) 
 }
 
 // The counted lines carry counts only.
+// Plan 00003 Task 2.5: the frame states the role's floor as the launch recorded it, and a record
+// that is not a role, a model and an effort in their spellings is never echoed.
+func TestFloorLine(t *testing.T) {
+	got := FloorLine("worker", "opus-5.5", "high")
+	want := "This session's role is worker, whose floor is opus-5.5 at high effort: a launch below either is refused, and the model and effort are held at the floor unless you name higher."
+	if got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+	bad := FloorLine("boss", "evil model\n", "ultra!")
+	if bad != "This session's role is ?, whose floor is ? at ? effort: a launch below either is refused, and the model and effort are held at the floor unless you name higher." {
+		t.Fatalf("an unreadable record is echoed: %q", bad)
+	}
+}
+
 func TestCounts(t *testing.T) {
 	c := Counts{Total: 7, Humans: 1, Agents: 2, Pings: 3, Notices: 1, Timeouts: 0}
 	for _, tc := range []struct{ got, want string }{
@@ -287,7 +301,7 @@ func TestAllCoversEveryTemplate(t *testing.T) {
 			}
 		}
 	}
-	if len(templates) != 32 || len(All()) != 22 {
+	if len(templates) != 34 || len(All()) != 24 {
 		t.Fatalf("%d templates, %d samples", len(templates), len(All()))
 	}
 }

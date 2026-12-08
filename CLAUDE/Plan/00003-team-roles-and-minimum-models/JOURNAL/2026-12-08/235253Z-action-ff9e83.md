@@ -1,0 +1,3 @@
+## 23:52 · action · — — Task 2.5: the session states its floor
+
+Task 2.5 built. The hook that writes the frame runs in the link, a different process from the keeper that parses the launch, so the floor travels as a run file: `Run.Floor` holds one line (role, model, effort), written by the keeper next to the state-root record before the run directory is renamed into place. SessionStart appends `hooktext.FloorLine` for it, nothing for a launch without one, and `hooktext.FloorUnread` for a record that does not read. The text never echoes a part that is not in its spelling. The role's contract (needs a host, floors) is not restated in the frame: the floor line carries what a session can act on.
