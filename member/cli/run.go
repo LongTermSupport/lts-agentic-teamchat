@@ -10,6 +10,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/versiontag"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
@@ -132,8 +133,8 @@ func sourceDigest(d string) (string, error) {
 func releaseTag(v string) (string, error) {
 	switch {
 	case v == "":
-		return paths.DevelTag, nil
-	case paths.IsReleaseTag(v):
+		return versiontag.Devel, nil
+	case versiontag.Release(v):
 		return v, nil
 	}
 	return "", exits.New(exits.CodeInternal, nil, msgBadVersion)

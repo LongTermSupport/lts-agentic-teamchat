@@ -24,6 +24,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/lock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/versiontag"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
@@ -256,7 +257,7 @@ func kitDigestLine(out []byte) (string, bool) {
 		return "", false
 	}
 	if tag, tagged, has := strings.Cut(line, " "); has {
-		if !paths.IsVersionTag(tag) {
+		if !versiontag.Is(tag) {
 			return "", false
 		}
 		line = tagged
