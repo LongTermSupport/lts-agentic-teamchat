@@ -1,6 +1,6 @@
 # Plan 00003: team roles and minimum models
 
-**Status**: Not Started (designed against this repository's code; every open decision takes its recommended default, flagged below)
+**Status**: In Progress (Phase 0 done apart from the real-session fixture; designed against this repository's code; every open decision takes its recommended default, flagged below)
 **Created**: 2026-12-08
 **Owner**: dev
 **Priority**: Medium
@@ -71,9 +71,9 @@ Every task: the test file first, seen failing, then the code. Coverage floor 90 
 
 ### Phase 0: facts
 
-- [ ] ⬜ **Task 0.1**: Settle what the member can observe. Read the status line input and the conversation record in `internal/member/statusline` and `internal/member/faketranscript`; record in the plan's journal whether the observed model id and effort are present in each, and how a fallback is shown. A tagged test against a real Claude session if one is available, otherwise a fixture the owner supplies is a parked item.
-- [ ] ⬜ **Task 0.2**: Confirm how `internal/member/agent` `claude.Prepare` builds its argv and where `--model` and `--effort` can be appended, and which environment variables override them; the answer decides Task 2.2.
-- [ ] ⬜ **Task 0.3**: Detector first (Defence Before Fix): a rule in `qa/rules` that no role string literal is compared outside the role package's table, so a role named in two places cannot drift. Red on a planted case, swept, blocking; then Phase 1.
+- [x] ✅ **Task 0.1** (code facts recorded in the journal; the real status line input is a parked fixture for a session that has one): Settle what the member can observe. Read the status line input and the conversation record in `internal/member/statusline` and `internal/member/faketranscript`; record in the plan's journal whether the observed model id and effort are present in each, and how a fallback is shown. A tagged test against a real Claude session if one is available, otherwise a fixture the owner supplies is a parked item.
+- [x] ✅ **Task 0.2**: Confirm how `internal/member/agent` `claude.Prepare` builds its argv and where `--model` and `--effort` can be appended, and which environment variables override them; the answer decides Task 2.2.
+- [x] ✅ **Task 0.3** (`project_role_literal`, `qa/rules/roleliteral.go`; the sweep found no instance): Detector first (Defence Before Fix): a rule in `qa/rules` that no role string literal is compared outside the role package's table, so a role named in two places cannot drift. Red on a planted case, swept, blocking; then Phase 1.
 
 ### Phase 1: the ladder and the declared policy (no behaviour change)
 
