@@ -16,11 +16,12 @@ messages. Three issues ask for fewer, fuller turns: [issue 42](https://github.co
 Much of the inbound side is already in this code: `internal/member/engine/coalesce.go` holds a team's pending items
 until they are quiet (2 s quiet and 10 s ceiling for agent items, 3 s settle and 10 s ceiling for HUMAN items, a halt
 ping goes at once), `window.dueAt` weighs the arrivals, and one delivery carries every kind pending, each in its own
-section. What is not built, and what this plan covers:
+section. What was not built when this plan was written, and what it covers (items 1 and 2 are built in Phases 1
+and 2, apart from edit folding, Task 2.3):
 
-1. The human hold does not know the human is typing. The member's sync filter asks for no ephemeral events
-   (`proto/filter.go`, `syncFilter`: `M("ephemeral", none)`), so `m.typing` never reaches the engine.
-2. The windows are constants, not a team's limits, and a human's edit of a held message is not folded into it.
+1. The human hold did not know the human is typing. The member's sync filter asked for no ephemeral events
+   (`proto/filter.go`, `syncFilter`: `M("ephemeral", none)`), so `m.typing` never reached the engine.
+2. The windows were constants, not a team's limits, and a human's edit of a held message is not folded into it.
 3. There is no outbound batch verb: answering three messages and closing two threads is five commands.
 4. Nothing measures turns per human message, so no change here is known to help.
 
@@ -76,7 +77,8 @@ section. What is not built, and what this plan covers:
   has ended plus the settle, never past `typing_cap_s` from the first HUMAN item; no typing gives today's answer
   exactly.
 - [x] ✅ **Task 1.4**: `teamsync` hands each room update's typing list to the engine, which keeps for each team the
-  humans typing now; a typing event older than its own timeout is not typing.
+  humans typing now; a room's typing the link was told of longer ago than `typing_cap` is over (the event's own
+  timeout is not read: the hold is capped by `typing_cap` whatever it says).
 - [ ] ⬜ **Task 1.5**: release when green and report the version.
 
 ### Phase 2: the windows are team limits, edits fold (issues 42 and 33)
