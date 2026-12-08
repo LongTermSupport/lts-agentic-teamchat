@@ -26,6 +26,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/lock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/versiontag"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/modelladder"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -498,9 +499,18 @@ func (k *keeper) writeSessionPID(session *state.Process) error {
 // launchArgv is step 5: CMD, followed by what the run's agent appends (for Claude Code the
 // resume, the plugin and the per-launch settings, written to the run first).
 func (k *keeper) launchArgv() error {
+	floor, has, err := k.launchFloor()
+	if err != nil {
+		return err
+	}
+	var pinned *modelladder.Floor
+	if has {
+		pinned = &floor
+	}
 	l, err := k.adapter.Preparer.Prepare(agent.RunFacts{
 		Inbound: k.inbound, ResumeRecorded: k.cfg.Launch.ResumeRecorded, ExtraSettings: k.cfg.Launch.ExtraSettings, Kit: k.kit, Run: k.run,
 		Cwd: k.cfg.Cwd, Home: k.cfg.Env(envHome), ClaudeConfigDir: k.claudeConfigDir(),
+		Floor: pinned, Cmd: k.cfg.Launch.Cmd, Getenv: k.cfg.Env,
 		ReadTrusted: trustedRead, WriteRunFile: k.writeRunFile, Conversation: k.conversation, Logf: k.logf, Notef: k.notef,
 	})
 	if err != nil {
@@ -508,6 +518,26 @@ func (k *keeper) launchArgv() error {
 	}
 	k.argv = append(append([]string{}, k.cfg.Launch.Cmd...), l.Args...)
 	return nil
+}
+
+// launchFloor is the floor the launch frame carries, nil when it carries none. The launch line was
+// parsed already, so a floor that does not read here is a fault of this program, not of the caller.
+func (k *keeper) launchFloor() (floor modelladder.Floor, has bool, err error) {
+	l := k.cfg.Launch
+	if l.Floor == "" {
+		return modelladder.Floor{}, false, nil
+	}
+	effort, err := modelladder.ParseEffort(l.FloorEffort)
+	if err != nil {
+		k.logf("the launch frame's floor effort: %v", err)
+		return modelladder.Floor{}, false, fault(exits.CodeInternal, msgInternal, exits.Words("read the floor of the launch"))
+	}
+	floor, err = modelladder.ParseFloor(l.Floor, effort)
+	if err != nil {
+		k.logf("the launch frame's floor: %v", err)
+		return modelladder.Floor{}, false, fault(exits.CodeInternal, msgInternal, exits.Words("read the floor of the launch"))
+	}
+	return floor, true, nil
 }
 
 // writeRunFile creates path, a file directly under the run, through the run root: mode 0600,

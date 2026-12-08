@@ -7,7 +7,9 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/agent"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/modelladder"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // Mode is a launch's agent: Claude Code, or a plain command (B 2.4.1 step 5).
@@ -57,6 +59,12 @@ type Launch struct {
 	ResumeRecorded bool
 	Cmd            []string
 	Claude         int
+	// Role, Floor and FloorEffort are the launch frame's floor (Plan 00003 Task 2.2): the seat's
+	// wire role and the effective floor of that role, the model in the policy's spelling and the
+	// effort, all "" when the launcher gives none.
+	Role        string
+	Floor       string
+	FloorEffort string
 }
 
 // The launch flags.
@@ -71,6 +79,9 @@ const (
 	flagKit            = "kit"
 	flagLaunchKey      = "key"
 	flagExtraSettings  = "extra-settings"
+	flagRole           = "role"
+	flagFloor          = "floor"
+	flagFloorEffort    = "floor-effort"
 )
 
 const groupMode = "mode"
@@ -87,6 +98,9 @@ var launchFlags = []Flag{
 	{Name: flagResumeRecorded},
 	{Name: flagKit, Value: valueDir, check: checkDir},
 	{Name: flagExtraSettings, Value: "FILE", check: checkFile},
+	{Name: flagRole, Value: "coordinator|worker"},
+	{Name: flagFloor, Value: "MODEL"},
+	{Name: flagFloorEffort, Value: "EFFORT"},
 }
 
 const separator = "--"
@@ -109,6 +123,10 @@ const (
 	msgDir                 exits.Template = "--{} takes an absolute, clean directory other than /"
 	msgLaunchKeyLXC        exits.Template = "--key is for --kind lxc only, and --kind lxc takes it"
 	msgLaunchKeyRoots      exits.Template = "--key gives the seat's roots; it takes no --state, --desired or --seat"
+	msgLaunchFloor         exits.Template = "--role, --floor and --floor-effort are given together, and only for a --claude launch"
+	msgLaunchFloorRole     exits.Template = "--role is coordinator or worker"
+	msgLaunchFloorModel    exits.Template = "--floor is a model family (sonnet) or a family from a version (opus-5.5)"
+	msgLaunchFloorEffort   exits.Template = "--floor-effort is low, medium, high, xhigh or max"
 )
 
 func usage(t exits.Template, fills ...exits.Fill) error {
@@ -159,10 +177,36 @@ func (l *Launch) fromFlags(got parsed) error {
 	l.ResumeRecorded = got.has(flagResumeRecorded)
 	l.Desired, l.State, l.Kit = got.value(flagDesired), got.value(flagState), got.value(flagKit)
 	l.ExtraSettings = got.value(flagExtraSettings)
+	if err := l.floorFrame(got); err != nil {
+		return err
+	}
 	if err := l.key(got); err != nil {
 		return err
 	}
 	return l.seats(got.values[flagSeat])
+}
+
+// floorFrame is --role, --floor and --floor-effort: all three or none, only for a claude launch, a
+// wire role and a floor on the ladders. A launch with none reads exactly as before.
+func (l *Launch) floorFrame(got parsed) error {
+	if !got.has(flagRole) && !got.has(flagFloor) && !got.has(flagFloorEffort) {
+		return nil
+	}
+	if l.Mode != LaunchClaude || !got.has(flagRole) || !got.has(flagFloor) || !got.has(flagFloorEffort) {
+		return usage(msgLaunchFloor)
+	}
+	l.Role, l.Floor, l.FloorEffort = got.value(flagRole), got.value(flagFloor), got.value(flagFloorEffort)
+	if l.Role != proto.RoleCoordinator && l.Role != proto.RoleWorker {
+		return usage(msgLaunchFloorRole)
+	}
+	effort, err := modelladder.ParseEffort(l.FloorEffort)
+	if err != nil {
+		return usage(msgLaunchFloorEffort)
+	}
+	if _, err := modelladder.ParseFloor(l.Floor, effort); err != nil {
+		return usage(msgLaunchFloorModel)
+	}
+	return nil
 }
 
 // key is --key: given exactly when the kind is lxc, and then the only source of the roots.

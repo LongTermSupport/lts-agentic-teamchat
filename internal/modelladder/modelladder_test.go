@@ -119,6 +119,42 @@ func TestMeets(t *testing.T) {
 	}
 }
 
+// AllowsModel and AllowsEffort are the two halves of Meets, one for a model named on a command line
+// and one for an effort, each judged alone.
+func TestAllowsModelAndEffortAlone(t *testing.T) {
+	f, err := modelladder.ParseFloor("opus-5.5", modelladder.Medium)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		id   string
+		want bool
+	}{
+		{"claude-opus-5-5", true}, {"claude-opus-5-4", false}, {"claude-fable-5-0", true}, {"claude-sonnet-9-9", false},
+	} {
+		m, err := modelladder.ParseModel(tc.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := f.AllowsModel(m); got != tc.want {
+			t.Errorf("AllowsModel(%s) = %v, want %v", tc.id, got, tc.want)
+		}
+	}
+	for _, tc := range []struct {
+		e    modelladder.Effort
+		want bool
+	}{
+		{modelladder.EffortUnknown, false}, {modelladder.Low, false}, {modelladder.Medium, true}, {modelladder.Max, true},
+	} {
+		if got := f.AllowsEffort(tc.e); got != tc.want {
+			t.Errorf("AllowsEffort(%v) = %v, want %v", tc.e, got, tc.want)
+		}
+	}
+	if (modelladder.Floor{}).AllowsModel(modelladder.Model{Family: modelladder.Opus}) || (modelladder.Floor{}).AllowsEffort(modelladder.Max) {
+		t.Error("no floor allows nothing")
+	}
+}
+
 func TestParseFloorRefusesAnUnknownEffortOrModel(t *testing.T) {
 	if _, err := modelladder.ParseFloor("opus-5.5", modelladder.EffortUnknown); !errors.Is(err, modelladder.ErrNotOnTheLadder) {
 		t.Errorf("a floor with no effort: %v", err)

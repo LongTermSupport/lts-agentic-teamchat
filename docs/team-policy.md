@@ -65,6 +65,20 @@ seat       <handle>   worker          enrolled
 
 It reads the applied team file and the roster and writes nothing.
 
+## What a seat declares, and how a launch is held to it
+
+A team may also declare, per seat, the model and effort the seat runs, under `models`, a seat's
+handle to `{"model": ..., "effort": ...}`. A seat whose declared model or effort is below the floor
+of its role is refused when the declaration is read. A seat that declares nothing is never
+checked.
+
+The launcher passes a seat's role and effective floor on the launch line, all three together or
+none: `teamchat run --claude --role worker --floor opus-5.5 --floor-effort high ...`. With a floor,
+`run` appends `--model` and `--effort` at the floor for whichever the command line and the
+environment (`ANTHROPIC_MODEL`, `CLAUDE_CODE_EFFORT_LEVEL`) do not name. A model or effort either
+names must be on the ladder and at or above the floor, or the launch is refused before anything is
+started. A launch line without the flags is unchanged.
+
 ## Rolling it out
 
 A declaration with a `policy` is written into the team's applied file with that key. A reader of an

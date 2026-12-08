@@ -184,6 +184,50 @@ func TestLaunchLinesRefused(t *testing.T) {
 	}
 }
 
+// Plan 00003 Task 2.2: --role, --floor and --floor-effort are the launch frame's floor, given
+// together and only to a claude launch; a launch without them reads exactly as before.
+func TestLaunchFloorFlags(t *testing.T) {
+	got, err := ParseLaunch(strings.Fields("--claude --kind host --role worker --floor opus-5.5 --floor-effort high -- claude"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Role != "worker" || got.Floor != "opus-5.5" || got.FloorEffort != "high" {
+		t.Errorf("the frame reads role %q floor %q effort %q", got.Role, got.Floor, got.FloorEffort)
+	}
+	for _, line := range []string{
+		"--claude --kind host --role coordinator --floor sonnet --floor-effort low -- claude",
+		"--claude --kind host -- claude",
+	} {
+		if _, err := ParseLaunch(strings.Fields(line)); err != nil {
+			t.Errorf("%q: %v", line, err)
+		}
+	}
+	bare, err := ParseLaunch(strings.Fields("--claude --kind host -- claude"))
+	if err != nil || bare.Role != "" || bare.Floor != "" || bare.FloorEffort != "" {
+		t.Errorf("a launch with no floor carries one: %+v, %v", bare, err)
+	}
+}
+
+func TestLaunchFloorFlagsRefused(t *testing.T) {
+	for _, c := range []struct{ name, line string }{
+		{"role alone", "--claude --kind host --role worker -- claude"},
+		{"floor alone", "--claude --kind host --floor sonnet -- claude"},
+		{"effort alone", "--claude --kind host --floor-effort low -- claude"},
+		{"no role", "--claude --kind host --floor sonnet --floor-effort low -- claude"},
+		{"no effort", "--claude --kind host --role worker --floor sonnet -- claude"},
+		{"an unknown role", "--claude --kind host --role janitor --floor sonnet --floor-effort low -- claude"},
+		{"a role that is not on the wire", "--claude --kind host --role deployer --floor sonnet --floor-effort low -- claude"},
+		{"an unknown model", "--claude --kind host --role worker --floor gpt-5 --floor-effort low -- claude"},
+		{"an unknown effort", "--claude --kind host --role worker --floor sonnet --floor-effort ultra -- claude"},
+		{"under plain", "--plain --kind host --role worker --floor sonnet --floor-effort low -- sh"},
+		{"the role twice", "--claude --kind host --role worker --role worker --floor sonnet --floor-effort low -- claude"},
+	} {
+		if _, err := ParseLaunch(strings.Fields(c.line)); !isUsage(err) {
+			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+}
+
 // Under --plain, CMD is opaque: what --claude refuses in CMD is the command's own business.
 func TestPlainCmdIsOpaque(t *testing.T) {
 	got, err := ParseLaunch(strings.Fields("--plain --kind host -- sh -- -- --settings x --resume claude"))

@@ -223,16 +223,27 @@ func (f Floor) AtLeast(of Floor) bool {
 // or equal and its version is not below a versioned floor's, and its effort, which must have been
 // reported, is not below the floor's.
 func Meets(observed Model, effort Effort, f Floor) bool {
-	if f.Family == 0 || effort < f.Effort || effort == EffortUnknown {
-		return false
-	}
+	return f.AllowsModel(observed) && f.AllowsEffort(effort)
+}
+
+// AllowsModel is whether m is at or above the floor's model alone: a higher family, or the same
+// family from the floor's version if it has one. A zero floor allows nothing.
+func (f Floor) AllowsModel(m Model) bool {
 	switch {
-	case observed.Family > f.Family:
+	case f.Family == 0:
+		return false
+	case m.Family > f.Family:
 		return true
-	case observed.Family < f.Family:
+	case m.Family < f.Family:
 		return false
 	case !f.Versioned:
 		return true
 	}
-	return observed.Major > f.Major || observed.Major == f.Major && observed.Minor >= f.Minor
+	return m.Major > f.Major || m.Major == f.Major && m.Minor >= f.Minor
+}
+
+// AllowsEffort is whether e is at or above the floor's effort alone; an effort not reported never
+// is (D17).
+func (f Floor) AllowsEffort(e Effort) bool {
+	return f.Family != 0 && e != EffortUnknown && e >= f.Effort
 }

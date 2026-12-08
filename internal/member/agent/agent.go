@@ -16,6 +16,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/modelladder"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
@@ -70,6 +71,13 @@ type RunFacts struct {
 	Home            string
 	ClaudeConfigDir *string
 
+	// Floor is the launch frame's effective floor for the seat's role, nil when it carries none;
+	// Cmd is CMD as the launch gave it and Getenv reads the keeper's environment, both used only
+	// under a floor.
+	Floor  *modelladder.Floor
+	Cmd    []string
+	Getenv func(string) string
+
 	ReadTrusted  func(path string, limit int) ([]byte, error)
 	WriteRunFile func(path string, data []byte) error
 	Conversation func() (state.Conversation, error)
@@ -113,6 +121,10 @@ func (plain) Prepare(RunFacts) (Launch, error) { return Launch{}, nil }
 type claude struct{}
 
 func (claude) Prepare(f RunFacts) (Launch, error) {
+	pinned, err := floorArgs(f)
+	if err != nil {
+		return Launch{}, err
+	}
 	settings := f.Kit.Settings()
 	obj, err := readObject(f, settings)
 	if _, has := obj[inboundKey]; err != nil || has {
@@ -144,7 +156,7 @@ func (claude) Prepare(f RunFacts) (Launch, error) {
 		args = append(args, r...)
 	}
 	args = append(args, "--plugin-dir", f.Kit.PluginDir(), "--settings", f.Run.Settings())
-	return Launch{Args: args}, nil
+	return Launch{Args: append(args, pinned...)}, nil
 }
 
 // readObject reads path through the trusted read as one JSON object, never nil.

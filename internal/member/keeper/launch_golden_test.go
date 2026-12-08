@@ -194,6 +194,16 @@ func TestGoldenClaudeLaunch(t *testing.T) {
 				log:      ranLog,
 			},
 		},
+		"a floor in the frame": {
+			args:  []string{"--claude", "--kind", "host", "--desired", "DESIRED", "--role", "worker", "--floor", "opus-5.5", "--floor-effort", "high", "--", "claude", "--verbose"},
+			setup: func(w *world) { w.writeDesired(desiredJSON(1, state.InboundAccept)) },
+			want: goldenRun{
+				launch:   state.LaunchClaude,
+				argv:     []string{"claude", "--verbose", "--plugin-dir", goldenPlugin, "--settings", "<run>/settings.json", "--model", "claude-opus-5-5", "--effort", "high"},
+				settings: `{"crossSessionInbound":"accept","statusLine":{"type":"command"}}`,
+				log:      ranLog,
+			},
+		},
 		"no state root": {
 			args:  resumeLaunch,
 			setup: func(w *world) { mustDo(w.t, os.RemoveAll(w.layout.State())) },

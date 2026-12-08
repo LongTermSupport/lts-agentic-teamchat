@@ -304,6 +304,21 @@ func TestExtraSettingsMergedUnderTheKits(t *testing.T) {
 	exitOf(t, res, term.ExitOK)
 }
 
+// Plan 00003 Task 2.2: a launch whose frame carries a floor and whose command names a model below
+// it is refused as a launch, before any run file is written and before a link or CMD starts.
+func TestAModelBelowTheFramesFloorRefusesTheLaunch(t *testing.T) {
+	w := newWorld(t, "--claude", "--kind", "host", "--desired", "DESIRED", "--role", "worker", "--floor", "opus-5.5",
+		"--floor-effort", "medium", "--", "claude", "--model", "claude-sonnet-5-5")
+	w.writeDesired(desiredJSON(1, state.InboundAccept))
+	w.refused(exits.CodeLaunch)
+	if !w.runGone() {
+		t.Fatal("the refused launch left its run")
+	}
+	if len(w.starter.Starts()) != 0 {
+		t.Fatal("a link or CMD was started")
+	}
+}
+
 // The desired membership: missing, undecodable, or not given to a ccy or lxc launch is 78
 // membership; a host launch without it has inbound refuse.
 func TestDesiredAtLaunch(t *testing.T) {
