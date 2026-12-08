@@ -15,8 +15,9 @@ name: CI
 #   cross-build / Scope, cross-build / Cross build (ubuntu-24.04), cross-build / Cross build (ubuntu-24.04-arm)
 #                  every package built static (CGO_ENABLED=0) for linux/amd64 and linux/arm64, on a
 #                  runner of each architecture (go-qa-ci runs every reusable workflow on both by default)
-#   actions-qa-ci  the workflows themselves, judged when something that judges them changed (the
-#                  scope job decides; a skipped job counts as passed for the required check)
+#   actions-qa-ci  the workflows themselves, judged on a runner of each architecture (the judge job's
+#                  matrix) when something that judges them changed (the scope job decides; a skipped
+#                  judge passes the check, which fails for any other result of a leg)
 # The leak scans are .github/workflows/public-safety.yml, which runs on every push of any branch or tag.
 #
 # CI proves the change safe and tests nothing the change did not touch. Every push starts a run,
@@ -81,7 +82,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: LongTermSupport/actions-qa-ci@cedb67d172c093bdc27fcd36ea15de262910b244 # v0.3.0
+      - uses: LongTermSupport/actions-qa-ci@a300cf22b89fb2cb6ec7e34a936df80c89c3d6b5 # v0.4.0
         with:
           args: version
       - name: Decide the scope of the change
@@ -114,14 +115,18 @@ jobs:
           printf '%s\n' "$changed" |
             actions-qa scope --event "$EVENT" --ref "$REF" --head-ref "$HEAD_REF" --title "$TITLE" >> "$GITHUB_OUTPUT"
 
-  actions-qa-ci:
-    name: actions-qa-ci
+  judge:
+    name: Judge the workflows
     needs: scope
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
     # The workflows are judged when something that judges them changed (a workflow, qa/, go.mod, a
     # release, a manual or scheduled run), not for documentation or code that leaves them alone.
     # A failed gate leaves the scope empty, which is neither, so the job runs.
     if: ${{ !cancelled() && needs.scope.outputs.scope != 'docs' && needs.scope.outputs.scope != 'changed' }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -130,4 +135,25 @@ jobs:
         with:
           persist-credentials: false
       - name: Judge the workflows
-        uses: LongTermSupport/actions-qa-ci@cedb67d172c093bdc27fcd36ea15de262910b244 # v0.3.0
+        uses: LongTermSupport/actions-qa-ci@a300cf22b89fb2cb6ec7e34a936df80c89c3d6b5 # v0.4.0
+
+  # The one check branch protection requires for the judging: a matrix job's check runs carry the
+  # runner as a suffix, so no plain name is theirs (actionsqaci.requiredChecks). It passes when
+  # every leg passed, or when the scope gate skipped them all, and fails for any other result: a
+  # leg that failed, was cancelled or never reported is no verdict.
+  actions-qa-ci:
+    name: actions-qa-ci
+    needs: judge
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every leg passed or the gate skipped them
+        env:
+          RESULT: ${{ needs.judge.result }}
+        run: |
+          set -euo pipefail
+          case "$RESULT" in
+            success | skipped) ;;
+            *) echo "the judging of the workflows ended $RESULT" >&2; exit 1 ;;
+          esac
