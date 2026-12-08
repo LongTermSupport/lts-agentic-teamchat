@@ -86,9 +86,9 @@ and 2, apart from edit folding, Task 2.3):
 - [x] ✅ **Task 2.1**: test first, `proto/limits.go`: the five limits of D3 with bounds and defaults, in the roster
   and the limits table; a value out of its bounds is refused at the declaration.
 - [x] ✅ **Task 2.2**: `coalesce` takes its window from the team's limits, with today's constants as the defaults.
-- [ ] ⬜ **Task 2.3**: test first, a human's edit of a held message is delivered once, as the original's id with the
-  final text; a reply to either id is accepted (`TestReplyToAnEditAnswersTheOriginal` covers the reply, this covers
-  the hold).
+- [x] ✅ **Task 2.3**: test first, a human's edit of a held message is delivered once, in the place of the post it
+  revises, with the final text and both items delivered (`deliver.fold`, `revised`); a reply to either id is
+  accepted (`TestReplyToAnEditAnswersTheOriginal` covers the reply).
 
 ### Phase 3: the outbound batch (issue 15)
 
