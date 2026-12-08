@@ -2,6 +2,7 @@ package modelladder_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/modelladder"
@@ -66,14 +67,16 @@ func TestParseEffort(t *testing.T) {
 }
 
 func TestTheLaddersAreInOrder(t *testing.T) {
-	if !(modelladder.Haiku < modelladder.Sonnet && modelladder.Sonnet < modelladder.Opus && modelladder.Opus < modelladder.Fable) {
-		t.Error("the families are not in order haiku, sonnet, opus, fable")
+	families := []modelladder.Family{modelladder.Haiku, modelladder.Sonnet, modelladder.Opus, modelladder.Fable}
+	if !slices.IsSorted(families) || len(slices.Compact(slices.Clone(families))) != len(families) {
+		t.Error("the families are not in order haiku, sonnet, opus, fable, each above the one before")
 	}
 	if modelladder.Family(0).String() != "unknown" || modelladder.Opus.String() != "opus" {
 		t.Error("a family is named by its id spelling, and the zero family is unknown")
 	}
-	if !(modelladder.Low < modelladder.Medium && modelladder.Medium < modelladder.High && modelladder.High < modelladder.XHigh && modelladder.XHigh < modelladder.Max) {
-		t.Error("the efforts are not in order")
+	efforts := []modelladder.Effort{modelladder.Low, modelladder.Medium, modelladder.High, modelladder.XHigh, modelladder.Max}
+	if !slices.IsSorted(efforts) || len(slices.Compact(slices.Clone(efforts))) != len(efforts) {
+		t.Error("the efforts are not in order, each above the one before")
 	}
 }
 
