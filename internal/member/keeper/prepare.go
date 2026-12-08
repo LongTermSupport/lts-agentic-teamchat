@@ -256,7 +256,7 @@ func kitDigestLine(out []byte) (string, bool) {
 		return "", false
 	}
 	if tag, tagged, has := strings.Cut(line, " "); has {
-		if !cli.IsVersionTag(tag) {
+		if !paths.IsVersionTag(tag) {
 			return "", false
 		}
 		line = tagged

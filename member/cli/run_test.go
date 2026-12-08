@@ -44,20 +44,6 @@ func TestDashDashVersionIsTheTagAndTheDigest(t *testing.T) {
 	}
 }
 
-// IsVersionTag is what a caller that reads `--version` accepts before the digest: exactly what
-// `--version` can print there.
-func TestIsVersionTag(t *testing.T) {
-	for tag, want := range map[string]bool{
-		"v0.1.0": true, "v10.20.30": true, "devel": true,
-		"": false, " ": false, "main": false, "v1.2": false, "v0.1.0-rc1": false, "0.1.0": false,
-		"v0.1.0 x": false, "v0.1.0\n": false, "Devel": false,
-	} {
-		if got := IsVersionTag(tag); got != want {
-			t.Errorf("IsVersionTag(%q) = %v, want %v", tag, got, want)
-		}
-	}
-}
-
 // A tag that is not a plain release version is a build fault, never printed: it would put a
 // second field or a line in the one line a caller parses.
 func TestDashDashVersionRefusesATagThatIsNotAVersion(t *testing.T) {
