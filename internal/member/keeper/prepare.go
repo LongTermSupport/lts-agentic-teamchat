@@ -248,14 +248,17 @@ func (k *keeper) kitVersion(ctx context.Context) (string, error) {
 }
 
 // kitDigestLine is the digest in a kit's `--version` output: one line, the digest alone or the
-// release tag, a space and the digest. A second line, a missing newline or a last field that is
-// not a digest is not an answer.
+// release tag (or "devel"), a space and the digest. A second line, a missing newline, a tag that
+// is neither, or a last field that is not a digest is not an answer.
 func kitDigestLine(out []byte) (string, bool) {
 	line, ok := strings.CutSuffix(string(out), "\n")
 	if !ok {
 		return "", false
 	}
-	if _, tagged, has := strings.Cut(line, " "); has {
+	if tag, tagged, has := strings.Cut(line, " "); has {
+		if !cli.IsVersionTag(tag) {
+			return "", false
+		}
 		line = tagged
 	}
 	if _, err := paths.ParseDigest(line); err != nil {

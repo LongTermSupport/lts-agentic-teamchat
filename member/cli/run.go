@@ -131,12 +131,19 @@ func sourceDigest(d string) (string, error) {
 // releaseTagForm is a release tag as the release workflow's trigger names it.
 var releaseTagForm = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
 
+// develTag is what `--version` prints before the digest for a build that set no release tag.
+const develTag = "devel"
+
+// IsVersionTag reports whether v is what `--version` prints before the digest: a release tag, or
+// "devel". A caller that reads `--version` accepts nothing else there.
+func IsVersionTag(v string) bool { return v == develTag || releaseTagForm.MatchString(v) }
+
 // releaseTag is the tag `--version` prints: the build's release tag, or "devel" when it set none.
 // Any other text is a build fault: it would break the one line a caller parses.
 func releaseTag(v string) (string, error) {
 	switch {
 	case v == "":
-		return "devel", nil
+		return develTag, nil
 	case releaseTagForm.MatchString(v):
 		return v, nil
 	}

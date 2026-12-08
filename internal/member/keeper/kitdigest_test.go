@@ -22,6 +22,11 @@ func TestKitDigestLine(t *testing.T) {
 		{"a tag, no newline", "v0.1.0 " + digest, "", false},
 		{"empty", "", "", false},
 		{"a trailing space", "v0.1.0 " + digest + " \n", "", false},
+		{"an empty tag", " " + digest + "\n", "", false},
+		{"a tag that is not a release", "main " + digest + "\n", "", false},
+		{"a tag with a pre-release suffix", "v0.1.0-rc1 " + digest + "\n", "", false},
+		{"a tag with text after it", "v0.1.0 extra " + digest + "\n", "", false},
+		{"a tag that is not a version", "v1.2 " + digest + "\n", "", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got, ok := kitDigestLine([]byte(c.out))
