@@ -37,6 +37,14 @@ func heardOf(tm paths.TeamID, id string, n int, at int64) state.Heard {
 	return state.Heard{Of: id, From: agent(tm, n), State: proto.ReceiptDelivered, AtMS: at}
 }
 
+// sentOf is the sent rows of item id in team id's store file; the store is held in a variable
+// because SentOf has a pointer receiver.
+func (w *world) sentOf(id paths.TeamID, item string) []state.Sent {
+	w.t.Helper()
+	s := w.store(id)
+	return s.SentOf(item)
+}
+
 // A send with no receipt at the limit is warned once, at the limit and not before it, the row
 // stamped in the store and the warning held for the next delivery.
 func TestWarnOnceAtN(t *testing.T) {
@@ -44,7 +52,7 @@ func TestWarnOnceAtN(t *testing.T) {
 	ops := tid(t, "ops")
 	w.sending(ops)
 	id := posted(t, w.say(&ops, "hello", "repo.2"))
-	at := w.store(ops).SentOf(id)[0].AtMS
+	at := w.sentOf(ops,id)[0].AtMS
 	w.advanceTo(at + warnMS - 1)
 	if got := w.noReceipts(ops); len(got) != 0 {
 		t.Fatalf("warned before the limit: %+v", got)
@@ -55,7 +63,7 @@ func TestWarnOnceAtN(t *testing.T) {
 	if got := w.noReceipts(ops); !slices.Equal(got, want) {
 		t.Fatalf("warnings %+v, want %+v", got, want)
 	}
-	if row := w.store(ops).SentOf(id)[0]; row.WarnedMS < at+warnMS {
+	if row := w.sentOf(ops,id)[0]; row.WarnedMS < at+warnMS {
 		t.Errorf("the row is %+v, want it stamped warned at the limit", row)
 	}
 	w.advanceTo(at + 3*warnMS)
@@ -74,7 +82,7 @@ func TestWarnReadsTheRoomFirst(t *testing.T) {
 	ops := tid(t, "ops")
 	f := w.sending(ops)
 	id := posted(t, w.say(&ops, "hello", "repo.2"))
-	at := w.store(ops).SentOf(id)[0].AtMS
+	at := w.sentOf(ops,id)[0].AtMS
 	f.mu.Lock()
 	f.receipts = []state.Heard{heardOf(ops, id, 2, at+5)}
 	f.mu.Unlock()
@@ -83,7 +91,7 @@ func TestWarnReadsTheRoomFirst(t *testing.T) {
 	if got := w.noReceipts(ops); len(got) != 0 {
 		t.Fatalf("warned of a send whose receipt was in the room: %+v", got)
 	}
-	if row := w.store(ops).SentOf(id)[0]; row.WarnedMS != 0 {
+	if row := w.sentOf(ops,id)[0]; row.WarnedMS != 0 {
 		t.Errorf("the row is %+v, want it not warned", row)
 	}
 	if w.warnArmed() {
@@ -97,7 +105,7 @@ func TestWarnNotAfterAReceipt(t *testing.T) {
 	ops := tid(t, "ops")
 	w.sending(ops)
 	id := posted(t, w.say(&ops, "hello", "repo.2"))
-	at := w.store(ops).SentOf(id)[0].AtMS
+	at := w.sentOf(ops,id)[0].AtMS
 	check(t, w.e.Heard(t.Context(), ops, []state.Heard{heardOf(ops, id, 2, at+5)}))
 	if w.warnArmed() {
 		t.Fatal("the timer is armed with no open row")
@@ -118,13 +126,13 @@ func TestWarnTimerRearms(t *testing.T) {
 		t.Fatal("the timer is armed with no send")
 	}
 	first := posted(t, w.say(&ops, "hello", "repo.2"))
-	at := w.store(ops).SentOf(first)[0].AtMS
+	at := w.sentOf(ops,first)[0].AtMS
 	if !w.warnArmed() || !w.dueAt(at+warnMS) {
 		t.Fatal("a send did not arm the timer for its limit")
 	}
 	w.advanceTo(at + 60_000)
 	second := posted(t, w.say(&ops, "again", "repo.3"))
-	at2 := w.store(ops).SentOf(second)[0].AtMS
+	at2 := w.sentOf(ops,second)[0].AtMS
 	if at2 == at || !w.dueAt(at+warnMS) || w.dueAt(at2+warnMS) {
 		t.Fatalf("a newer send moved the timer off the oldest open row (sent at %d and %d)", at, at2)
 	}
@@ -144,7 +152,7 @@ func TestWarnPerAddressee(t *testing.T) {
 	ops := tid(t, "ops")
 	f := w.sending(ops)
 	id := posted(t, w.say(&ops, "hello", "repo.2", "alice"))
-	at := w.store(ops).SentOf(id)[0].AtMS
+	at := w.sentOf(ops,id)[0].AtMS
 	f.mu.Lock()
 	f.receipts = []state.Heard{heardOf(ops, id, 3, at+5)}
 	f.mu.Unlock()
@@ -153,7 +161,7 @@ func TestWarnPerAddressee(t *testing.T) {
 	if got := w.noReceipts(ops); got[0].ID != id || got[0].To != "repo.2+site.podman" {
 		t.Fatalf("warnings %+v, want the one for repo.2", got)
 	}
-	rows := w.store(ops).SentOf(id)
+	rows := w.sentOf(ops,id)
 	if rows[0].WarnedMS == 0 || rows[1].WarnedMS != 0 {
 		t.Errorf("rows %+v: want only the silent addressee's stamped", rows)
 	}
@@ -165,7 +173,7 @@ func TestWarnNotAgainAfterRestart(t *testing.T) {
 	ops := tid(t, "ops")
 	w.sending(ops)
 	id := posted(t, w.say(&ops, "hello", "repo.2"))
-	at := w.store(ops).SentOf(id)[0].AtMS
+	at := w.sentOf(ops,id)[0].AtMS
 	w.advanceTo(at + warnMS)
 	w.until(func() bool { return len(w.e.teams[ops].delivery.noReceipt) == 1 })
 	w.restart()
@@ -177,7 +185,7 @@ func TestWarnNotAgainAfterRestart(t *testing.T) {
 	if got := w.noReceipts(ops); len(got) != 0 {
 		t.Errorf("warned again after the restart: %+v", got)
 	}
-	if row := w.store(ops).SentOf(id)[0]; row.WarnedMS == 0 {
+	if row := w.sentOf(ops,id)[0]; row.WarnedMS == 0 {
 		t.Errorf("the row is %+v, want its stamp kept", row)
 	}
 }
@@ -189,7 +197,7 @@ func TestWarnNeedsTheRoom(t *testing.T) {
 	ops := tid(t, "ops")
 	f := w.sending(ops)
 	id := posted(t, w.say(&ops, "hello", "repo.2"))
-	at := w.store(ops).SentOf(id)[0].AtMS
+	at := w.sentOf(ops,id)[0].AtMS
 	f.mu.Lock()
 	f.readErr = errors.New("the homeserver did not answer")
 	f.mu.Unlock()
@@ -220,7 +228,7 @@ func TestWarnLimitIsTheRosters(t *testing.T) {
 		w.e.teams[ops].roster = &r
 	})
 	id := posted(t, w.say(&ops, "hello", "repo.2"))
-	at := w.store(ops).SentOf(id)[0].AtMS
+	at := w.sentOf(ops,id)[0].AtMS
 	if !w.dueAt(at + 120_000) {
 		t.Fatal("the timer is not armed for the roster's limit")
 	}
