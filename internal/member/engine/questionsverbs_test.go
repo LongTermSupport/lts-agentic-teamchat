@@ -700,3 +700,37 @@ func TestQuestionsWaitingForAndDigest(t *testing.T) {
 		t.Errorf("the digest = %q to %v", body, f.notices.sentRooms())
 	}
 }
+
+// A close whose caller stops waiting leaves its closing post in the outbox (issue #98): the
+// question reads closed on the index at once, so the post must be held for the sender to retry,
+// never dropped with the caller, and must reach the homeserver when the retry comes.
+func TestACancelledCloseLeavesItsPostInTheOutbox(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	f := w.coordinating(ops)
+	countQuestion(t, f, ops, evID(qOtherEv), agent(ops, 3), startWall)
+	f.notices.mu.Lock()
+	f.notices.sendErrs = []error{matrix.StatusError("PUT", "/send", 502, "")}
+	f.notices.mu.Unlock()
+	ctx, cancel := context.WithCancel(t.Context())
+	closed := make(chan answer, 1)
+	go func() { closed <- w.request(ctx, wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, nil) }()
+	w.awaitDue(retryHold)
+	cancel()
+	a := <-closed
+	if a.d.Error != nil || a.out.kinds() != "sent,question" {
+		t.Fatalf("close = %v, records %s", a.d.Error, a.out.kinds())
+	}
+	if sent := recordsOf[records.Sent](a); sent[0].ID != nil || !sent[0].Queued {
+		t.Fatalf("the closing post's sent = %+v, want it queued", sent[0])
+	}
+	if held := len(w.store(ops).Outbox.Sending); held != 1 {
+		t.Fatalf("the outbox holds %d sends after the cancelled close, want the closing post", held)
+	}
+	refusedCode(t, "closed", firstOf(w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, nil)), exits.CodeTarget)
+	w.clk.Advance(retryHold)
+	w.until(w.sendsLeft(ops))
+	if body := sentContent(t, f, 0).Body; body != "Q1 closed." {
+		t.Errorf("the post that reached the homeserver = %q, want the closing post", body)
+	}
+}
