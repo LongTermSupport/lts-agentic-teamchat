@@ -63,8 +63,11 @@ type Facts struct {
 	// GapSinceMS and GapUntilMS are the gap's times when known, both 0 when not.
 	GapSinceMS, GapUntilMS int64
 	Stopped                bool
-	Receipts               []state.Sent
-	Holds                  func(ids []string, rows []state.SentKey) bool
+	// NoReceipt are the sends that went the team's receipt_warn_s limit with no receipt: trailing
+	// facts that make a delivery of their own.
+	NoReceipt []proto.NoReceipt
+	Receipts  []state.Sent
+	Holds     func(ids []string, rows []state.SentKey) bool
 }
 
 // Built is one delivery: the fitted Delivery and its Text, empty when there is nothing to
@@ -126,7 +129,7 @@ func Build(t paths.TeamID, self string, items []Item, f Facts, from Namer, nonce
 	entries, held := holdable(m.entries, f.Holds)
 	d := proto.Delivery{
 		Team: t.String(), Answered: f.Answered, HeldBack: f.HeldBack, NotShown: m.notShown, Gap: f.Gap, GapSinceMS: f.GapSinceMS, GapUntilMS: f.GapUntilMS, Stopped: f.Stopped,
-		Pending: len(m.unfetched) + len(held),
+		NoReceipt: f.NoReceipt, Pending: len(m.unfetched) + len(held),
 	}
 	for _, r := range entries {
 		d.Entries = append(d.Entries, r.entry)
@@ -138,7 +141,7 @@ func Build(t paths.TeamID, self string, items []Item, f Facts, from Namer, nonce
 		unfetched = append(unfetched, r.ids...)
 	}
 	unfetched = append(unfetched, m.unfetched...)
-	if len(d.Entries) == 0 && len(d.Answered) == 0 && len(d.HeldBack) == 0 && len(d.NotShown) == 0 && !d.Gap && !d.Stopped {
+	if len(d.Entries) == 0 && len(d.Answered) == 0 && len(d.HeldBack) == 0 && len(d.NotShown) == 0 && len(d.NoReceipt) == 0 && !d.Gap && !d.Stopped {
 		out.Left = unfetched
 		return out, nil
 	}

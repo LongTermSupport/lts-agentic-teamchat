@@ -65,6 +65,9 @@ type held struct {
 	// timeoutRetryMS is when a TIMEOUT write the store refused is tried again, 0 for none;
 	// timeoutRefused (at the end, with the other flags) is whether that refusal was logged.
 	timeoutRetryMS int64
+	// warnRetryMS is when a receipt warning whose read failed is tried again, 0 for none;
+	// warnRefused (at the end, with the other flags) is whether that failure was logged.
+	warnRetryMS int64
 	// roster is the roster cache (n3d-D3), nil for none; rosterRev is its rev.
 	roster    *proto.Roster
 	rosterRev int64
@@ -96,6 +99,7 @@ type held struct {
 	refused        bool
 	removed        bool
 	timeoutRefused bool
+	warnRefused    bool
 	recovered      bool
 }
 

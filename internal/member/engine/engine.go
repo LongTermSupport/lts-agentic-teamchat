@@ -160,6 +160,8 @@ type Engine struct {
 	waits atomic.Int64
 	// timer disarms the one TIMEOUT timer, nil while none is armed (n3d-D7).
 	timer func() bool
+	// warn disarms the one receipt warning timer, nil while none is armed (receiptwarn.go).
+	warn func() bool
 	// coalescing is the window a delivery waits out (coalesce.go), set once by New.
 	coalescing window
 }

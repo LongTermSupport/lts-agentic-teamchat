@@ -112,11 +112,15 @@ func oldestOpen(rows []state.Sent, fromMS int64) (int64, bool) {
 }
 
 // Heard takes receipts to this member's sends read from the reports room: each moves its row
-// when it is later than the receipt the row holds; one store write, none when nothing moved.
+// when it is later than the receipt the row holds; one store write, none when nothing moved. The
+// receipt warning timer is armed again, for a row that closed.
 func (e *Engine) Heard(ctx context.Context, t paths.TeamID, hs []state.Heard) error {
-	return e.change(ctx, t, func(_ *held, s *state.Store) (bool, error) {
+	if err := e.change(ctx, t, func(_ *held, s *state.Store) (bool, error) {
 		return hear(s, hs), nil
-	})
+	}); err != nil {
+		return err
+	}
+	return e.do(ctx, e.armWarn)
 }
 
 // hear moves s's sent rows by hs; whether any moved.

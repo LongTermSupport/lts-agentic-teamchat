@@ -122,6 +122,8 @@ func TestASentRowIsHeldWellFormed(t *testing.T) {
 		"a state not of the set":        func(r *Sent) { r.State, r.StateMS = "lost", 3 },
 		"held with no reason":           func(r *Sent) { r.State, r.StateMS = proto.ReceiptHeld, 3 },
 		"delivered with a reason":       func(r *Sent) { r.State, r.Reason, r.StateMS = proto.ReceiptDelivered, proto.ReasonRate, 3 },
+		"a warning before the send":     func(r *Sent) { r.WarnedMS = 39 },
+		"a warning past the time range": func(r *Sent) { r.WarnedMS = proto.MaxSentMs + 1 },
 	}
 	for name, spoil := range cases {
 		s := sampleStore(t)
@@ -136,6 +138,43 @@ func TestASentRowIsHeldWellFormed(t *testing.T) {
 	s.Sent = append(s.Sent, s.Sent[0])
 	if _, err := s.encode(); err == nil || !strings.Contains(err.Error(), "the sent list holds an addressee of an item twice") {
 		t.Errorf("a row twice: encode = %v, want it refused", err)
+	}
+}
+
+// A row is warned once: MarkWarned stamps an open, unwarned row of the item and addressee and
+// nothing else, and the stamp survives a later receipt and the store's encoding.
+func TestMarkWarnedStampsAnOpenRowOnce(t *testing.T) {
+	s := sampleStore(t)
+	s.AddSent(eventID(30), []string{otherID, aliceID}, 40)
+	steps := []struct {
+		id, to string
+		at     int64
+		want   bool
+	}{
+		{eventID(30), otherID, 900, true},
+		{eventID(30), otherID, 950, false},
+		{eventID(31), otherID, 900, false},
+		{eventID(30), "@nobody:" + server, 900, false},
+	}
+	for i, st := range steps {
+		if got := s.MarkWarned(st.id, st.to, st.at); got != st.want {
+			t.Errorf("step %d: MarkWarned(%s, %s) = %t, want %t", i, st.id, st.to, got, st.want)
+		}
+	}
+	rows := s.SentOf(eventID(30))
+	if rows[0].WarnedMS != 900 || rows[1].WarnedMS != 0 {
+		t.Fatalf("rows %+v: want only the first warned, at 900", rows)
+	}
+	s.Hear(Heard{Of: eventID(30), From: aliceID, State: proto.ReceiptDelivered, AtMS: 950})
+	if s.MarkWarned(eventID(30), aliceID, 960) {
+		t.Error("a row closed by a receipt was warned")
+	}
+	s.Hear(Heard{Of: eventID(30), From: otherID, State: proto.ReceiptDelivered, AtMS: 951})
+	if rows := s.SentOf(eventID(30)); rows[0].WarnedMS != 900 || rows[1].WarnedMS != 0 {
+		t.Errorf("rows %+v: a receipt must leave the warning stamp as it was", rows)
+	}
+	if _, err := s.encode(); err != nil {
+		t.Fatalf("a store with a warned row does not encode: %v", err)
 	}
 }
 

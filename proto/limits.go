@@ -19,6 +19,7 @@ type Limits struct {
 	HumanMaxAgeS        int64
 	ReportPerHour       int64
 	DeliverPerSender    int64
+	ReceiptWarnS        int64
 }
 
 // limitKey is one row of A 11.1: its wire key, default, bounds and field.
@@ -38,6 +39,7 @@ var limitKeys = []limitKey{
 	{"human_max_age_s", 86400, 3600, 604800, func(l *Limits) *int64 { return &l.HumanMaxAgeS }},
 	{"report_per_hour", 6, 1, 60, func(l *Limits) *int64 { return &l.ReportPerHour }},
 	{"deliver_per_sender", 10, 1, 60, func(l *Limits) *int64 { return &l.DeliverPerSender }},
+	{"receipt_warn_s", 600, 60, 86400, func(l *Limits) *int64 { return &l.ReceiptWarnS }},
 }
 
 // DefaultLimits are A 11.1's defaults.

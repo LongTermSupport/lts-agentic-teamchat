@@ -65,6 +65,9 @@ type deliveryState struct {
 	trailingSent bool
 	// seen is when the link first saw each deliverable item pending (coalesce.go).
 	seen map[string]time.Duration
+	// noReceipt are the sends warned of (receiptwarn.go), oldest first, held until a delivery
+	// carries them.
+	noReceipt []proto.NoReceipt
 }
 
 // hold keeps a persisted batch's trailing facts, with its answered lines (answeredLines).
@@ -106,7 +109,7 @@ func (d *deliveryState) stopDue(stopped string) bool { return stopped != "" && s
 // factsAt is when the team's trailing facts alone are due as a delivery (n3e-D14: at most once
 // per trailingEvery); false with no fact held.
 func (d *deliveryState) factsAt(stopped string) (time.Duration, bool) {
-	if len(d.answered) == 0 && len(d.heldBack) == 0 && !d.gap && !d.stopDue(stopped) {
+	if len(d.answered) == 0 && len(d.heldBack) == 0 && len(d.noReceipt) == 0 && !d.gap && !d.stopDue(stopped) {
 		return 0, false
 	}
 	if !d.trailingSent {
@@ -117,17 +120,18 @@ func (d *deliveryState) factsAt(stopped string) (time.Duration, bool) {
 
 // told is what one delivery carried of the team's facts, for its full write to take out.
 type told struct {
-	facts    deliver.Facts
-	answered int
-	heldBack map[string]int64
-	stopped  string
+	facts     deliver.Facts
+	answered  int
+	heldBack  map[string]int64
+	stopped   string
+	noReceipt int
 }
 
 // take is the facts for a delivery now, each answer's sender named; held-back lines sorted by
 // sender.
 func (d *deliveryState) take(stopped string, n namer) told {
-	t := told{answered: len(d.answered), heldBack: maps.Clone(d.heldBack)}
-	t.facts = deliver.Facts{Gap: d.gap}
+	t := told{answered: len(d.answered), heldBack: maps.Clone(d.heldBack), noReceipt: len(d.noReceipt)}
+	t.facts = deliver.Facts{Gap: d.gap, NoReceipt: slices.Clone(d.noReceipt)}
 	if d.gap && !d.gapSpan.unknown {
 		t.facts.GapSinceMS, t.facts.GapUntilMS = d.gapSpan.sinceMS, d.gapSpan.untilMS
 	}
@@ -147,6 +151,7 @@ func (d *deliveryState) take(stopped string, n namer) told {
 // sent takes out what a fully written delivery told; one of facts alone starts the minute.
 func (d *deliveryState) sent(t told, factsOnly bool, now time.Duration) {
 	d.answered = slices.Clone(d.answered[min(t.answered, len(d.answered)):])
+	d.noReceipt = slices.Clone(d.noReceipt[min(t.noReceipt, len(d.noReceipt)):])
 	for from, n := range t.heldBack {
 		if d.heldBack[from] -= n; d.heldBack[from] <= 0 {
 			delete(d.heldBack, from)
@@ -165,7 +170,7 @@ func (d *deliveryState) sent(t told, factsOnly bool, now time.Duration) {
 
 // drop forgets facts that do not render, so they never hold the team's deliveries.
 func (d *deliveryState) drop(stopped string) {
-	d.answered, d.heldBack, d.gap, d.gapSpan = nil, nil, false, gapSpan{}
+	d.answered, d.heldBack, d.gap, d.gapSpan, d.noReceipt = nil, nil, false, gapSpan{}, nil
 	if stopped != "" {
 		d.stopTold = stopped
 	}

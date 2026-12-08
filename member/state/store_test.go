@@ -316,7 +316,7 @@ func fullStore(t *testing.T) Store {
 	}
 	s.Sent = []Sent{}
 	for i := range capSent {
-		s.Sent = append(s.Sent, Sent{ID: eventID(i), To: longID, AtMS: farMS, State: proto.ReceiptBounced, Reason: proto.ReasonRoleChanged, StateMS: farMS, Fetched: true})
+		s.Sent = append(s.Sent, Sent{ID: eventID(i), To: longID, AtMS: farMS, State: proto.ReceiptBounced, Reason: proto.ReasonRoleChanged, StateMS: farMS, Fetched: true, WarnedMS: farMS})
 	}
 	s.Recorded = []Recorded{}
 	for i := range capRecorded {

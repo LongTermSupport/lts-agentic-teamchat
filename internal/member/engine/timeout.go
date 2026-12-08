@@ -23,8 +23,15 @@ const timeoutRetry = time.Minute
 // arm sets the one TIMEOUT timer for the earliest TIMEOUT any held team owes, or none when
 // nothing is owed (never a tick, B 2.6 step 07). It is armed from wall milliseconds, since
 // deadlines are server times (CK1), and re-armed after every change that can move it; on the
-// state goroutine.
+// state goroutine. It re-arms the receipt warning timer too (receiptwarn.go), which every change
+// that can move a TIMEOUT can move as well.
 func (e *Engine) arm() {
+	e.armTimeout()
+	e.armWarn()
+}
+
+// armTimeout is arm's TIMEOUT timer.
+func (e *Engine) armTimeout() {
 	if e.timer != nil {
 		e.timer()
 		e.timer = nil

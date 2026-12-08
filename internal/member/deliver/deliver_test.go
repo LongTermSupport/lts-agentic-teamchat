@@ -235,6 +235,62 @@ func TestTrailingFactsGolden(t *testing.T) {
 	pin(t, "trailing", b.Text)
 }
 
+// noReceipts are n sends with no receipt, each to the same addressee for 12 minutes.
+func noReceipts(n int) []proto.NoReceipt {
+	out := make([]proto.NoReceipt, 0, n)
+	for i := range n {
+		out = append(out, proto.NoReceipt{ID: id(byte('a' + i)), To: "myrepo.2+desk.podman", Minutes: 12})
+	}
+	return out
+}
+
+// A send with no receipt for the team's limit is a trailing fact, after the entries, one line
+// per send and addressee.
+func TestNoReceiptFactsGolden(t *testing.T) {
+	b := build(t, []deliver.Item{peer('e', sentMS, "pushed")}, deliver.Facts{
+		NoReceipt: []proto.NoReceipt{
+			{ID: id('s'), To: "myrepo.2+desk.podman", Minutes: 12},
+			{ID: id('t'), To: "myrepo.1+desk.podman", Minutes: 31},
+		},
+	})
+	pin(t, "no-receipt", b.Text)
+}
+
+// The warning is a fact the coordinator needs while idle, so it makes a delivery of its own, as a
+// gap does, and a minute is named in the singular.
+func TestANoReceiptFactAloneMakesADelivery(t *testing.T) {
+	one := []proto.NoReceipt{{ID: id('s'), To: "myrepo.2+desk.podman", Minutes: 1}}
+	b := build(t, nil, deliver.Facts{NoReceipt: one})
+	if len(b.IDs) != 0 || !strings.Contains(b.Text, "0 messages on myteam") ||
+		!strings.Contains(b.Text, "\nno receipt: your send '"+id('s')+"' to myrepo.2+desk.podman has had no receipt for 1 minute; read it with teamchat status '"+id('s')+"'") {
+		t.Fatalf("built %+v", b)
+	}
+}
+
+// Past MaxTrailingLines the rest are one line naming where to read them.
+func TestNoReceiptLinesAreBounded(t *testing.T) {
+	b := build(t, nil, deliver.Facts{NoReceipt: noReceipts(10)})
+	if n := strings.Count(b.Text, "\nno receipt: your send "); n != proto.MaxTrailingLines {
+		t.Errorf("%d no-receipt lines, want %d:\n%s", n, proto.MaxTrailingLines, b.Text)
+	}
+	if !strings.Contains(b.Text, "\nno receipt: 2 more; see teamchat status --all-open --team myteam") {
+		t.Errorf("no line for the rest:\n%s", b.Text)
+	}
+}
+
+func TestANoReceiptFactThatDoesNotRenderFailsFast(t *testing.T) {
+	bad := []proto.NoReceipt{
+		{ID: "x", To: "myrepo.2+desk.podman", Minutes: 12},
+		{ID: id('s'), To: "Not A Handle", Minutes: 12},
+		{ID: id('s'), To: "myrepo.2+desk.podman", Minutes: 0},
+	}
+	for i, f := range bad {
+		if _, err := deliver.Build(team, self, nil, deliver.Facts{NoReceipt: []proto.NoReceipt{f}}, names, fixedNonce); err == nil {
+			t.Errorf("bad fact %d rendered: %+v", i, f)
+		}
+	}
+}
+
 func TestATrailingOnlyDelivery(t *testing.T) {
 	b := build(t, nil, deliver.Facts{Gap: true})
 	if len(b.IDs) != 0 || !strings.Contains(b.Text, "0 messages on myteam") || !strings.Contains(b.Text, "\ngap: ") {

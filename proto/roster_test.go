@@ -339,7 +339,10 @@ func TestDecodeForgeAndLimitsAlone(t *testing.T) {
 	if err != nil || l.AckTimeoutS != 60 || l.SendBurst != 10 {
 		t.Fatalf("DecodeLimits = %+v, %v", l, err)
 	}
-	for _, bad := range []string{`{"ack_timeout_s":59}`, `{"halt_ack_timeout_s":"300"}`, `1`} {
+	if w, err := DecodeLimits(mustParse(t, `{"receipt_warn_s":120}`)); err != nil || w.ReceiptWarnS != 120 {
+		t.Fatalf("DecodeLimits receipt_warn_s = %+v, %v", w, err)
+	}
+	for _, bad := range []string{`{"ack_timeout_s":59}`, `{"halt_ack_timeout_s":"300"}`, `{"receipt_warn_s":59}`, `1`} {
 		if _, err := DecodeLimits(mustParse(t, bad)); err == nil {
 			t.Errorf("DecodeLimits(%s) accepted", bad)
 		}

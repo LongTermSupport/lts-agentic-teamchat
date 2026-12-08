@@ -157,6 +157,9 @@ func (e *Engine) teamSent(ctx context.Context, t paths.TeamID, tm team.Team, pic
 	}); err != nil {
 		return nil, err
 	}
+	if err := e.do(ctx, e.armWarn); err != nil {
+		return nil, err
+	}
 	return receiptRecords(t, rows, tm.Kits()), nil
 }
 

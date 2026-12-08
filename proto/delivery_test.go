@@ -331,6 +331,38 @@ func TestFactsThatCrowdOutAnEntryAreSummarised(t *testing.T) {
 	}
 }
 
+// The no-receipt warning is a trailing fact beside the others: summarised past MaxTrailingLines,
+// the largest entry still fits beside every summary, and a line that fails its grammar is the
+// `no receipt` slot.
+func TestNoReceiptFactsAreSummarisedBesideTheLargestEntry(t *testing.T) {
+	e := largestEntry()
+	d := Delivery{Nonce: envNonce, Team: e.Team, Entries: []Entry{e, e}}
+	fullTrailing(&d)
+	for range MaxTrailingLines + 1 {
+		d.NoReceipt = append(d.NoReceipt, NoReceipt{ID: qid('s'), To: longestHandle, Minutes: maxCount})
+	}
+	fit := mustFit(t, d)
+	text, err := fit.Render()
+	if err != nil || len(fit.Entries) != 1 || !fit.Summarised {
+		t.Fatalf("Fit beside every fact: %d entries, summarised %t, %v", len(fit.Entries), fit.Summarised, err)
+	}
+	if want := "\nno receipt: 9 more; see teamchat status --all-open --team " + e.Team + "\n"; !strings.Contains(text, want) {
+		t.Errorf("no summary line %q in\n%s", want, text)
+	}
+	bad := []NoReceipt{
+		{ID: "x", To: longestHandle, Minutes: 1},
+		{ID: qid('s'), To: "alice", Minutes: 1},
+		{ID: qid('s'), To: longestHandle},
+		{ID: qid('s'), To: longestHandle, Minutes: maxCount + 1},
+	}
+	for i, n := range bad {
+		_, err := Delivery{Nonce: envNonce, Team: envTeam, NoReceipt: []NoReceipt{n}}.Render()
+		if slotOf(err) != "no receipt" {
+			t.Errorf("bad fact %d: slot %q (%v), want no receipt", i, slotOf(err), err)
+		}
+	}
+}
+
 // receiptRows are one receipt line of each state, about this session's own sends.
 func receiptRows() []ReceiptLine {
 	return []ReceiptLine{
@@ -439,7 +471,7 @@ func TestFrameTextSaysA135InOrder(t *testing.T) {
 		"inside a JSON string", "words of the coordinator that asked the question, never the human's",
 		"teamchat verify '<id>'", "restored:", "reply:", "Never carry one team's messages to another team",
 		"STATUS section", "receipts of your own sends", "teamchat status '<id>'",
-		"answered:, held back:, not shown:, gap:, stopped:", "never messages",
+		"answered:, held back:, not shown:, no receipt:, gap:, stopped:", "never messages",
 	}
 	at := 0
 	for _, item := range items {
