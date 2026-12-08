@@ -1,6 +1,6 @@
 # Plan 00002: seat levels and coordinator failover
 
-**Status**: Not Started (designed against this repository's code; two owner decisions, OQ1 and OQ7, gate Phase 1)
+**Status**: In Progress (designed against this repository's code; OQ1 and OQ7 are answered yes; Phase 1 waits for the extraction to finish, by the owner's direction)
 **Created**: 2026-12-08
 **Owner**: dev
 **Priority**: Medium
@@ -59,7 +59,7 @@ the verdicts. The earlier text is not carried into this repository.
 
 ### Phase 0: decisions and facts
 
-- [ ] ⬜ **Task 0.1**: The owner answers OQ1 (a switch with no human present: approving the standby is the word for every switch between the two approved seats) and OQ7 (may the online indicator decide a takeover, which reverses the display-only wording in `member/cli/statusnotes.go`). OQ2, OQ4, OQ5, OQ6, OQ8 and OQ9 have recommended answers in DESIGN.md section 4 and stay the owner's to overrule.
+- [x] ✅ **Task 0.1**: Answered by the owner, option 1 for both ("1", relayed and verified by the team's coordinator): yes to OQ1 and yes to OQ7, with the owner told of each switch. The owner also said to finish the extraction before adding features like this, so Phase 1 does not start until the extraction is done. The questions were: OQ1 (a switch with no human present: approving the standby is the word for every switch between the two approved seats) and OQ7 (may the online indicator decide a takeover, which reverses the display-only wording in `member/cli/statusnotes.go`). OQ2, OQ4, OQ5, OQ6, OQ8 and OQ9 have recommended answers in DESIGN.md section 4 and stay the owner's to overrule.
 - [ ] ⬜ **Task 0.2**: Prove the facts DESIGN.md section 2 marks unproven: the real homeserver's presence ageing and what a kill leaves (a tagged test against the real server), whether any request other than a sync marks a member online, that a member can set only its own presence, and that a homeserver restart is visible to the tick.
 - [ ] ⬜ **Task 0.3**: Settle where a "team is resting" fact lives (wind-down has no host-side state today); OQ5 depends on it.
 

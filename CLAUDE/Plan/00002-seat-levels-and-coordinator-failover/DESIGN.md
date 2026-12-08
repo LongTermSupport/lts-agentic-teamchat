@@ -117,7 +117,8 @@ Role assignment from the declaration appears in three places (`internal/apply/ap
 
 ## 4. Open questions
 
-Recommended answer first. OQ1 and OQ7 are the owner's and gate Phase 1; OQ3 gates Phase 3 only.
+Recommended answer first. OQ1 and OQ7 were answered yes by the owner (Task 0.1), and the owner is
+told of each switch; OQ3 gates Phase 3 only.
 
 - **OQ1, a switch with no human present.** Yes: approving the standby is the word for every later
   switch between those two seats. Without it the standby cannot act when needed. Changes the coordinator
