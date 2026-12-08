@@ -175,8 +175,11 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   tagged tree: arm64 is the primary deployment target, so it is run, not only cross-compiled.
   - Acceptance: actions-qa-ci passes on the workflow; a dry run on a test tag in a fork or a
     throwaway tag produces every asset and a signature that verifies.
-  - Evidence: actions-qa-ci passed on the workflow's commits; there was no dry run, the first tag
-    was the real release (Task 4.3), whose run
+  - Evidence: actions-qa-ci passed on the tagged commit (the push to `main` of `9ee0686`). An
+    earlier `main` push, `586809d`, failed once on a test flake, logged as
+    [issue 84](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/84); its branch run
+    also failed once on another, [issue 83](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/83).
+    There was no dry run, the first tag was the real release (Task 4.3), whose run
     [47959005482](https://github.com/LongTermSupport/lts-agentic-teamchat/actions/runs/47959005482)
     passed, tests and binaries on amd64 and arm64 before signing.
 - [x] ✅ **Task 4.3**: Tag `v0.1.0` and publish. The owner's ruling, Q67, in full and verbatim:
