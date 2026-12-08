@@ -188,7 +188,7 @@ type wireEvents struct {
 type wireRoom struct {
 	State     *wireEvents `json:"state"`
 	Ephemeral *wireEvents `json:"ephemeral"`
-	Timeline *struct {
+	Timeline  *struct {
 		Events    []json.RawMessage `json:"events"`
 		Limited   *bool             `json:"limited"`
 		PrevBatch *string           `json:"prev_batch"`
