@@ -12,8 +12,9 @@ name: CI
 #                  the analyzers, dead code, govulncheck, module files, build, go test -race, the
 #                  90 percent coverage floor and the project stages. The tool directive is in
 #                  qa/go.mod, so go-qa runs from qa/ with the root as --root.
-#   cross-build / Scope, cross-build / Cross build
-#                  every package built static (CGO_ENABLED=0) for linux/amd64 and linux/arm64
+#   cross-build / Scope, cross-build / Cross build (ubuntu-24.04), cross-build / Cross build (ubuntu-24.04-arm)
+#                  every package built static (CGO_ENABLED=0) for linux/amd64 and linux/arm64, on a
+#                  runner of each architecture (go-qa-ci runs every reusable workflow on both by default)
 #   actions-qa-ci  the workflows themselves, judged when something that judges them changed (the
 #                  scope job decides; a skipped job counts as passed for the required check)
 # The leak scans are .github/workflows/public-safety.yml, which runs on every push of any branch or tag.
@@ -47,7 +48,7 @@ jobs:
   go-qa:
     permissions:
       contents: read
-    uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-go-qa.yml@10c4a84bb37822c1cf9d1db633c269d8ca5c20ca
+    uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-go-qa.yml@9261232f81948510e64da4ff4080ae34ea58c5eb
     with:
       module-dir: qa
       command: go tool go-qa --root .. run
@@ -58,7 +59,7 @@ jobs:
   cross-build:
     permissions:
       contents: read
-    uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-cross-build.yml@10c4a84bb37822c1cf9d1db633c269d8ca5c20ca
+    uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-cross-build.yml@9261232f81948510e64da4ff4080ae34ea58c5eb
     with:
       commands: ./...
       tool-dir: qa
