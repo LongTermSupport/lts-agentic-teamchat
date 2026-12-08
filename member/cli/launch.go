@@ -8,6 +8,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/agent"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/modelladder"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
@@ -98,7 +99,7 @@ var launchFlags = []Flag{
 	{Name: flagResumeRecorded},
 	{Name: flagKit, Value: valueDir, check: checkDir},
 	{Name: flagExtraSettings, Value: "FILE", check: checkFile},
-	{Name: flagRole, Value: "coordinator|worker"},
+	{Name: flagRole, Value: "coordinator|worker|deployer"},
 	{Name: flagFloor, Value: "MODEL"},
 	{Name: flagFloorEffort, Value: "EFFORT"},
 }
@@ -124,7 +125,8 @@ const (
 	msgLaunchKeyLXC        exits.Template = "--key is for --kind lxc only, and --kind lxc takes it"
 	msgLaunchKeyRoots      exits.Template = "--key gives the seat's roots; it takes no --state, --desired or --seat"
 	msgLaunchFloor         exits.Template = "--role, --floor and --floor-effort are given together, and only for a --claude launch"
-	msgLaunchFloorRole     exits.Template = "--role is coordinator or worker"
+	msgLaunchFloorRole     exits.Template = "--role is coordinator, worker or deployer"
+	msgLaunchFloorDeployer exits.Template = "--role deployer is for a host member only: --kind host"
 	msgLaunchFloorModel    exits.Template = "--floor is a model family (sonnet) or a family from a version (opus-5.5)"
 	msgLaunchFloorEffort   exits.Template = "--floor-effort is low, medium, high, xhigh or max"
 )
@@ -196,8 +198,11 @@ func (l *Launch) floorFrame(got parsed) error {
 		return usage(msgLaunchFloor)
 	}
 	l.Role, l.Floor, l.FloorEffort = got.value(flagRole), got.value(flagFloor), got.value(flagFloorEffort)
-	if l.Role != proto.RoleCoordinator && l.Role != proto.RoleWorker {
+	if l.Role != proto.RoleCoordinator && l.Role != proto.RoleWorker && l.Role != string(roles.Deployer) {
 		return usage(msgLaunchFloorRole)
+	}
+	if l.Role == string(roles.Deployer) && l.Kind != KindHost {
+		return usage(msgLaunchFloorDeployer)
 	}
 	effort, err := modelladder.ParseEffort(l.FloorEffort)
 	if err != nil {

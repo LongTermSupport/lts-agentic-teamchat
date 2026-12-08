@@ -197,6 +197,7 @@ func TestLaunchFloorFlags(t *testing.T) {
 	for _, line := range []string{
 		"--claude --kind host --role coordinator --floor sonnet --floor-effort low -- claude",
 		"--claude --kind host -- claude",
+		"--claude --kind host --role deployer --floor opus-5.5 --floor-effort medium -- claude",
 	} {
 		if _, err := ParseLaunch(strings.Fields(line)); err != nil {
 			t.Errorf("%q: %v", line, err)
@@ -216,7 +217,9 @@ func TestLaunchFloorFlagsRefused(t *testing.T) {
 		{"no role", "--claude --kind host --floor sonnet --floor-effort low -- claude"},
 		{"no effort", "--claude --kind host --role worker --floor sonnet -- claude"},
 		{"an unknown role", "--claude --kind host --role janitor --floor sonnet --floor-effort low -- claude"},
-		{"a role that is not on the wire", "--claude --kind host --role deployer --floor sonnet --floor-effort low -- claude"},
+		{"a role that is not a seat's", "--claude --kind host --role reviewer --floor sonnet --floor-effort low -- claude"},
+		{"a deployer on a ccy member", "--claude --kind ccy --role deployer --floor opus-5.5 --floor-effort medium -- claude"},
+		{"a deployer on an lxc member", "--claude --kind other --role deployer --floor opus-5.5 --floor-effort medium -- claude"},
 		{"an unknown model", "--claude --kind host --role worker --floor gpt-5 --floor-effort low -- claude"},
 		{"an unknown effort", "--claude --kind host --role worker --floor sonnet --floor-effort ultra -- claude"},
 		{"under plain", "--plain --kind host --role worker --floor sonnet --floor-effort low -- sh"},

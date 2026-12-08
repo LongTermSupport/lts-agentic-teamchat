@@ -77,7 +77,8 @@ none: `teamchat run --claude --role worker --floor opus-5.5 --floor-effort high 
 `run` appends `--model` and `--effort` at the floor for whichever the command line and the
 environment (`ANTHROPIC_MODEL`, `CLAUDE_CODE_EFFORT_LEVEL`) do not name. A model or effort either
 names must be on the ladder and at or above the floor, or the launch is refused before anything is
-started. A launch line without the flags is unchanged.
+started. A launch line without the flags is unchanged. The role is `coordinator`, `worker` or
+`deployer`; `deployer` is accepted only with `--kind host`, since only a host member may deploy.
 
 ## Rolling it out
 
