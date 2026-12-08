@@ -61,6 +61,8 @@ const (
 	OpDropped = "dropped"
 	// OpPermalink is `permalink` (Plan 00271 Task 2.6): the matrix.to link of a message.
 	OpPermalink = "permalink"
+	// OpMedia is `media`: a human's file downloaded through the member's own token.
+	OpMedia = "media"
 
 	OpHookSessionStart = "hook.session-start"
 	OpHookPrompt       = "hook.prompt"
@@ -80,6 +82,9 @@ var deadlines = map[string]time.Duration{
 	OpPermalink: 30 * time.Second,
 	OpHistory:   time.Minute, OpQuestions: time.Minute,
 	OpWait: 0,
+
+	// A download of up to 20 MiB, in one try of a minute at most, after the event is read.
+	OpMedia: 2 * time.Minute,
 }
 
 // Deadline is op's deadline by LN2's table: hooks 300 ms; recv, inbox and status 2 s; sends
@@ -210,6 +215,16 @@ type VerifyArgs struct {
 type PermalinkArgs struct {
 	Team *paths.TeamID `json:"team"`
 	ID   string        `json:"id"`
+}
+
+// MediaArgs are media's: the --team, null for the team whose store knows the event id (or the one
+// held), the event id, the --room (main or questions), null for main then questions, and the
+// --out path, absolute, null for the member's own media directory.
+type MediaArgs struct {
+	Team *paths.TeamID `json:"team"`
+	ID   string        `json:"id"`
+	Room *string       `json:"room"`
+	Out  *string       `json:"out"`
 }
 
 // HistoryArgs are history's: a time window's --since and --until in Unix milliseconds, and

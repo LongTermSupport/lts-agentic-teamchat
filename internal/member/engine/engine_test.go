@@ -253,6 +253,11 @@ type fakeTeam struct {
 	readSince []int64
 	kits      map[string]int64
 
+	// media is Media's answer, mediaErr its error, and mediaAsked what it was last asked.
+	media      records.Media
+	mediaErr   error
+	mediaAsked mediaAsk
+
 	ran   bool
 	block bool
 	ended bool

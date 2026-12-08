@@ -100,6 +100,10 @@ func (*fakeTeam) Verify(context.Context, string, *string) (records.Verified, err
 	return records.Verified{}, errors.New("no verify")
 }
 
+func (*fakeTeam) Media(context.Context, string, *string, *string) (records.Media, error) {
+	return records.Media{}, errors.New("no media")
+}
+
 func (*fakeTeam) History(context.Context, team.HistoryQuery) ([]records.Record, error) {
 	return nil, nil
 }

@@ -192,6 +192,25 @@ func (t *Team) verify(ctx context.Context, id string, room *string) (records.Ver
 	if err != nil {
 		return records.Verified{}, err
 	}
+	f, err := t.findEvent(ctx, c, id, room, r, a)
+	if err != nil {
+		return records.Verified{}, err
+	}
+	return t.verifiedRecord(ctx, c, f.m, f.purpose, f.roomID, r, a), nil
+}
+
+// found is an event re-fetched from a room and judged authentic: the message as readRoomMessage
+// reads it, the event as the homeserver gave it, and the room it is in.
+type found struct {
+	m       message
+	raw     json.RawMessage
+	purpose string
+	roomID  string
+}
+
+// findEvent is the event id re-fetched from room (main or questions; nil is main, then questions
+// when main has no such event, R10) and judged authentic, as verify and media read it.
+func (t *Team) findEvent(ctx context.Context, c *matrix.Client, id string, room *string, r proto.Roster, a proto.Anchors) (found, error) {
 	rooms := []string{proto.PurposeMain}
 	switch {
 	case room != nil:
@@ -202,33 +221,33 @@ func (t *Team) verify(ctx context.Context, id string, room *string) (records.Ver
 	for _, purpose := range rooms {
 		roomID, err := t.roomOf(purpose, a, r)
 		if err != nil {
-			return records.Verified{}, err
+			return found{}, err
 		}
 		raw, err := t.getEvent(ctx, c, purpose, roomID, id, r, a.Self)
 		// A worker the questions room would not admit is told so, with the homeserver's class,
 		// never a not-found that reads as "workers cannot verify" (Plan 00265 R49).
 		var joinErr *questionsJoinError
 		if errors.As(err, &joinErr) {
-			return records.Verified{}, exits.New(exits.CodeForbidden, &t.cfg.Team, notJoined, exits.Name(id))
+			return found{}, exits.New(exits.CodeForbidden, &t.cfg.Team, notJoined, exits.Name(id))
 		}
 		// A member outside questions is refused its events: to it they are not there.
 		if errors.Is(err, matrix.ErrNotFound) || purpose == proto.PurposeQuestions && errors.Is(err, matrix.ErrForbidden) {
 			continue
 		}
 		if err != nil {
-			return records.Verified{}, err
+			return found{}, err
 		}
 		m, ok := readRoomMessage(raw, r, a.Server, purpose)
 		if !ok || m.id != id {
-			return records.Verified{}, exits.New(exits.CodeUntrusted, &t.cfg.Team, notAuthentic, exits.Name(id))
+			return found{}, exits.New(exits.CodeUntrusted, &t.cfg.Team, notAuthentic, exits.Name(id))
 		}
-		return t.verifiedRecord(ctx, c, m, purpose, roomID, r, a), nil
+		return found{m: m, raw: raw, purpose: purpose, roomID: roomID}, nil
 	}
 	msg := notInMain
 	if slices.Contains(rooms, proto.PurposeQuestions) {
 		msg = notInRooms
 	}
-	return records.Verified{}, exits.New(exits.CodeNotFound, &t.cfg.Team, msg, exits.Name(id))
+	return found{}, exits.New(exits.CodeNotFound, &t.cfg.Team, msg, exits.Name(id))
 }
 
 // getEvent is GetEvent of id in roomID, the room of purpose. A member that does not coordinate

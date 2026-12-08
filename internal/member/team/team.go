@@ -347,6 +347,9 @@ type Team interface {
 	Refetch(ctx context.Context, room, id string) (proto.Verdict, error)
 	// Verify is LN6 in the room named (main or questions), or main then questions for nil (R10).
 	Verify(ctx context.Context, id string, room *string) (records.Verified, error)
+	// Media downloads the file of the human's media event id, read as Verify reads it, to out (an
+	// absolute path that does not exist yet) or, for nil, this member's own media directory.
+	Media(ctx context.Context, id string, room, out *string) (records.Media, error)
 	// History is LN6's read of a room (HistoryQuery says which); it consumes nothing.
 	History(ctx context.Context, q HistoryQuery) ([]records.Record, error)
 	// Notices is for the ends; it works before Run and after it returns.

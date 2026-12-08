@@ -60,6 +60,12 @@ func (e *Engine) Serve(ctx context.Context, req wire.Request, out RecordWriter) 
 			return doneOf(err)
 		}
 		return e.verify(ctx, a, out)
+	case wire.OpMedia:
+		var a wire.MediaArgs
+		if err := wire.DecodeArgs(req.Args, &a); err != nil {
+			return doneOf(err)
+		}
+		return e.media(ctx, a, out)
 	case wire.OpPermalink:
 		var a wire.PermalinkArgs
 		if err := wire.DecodeArgs(req.Args, &a); err != nil {
@@ -255,6 +261,26 @@ func (e *Engine) verify(ctx context.Context, a wire.VerifyArgs, out RecordWriter
 		return teamDone(t, err)
 	}
 	if err := out.Record(v); err != nil {
+		return internal(err)
+	}
+	if err := out.Flush(); err != nil {
+		return internal(err)
+	}
+	return wire.Done{}
+}
+
+// media is the link's half of `teamchat media`: the team goroutine reads the event as verify
+// does and downloads its file.
+func (e *Engine) media(ctx context.Context, a wire.MediaArgs, out RecordWriter) wire.Done {
+	t, tm, err := e.single(ctx, a.Team, a.ID)
+	if err != nil {
+		return doneOf(err)
+	}
+	m, err := tm.Media(ctx, a.ID, a.Room, a.Out)
+	if err != nil {
+		return teamDone(t, err)
+	}
+	if err := out.Record(m); err != nil {
 		return internal(err)
 	}
 	if err := out.Flush(); err != nil {

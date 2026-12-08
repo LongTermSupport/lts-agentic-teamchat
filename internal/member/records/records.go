@@ -50,6 +50,7 @@ const (
 	KindDropped    = "dropped"
 	KindPermalink  = "permalink"
 	KindWork       = "work"
+	KindMedia      = "media"
 )
 
 // Kinds is every record kind.
@@ -57,7 +58,7 @@ var Kinds = []string{
 	KindHuman, KindPeer, KindPing, KindTimeout, KindNotice, KindFact, KindOutbox, KindSent,
 	KindQueued, KindPending, KindQuestion, KindBump, KindUnattached, KindHistory, KindShape, KindWindow, KindVerified, KindMore, KindTeam,
 	KindMember, KindRoom, KindRuntime, KindTeamFailed, KindVersion, KindReceipt, KindDropped,
-	KindPermalink, KindWork,
+	KindPermalink, KindWork, KindMedia,
 }
 
 // QuestionNone is the `question` of a human post in the questions room that no question holds;
@@ -636,6 +637,19 @@ type Permalink struct {
 	URL  string       `json:"url"`
 }
 
+// Media is `teamchat media`'s record: the file of event ID's media, downloaded to Path, its
+// SHA-256 in lower-case hex and its size in bytes as downloaded. Mime is the type the event
+// declared, null when it declared none that reads as one; it is the sender's word, not checked
+// against the bytes.
+type Media struct {
+	Team   paths.TeamID `json:"team"`
+	ID     string       `json:"id"`
+	Path   string       `json:"path"`
+	SHA256 string       `json:"sha256"`
+	Size   int64        `json:"size"`
+	Mime   *string      `json:"mime"`
+}
+
 // Work is one row of this seat's work ledger, as `teamchat work` prints it (issue 74): its id,
 // what it is, the seat that owns it, what it waits on, its next check, links and status (open,
 // waiting or blocked; done for the row a done closed). Overdue is a row still open whose next
@@ -744,6 +758,9 @@ func (Permalink) Kind() string { return KindPermalink }
 // Kind is the record kind.
 func (Work) Kind() string { return KindWork }
 
+// Kind is the record kind.
+func (Media) Kind() string { return KindMedia }
+
 func (Human) record()      {}
 func (Peer) record()       {}
 func (Ping) record()       {}
@@ -772,6 +789,7 @@ func (Receipt) record()    {}
 func (Dropped) record()    {}
 func (Permalink) record()  {}
 func (Work) record()       {}
+func (Media) record()      {}
 
 // marshal is v as compact JSON with no HTML escaping, so text reads as it was written.
 func marshal(v any) ([]byte, error) {
