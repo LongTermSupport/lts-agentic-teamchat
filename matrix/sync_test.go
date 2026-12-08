@@ -332,6 +332,49 @@ func TestSyncMalformed(t *testing.T) {
 	wantErr(t, err, ErrAuthRefused, "")
 }
 
+// A room's m.typing ephemeral event is read as the users typing in it now; a sync answer with
+// none says nothing about typing, and an empty list says nobody is.
+func TestSyncReadsTyping(t *testing.T) {
+	srv := newServer(t)
+	m := user(t, srv, "alice")
+	inject(srv, http.MethodGet, syncPath, http.StatusOK,
+		`{"next_batch":"s1","rooms":{"join":{"!r":{"ephemeral":{"events":[`+
+			`{"type":"m.receipt","content":{}},{"type":"m.typing","content":{"user_ids":["@a:x","@b:x"]}}]}}}}}`)
+	resp, err := m.Sync(t.Context(), SyncRequest{})
+	if up := resp.Join["!r"]; err != nil || !up.TypingKnown || len(up.Typing) != 2 || up.Typing[0] != "@a:x" || up.Typing[1] != "@b:x" {
+		t.Fatalf("a typing event: %+v, %v", resp.Join["!r"], err)
+	}
+	inject(srv, http.MethodGet, syncPath, http.StatusOK,
+		`{"next_batch":"s2","rooms":{"join":{"!r":{"ephemeral":{"events":[{"type":"m.typing","content":{"user_ids":[]}}]}}}}}`)
+	resp, err = m.Sync(t.Context(), SyncRequest{})
+	if up := resp.Join["!r"]; err != nil || !up.TypingKnown || len(up.Typing) != 0 {
+		t.Fatalf("an empty typing event: %+v, %v", resp.Join["!r"], err)
+	}
+	inject(srv, http.MethodGet, syncPath, http.StatusOK, `{"next_batch":"s3","rooms":{"join":{"!r":{"ephemeral":{"events":[]}}}}}`)
+	resp, err = m.Sync(t.Context(), SyncRequest{})
+	if up := resp.Join["!r"]; err != nil || up.TypingKnown || up.Typing != nil {
+		t.Fatalf("no typing event: %+v, %v", resp.Join["!r"], err)
+	}
+}
+
+func TestSyncTypingMalformed(t *testing.T) {
+	srv := newServer(t)
+	m := user(t, srv, "alice")
+	for _, body := range []string{
+		`{"next_batch":"s1","rooms":{"join":{"!r":{"ephemeral":{"events":[5]}}}}}`,
+		`{"next_batch":"s1","rooms":{"join":{"!r":{"ephemeral":{"events":[{"type":"m.typing","content":{"user_ids":5}}]}}}}}`,
+		`{"next_batch":"s1","rooms":{"join":{"!r":{"ephemeral":{"events":[{"type":"m.typing","content":{"user_ids":[5]}}]}}}}}`,
+		`{"next_batch":"s1","rooms":{"join":{"!r":{"ephemeral":{"events":[{"type":"m.typing","content":{"user_ids":["not a user"]}}]}}}}}`,
+		`{"next_batch":"s1","rooms":{"join":{"!r":{"ephemeral":{"events":[{"type":"m.typing"}]}}}}}`,
+	} {
+		inject(srv, http.MethodGet, syncPath, http.StatusOK, body)
+		_, err := m.Sync(t.Context(), SyncRequest{})
+		if e := wantErr(t, err, ErrUnreachable, detailMalformed); e.Transient() {
+			t.Errorf("%s: transient", body)
+		}
+	}
+}
+
 func TestSyncDroppedByARestart(t *testing.T) {
 	srv := newServer(t)
 	m := user(t, srv, "alice")
