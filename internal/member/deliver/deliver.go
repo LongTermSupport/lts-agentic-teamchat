@@ -281,8 +281,9 @@ func fold(entries []ranked) []ranked {
 		e := r.entry
 		if at := revised(out, e); at >= 0 {
 			// A human's edit replaces the post it revises in this delivery (Plan 00008 Task 2.3):
-			// one entry with the final text, both items delivered.
-			out[at] = ranked{e, append(out[at].ids, r.ids...)}
+			// one entry with the final text, both items delivered, in the original's place in time.
+			e.SentMs = out[at].entry.SentMs
+			out[at] =ranked{e, append(out[at].ids, r.ids...)}
 			continue
 		}
 		if e.Kind != proto.KindNotice || e.Carried != nil || e.Event == proto.EventMoved {
