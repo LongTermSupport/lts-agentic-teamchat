@@ -230,7 +230,7 @@ func (e *Engine) warnTeam(id paths.TeamID, heard []state.Heard) {
 	h := e.teams[id]
 	h.warnRetryMS, h.warnRefused = 0, false
 	if len(warned) > 0 {
-		kept := append(h.delivery.noReceipt, warned...)
+		kept := slices.Concat(h.delivery.noReceipt, warned)
 		if over := len(kept) - maxNoReceipt; over > 0 {
 			kept = slices.Clone(kept[over:])
 		}
