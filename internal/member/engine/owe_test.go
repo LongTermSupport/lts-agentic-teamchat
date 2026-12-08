@@ -209,9 +209,7 @@ func TestARefusedDeliveredReceiptLeavesTheProofToTheNextRound(t *testing.T) {
 		t.Fatalf("a refused receipt settled the proof: %+v", s)
 	}
 	check(t, pw.e.OwedSent(t.Context(), a, owedTo(a, 10_000)))
-	n := pw.e.proof.rounds.Load()
-	pw.local(pw.e.pokeProof)
-	pw.until(func() bool { return pw.e.proof.rounds.Load() > n })
+	pw.proveAgain(a, func(s state.Store) bool { return len(s.Awaiting) == 0 })
 	if s := pw.store(a); len(s.Awaiting) != 0 || !slices.Contains(owedLines(s), owedLine(1, agent(a, 2), proto.ReceiptDelivered, "")) {
 		t.Fatalf("after the next round: %+v", s)
 	}

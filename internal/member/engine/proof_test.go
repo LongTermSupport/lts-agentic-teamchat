@@ -49,6 +49,15 @@ func proofWorldOf(dw *dworld) *pworld {
 	return &pworld{dworld: dw, tr: tr}
 }
 
+// proveAgain pokes the proof loop and waits until team a's store satisfies done: the outcome of a
+// round, not the round counter, which is added to after a round has finished and so can be
+// satisfied by the round that was under way when the counter was read.
+func (pw *pworld) proveAgain(a paths.TeamID, done func(state.Store) bool) {
+	pw.t.Helper()
+	pw.local(pw.e.pokeProof)
+	pw.until(func() bool { return done(pw.store(a)) })
+}
+
 // deliver persists items for team a and delivers them with the session idle or busy; it is
 // the delivery's text once its user line is written in full.
 func (pw *pworld) deliver(a paths.TeamID, idle bool, items ...team.Item) string {
@@ -918,9 +927,7 @@ func TestAFailedProofWriteIsProvenByTheNextRound(t *testing.T) {
 		t.Fatalf("a failed write settled the store: %+v", s)
 	}
 	pw.mendWrites(a)
-	n := pw.e.proof.rounds.Load()
-	pw.local(pw.e.pokeProof)
-	pw.until(func() bool { return pw.e.proof.rounds.Load() > n })
+	pw.proveAgain(a, func(s state.Store) bool { return len(s.Awaiting) == 0 })
 	if s := pw.store(a); len(s.Awaiting) != 0 || len(s.Pending) != 0 || len(s.Missed) != 0 || !slices.Equal(ledgerIDs(s), []string{evID(1)}) {
 		t.Fatalf("after the next round: %+v", s)
 	}
