@@ -1,0 +1,66 @@
+# Plan 00010: coordinator assist review
+
+**Status**: Not Started
+**Created**: 2026-12-08
+**Owner**: dev
+**Priority**: Medium
+
+## Overview
+
+[Issue 103](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/103) records the owner's words:
+teamchat can be much improved to assist the coordinator role, and the owner asked to "introspect and suggest
+improvements". The work of the issue is a review, then a set of proposals, each of which becomes its own issue
+linked from 103. This plan is the method and the deliverable; it builds no feature itself.
+
+A coordinator today does by hand: dispatch work to seats, track what each seat has and has not done, chase
+receipts, keep the questions room, write digests for a human, and carry its goals from one session to the next.
+Issues already filed that fall inside the review: [96](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/96)
+(seat check-in), [74](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/74) (work ledger),
+[67](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/67) (coordinator goals),
+[47](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/47) (coordinator skill),
+[53](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/53) (digest link builder) and
+[92](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/92) (liaison, Plan 00004). The review also
+takes in [issue 102](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/102) (Plan 00009).
+
+## Goals
+
+- A list of what a coordinator does by hand, taken from evidence, not memory: the coordinator skill's own
+  procedure, the delivery logs of a real team, and the issues above.
+- For each item: how often it is done, what it costs in turns, whether teamchat could do it, or make it checkable.
+- Each worthwhile proposal filed as its own issue, found by searching open and closed issues first, linked here.
+- The result ranked so the owner can choose what to build.
+
+## Non-Goals
+
+- Building any proposal here: each gets its own plan when the owner picks it.
+- Changing the coordinator's authority: it directs the work and approves nothing.
+
+## Tasks
+
+### Phase 1: gather
+
+- [ ] ⬜ **Task 1.1**: list the steps of the coordinator skill (`internal/member/kit/coordinator.txt`) as a table of
+  what the coordinator does and what teamchat does for it today.
+- [ ] ⬜ **Task 1.2**: after Plan 00008's turn counters exist, measure which coordinator actions take the most
+  turns in a recorded log.
+- [ ] ⬜ **Task 1.3**: read the issues named above and record what each already proposes, so nothing is filed twice.
+
+### Phase 2: propose
+
+- [ ] ⬜ **Task 2.1**: for each gap in the table with no issue, file one with the evidence, after searching open
+  and closed issues; link each from issue 103.
+- [ ] ⬜ **Task 2.2**: a ranked summary in this plan's journal: value, cost, and what it depends on.
+
+### Phase 3: report
+
+- [ ] ⬜ **Task 3.1**: report the ranked list to the coordinator for the owner, and close issue 103 only on the
+  owner's word.
+
+## Success Criteria
+
+- [ ] Every proposal is an issue, linked from issue 103, with no duplicate of an existing one.
+- [ ] The owner has one ranked list to choose from.
+
+## Delivery & Milestones
+
+- Not started. Task 1.2 waits on Plan 00008's counters; the rest can start now.

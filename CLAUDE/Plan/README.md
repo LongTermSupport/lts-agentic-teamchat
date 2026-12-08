@@ -26,12 +26,16 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00008-turn-economy](00008-turn-economy/PLAN.md) — In Progress: typing-aware hold and windows as limits built; batch verb and measure to do (issues 42, 33, 15)
 
+- [00009-coordinator-migration](00009-coordinator-migration/PLAN.md) — Not Started: planned handover of the coordinator role (issue 102)
+
+- [00010-coordinator-assist-review](00010-coordinator-assist-review/PLAN.md) — Not Started: review and propose improvements that assist the coordinator (issue 103)
+
 ## Completed Plans
 
 _No completed plans yet._
 
 ## Statistics
 
-- **Total**: 8
-- **Active**: 8
+- **Total**: 10
+- **Active**: 10
 - **Completed**: 0
