@@ -17,15 +17,15 @@ import (
 const Budget = 5 * time.Minute
 
 // Done is a channel that closes when the test ends or Budget has run out.
-func Done(t testing.TB) <-chan struct{} {
-	t.Helper()
-	return DoneWithin(t, Budget)
+func Done(tb testing.TB) <-chan struct{} {
+	tb.Helper()
+	return DoneWithin(tb, Budget)
 }
 
 // DoneWithin is Done with a budget of d.
-func DoneWithin(t testing.TB, d time.Duration) <-chan struct{} {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), d)
-	t.Cleanup(cancel)
+func DoneWithin(tb testing.TB, d time.Duration) <-chan struct{} {
+	tb.Helper()
+	ctx, cancel := context.WithTimeout(tb.Context(), d)
+	tb.Cleanup(cancel)
 	return ctx.Done()
 }
