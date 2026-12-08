@@ -17,6 +17,11 @@ import (
 // so two builds of one teamchat source print one digest.
 var SourceDigest string
 
+// Version is the release tag (v<major>.<minor>.<patch>), set by the release build with
+// -ldflags "-X main.Version=<tag>"; `--version` prints it before the digest, and "devel" when a
+// build set none.
+var Version string
+
 func main() {
 	os.Exit(int(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, SourceDigest)))
 }
@@ -26,7 +31,7 @@ var verbs = wiring.Verbs()
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer, digest string) term.ExitCode {
 	return cli.Run(cli.Env{
-		Args: args, Stdin: stdin, Stdout: stdout, Stderr: stderr, Digest: digest,
+		Args: args, Stdin: stdin, Stdout: stdout, Stderr: stderr, Digest: digest, Version: Version,
 		Getenv: os.Getenv, Verbs: verbs, IsTerminal: term.FileIsTerminal,
 	})
 }

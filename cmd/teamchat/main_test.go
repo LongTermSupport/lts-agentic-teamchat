@@ -16,8 +16,15 @@ func TestRunWiresTheCommand(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	digest := strings.Repeat("ab", 32)
 	if code := run([]string{"--version"}, strings.NewReader(""), &stdout, &stderr, digest); code != term.ExitOK ||
-		stdout.String() != digest+"\n" || stderr.Len() != 0 {
+		stdout.String() != "devel "+digest+"\n" || stderr.Len() != 0 {
 		t.Fatalf("--version: %d %q %q", code, stdout.String(), stderr.String())
+	}
+	stdout.Reset()
+	Version = "v0.1.0"
+	t.Cleanup(func() { Version = "" })
+	if code := run([]string{"--version"}, strings.NewReader(""), &stdout, &stderr, digest); code != term.ExitOK ||
+		stdout.String() != "v0.1.0 "+digest+"\n" || stderr.Len() != 0 {
+		t.Fatalf("--version with a release tag: %d %q %q", code, stdout.String(), stderr.String())
 	}
 	stdout.Reset()
 	if code := run(nil, strings.NewReader(""), &stdout, &stderr, digest); code != term.ExitUsage || stdout.Len() != 0 {

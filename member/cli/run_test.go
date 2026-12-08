@@ -32,10 +32,31 @@ func (w *world) lastError(t *testing.T) exits.Error {
 	return e
 }
 
-func TestDashDashVersionIsTheBareDigest(t *testing.T) {
-	var w world
-	if w.run(digest, "--version") != term.ExitOK || w.out.String() != digest+"\n" || w.err.Len() != 0 {
-		t.Errorf("stdout %q stderr %q", w.out.String(), w.err.String())
+// `--version` is the release tag, a space and the source digest; a build with no tag says
+// "devel", never nothing. `version` stays the digest record (TestVersionIsARecord).
+func TestDashDashVersionIsTheTagAndTheDigest(t *testing.T) {
+	for tag, want := range map[string]string{"v0.1.0": "v0.1.0 " + digest + "\n", "": "devel " + digest + "\n"} {
+		var w world
+		code := Run(Env{Args: []string{"--version"}, Stdout: &w.out, Stderr: &w.err, Digest: digest, Version: tag})
+		if code != term.ExitOK || w.out.String() != want || w.err.Len() != 0 {
+			t.Errorf("tag %q: exit %d, stdout %q stderr %q, want %q", tag, code, w.out.String(), w.err.String(), want)
+		}
+	}
+}
+
+// A tag that is not a plain release version is a build fault, never printed: it would put a
+// second field or a line in the one line a caller parses.
+func TestDashDashVersionRefusesATagThatIsNotAVersion(t *testing.T) {
+	for _, tag := range []string{"v0.1.0 x", "v0.1.0\n", "0.1.0", "v1.2", "main", "v0.1.0-rc1"} {
+		var w world
+		code := Run(Env{Args: []string{"--version"}, Stdout: &w.out, Stderr: &w.err, Digest: digest, Version: tag})
+		if code != term.ExitFailure || w.out.Len() != 0 {
+			t.Errorf("tag %q: exit %d, stdout %q", tag, code, w.out.String())
+			continue
+		}
+		if e := w.lastError(t); e.Code != exits.CodeInternal {
+			t.Errorf("tag %q: %+v", tag, e)
+		}
 	}
 }
 

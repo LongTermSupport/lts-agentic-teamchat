@@ -97,8 +97,11 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      # SourceDigest is the tagged commit's tree, so `teamchat --version` names the exact source.
+      # Version is the release tag and SourceDigest the tagged commit's tree, so `teamchat --version`
+      # names the release and the exact source. A command with no Version variable ignores its flag.
       - name: Build the binaries
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           digest="$(git rev-parse "${GITHUB_SHA}^{tree}")"
@@ -106,7 +109,7 @@ jobs:
           for arch in amd64 arm64; do
             for cmd in teamchat teamchat-admin; do
               CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -buildvcs=false \
-                -tags teamchatrelease -ldflags "-X main.SourceDigest=${digest}" \
+                -tags teamchatrelease -ldflags "-X main.Version=${TAG} -X main.SourceDigest=${digest}" \
                 -o "dist/${cmd}-linux-${arch}" "./cmd/${cmd}"
               if readelf --dynamic "dist/${cmd}-linux-${arch}" | grep --quiet NEEDED; then
                 echo "::error::dist/${cmd}-linux-${arch} is dynamically linked"
@@ -167,6 +170,7 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
           MACHINE: ${{ matrix.machine }}
+          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           # The binaries run natively, never under emulation: the runner is the architecture.
@@ -176,9 +180,10 @@ jobs:
           fi
           digest="$(git rev-parse "${GITHUB_SHA}^{tree}")"
           chmod 755 "dist/teamchat-linux-$ARCH" "dist/teamchat-admin-linux-$ARCH"
+          want="$TAG $digest"
           got="$("dist/teamchat-linux-$ARCH" --version)"
-          if [ "$got" != "$digest" ]; then
-            echo "::error::teamchat-linux-$ARCH --version printed '$got', not the tree $digest"
+          if [ "$got" != "$want" ]; then
+            echo "::error::teamchat-linux-$ARCH --version printed '$got', not '$want'"
             exit 1
           fi
           got="$("dist/teamchat-admin-linux-$ARCH" version)"

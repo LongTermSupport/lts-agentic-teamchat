@@ -240,11 +240,28 @@ func (k *keeper) kitVersion(ctx context.Context) (string, error) {
 		k.logf("%s --version: exit %d, %v", bin, res.ExitCode, err)
 		return "", fault(exits.CodeRuntime, msgKitVersion, exits.Name(k.kit.String()))
 	}
-	line, ok := strings.CutSuffix(string(res.Stdout), "\n")
-	if _, derr := paths.ParseDigest(line); !ok || derr != nil {
+	line, ok := kitDigestLine(res.Stdout)
+	if !ok {
 		return "", fault(exits.CodeRuntime, msgKitVersion, exits.Name(k.kit.String()))
 	}
 	return line, nil
+}
+
+// kitDigestLine is the digest in a kit's `--version` output: one line, the digest alone or the
+// release tag, a space and the digest. A second line, a missing newline or a last field that is
+// not a digest is not an answer.
+func kitDigestLine(out []byte) (string, bool) {
+	line, ok := strings.CutSuffix(string(out), "\n")
+	if !ok {
+		return "", false
+	}
+	if _, tagged, has := strings.Cut(line, " "); has {
+		line = tagged
+	}
+	if _, err := paths.ParseDigest(line); err != nil {
+		return "", false
+	}
+	return line, true
 }
 
 // readLaunchDesired is step 5's inbound decision: the desired membership, watched before it is

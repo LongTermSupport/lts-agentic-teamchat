@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -30,6 +31,9 @@ type Env struct {
 	// IsTerminal tells a terminal Stdin from a pipe, so a verb asks a person only at one; nil is
 	// never a terminal.
 	IsTerminal func(any) bool
+	// Version is the release tag the build set (v<major>.<minor>.<patch>); empty is a build with
+	// no release tag, which `--version` names "devel".
+	Version string
 }
 
 // RunFunc is one verb's body: the binary's Env and its parsed command line, to its exit.
@@ -76,10 +80,11 @@ func bySlice(verbs map[string][]string) map[string]string {
 }
 
 const (
-	msgUnbuilt  exits.Template = "teamchat {} is not built in this binary; it lands with slice {}"
-	msgUnwired  exits.Template = "teamchat {} is not wired into this binary; tell a human"
-	msgNoDigest exits.Template = "this teamchat was built without its source digest; tell a human"
-	msgHelpWhat exits.Template = "teamchat help takes a verb or exit-codes; teamchat help lists the verbs"
+	msgUnbuilt    exits.Template = "teamchat {} is not built in this binary; it lands with slice {}"
+	msgUnwired    exits.Template = "teamchat {} is not wired into this binary; tell a human"
+	msgNoDigest   exits.Template = "this teamchat was built without its source digest; tell a human"
+	msgBadVersion exits.Template = "this teamchat was built with a release tag that is not v<major>.<minor>.<patch>; tell a human"
+	msgHelpWhat   exits.Template = "teamchat help takes a verb or exit-codes; teamchat help lists the verbs"
 )
 
 // Run is the binary: `teamchat --version` alone, else one verb. Asking for help (term.AsksHelp)
@@ -93,7 +98,11 @@ func Run(e Env) term.ExitCode {
 		if err != nil {
 			return exits.Write(e.Stderr, err)
 		}
-		return answer(e, d+"\n")
+		tag, err := releaseTag(e.Version)
+		if err != nil {
+			return exits.Write(e.Stderr, err)
+		}
+		return answer(e, tag+" "+d+"\n")
 	}
 	inv, err := Parse(e.Args)
 	if err != nil {
@@ -117,6 +126,21 @@ func sourceDigest(d string) (string, error) {
 		return "", exits.New(exits.CodeInternal, nil, msgNoDigest)
 	}
 	return d, nil
+}
+
+// releaseTagForm is a release tag as the release workflow's trigger names it.
+var releaseTagForm = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
+
+// releaseTag is the tag `--version` prints: the build's release tag, or "devel" when it set none.
+// Any other text is a build fault: it would break the one line a caller parses.
+func releaseTag(v string) (string, error) {
+	switch {
+	case v == "":
+		return "devel", nil
+	case releaseTagForm.MatchString(v):
+		return v, nil
+	}
+	return "", exits.New(exits.CodeInternal, nil, msgBadVersion)
 }
 
 func answer(e Env, text string) term.ExitCode {
