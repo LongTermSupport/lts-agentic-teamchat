@@ -47,7 +47,7 @@
       "lazy_load_members": false
     },
     "ephemeral": {
-      "types": []
+      "types": ["m.typing"]
     },
     "account_data": {
       "types": []

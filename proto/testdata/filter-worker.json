@@ -41,7 +41,7 @@
       ],
       "lazy_load_members": false
     },
-    "ephemeral": {"types": []},
+    "ephemeral": {"types": ["m.typing"]},
     "account_data": {"types": []}
   }
 }
