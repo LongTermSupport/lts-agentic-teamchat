@@ -38,6 +38,15 @@ func (h *held) warnAfterMS() int64 {
 	return limits.ReceiptWarnS * 1000
 }
 
+// warnable is whether row r is owed a warning at now under limit after: open and unwarned, past
+// the limit, and not older than the limit by more than openReadMS. A row older than that is
+// history the sender can read with status; it is not announced as news, which would warn every
+// old row at the first start after an upgrade and ask for a read further back than the room's
+// pages reach.
+func warnable(r state.Sent, after, now int64) bool {
+	return r.WarnedMS == 0 && r.AtMS+after <= now && now <= r.AtMS+after+openReadMS
+}
+
 // armWarn sets the one receipt warning timer for the oldest open unwarned row of any held team, or
 // none when no row is owed one; on the state goroutine. Like arm's TIMEOUT timer it is armed from
 // wall milliseconds, and re-armed after every change that can move it: a send, a receipt heard, a
@@ -65,13 +74,14 @@ func (e *Engine) nextWarn() (int64, bool) {
 		at   int64
 		owed bool
 	)
+	now := e.cfg.Clock.WallMS()
 	for _, h := range e.teams {
 		if !eligible(h, nil) || h.team == nil {
 			continue
 		}
 		after := h.warnAfterMS()
 		for _, r := range h.store.OpenSent() {
-			if r.WarnedMS != 0 {
+			if r.WarnedMS != 0 || now > r.AtMS+after+openReadMS {
 				continue
 			}
 			due := max(r.AtMS+after, h.warnRetryMS)
@@ -105,9 +115,20 @@ func (e *Engine) fireWarn() {
 // logged once until it succeeds. The timer is armed again at the end, so one that fired early on
 // the wall clock (stepped back) only re-arms.
 func (e *Engine) makeWarnings(ctx context.Context) error {
-	var jobs []warnJob
-	if err := e.do(ctx, func() { jobs = e.warnJobs() }); err != nil {
+	var (
+		jobs []warnJob
+		busy bool
+	)
+	if err := e.do(ctx, func() {
+		if busy = e.warnBusy; !busy {
+			e.warnBusy = true
+			jobs = e.warnJobs()
+		}
+	}); err != nil {
 		return err
+	}
+	if busy {
+		return nil
 	}
 	for _, j := range jobs {
 		heard, readErr := readRoom(ctx, j)
@@ -121,7 +142,13 @@ func (e *Engine) makeWarnings(ctx context.Context) error {
 			return err
 		}
 	}
-	return e.do(ctx, e.armWarn)
+	return e.do(ctx, e.warnDone)
+}
+
+// warnDone ends a warning run and arms the timer again; on the state goroutine.
+func (e *Engine) warnDone() {
+	e.warnBusy = false
+	e.armWarn()
 }
 
 // warnJobs are the held teams with a row open, unwarned and past its limit now, not waiting out a
@@ -149,7 +176,7 @@ func (h *held) warnSince(now int64) (int64, bool) {
 	)
 	after := h.warnAfterMS()
 	for _, r := range h.store.OpenSent() {
-		if r.WarnedMS == 0 && r.AtMS+after <= now && (!found || r.AtMS < since) {
+		if warnable(r, after, now) && (!found || r.AtMS < since) {
 			since, found = r.AtMS, true
 		}
 	}
@@ -183,7 +210,7 @@ func (e *Engine) warnTeam(id paths.TeamID, heard []state.Heard) {
 		changed := hear(s, heard)
 		after := h.warnAfterMS()
 		for _, r := range s.OpenSent() {
-			if r.WarnedMS != 0 || r.AtMS+after > now {
+			if !warnable(r, after, now) {
 				continue
 			}
 			fact, err := noReceiptOf(id, r, now)

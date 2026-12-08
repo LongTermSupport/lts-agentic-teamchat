@@ -40,6 +40,7 @@ func (e *Engine) saveRoster(t paths.TeamID, rev int64, content json.RawMessage) 
 		return fmt.Errorf("engine: team %s: the roster cache: %w", t, err)
 	}
 	h.roster, h.rosterRev = &r, rev
+	e.armWarn()
 	return nil
 }
 

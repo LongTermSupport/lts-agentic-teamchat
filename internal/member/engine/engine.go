@@ -162,6 +162,9 @@ type Engine struct {
 	timer func() bool
 	// warn disarms the one receipt warning timer, nil while none is armed (receiptwarn.go).
 	warn func() bool
+	// warnBusy is whether a receipt warning run is under way, so no second one reads the same
+	// rooms while a slow read is in flight (receiptwarn.go).
+	warnBusy bool
 	// coalescing is the window a delivery waits out (coalesce.go), set once by New.
 	coalescing window
 }
