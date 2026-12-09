@@ -265,6 +265,8 @@ func (v Verdict) String() string {
 		return "ok"
 	case Below:
 		return "below"
+	case Unverified:
+		return "unverified"
 	}
 	return "unverified"
 }
