@@ -1,0 +1,4 @@
+Kept-Reason: content is on main as re-applied commits, so git branch -d refuses it; deleting it is a human action
+Kept-Branch: ci/plan-12-addfailed-clears
+Kept-By: dev
+Kept-At: 2026-12-09T13:01:10Z
