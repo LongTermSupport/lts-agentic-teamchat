@@ -146,8 +146,8 @@ func (e *Engine) teamSent(ctx context.Context, t paths.TeamID, tm team.Team, pic
 		return nil, err
 	}
 	var rows []state.Sent
-	if err := e.change(ctx, t, func(_ *held, s *state.Store) (bool, error) {
-		changed := hear(s, hs)
+	if err := e.change(ctx, t, func(h *held, s *state.Store) (bool, error) {
+		changed := hear(s, hs, h.roster)
 		rows = nil
 		for _, id := range ids {
 			rows = append(rows, s.SentOf(id)...)

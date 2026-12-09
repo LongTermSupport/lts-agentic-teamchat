@@ -29,6 +29,9 @@ type Limits struct {
 	TypingCapS       int64
 	CoalesceQuietS   int64
 	CoalesceCeilingS int64
+	// RestartReceiptS is how long a restart request waits for its host's receipt before the
+	// coordinator is told none came (Plan 00013).
+	RestartReceiptS int64
 }
 
 // limitKey is one row of A 11.1: its wire key, default, bounds and field.
@@ -54,6 +57,7 @@ var limitKeys = []limitKey{
 	{"typing_cap_s", 60, 10, 600, func(l *Limits) *int64 { return &l.TypingCapS }},
 	{"coalesce_quiet_s", 2, 1, 60, func(l *Limits) *int64 { return &l.CoalesceQuietS }},
 	{"coalesce_ceiling_s", 10, 2, 300, func(l *Limits) *int64 { return &l.CoalesceCeilingS }},
+	{"restart_receipt_s", 300, 60, 3600, func(l *Limits) *int64 { return &l.RestartReceiptS }},
 }
 
 // DefaultLimits are A 11.1's defaults.

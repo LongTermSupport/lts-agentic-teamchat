@@ -440,6 +440,9 @@ func (e *Engine) recordPosted(t paths.TeamID, entry state.Sending, id string, se
 			// Only main's events bound a recovery's search (n3d-D4).
 			s.Outbox.LastSent = &id
 			pushed = trackSent(s, entry, id, sentMS)
+		case proto.PurposeMeta:
+			// A restart request is tracked beside the sends, for its host's receipt (Plan 00013).
+			pushed = trackSent(s, entry, id, sentMS)
 		case proto.PurposeQuestions:
 			// Posted and not yet echoed until the write that folds it (QX3).
 			s.Outbox.QuestionsUnechoed = &id
@@ -474,11 +477,17 @@ func (e *Engine) recordPosted(t paths.TeamID, entry state.Sending, id string, se
 // member it names: a human posts no receipt, and this member owes itself none. It is the open
 // sends the list pushed out.
 func trackSent(s *state.Store, entry state.Sending, id string, sentMS int64) []string {
-	if entry.Kind != state.SendText && entry.Kind != state.SendPing {
+	if entry.Kind != state.SendText && entry.Kind != state.SendPing && entry.Kind != state.SendRestart {
 		return nil
 	}
 	content, err := proto.Parse(entry.Content)
 	if err != nil {
+		return nil
+	}
+	if entry.Kind == state.SendRestart {
+		if dc, reason := proto.DecodeContent(content, proto.MetaKeys); reason == "" && dc.Key == proto.KeyRestart {
+			return s.AddRestart(id, dc.Restart.Target, sentMS)
+		}
 		return nil
 	}
 	server := paths.ServerName(s.Team)

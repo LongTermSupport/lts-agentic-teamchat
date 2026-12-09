@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "team": "myteam",
+  "name": "My team",
+  "rev": 42,
+  "restore_epoch": 0,
+  "question_floor": 0,
+  "humans": ["@alice:myteam.teamchat.internal"],
+  "members": {
+    "@myrepo.1+desk.lxc:myteam.teamchat.internal": {"role": "coordinator"},
+    "@myrepo.2+desk.lxc:myteam.teamchat.internal": {"role": "worker", "receipt_sender": "@desk-receipts:myteam.teamchat.internal"},
+    "@myrepo.3+desk.podman:myteam.teamchat.internal": {"role": "worker"}
+  },
+  "rooms": {
+    "reports": "!RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "questions": "!QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+    "meta": "!XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+  },
+  "forge": {"kind": "github", "org": "example-org", "repos": [], "exclude": [], "path_prefixes": []},
+  "limits": {}
+}
