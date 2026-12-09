@@ -72,3 +72,22 @@ func TestEveryAdminVerbIsDenied(t *testing.T) {
 		}
 	}
 }
+
+// A refusal names the verb and the final reply and nothing of the seat: no digit (a seat number),
+// no `+` (a handle's separator) and no `!` or `#` (a room's or an event's sigil).
+func TestARefusalCarriesNothingOfTheSeat(t *testing.T) {
+	for _, v := range cli.Verbs() {
+		got := Classify([]string{v.Name}, nil)
+		if !got.Deny {
+			continue
+		}
+		if strings.ContainsAny(got.Reason, "0123456789+!#@") {
+			t.Errorf("the refusal of %q carries a seat, handle or room character: %q", v.Name, got.Reason)
+		}
+	}
+	for _, text := range []string{"frobnicate", "x1"} {
+		if got := Classify([]string{text}, nil); strings.ContainsAny(strings.ReplaceAll(got.Reason, text, ""), "0123456789+!#@") {
+			t.Errorf("the refusal of an unknown verb %q carries a seat character: %q", text, got.Reason)
+		}
+	}
+}

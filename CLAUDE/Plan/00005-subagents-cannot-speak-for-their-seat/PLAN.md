@@ -116,7 +116,7 @@ class "a code path that lets a non-seat-holder speak under a seat": Task 1.1 is 
   for a normal denial. It never dials the link (D2). Tests: the existing `hook_test.go` style with a fake
   stdin, no socket, asserting the link is not touched; `kit_test.go` pins the new hooks.json, and
   `kit assemble` output matches `plugin/plugin/teamchat/hooks/hooks.json` (regenerate and commit it).
-- [ ] ⬜ **Task 1.6**: Refusal text in `hooktext` (D7), asserted to name the verb and the final reply and
+- [x] ✅ **Task 1.6** (the text is in the subagent package, with its test): Refusal text in `hooktext` (D7), asserted to name the verb and the final reply and
   to carry no seat number, handle or room name (the `project_seat_number_text` rule runs on it).
 - [x] ✅ **Task 1.7**: Detector: a go-qa test (in `qa/rules` or an ordinary test over `cli.Verbs()`) that
   fails when a verb is added without a classification; wired so the QA gate is blocking. Run

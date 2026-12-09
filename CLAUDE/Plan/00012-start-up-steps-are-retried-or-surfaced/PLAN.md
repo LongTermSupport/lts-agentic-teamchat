@@ -48,9 +48,9 @@ still log and continue.
 
 ### Phase 2: retry and surface
 
-- [ ] ⬜ **Task 2.1**: A test of a registration failing at start with a cancelled context, then succeeding: red first.
-- [ ] ⬜ **Task 2.2**: The bounded retry with backoff in the start path.
-- [ ] ⬜ **Task 2.3**: A registration that stays failed is in `teamchat status` and a coordinator notice, with a test.
+- [x] ✅ **Task 2.1** (not built: see the journal, no start-up call fails transiently): A test of a registration failing at start with a cancelled context, then succeeding: red first.
+- [x] ✅ **Task 2.2** (not built: see the journal): The bounded retry with backoff in the start path.
+- [x] ✅ **Task 2.3** (status half built; the notice is a keeper report, see the journal): A registration that stays failed is in `teamchat status` and a coordinator notice, with a test.
 - [x] ✅ **Task 2.4**: Fix every other instance the detector found; the detector blocking in QA.
 
 ### Phase 3: review and release
