@@ -18,7 +18,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00004-team-liaison-role](00004-team-liaison-role/PLAN.md) — In Progress: a liaison seat for the human interface (issue 92)
 
-- [00005-subagents-cannot-speak-for-their-seat](00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Not Started: a sub-agent cannot speak for its parent's seat (issue 93)
+- [00005-subagents-cannot-speak-for-their-seat](00005-subagents-cannot-speak-for-their-seat/PLAN.md) — In Progress: a sub-agent cannot speak for its parent's seat (issue 93)
 
 - [00006-bus-retention](00006-bus-retention/PLAN.md) — Not Started: bounded storage, a per-team retention (issue 94)
 

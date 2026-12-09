@@ -1,6 +1,6 @@
 # Plan 00005: a sub-agent cannot speak for its seat
 
-**Status**: Not Started (designed against this repository's code; every open decision has a default, owner may change)
+**Status**: In Progress (designed against this repository's code; every open decision has a default, owner may change)
 **Created**: 2026-12-08
 **Owner**: dev
 **Priority**: Medium
@@ -109,7 +109,7 @@ class "a code path that lets a non-seat-holder speak under a seat": Task 1.1 is 
 - [ ] ⬜ **Task 1.4**: The decision function `Decide(Call) Verdict`: no agent id means allow; an agent id
   with the Agent tool means deny; an agent id with Bash means every found invocation classified, any deny
   denies, a parse failure follows D4. Test first, including the main-session control for every denied case.
-- [ ] ⬜ **Task 1.5**: The hook: `pre-tool-use` joins `kit.Hooks` (with its matcher, `Bash|Agent|Task`;
+- [x] ✅ **Task 1.5**: The hook: `pre-tool-use` joins `kit.Hooks` (with its matcher, `Bash|Agent|Task`;
   the `Hook` struct gains `Matcher`) and `cli.HookEvents`/`checkHook`; `internal/member/hook` reads the
   payload keys of Task 1.1 (nested `tool_input`), calls `Decide`, and prints Claude Code's deny answer
   (`hookSpecificOutput`: `permissionDecision` deny and the reason) on stdout, exit 0, nothing on stderr
