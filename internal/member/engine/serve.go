@@ -81,11 +81,7 @@ func (e *Engine) Serve(ctx context.Context, req wire.Request, out RecordWriter) 
 	case wire.OpSay, wire.OpPing, wire.OpRestart, wire.OpReply, wire.OpReport:
 		return e.serveSend(ctx, req, out)
 	case wire.OpBatch:
-		var a wire.BatchArgs
-		if err := wire.DecodeArgs(req.Args, &a); err != nil {
-			return doneOf(err)
-		}
-		return e.batch(ctx, a, out)
+		return e.serveBatch(ctx, req, out)
 	case wire.OpAskHuman, wire.OpThread, wire.OpClose, wire.OpReopen, wire.OpRetitle, wire.OpBump, wire.OpQuestions:
 		return e.serveQuestions(ctx, req, out)
 	case wire.OpSentStatus:

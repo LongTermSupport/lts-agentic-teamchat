@@ -40,8 +40,14 @@ func (e *Engine) batch(ctx context.Context, a wire.BatchArgs, out RecordWriter) 
 		}
 		steps = append(steps, p)
 	}
-	if line, err := e.checkWhole(ctx, a.Actions, steps); err != nil {
+	teams, line, err := e.composeAll(ctx, a.Actions, steps)
+	if err != nil {
 		return refusedDone(line, err)
+	}
+	for _, tp := range teams {
+		if line, err := e.admitTeam(ctx, tp); err != nil {
+			return refusedDone(line, err)
+		}
 	}
 	for i, p := range steps {
 		if d := e.sendPrepared(ctx, p, out); d.Error != nil {
@@ -149,12 +155,21 @@ type teamParts struct {
 	parts []composedSend
 }
 
-// checkWhole composes every composable action of the batch, in order, and runs what a send checks
-// before it charges: the forge for a reference, the reports room for a report. Then each team's
-// sends are admitted in order over a copy of its store (admitsAll), so a limit the batch reaches
-// at its second or later send is known before the first. It gives the line that is refused and
-// why.
-func (e *Engine) checkWhole(ctx context.Context, acts []wire.BatchAction, steps []prepared) (int, error) {
+// serveBatch decodes a batch request and runs it.
+func (e *Engine) serveBatch(ctx context.Context, req wire.Request, out RecordWriter) wire.Done {
+	var a wire.BatchArgs
+	if err := wire.DecodeArgs(req.Args, &a); err != nil {
+		return doneOf(err)
+	}
+	return e.batch(ctx, a, out)
+}
+
+// composeAll composes every composable action of the batch, in order, and runs what a send checks
+// before it charges: the forge for a reference, the reports room for a report. It gives each
+// team's composed sends, which the batch then admits whole (admitTeam, over a copy of the team's
+// store), so a limit the batch reaches at its second or later send is known before the first. On a
+// refusal it gives the line that is refused and why.
+func (e *Engine) composeAll(ctx context.Context, acts []wire.BatchAction, steps []prepared) ([]*teamParts, int, error) {
 	var teams []*teamParts
 	ending := func() wire.Done {
 		return doneOf(exits.New(exits.CodeTimedOut, nil, msgBatchEnded))
@@ -165,20 +180,15 @@ func (e *Engine) checkWhole(ctx context.Context, acts []wire.BatchAction, steps 
 		}
 		cs, d, ok := e.composeSend(ctx, p.st, p.kind, p.compose, ending)
 		if !ok {
-			return acts[i].Line, d.Error
+			return nil, acts[i].Line, d.Error
 		}
 		if err := e.checkBeforeCharge(ctx, p, cs); err != nil {
-			return acts[i].Line, err
+			return nil, acts[i].Line, err
 		}
 		tp := teamPartsFor(&teams, p.st)
 		tp.lines, tp.parts = append(tp.lines, acts[i].Line), append(tp.parts, cs)
 	}
-	for _, tp := range teams {
-		if line, err := e.admitTeam(ctx, tp); err != nil {
-			return line, err
-		}
-	}
-	return 0, nil
+	return teams, 0, nil
 }
 
 const msgBatchEnded exits.Template = "the batch's check did not finish within the request's deadline; nothing was sent"
