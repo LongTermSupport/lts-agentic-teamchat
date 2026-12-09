@@ -75,12 +75,14 @@ const (
 	OpHookPrompt       = "hook.prompt"
 	OpHookStop         = "hook.stop"
 	OpHookSessionEnd   = "hook.session-end"
+	// OpHookPreToolUse asks the link whether this seat's role may use a tool (Plan 00004 Task 4.1).
+	OpHookPreToolUse = "hook.pre-tool-use"
 )
 
 // deadlines is LN2's table, every op's; 0 is wait's, which is its own timeout.
 var deadlines = map[string]time.Duration{
 	OpHookSessionStart: 300 * time.Millisecond, OpHookPrompt: 300 * time.Millisecond,
-	OpHookStop: 300 * time.Millisecond, OpHookSessionEnd: 300 * time.Millisecond,
+	OpHookStop: 300 * time.Millisecond, OpHookSessionEnd: 300 * time.Millisecond, OpHookPreToolUse: 300 * time.Millisecond,
 	OpRecv: 2 * time.Second, OpInbox: 2 * time.Second, OpStatus: 2 * time.Second,
 	OpReply: 30 * time.Second, OpSay: 30 * time.Second, OpPing: 30 * time.Second, OpVerify: 30 * time.Second,
 	OpRestart:  30 * time.Second,

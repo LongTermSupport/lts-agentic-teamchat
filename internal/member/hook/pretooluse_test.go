@@ -3,6 +3,8 @@ package hook
 import (
 	"strings"
 	"testing"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 )
 
 // payloadOf is a PreToolUse payload: the session, the tool and its input, and the sub-agent's id
@@ -31,15 +33,83 @@ func TestPreToolUseDeniesASubagentsSend(t *testing.T) {
 	}
 }
 
-// The main session's own call is allowed whatever it says: with no agent id the text is not read.
+// The main session's own call is not judged by its text here: with no agent id the hook leaves
+// the verdict to the link, and a link that is not there allows it (Plan 00004 Task 4.1).
 func TestPreToolUseAllowsTheMainSession(t *testing.T) {
 	w := newWorld(t)
 	w.stdin = payloadOf("", "Bash", `{"command":"teamchat send hello"}`)
 	if got := w.hook("pre-tool-use"); got != "{}" {
 		t.Fatalf("answer %s", got)
 	}
-	if w.dials.Load() != 0 {
-		t.Fatalf("%d dials", w.dials.Load())
+}
+
+// A call that is not a sub-agent's is put to the link as a pre-tool-use op carrying the tool and
+// the command, and the link's answer is printed as it is, a denial included. The inbox socket and
+// token are not sent: the verdict needs neither.
+func TestPreToolUseAsksTheLink(t *testing.T) {
+	w := newWorld(t)
+	reason := denyHead + `"teamchat's tool guard refuses Edit (liaison-write-tool): Edit changes files"}}`
+	l := w.listen(reason, done0)
+	w.stdin = payloadOf("", "Edit", `{"file_path":"/x"}`)
+	if got := w.hook("pre-tool-use"); got != reason {
+		t.Fatalf("answer %s", got)
+	}
+	s := l.request(t)
+	if s.req.Op != wire.OpHookPreToolUse || *s.args.Tool != "Edit" || s.args.Command != nil || s.args.Socket != nil || s.args.Token != nil {
+		t.Fatalf("request %+v args %v", s.req, s.args)
+	}
+	w.stdin = payloadOf("", "Bash", `{"command":"teamchat recv"}`)
+	w.hook("pre-tool-use")
+	if s = l.request(t); *s.args.Tool != "Bash" || *s.args.Command != "teamchat recv" {
+		t.Fatalf("args %v", s.args)
+	}
+}
+
+// A sub-agent's call that is not refused locally goes to the link too, so a liaison's sub-agent is
+// held to the liaison's set.
+func TestPreToolUseSubagentAllowedGoesToLink(t *testing.T) {
+	w := newWorld(t)
+	l := w.listen(`{}`, done0)
+	w.stdin = payloadOf("a1", "Read", `{"file_path":"/x"}`)
+	if got := w.hook("pre-tool-use"); got != "{}" {
+		t.Fatalf("answer %s", got)
+	}
+	if s := l.request(t); *s.args.Tool != "Read" {
+		t.Fatalf("args %v", s.args)
+	}
+}
+
+// A payload the hook cannot read is sent as unusable, so the link can refuse it for a liaison; a
+// payload with no tool name is sent with none; a command past the wire's bound is sent as absent.
+func TestPreToolUseSendsWhatItCouldNotRead(t *testing.T) {
+	long := `{"command":"` + strings.Repeat("a", wire.MaxHookCommand+1) + `"}`
+	for name, tc := range map[string]struct {
+		stdin  string
+		reason string
+	}{
+		"not json":                 {"not json", wire.UnusableJSON},
+		"not utf8":                 {"\xff", wire.UnusableUTF8},
+		"a repeated key":           {`{"agent_id":"a1","agent_id":"a2"}`, wire.UnusableJSON},
+		"too big":                  {strings.Repeat("a", maxStdin+1), wire.UnusableSize},
+		"no tool":                  {`{"session_id":"s1"}`, ""},
+		"a command past the bound": {payloadOf("", "Bash", long), ""},
+	} {
+		w := newWorld(t)
+		l := w.listen(`{}`, done0)
+		w.stdin = tc.stdin
+		if got := w.hook("pre-tool-use"); got != "{}" {
+			t.Fatalf("%s: answer %s", name, got)
+		}
+		s := l.request(t)
+		if tc.reason != "" {
+			if s.args.Payload != wire.PayloadUnusable || *s.args.Unusable != tc.reason {
+				t.Errorf("%s: args %v", name, s.args)
+			}
+			continue
+		}
+		if s.args.Payload != wire.PayloadOK || s.args.Command != nil {
+			t.Errorf("%s: args %v", name, s.args)
+		}
 	}
 }
 

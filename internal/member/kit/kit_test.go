@@ -156,7 +156,7 @@ func TestTheHooksAreTheFiveEventsByAbsolutePath(t *testing.T) {
 	} {
 		entry := map[string]any{"hooks": []any{map[string]any{"type": "command", "command": kit.Binary() + " hook " + arg}}}
 		if event == "PreToolUse" {
-			entry["matcher"] = "Bash|Agent|Task"
+			entry["matcher"] = "*"
 		}
 		want := []any{entry}
 		got, err := json.Marshal(hooks[event])

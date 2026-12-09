@@ -45,6 +45,8 @@ type HookTeam struct {
 	// Handover is whether QX1's ready line is owed now: a promotion's build owes it, and it is
 	// given only once the questions room is ready (its index at the head).
 	Handover bool
+	// LiaisonActive is whether the team's verified roster has a liaison that is not parked.
+	LiaisonActive bool
 }
 
 // TeamRole is one held team as the membership notice names it (DV6); Role is "" until the
@@ -112,7 +114,7 @@ func hookTeam(h *held, live bool) HookTeam {
 	r := teamRole(h)
 	ht := HookTeam{
 		Team: h.id, Handle: r.Handle, Role: r.Role, Coordinator: r.Coordinator, Description: r.Description, Current: r.Current,
-		Down: h.health.Down,
+		Down: h.health.Down, LiaisonActive: liaisonActive(h),
 	}
 	if f, ok := failures[h.health.Stopped]; ok {
 		ht.Failed = &f
@@ -133,6 +135,20 @@ func hookTeam(h *held, live bool) HookTeam {
 		}
 	}
 	return ht
+}
+
+// liaisonActive is whether h's verified roster has a liaison that is not parked, read from the
+// roster as it is now, never cached (Plan 00004 Task 4.3). A team with no verified roster has none.
+func liaisonActive(h *held) bool {
+	if h.team == nil {
+		return false
+	}
+	roster, verified := h.team.Notices().Roster()
+	if !verified {
+		return false
+	}
+	_, active := roster.Liaison()
+	return active
 }
 
 // owedUncounted are the uncounted posts whose line is owed (the store's count above `said`): the

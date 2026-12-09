@@ -379,3 +379,16 @@ func TestTheFrameStatesTheLiaisonsRole(t *testing.T) {
 		}
 	}
 }
+
+// Deny is PreToolUse's refusal of one call, with the reason the model reads; no reason is still
+// a refusal, never an allowance.
+func TestDenyRefusesTheCall(t *testing.T) {
+	got := string(Deny("no <edit> here").Line)
+	want := `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"no <edit> here"}}`
+	if got != want {
+		t.Fatalf("got %s", got)
+	}
+	if empty := string(Deny("").Line); !strings.Contains(empty, `"permissionDecision":"deny"`) {
+		t.Fatalf("a denial with no reason allowed the call: %s", empty)
+	}
+}

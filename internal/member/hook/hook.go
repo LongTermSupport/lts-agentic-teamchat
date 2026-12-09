@@ -64,7 +64,7 @@ var ops = map[string]string{
 	"user-prompt-submit": wire.OpHookPrompt,
 	"stop":               wire.OpHookStop,
 	"session-end":        wire.OpHookSessionEnd,
-	"pre-tool-use":       opPreToolUse,
+	"pre-tool-use":       wire.OpHookPreToolUse,
 }
 
 func eventOf(arg string) (event, bool) {
@@ -101,8 +101,8 @@ func run(e cli.Env, inv cli.Invocation, d deps) term.ExitCode {
 	if !ok {
 		return exits.Write(e.Stderr, exits.New(exits.CodeUsage, nil, msgEvent))
 	}
-	if ev.op == opPreToolUse {
-		return say(e, preToolUse(e, d.clock))
+	if ev.op == wire.OpHookPreToolUse {
+		return say(e, preToolUse(e, d))
 	}
 	r, err := client.Runtime(e.Getenv)
 	if err != nil {
@@ -111,24 +111,30 @@ func run(e cli.Env, inv cli.Invocation, d deps) term.ExitCode {
 	args := payload(e, d.clock, ev.op)
 	args.Socket = variable(e.Getenv(EnvInboxSocket), wire.MaxHookSocket)
 	args.Token = variable(e.Getenv(EnvInboxToken), wire.MaxHookToken)
+	return say(e, d.ask(e, r, ev, args))
+}
+
+// ask sends the event's request to the link and is its answer; when the link refuses or does not
+// answer, the event's recovery text as additional context (which the events that take none drop).
+func (d deps) ask(e cli.Env, r paths.Run, ev event, args wire.HookArgs) hooktext.Answer {
 	raw, err := json.Marshal(args)
 	if err != nil {
-		return say(e, hooktext.Empty())
+		return hooktext.Empty()
 	}
 	deadline := d.clock.Boot() + wire.Deadline(ev.op, 0)
 	line, err := wire.Request{V: wire.Version, Op: ev.op, Kit: e.Digest, DeadlineMS: deadline.Milliseconds(), Args: raw}.Encode()
 	if err != nil {
-		return say(e, hooktext.Empty())
+		return hooktext.Empty()
 	}
 	rep, answered := d.exchange(r, line, deadline)
 	switch {
 	case answered && rep.refused == "":
-		return say(e, hooktext.Answer{Line: rep.line})
+		return hooktext.Answer{Line: rep.line}
 	case answered:
-		return say(e, hooktext.Context(ev.name, hooktext.Recovery(rep.refused)))
+		return hooktext.Context(ev.name, hooktext.Recovery(rep.refused))
 	}
 	recovery := client.ReadDown(r).Error(nil, d.clock.Boot()).Message
-	return say(e, hooktext.Context(ev.name, hooktext.Recovery(recovery)))
+	return hooktext.Context(ev.name, hooktext.Recovery(recovery))
 }
 
 // say prints the answer and its newline; a failed write keeps exit 0, as every hook exit is.

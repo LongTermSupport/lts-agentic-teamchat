@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 )
@@ -132,5 +133,33 @@ func TestTheTokenIsRedacted(t *testing.T) {
 	}
 	if s := (HookArgs{Payload: PayloadOK}).String(); strings.Contains(s, redacted) {
 		t.Fatalf("no token, yet redacted: %s", s)
+	}
+}
+
+// The pre-tool-use op carries the tool and, for a shell tool, its command (Plan 00004 Task 4.1);
+// no other hook op takes either, and both are bounded.
+func TestPreToolUseArgs(t *testing.T) {
+	a := HookArgs{Payload: PayloadOK, Tool: new("Bash"), Command: new("teamchat recv")}
+	back, err := DecodeHookArgs(OpHookPreToolUse, encodeArgs(t, a))
+	if err != nil || *back.Tool != "Bash" || *back.Command != "teamchat recv" {
+		t.Fatalf("back %v, err %v", back, err)
+	}
+	if got := Deadline(OpHookPreToolUse, 0); got != 300*time.Millisecond {
+		t.Fatalf("deadline %v", got)
+	}
+	for name, tc := range map[string]struct {
+		op string
+		a  HookArgs
+	}{
+		"a tool off pre-tool-use":    {OpHookPrompt, HookArgs{Payload: PayloadOK, Tool: new("Bash")}},
+		"a command off pre-tool-use": {OpHookStop, HookArgs{Payload: PayloadOK, Command: new("ls")}},
+		"a long tool":                {OpHookPreToolUse, HookArgs{Payload: PayloadOK, Tool: new(strings.Repeat("a", MaxHookWord+1))}},
+		"a long command":             {OpHookPreToolUse, HookArgs{Payload: PayloadOK, Command: new(strings.Repeat("a", MaxHookCommand+1))}},
+		"fields with unusable":       {OpHookPreToolUse, HookArgs{Payload: PayloadUnusable, Unusable: new(UnusableJSON), UnusableBytes: new(int64(0)), Tool: new("Bash")}},
+	} {
+		_, err := DecodeHookArgs(tc.op, encodeArgs(t, tc.a))
+		if e, ok := errors.AsType[*exits.Error](err); !ok || e.Code != exits.CodeSchema {
+			t.Fatalf("%s: %v", name, err)
+		}
 	}
 }

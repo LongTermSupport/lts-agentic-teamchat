@@ -171,13 +171,13 @@ through its `ci/<topic>` branch.
 
 ### Phase 4: the tool guard and the read-only mount
 
-- [ ] ⬜ **Task 4.1**: A PreToolUse event added to `kit.Hooks` and `hook.go` (`ops`, `eventOf`) and
+- [x] ✅ **Task 4.1** (the PreToolUse event already existed from Plan 00005; this adds the link op `hook.pre-tool-use`, `toolguard.Decide`, `hooktext.Deny`, and the matcher `*` in `kit.Hooks` and the shipped hooks.json; a seat with no runtime or a link that does not answer is allowed, as every hook exits 0, so the read-only mount of Task 4.4 is the wall then): A PreToolUse event added to `kit.Hooks` and `hook.go` (`ops`, `eventOf`) and
   the link op behind it; a pure `Decide` function (role, team facts, tool, command) with a table test.
   The kit hooks file and its shipped copy change together.
-- [ ] ⬜ **Task 4.2**: The liaison's denied set: edit and write tools, git writes, anything that
+- [x] ✅ **Task 4.2** (an allowlist in `internal/member/toolguard`, stricter than the sub-agent classifier, so that is not reused; a Read of a credential file is not refused here, only Task 4.4's omitted credentials stop it): The liaison's denied set: edit and write tools, git writes, anything that
   needs a credential. The default is deny; a tool that cannot be classified is denied, and the
   denial is named.
-- [ ] ⬜ **Task 4.3**: `AskUserQuestion` denied for a coordinator while a liaison is active, naming
+- [x] ✅ **Task 4.3** (`engine.HookTeam.LiaisonActive` is read from the verified roster at each call; a parked liaison is inactive): `AskUserQuestion` denied for a coordinator while a liaison is active, naming
   `teamchat ask-human`; allowed again when the liaison is inactive. The link supplies the active fact
   per decision, never cached.
 - [ ] ⬜ **Task 4.4**: Read-only code and no write credentials for the liaison seat: the host side

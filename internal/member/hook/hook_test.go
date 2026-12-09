@@ -300,7 +300,7 @@ func TestEveryKitHookHasAnOp(t *testing.T) {
 	}
 	want := map[string]string{
 		"session-start": wire.OpHookSessionStart, "user-prompt-submit": wire.OpHookPrompt,
-		"stop": wire.OpHookStop, "session-end": wire.OpHookSessionEnd, "pre-tool-use": opPreToolUse,
+		"stop": wire.OpHookStop, "session-end": wire.OpHookSessionEnd, "pre-tool-use": wire.OpHookPreToolUse,
 	}
 	for arg, op := range want {
 		if ev, ok := eventOf(arg); !ok || ev.op != op {
@@ -453,12 +453,9 @@ func TestALinkThatNeverAnswers(t *testing.T) {
 		l := w.hang()
 		before := w.listing()
 		for _, h := range kit.Hooks {
-			if h.Arg == "pre-tool-use" {
-				continue // judged alone: it never dials the link, so a hung link is nothing to it
-			}
 			got := w.hungHook(l, h.Arg)
 			want := tc.want
-			if h.Arg == "stop" || h.Arg == "session-end" {
+			if h.Arg == "stop" || h.Arg == "session-end" || h.Arg == "pre-tool-use" {
 				want = "{}"
 			} else if !strings.HasPrefix(got, `{"hookSpecificOutput":{"hookEventName":"`+h.Event+`","additionalContext":"`) {
 				t.Fatalf("%s %s: %s", tc.name, h.Arg, got)

@@ -32,14 +32,15 @@ type Hook struct {
 	Matcher string
 }
 
-// Hooks are the plugin's hooks (B 2.8), and nothing else. PreToolUse is the sub-agent guard
-// (Plan 00005): it runs for the tools that can speak for the seat or start a further sub-agent.
+// Hooks are the plugin's hooks (B 2.8), and nothing else. PreToolUse is the tool guard: the
+// sub-agent guard (Plan 00005) and the role's (Plan 00004). It runs for every tool, since a
+// liaison's unclassified tool is refused by name.
 var Hooks = []Hook{
 	{Event: "SessionStart", Arg: "session-start"},
 	{Event: "UserPromptSubmit", Arg: "user-prompt-submit"},
 	{Event: "Stop", Arg: "stop"},
 	{Event: "SessionEnd", Arg: "session-end"},
-	{Event: "PreToolUse", Arg: "pre-tool-use", Matcher: "Bash|Agent|Task"},
+	{Event: "PreToolUse", Arg: "pre-tool-use", Matcher: "*"},
 }
 
 // StatusLineRefresh is the status line's refreshInterval in seconds (B 2.9): below the 30 s

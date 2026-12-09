@@ -14,7 +14,9 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/engine"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/hooktext"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/toolguard"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
@@ -46,8 +48,50 @@ type hookReply struct {
 }
 
 func isHookOp(op string) bool {
-	return op == wire.OpHookSessionStart || op == wire.OpHookPrompt || op == wire.OpHookStop || op == wire.OpHookSessionEnd
+	return op == wire.OpHookSessionStart || op == wire.OpHookPrompt || op == wire.OpHookStop || op == wire.OpHookSessionEnd || op == wire.OpHookPreToolUse
 }
+
+// preToolUse is the pre-tool-use op's answer (Plan 00004 Tasks 4.1 to 4.3): the tool guard's
+// verdict on the call for each team the session holds a role in, from the engine's view as it is
+// now (the roster's liaison read at this call, never kept). Any team's refusal refuses the call, as
+// Claude Code's deny with the rule's name; no refusal is {}. A team whose role is not known yet
+// holds no role to judge by. A call that names no tool, or that the guard cannot judge, is
+// refused for a liaison, never passed. The op records nothing.
+func (l *link) preToolUse(ctx context.Context, a wire.HookArgs) hookReply {
+	v, err := l.eng.HookView(ctx)
+	if err != nil {
+		l.logf("link: pre-tool-use: the engine's view: %v", err)
+		return hookReply{}
+	}
+	tool, command := "", ""
+	if a.Tool != nil {
+		tool = *a.Tool
+	}
+	if a.Command != nil {
+		command = *a.Command
+	}
+	for _, t := range v.Teams {
+		if t.Role == "" {
+			continue
+		}
+		if tool == "" && teamroles.IsLiaison(t.Role) {
+			return answered(hooktext.Deny("toolguard: the call names no tool, so a liaison's call cannot be judged"))
+		}
+		if tool == "" {
+			continue
+		}
+		verdict, err := toolguard.Decide(toolguard.Input{Role: t.Role, Tool: tool, Command: command, LiaisonActive: t.LiaisonActive})
+		switch {
+		case err != nil:
+			return answered(hooktext.Deny(err.Error()))
+		case !verdict.Allow:
+			return answered(hooktext.Deny("teamchat's tool guard refuses " + tool + " (" + verdict.Rule + "): " + verdict.Why))
+		}
+	}
+	return answered(hooktext.Empty())
+}
+
+func answered(a hooktext.Answer) hookReply { return hookReply{line: a.Line, answered: true} }
 
 // serveHook is a hook op (HK1-HK3, n3e-D18): the args decoded strictly, the keeper's pid
 // awaited within the op's deadline, an unusable payload counted, then the event's answer, from
@@ -56,6 +100,9 @@ func (l *link) serveHook(ctx context.Context, req wire.Request, peer int) hookRe
 	a, err := wire.DecodeHookArgs(req.Op, req.Args)
 	if xe, ok := errors.AsType[*exits.Error](err); ok {
 		return hookReply{done: wire.Done{Exit: int(xe.Exit), Error: xe}, answered: true}
+	}
+	if err == nil && req.Op == wire.OpHookPreToolUse {
+		return l.preToolUse(ctx, a)
 	}
 	if err != nil || !l.session.AwaitPID(ctx) {
 		return hookReply{}

@@ -1,7 +1,6 @@
 package hook
 
 import (
-	"encoding/json"
 	"unicode/utf8"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/stdinread"
@@ -9,12 +8,9 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/subagent"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/client"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
-
-// opPreToolUse is the pre-tool-use hook's op: not a link op, since the hook judges the call alone
-// and never dials the link (Plan 00005 D2).
-const opPreToolUse = "pre-tool-use"
 
 // The PreToolUse payload keys the guard reads.
 const (
@@ -29,33 +25,59 @@ const (
 // in docs/subagents.md.
 const maxCommand = wire.MaxHookStdin
 
-// preToolUse is the answer to one PreToolUse event: Claude Code's deny answer for a sub-agent's
-// call that subagent.Decide refuses, else {}. A payload that cannot be read is {}: it names no
-// sub-agent, and refusing it would block the main session's every call.
-func preToolUse(e cli.Env, clk stdinread.Clock) hooktext.Answer {
+// preToolUse is the answer to one PreToolUse event. A sub-agent's call that subagent.Decide
+// refuses is Claude Code's deny answer, from the payload alone with no dial (Plan 00005 D2). Any
+// other call is put to the link, which holds the seat's role and its team's roster and answers with
+// the tool guard's verdict (Plan 00004 Task 4.1): its line is printed as it is. With no runtime, or
+// a link that does not answer, the call is allowed ({}), as every hook's exit is 0 (OF1): the seat's
+// mounts, not this hook, are the wall that holds then. A payload that cannot be read is sent to the
+// link as unusable, which refuses it for a liaison and passes it for any other seat.
+func preToolUse(e cli.Env, d deps) hooktext.Answer {
 	if e.Stdin == nil {
 		return hooktext.Empty()
 	}
-	data, err := stdinread.Read(e.Stdin, stdinread.Options{Prog: "teamchat hook", Err: e.Stderr, Limit: maxStdin + 1, Clock: clk})
-	if err != nil || len(data) > maxStdin || !utf8.Valid(data) {
-		return hooktext.Empty()
+	data, err := stdinread.Read(e.Stdin, stdinread.Options{Prog: "teamchat hook", Err: e.Stderr, Limit: maxStdin + 1, Clock: d.clock})
+	switch {
+	case err != nil:
+		return toLink(e, d, unreadable(wire.UnusableJSON, len(data)))
+	case len(data) > maxStdin:
+		return toLink(e, d, unreadable(wire.UnusableSize, len(data)))
+	case !utf8.Valid(data):
+		return toLink(e, d, unreadable(wire.UnusableUTF8, len(data)))
 	}
 	v, err := proto.ForeignObject(data, keyAgentID, keyToolName, keyToolInput)
 	if err != nil {
-		return hooktext.Empty()
+		return toLink(e, d, unreadable(wire.UnusableJSON, len(data)))
 	}
 	call := subagent.Call{AgentID: text(field(v, keyAgentID, wire.MaxHookSessionID)), Tool: text(field(v, keyToolName, wire.MaxHookWord))}
+	args := wire.HookArgs{Payload: wire.PayloadOK, Tool: field(v, keyToolName, wire.MaxHookWord)}
 	if in, ok := v[keyToolInput]; ok && in.Kind() == proto.KindObject {
 		if c, found := in.Get(keyCommand); found && c.Kind() == proto.KindString && len(c.Str()) <= maxCommand {
 			call.Command = c.Str()
+			if len(c.Str()) <= wire.MaxHookCommand {
+				args.Command = new(c.Str())
+			}
 		}
 	}
 	call.Own = subagent.SelfOwn()
-	verdict := subagent.Decide(call)
-	if !verdict.Deny {
+	if verdict := subagent.Decide(call); verdict.Deny {
+		return deny(verdict.Reason)
+	}
+	return toLink(e, d, args)
+}
+
+// unreadable is the args of a payload the hook could not use, of n bytes read.
+func unreadable(why string, n int) wire.HookArgs {
+	return wire.HookArgs{Payload: wire.PayloadUnusable, Unusable: &why, UnusableBytes: new(int64(n))}
+}
+
+// toLink puts the call to the link; {} when the seat has no runtime or the link does not answer.
+func toLink(e cli.Env, d deps, args wire.HookArgs) hooktext.Answer {
+	r, err := client.Runtime(e.Getenv)
+	if err != nil {
 		return hooktext.Empty()
 	}
-	return deny(verdict.Reason)
+	return d.ask(e, r, event{op: wire.OpHookPreToolUse, name: "PreToolUse"}, args)
 }
 
 // text is the string a field holds, "" when it is absent.
@@ -67,18 +89,4 @@ func text(s *string) string {
 }
 
 // deny is Claude Code's PreToolUse answer that refuses the call and gives the reason to the model.
-func deny(reason string) hooktext.Answer {
-	type out struct {
-		Event    string `json:"hookEventName"`
-		Decision string `json:"permissionDecision"`
-		Reason   string `json:"permissionDecisionReason"`
-	}
-	line, err := json.Marshal(struct {
-		Specific out `json:"hookSpecificOutput"`
-	}{out{Event: "PreToolUse", Decision: "deny", Reason: reason}})
-	if err != nil {
-		// Strings always marshal; a failure still refuses the call, never allows it.
-		return hooktext.Answer{Line: []byte(`{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"refused"}}`)}
-	}
-	return hooktext.Answer{Line: line}
-}
+func deny(reason string) hooktext.Answer { return hooktext.Deny(reason) }

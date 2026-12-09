@@ -282,3 +282,25 @@ func TestAnEndedEngineHasNoHookView(t *testing.T) {
 		t.Fatal("unusable set on an ended context")
 	}
 }
+
+// Plan 00004 Task 4.3: the hooks' view says, per team and per call, whether the team's verified
+// roster has a liaison that is not parked; nothing is cached, so a roster that changes changes it.
+func TestHookTeamSaysWhetherALiaisonIsActive(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	r := coordinatorRoster(ops)
+	f := w.sendingUnder(ops, w.newStore(ops), r)
+	if w.hookTeam(ops).LiaisonActive {
+		t.Fatal("a team with no liaison reads as having one")
+	}
+	r.Members[agent(ops, 4)] = proto.RosterMember{Role: proto.RoleLiaison, HumanText: true}
+	f.notices.set(r)
+	if !w.hookTeam(ops).LiaisonActive {
+		t.Fatal("a team with a liaison reads as having none")
+	}
+	r.Members[agent(ops, 4)] = proto.RosterMember{Role: proto.RoleLiaison, HumanText: true, Parked: true}
+	f.notices.set(r)
+	if w.hookTeam(ops).LiaisonActive {
+		t.Fatal("a parked liaison reads as active")
+	}
+}

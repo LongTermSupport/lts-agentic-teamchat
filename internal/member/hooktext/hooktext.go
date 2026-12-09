@@ -166,6 +166,16 @@ func Block(reason string) Answer {
 	return Answer{Line: []byte(`{"decision":"block","reason":` + proto.EscapeASCII(reason) + `}`)}
 }
 
+// Deny is PreToolUse's refusal of the call, with the reason the model reads. A call is refused
+// even when no reason is given.
+func Deny(reason string) Answer {
+	if reason == "" {
+		reason = "refused"
+	}
+	return Answer{Line: []byte(`{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":` +
+		proto.EscapeASCII(reason) + `}}`)}
+}
+
 // FrameTeam is one team's block of the frame: the session's handle and role in it, the
 // coordinator's handle ("" for none) and the team's description. Current is whether the role
 // and coordinator come from a team record verified current; the zero value is not.

@@ -38,6 +38,14 @@ type fakeNotices struct {
 	self     string
 	mu       sync.Mutex
 	presence []string
+	// roster is the verified roster the team holds, when one is set.
+	roster *proto.Roster
+}
+
+func (n *fakeNotices) setRoster(r proto.Roster) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.roster = &r
 }
 
 func (*fakeNotices) RoomState(context.Context, string) ([]json.RawMessage, error) { return nil, nil }
@@ -65,7 +73,15 @@ func (*fakeNotices) Presence(context.Context, string) (string, bool, error) {
 func (n *fakeNotices) Anchors() proto.Anchors            { return proto.Anchors{Self: n.self} }
 func (*fakeNotices) RecordOwnSend(string, proto.Related) {}
 func (*fakeNotices) Token() string                       { return "" }
-func (*fakeNotices) Roster() (proto.Roster, bool)        { return proto.Roster{}, false }
+
+func (n *fakeNotices) Roster() (proto.Roster, bool) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.roster == nil {
+		return proto.Roster{}, false
+	}
+	return *n.roster, true
+}
 
 func (n *fakeNotices) presences() []string {
 	n.mu.Lock()
