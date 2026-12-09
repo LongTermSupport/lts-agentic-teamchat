@@ -1,6 +1,7 @@
 package teamsync
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
@@ -64,16 +65,16 @@ func TestQX7ARedactionMetAfterTheBuildsStartBuildsAgain(t *testing.T) {
 	b := watchBuilds(tm)
 	r := w.startTeam(tm)
 	// The backward read: one page of events, then the room's start.
-	for range 2 {
-		check(t, g.Held(t.Context()))
+	for page := range 2 {
+		w.heldWithin(t, g, fmt.Sprintf("the backward read's request %d", page+1))
 		g.Pass()
 	}
-	check(t, g.Held(t.Context()))
+	w.heldWithin(t, g, "the backward read's request held for the redaction")
 	if _, err := w.admin().Redact(t.Context(), w.qroom(), posts[1], "", "secret"); err != nil {
 		t.Fatal(err)
 	}
 	g.Open()
-	b.ended(t)
+	w.endedWithin(t, b, "the build's end after the redaction")
 	// At the head the filter takes questions, and the sync's first answer holds the redaction the
 	// build already met: once that answer is handled (the long-poll moves on), it owes no build.
 	r.movedOn(t)

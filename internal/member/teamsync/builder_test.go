@@ -121,6 +121,37 @@ func (w *world) gateQuestions() *fakehs.Gate {
 	return g
 }
 
+// heldWithin is a wait for a request to reach g, bounded at two minutes: past it the test fails
+// naming the step and the questions room's /messages requests the member made, which the
+// package's five-minute watchdog does not.
+func (w *world) heldWithin(t *testing.T, g *fakehs.Gate, step string) {
+	t.Helper()
+	select {
+	case <-g.Arrived():
+	case <-testwait.DoneWithin(t, 2*time.Minute):
+		w.failWithReads(t, step)
+	}
+}
+
+// endedWithin is b.ended bounded as heldWithin is.
+func (w *world) endedWithin(t *testing.T, b builds, step string) {
+	t.Helper()
+	select {
+	case <-b.ends:
+	case <-testwait.DoneWithin(t, 2*time.Minute):
+		w.failWithReads(t, step)
+	}
+}
+
+func (w *world) failWithReads(t *testing.T, step string) {
+	t.Helper()
+	reads := []string{}
+	for _, r := range w.teamReads(w.qroom()) {
+		reads = append(reads, r.Query.Encode())
+	}
+	t.Fatalf("%s: the event did not come; the member's reads of the questions room, oldest first: %q", step, reads)
+}
+
 // storeNow is the engine's store as it is.
 func (w *world) storeNow() state.Store {
 	w.t.Helper()
