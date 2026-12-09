@@ -130,7 +130,7 @@ class "a code path that lets a non-seat-holder speak under a seat": Task 1.1 is 
 - [ ] ⬜ **Task 2.2**: Cheap renames: a command word whose resolved basename or path is the running
   binary's own (`os.Executable` and the kit's `bin/teamchat`) is treated as `teamchat`; a symlink to it is
   resolved; a command text naming the kit directory is checked. Tests with a fake filesystem.
-- [ ] ⬜ **Task 2.3**: The coordinator's text: one sentence in both copies of the coordinator skill
+- [ ] ⬜ **Task 2.3** (the coordinator half is done in both copies; the same fact once in skill.txt for a member is open): The coordinator's text: one sentence in both copies of the coordinator skill
   (`internal/member/kit/coordinator.txt` and `plugin/plugin/teamchat/skills/coordinator/SKILL.md`; the
   kit test already holds them equal) that a coordinator does not use fork sub-agents for worker tasks, a
   worker is a team member, and a sub-agent's only channel is its final reply; the same fact once in

@@ -156,7 +156,7 @@ through its `ci/<topic>` branch.
   liaison's paraphrase never does (D4). A relay older than 900 s is flagged stale.
 - [ ] ⬜ **Task 2.4** (no `thread --ask` exists in the binary, so there is nothing to route; built when that flag is): `thread --ask` from a coordinator with an active liaison is a hand-off like
   `ask-human`; the coordinator's `AskUserQuestion` stays allowed until Phase 4.
-- [ ] ⬜ **Task 2.5** (the liaison skill now says how a handed-off question reaches the human; the coordinator skill, at 24566 of its 24576-byte cap, has no room until the owner raises the cap, the same cap Plans 00008 and 00009 wait on): Coordinator skill: hand human-facing work to the liaison, when to use
+- [x] ✅ **Task 2.5** (both skills say it; the coordinator skill cap is a test constant, raised to 32 KiB on the maintainer's own review, so Plans 00008 and 00009 lose that blocker): Coordinator skill: hand human-facing work to the liaison, when to use
   `--direct`, what to do when it times out; both copies, within the size cap.
 
 ### Phase 3: progress updates

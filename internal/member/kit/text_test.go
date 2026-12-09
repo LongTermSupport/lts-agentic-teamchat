@@ -480,7 +480,19 @@ func TestTheSkillTeachesTheFourClasses(t *testing.T) {
 }
 
 // maxCoordinatorSkill bounds the coordinator's procedure, which only a coordinator loads.
-const maxCoordinatorSkill = 24 << 10
+const maxCoordinatorSkill = 32 << 10
+
+// A coordinator is told two things the plans of the liaison and of the sub-agent guard needed said:
+// with a liaison active a question is handed over (and --direct is the way round a silent one), and
+// a fork sub-agent is not a worker.
+func TestTheCoordinatorSkillTeachesTheHandoffAndTheSubagentRule(t *testing.T) {
+	skill := shippedCoordinatorSkill(t)
+	for _, want := range []string{"`teamchat ask-human --direct`", "liaison", "fork sub-agent", "final reply"} {
+		if !strings.Contains(skill, want) {
+			t.Errorf("the coordinator skill never says %q", want)
+		}
+	}
+}
 
 // shippedCoordinatorSkill is the coordinator's SKILL.md as a kit holds it.
 func shippedCoordinatorSkill(t *testing.T) string {
