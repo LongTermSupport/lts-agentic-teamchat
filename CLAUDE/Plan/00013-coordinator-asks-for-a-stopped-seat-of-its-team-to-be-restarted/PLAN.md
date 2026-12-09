@@ -102,8 +102,8 @@ them, and one change on the LXC start path.
   container, which cannot read the host's root-only record, so the host hands the fact to the
   guest through the session environment file the unit already names (`EnvironmentFile=`), which
   the host's start path writes on every start (`internal/host/lxc/restart.go`). Test first.
-- [ ] ⬜ **Task 3.2**: The declaration key `fresh_if_no_conversation` on an LXC member is read
-  and carried in the team's input (done: `declare`, tested). Still to do: `lxc apply` records it
+- [x] ✅ **Task 3.2**: The declaration key `fresh_if_no_conversation` on an LXC member is read
+  and carried in the team's input (`declare`), `lxc apply` records it
   in the seat's entry of the host's record (`host/lxc/lxcstate` `Entry`, written only when true,
   so an old record reads as not set and keeps its bytes), and the host's start path writes
   `TEAMCHAT_FRESH_START=1` into the seat's session environment file from that entry. The file

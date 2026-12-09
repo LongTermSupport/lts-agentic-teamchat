@@ -82,6 +82,27 @@ func TestRecordRoundTrips(t *testing.T) {
 	}
 }
 
+// An entry marked fresh_if_no_conversation (Plan 00013 D4) carries the key; an entry that is not
+// carries none, so a record written before the field existed is read and written unchanged.
+func TestAFreshIfNoConversationEntryRoundTripsAndIsOtherwiseUnmarked(t *testing.T) {
+	r := sample(t)
+	r.Members[0].FreshIfNoConversation = true
+	data, err := r.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(string(data), `"fresh_if_no_conversation"`); got != 1 {
+		t.Fatalf("%d marked entries in %s, want 1", got, data)
+	}
+	back, err := DecodeRecord(data, team(t, "ops"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !back.Members[0].FreshIfNoConversation || back.Members[1].FreshIfNoConversation {
+		t.Fatalf("the mark did not round trip: %+v", back.Members)
+	}
+}
+
 // Encode writes the entries sorted by container, checkout and seat, whatever order they were set
 // in; seat 10 sorts after seat 2.
 func TestEncodeSorts(t *testing.T) {

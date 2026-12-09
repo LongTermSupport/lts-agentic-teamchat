@@ -38,6 +38,24 @@ func placed(t *testing.T) *world {
 	return w
 }
 
+// Plan 00013 D4: the declared fresh_if_no_conversation reaches the seat's record entry, the one
+// place the start path reads it from; a seat declared without it carries no mark.
+func TestApplyRecordsADeclaredFreshIfNoConversation(t *testing.T) {
+	for _, declared := range []bool{false, true} {
+		w := newWorld(t)
+		w.addBox("c1")
+		m := w.member("t1", "c1")
+		m.FreshIfNoConversation = declared
+		w.declare([]string{"t1"}, m)
+		if _, err := w.apply(PhasePresent); err != nil {
+			t.Fatal(err)
+		}
+		if got := w.entry("c1").FreshIfNoConversation; got != declared {
+			t.Errorf("declared %v: the record holds %v", declared, got)
+		}
+	}
+}
+
 func TestPresentPlacesAndJoins(t *testing.T) {
 	w := newWorld(t)
 	b := w.addBox("c1")

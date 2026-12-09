@@ -6,11 +6,14 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/host/lxc/lxcstate"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host/lxc/guestbus"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host/lxc/lxccmd"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/agent"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/guest"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -55,6 +58,28 @@ func TestStartWritesThePathItFoundBeforeTheStart(t *testing.T) {
 	}
 	if c := w.lxc.calls[0]; c.User != "agent1" || len(c.Args) != 0 || c.Stdin != "" {
 		t.Fatalf("find ran as %+v", c)
+	}
+}
+
+// Plan 00013 D4: a seat the record marks fresh_if_no_conversation is started with the fact in its
+// environment file; an unmarked seat's file holds the PATH line alone.
+func TestStartWritesTheFreshStartFactOnlyForAMarkedSeat(t *testing.T) {
+	for _, marked := range []bool{false, true} {
+		w := placed(t)
+		w.setRecord(func(e *lxcstate.Entry) { e.FreshIfNoConversation = marked })
+		if err := w.start(); err != nil {
+			t.Fatal(err)
+		}
+		env, ok := guestFile(t, w.lxc.boxes["c1"], paths.GuestSessionEnvFile(keyOf(t, "t1")))
+		if !ok {
+			t.Fatalf("marked %v: no environment file", marked)
+		}
+		if got := strings.Contains(env, agent.FreshStartEnv+"=1\n"); got != marked {
+			t.Errorf("marked %v: env file %q", marked, env)
+		}
+		if !strings.HasPrefix(env, "PATH=") {
+			t.Errorf("marked %v: env file %q does not begin with the PATH line", marked, env)
+		}
 	}
 }
 
