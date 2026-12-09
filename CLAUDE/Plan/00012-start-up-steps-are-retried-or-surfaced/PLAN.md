@@ -40,10 +40,10 @@ still log and continue.
 
 ### Phase 1: the class and its detector
 
-- [ ] ⬜ **Task 1.1**: Read the member's start path (link start, engine start, hooks, `applyOwed`, the
+- [x] ✅ **Task 1.1**: Read the member's start path (link start, engine start, hooks, `applyOwed`, the
   presence announcement) and list each call whose error is logged and passed over; say which of them can
   leave the seat online and unable to receive. Journal it.
-- [ ] ⬜ **Task 1.2**: Name the class and write its detector (an analyzer, or an ast-grep rule) over the start path;
+- [x] ✅ **Task 1.2**: Name the class and write its detector (an analyzer, or an ast-grep rule) over the start path;
   prove it red on the present instances.
 
 ### Phase 2: retry and surface
@@ -51,7 +51,7 @@ still log and continue.
 - [ ] ⬜ **Task 2.1**: A test of a registration failing at start with a cancelled context, then succeeding: red first.
 - [ ] ⬜ **Task 2.2**: The bounded retry with backoff in the start path.
 - [ ] ⬜ **Task 2.3**: A registration that stays failed is in `teamchat status` and a coordinator notice, with a test.
-- [ ] ⬜ **Task 2.4**: Fix every other instance the detector found; the detector blocking in QA.
+- [x] ✅ **Task 2.4**: Fix every other instance the detector found; the detector blocking in QA.
 
 ### Phase 3: review and release
 
