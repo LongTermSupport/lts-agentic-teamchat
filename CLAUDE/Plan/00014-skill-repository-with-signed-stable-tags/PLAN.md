@@ -89,13 +89,14 @@ Each is a default the owner may change.
 
 ### Phase 2: the verified fetch
 
-- [ ] ⬜ **Task 2.1**: A package that fetches the latest stable tag and verifies its signature
+- [x] ✅ **Task 2.1** (`internal/skills/fetch`): A package that fetches the latest stable tag and verifies its signature
   against the pinned signer, with the git operations behind an interface and fakes. Tests first:
   unsigned, signed by another key, a moved tag, a branch tip and a malformed tag all refuse by
   name.
-- [ ] ⬜ **Task 2.2**: A verified skill set is a value (`Skills{Version, Files}`); the kit takes
+- [x] ✅ **Task 2.2** (`internal/skills`, `kit.AssembleWith`; `kit.Place` still judges against
+  the embedded set, Task 3.1's work): A verified skill set is a value (`Skills{Version, Files}`); the kit takes
   its skill text from one `Skills` value, embedded or fetched.
-- [ ] ⬜ **Task 2.3**: A fetched version is kept on disk with the last good one beside it; a
+- [x] ✅ **Task 2.3** (`internal/skills/store`): A fetched version is kept on disk with the last good one beside it; a
   failed or partial fetch never replaces the good one (fail fast, atomic rename).
 
 ### Phase 3: the periodic check and the rollout
