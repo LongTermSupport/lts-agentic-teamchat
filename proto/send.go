@@ -431,7 +431,7 @@ func (c Composer) agent() (SenderClass, error) {
 	switch class := c.class(); class {
 	case SenderCoordinator, SenderWorker, SenderProbe:
 		return class, nil
-	case SenderNone, SenderAdmin, SenderHuman:
+	case SenderNone, SenderAdmin, SenderHuman, SenderLiaison:
 	}
 	return SenderNone, refused(ReasonSender, "not an active agent member of the team")
 }

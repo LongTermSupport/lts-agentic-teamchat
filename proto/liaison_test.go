@@ -55,16 +55,15 @@ func TestRosterLiaison(t *testing.T) {
 	}
 }
 
-// A liaison is neither a coordinator nor a worker: nothing that asks for either takes it for one,
-// and it is not a sender class until its verbs are admitted (Task 1.5).
+// A liaison is neither a coordinator nor a worker: nothing that asks for either takes it for one.
 func TestALiaisonIsNeitherCoordinatorNorWorker(t *testing.T) {
 	r := testRoster(t)
 	r.Members[workerID] = RosterMember{Role: RoleLiaison, HumanText: true}
 	if id, ok := r.Coordinator(); !ok || id != coordID {
 		t.Fatalf("Coordinator() = %q, %v", id, ok)
 	}
-	if got := r.Sender(workerID, testServer); got != SenderNone {
-		t.Fatalf("Sender = %v, want none until the liaison's verbs are admitted", got)
+	if got := r.Sender(workerID, testServer); got == SenderCoordinator || got == SenderWorker {
+		t.Fatalf("Sender = %v, a liaison taken for a coordinator or a worker", got)
 	}
 }
 
@@ -164,5 +163,56 @@ func TestTheLiaisonSyncsTheQuestionsRoom(t *testing.T) {
 	}
 	if !with(coordID, true) || with(lxcWorkerID, true) {
 		t.Error("the coordinator syncs the questions room and a worker does not")
+	}
+}
+
+// Plan 00004 Task 1.5: the liaison is a sender class of its own, the sender-class table lets it
+// send none of the ping verbs, and the questions-room verbs it may use are the next task's.
+func TestALiaisonIsASenderClassOfItsOwn(t *testing.T) {
+	r := withLiaison(testRoster(t))
+	if got := r.Sender(workerID, testServer); got != SenderLiaison {
+		t.Fatalf("Sender(liaison) = %v, want SenderLiaison", got)
+	}
+	r.Members[workerID] = RosterMember{Role: RoleLiaison, HumanText: true, Parked: true}
+	if got := r.Sender(workerID, testServer); got != SenderNone {
+		t.Fatalf("Sender(parked liaison) = %v, want none", got)
+	}
+}
+
+func TestNoPingVerbIsSentByALiaison(t *testing.T) {
+	for verb, rule := range Verbs {
+		if rule.SentBy(SenderLiaison) {
+			t.Errorf("verb %q may be sent by a liaison", verb)
+		}
+	}
+}
+
+// Every agent verb from a liaison is refused on send, for the reason a non-member is: it is not an
+// active agent member of the team.
+func TestAnAgentVerbFromALiaisonIsRefusedOnSend(t *testing.T) {
+	c := composer(t, workerID)
+	c.Roster = withLiaison(c.Roster)
+	_, err := c.Ping(Ping{Verb: "review", To: []string{coordID}, Ref: commitRef}, "", "review")
+	refusedWith(t, "ping", err, ReasonSender)
+	_, err = c.Text(Text{To: []string{coordID}, Text: "hello"}, "", "hello")
+	refusedWith(t, "text", err, ReasonSender)
+	_, err = c.Report("a report")
+	refusedWith(t, "report", err, ReasonSender)
+	_, err = c.Thread(ThreadPost{Text: "an answer"})
+	refusedWith(t, "thread", err, ReasonSender)
+}
+
+// ...and dropped on receipt: a liaison's ping or text in the main room is dropped `sender`.
+func TestAnAgentVerbFromALiaisonIsDroppedOnReceipt(t *testing.T) {
+	j := judge(t, coordID, PurposeMain)
+	j.Roster = withLiaison(j.Roster)
+	for name, content := range map[string]string{
+		"ping": pingContent("review", []string{coordID}, commitRef, ""),
+		"text": textContent([]string{coordID}, ""),
+	} {
+		v := j.Judge(mustParse(t, event(workerID, 0, content)))
+		if v.Outcome != Drop || v.Reason != ReasonSender {
+			t.Errorf("%s from a liaison: %v %q, want a drop for sender", name, v.Outcome, v.Reason)
+		}
 	}
 }
