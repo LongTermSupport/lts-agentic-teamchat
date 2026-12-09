@@ -32,7 +32,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00011-lxc-seats-of-a-team-served-on-another-machine](00011-lxc-seats-of-a-team-served-on-another-machine/PLAN.md) — In Progress: restore LXC seats of a team served elsewhere after a boot (issue 70)
 
-- [00012-start-up-steps-are-retried-or-surfaced](00012-start-up-steps-are-retried-or-surfaced/PLAN.md) — Not Started: a start-up step that fails is retried or surfaced (issue 112)
+- [00012-start-up-steps-are-retried-or-surfaced](00012-start-up-steps-are-retried-or-surfaced/PLAN.md) — In Progress: a start-up step that fails is retried or surfaced (issue 112)
 
 ## Completed Plans
 

@@ -1,6 +1,6 @@
 # Plan 00012: start up steps are retried or surfaced
 
-**Status**: Not Started
+**Status**: In Progress
 **Created**: 2026-12-09
 **Owner**: dev
 **Priority**: High
