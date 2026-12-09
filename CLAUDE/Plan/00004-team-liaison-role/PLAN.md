@@ -106,10 +106,12 @@ through its `ci/<topic>` branch.
   `internal/loadgen/team.go`, `internal/member/link/membership.go`, `internal/member/guest/handle.go`,
   `internal/member/statusline/segment.go`). Write the `qa/rules` analyzer, prove it red, sweep, make
   it blocking, then proceed.
-- [ ] ⬜ **Task 1.2**: `proto.RoleLiaison` and roster decode, encode and validation (`proto/roster.go`):
-  at most one; refused with no coordinator (D2); refused when the member is declared `human_text`
-  false. The frozen old-decoder fixture proves an old kit still trusts the roster and treats the
-  liaison as a worker.
+- [x] ✅ **Task 1.2** (`proto.RoleLiaison`, validation in `validMembers`, `proto/liaison_test.go`): `proto.RoleLiaison` and roster decode, encode and validation (`proto/roster.go`):
+  at most one live; refused when the member is declared `human_text` false. A liaison with no
+  coordinator is refused at apply (D2, Task 1.3), not by the roster: a coordinator removed later must
+  not make the team untrusted. An old kit refuses a roster with the new role (the existing unknown
+  role rule), so it cannot be told to treat the liaison as a worker; the mitigation is releasing the
+  kit before any team declares one (Risks). Until Task 1.5 the liaison is no sender class.
 - [ ] ⬜ **Task 1.3**: `duty` gains `liaison`; `declare` (`declare/duties.go`, `declare/gate.go`,
   `declare/values.go`) accepts one liaison per team, gated like a coordinator and optional in an old
   approval file. Role convergence in `internal/apply` and `internal/health/view` assigns roles in one
