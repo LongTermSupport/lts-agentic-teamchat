@@ -167,3 +167,67 @@ func TestJudgeMeta(t *testing.T) {
 		t.Fatal("a meta event owes a bounce")
 	}
 }
+
+// TestVerdictMetaPinned is what the meta room's judge does today with the events other than a
+// receipt, and with a receipt from each class of sender: every rostered sender's event is a
+// fault, only a coordinator's or worker's receipt is decoded onto it, a parked member, a
+// stranger and the member's own event never reach the fault, and no event owes a bounce. A new
+// typed event in meta adds to this table and changes none of its rows.
+func TestVerdictMetaPinned(t *testing.T) {
+	good := receiptContent(receiptObj(`,"state":"delivered","at":1,"kit":1`))
+	withPing := strings.Replace(good, `"teamchat.receipt"`, `"teamchat.ping":{"v":1,"verb":"halt","to":["`+workerID+`"]},"teamchat.receipt"`, 1)
+	checkVerdicts(t, map[string]verdictCase{
+		"ping":                   {workerID, PurposeMeta, event(coordID, 0, pingContent("halt", []string{workerID}, "", "")), Fault, "", ""},
+		"text":                   {workerID, PurposeMeta, event(coordID, 0, textContent([]string{workerID}, "")), Fault, "", ""},
+		"notice":                 {workerID, PurposeMeta, event(adminID, 0, noticeContent(EventBack, workerID, []string{coordID})), Fault, "", ""},
+		"human message":          {workerID, PurposeMeta, event(aliceID, 0, humanContent("")), Fault, "", ""},
+		"no typed key":           {workerID, PurposeMeta, event(coordID, 0, `{"msgtype":"m.text","body":"x"}`), Fault, "", ""},
+		"receipt by coordinator": {workerID, PurposeMeta, event(coordID, 0, good), Fault, "", ""},
+		"receipt by worker":      {coordID, PurposeMeta, event(workerID, 0, good), Fault, "", ""},
+		"receipt by lxc worker":  {coordID, PurposeMeta, event(lxcWorkerID, 0, good), Fault, "", ""},
+		"receipt by human":       {workerID, PurposeMeta, event(aliceID, 0, good), Fault, "", ""},
+		"receipt by admin":       {workerID, PurposeMeta, event(adminID, 0, good), Fault, "", ""},
+		"receipt by probe":       {workerID, PurposeMeta, event(probeID, 0, good), Fault, "", ""},
+		"receipt by parked":      {workerID, PurposeMeta, event(parkedID, 0, good), Drop, ReasonSender, ""},
+		"receipt by stranger":    {workerID, PurposeMeta, event(UserID("bob", testServer), 0, good), Drop, ReasonSender, ""},
+		"receipt by self":        {workerID, PurposeMeta, event(workerID, 0, good), Ignore, IgnoreSelf, ""},
+		"receipt malformed":      {workerID, PurposeMeta, event(coordID, 0, receiptContent(`{"v":1}`)), Drop, ReasonSchema, ""},
+		"receipt and a ping":     {workerID, PurposeMeta, event(coordID, 0, withPing), Drop, ReasonSchema, ""},
+	})
+	for name, sender := range map[string]string{"coordinator": coordID, "worker": workerID, "human": aliceID, "probe": probeID, "admin": adminID} {
+		j := judge(t, lxcWorkerID, PurposeMeta)
+		v := j.Judge(mustParse(t, event(sender, 0, good)))
+		if _, owes := j.Bounce(v); owes {
+			t.Errorf("a meta event from the %s owes a bounce", name)
+		}
+	}
+}
+
+// TestMetaKeysAreMetasOwn is the typed keys the meta room takes: the receipt, and none of the
+// keys of the main, reports or questions rooms.
+func TestMetaKeysAreMetasOwn(t *testing.T) {
+	if !slices.Contains(MetaKeys, KeyReceipt) {
+		t.Fatalf("meta keys %v lack the receipt", MetaKeys)
+	}
+	for _, k := range slices.Concat(MainKeys, AdminMainKeys, ReportKeys, QuestionKeys) {
+		if slices.Contains(MetaKeys, k) {
+			t.Errorf("meta takes %s", k)
+		}
+	}
+	good := receiptContent(receiptObj(`,"state":"delivered","at":1`))
+	for _, room := range [][]string{MainKeys, AdminMainKeys, ReportKeys, QuestionKeys} {
+		if _, reason := decode(t, room, good); reason != ReasonSchema {
+			t.Errorf("a receipt decodes under %v: %q", room, reason)
+		}
+	}
+	other := map[string]string{
+		KeyPing:   pingContent("halt", []string{workerID}, "", ""),
+		KeyText:   textContent([]string{workerID}, ""),
+		KeyReport: `{"body":"x","teamchat.report":{"v":1}}`,
+	}
+	for key, content := range other {
+		if _, reason := decode(t, MetaKeys, content); reason != ReasonSchema {
+			t.Errorf("%s decodes in meta: %q", key, reason)
+		}
+	}
+}

@@ -32,12 +32,11 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00012-start-up-steps-are-retried-or-surfaced](00012-start-up-steps-are-retried-or-surfaced/PLAN.md) — In Progress: a start-up step that fails is retried or surfaced (issue 112)
 
-- [00013-coordinator-asks-for-a-stopped-seat-of-its-team-to-be-restarted](00013-coordinator-asks-for-a-stopped-seat-of-its-team-to-be-restarted/PLAN.md) — Not Started: a coordinator asks for a stopped seat of its team to be restarted (issue 113)
+- [00013-coordinator-asks-for-a-stopped-seat-of-its-team-to-be-restarted](00013-coordinator-asks-for-a-stopped-seat-of-its-team-to-be-restarted/PLAN.md) — In Progress: a coordinator asks for a stopped seat of its team to be restarted (issue 113)
 
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
-
 
 ## Statistics
 
