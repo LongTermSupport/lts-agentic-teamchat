@@ -1,0 +1,3 @@
+## 13:13 · decision · — — Question three: a liaison in an LXC member is acceptable
+
+Question three, where a liaison seat runs, was put to the team that places seats through the coordinator. Their answer: a liaison in an LXC member is acceptable in least-privilege terms; it is declared as an LXC seat row and issued by their devops seat; LXC seats are not restarted after a VM boot until issue 70 lands (it is in v0.1.12). Whether any VM that today has no LXC seats could host containers was not checked, so the placement of an actual liaison seat is a later request that names a team and a VM. Task 4.4 is built for the LXC member, as the plan assumed, and proved on the fakes (Task 4.5).
