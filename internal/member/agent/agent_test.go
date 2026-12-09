@@ -262,6 +262,50 @@ func TestNoResumeWithoutResumeRecorded(t *testing.T) {
 	}
 }
 
+// Plan 00013 D4: an LXC seat that finds nothing to resume is not started fresh unless the host's
+// session environment says so; any other seat keeps the note and a fresh start.
+func TestAnLXCSeatWithNothingToResumeIsRefusedUnlessTheHostSaysFresh(t *testing.T) {
+	for name, tc := range map[string]struct {
+		refuse bool
+		env    string
+		fails  bool
+	}{
+		"an LXC seat, nothing recorded":                {refuse: true, fails: true},
+		"an LXC seat, the host marks a fresh start":    {refuse: true, env: "1"},
+		"an LXC seat, the mark is not exactly one":     {refuse: true, env: "yes", fails: true},
+		"another kind of seat, nothing recorded":       {},
+		"another kind of seat, the mark means nothing": {env: "1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x := newFacts(t)
+			x.f.ResumeRecorded = true
+			x.convErr = errors.New("the conversation record: missing")
+			x.f.RefuseFresh = tc.refuse
+			x.f.Getenv = func(k string) string {
+				if k == "TEAMCHAT_FRESH_START" {
+					return tc.env
+				}
+				return ""
+			}
+			l, err := x.prepare()
+			if tc.fails {
+				var e *exits.Error
+				if !errors.As(err, &e) || !strings.Contains(e.Message, "--resume-recorded found no conversation") ||
+					!strings.Contains(e.Message, "TEAMCHAT_FRESH_START") {
+					t.Fatalf("Prepare = %+v, %v", l, err)
+				}
+				return
+			}
+			if err != nil || !slices.Equal(l.Args, x.tail()) {
+				t.Fatalf("Prepare = %+v, %v", l, err)
+			}
+			if len(x.notices) != 1 {
+				t.Errorf("notices %q", x.notices)
+			}
+		})
+	}
+}
+
 func TestAResumeRefusedSaysWhyAndAppendsTheRest(t *testing.T) {
 	dir := t.TempDir()
 	notFile := filepath.Join(dir, "projects", "-work-my-repo-x", sid+".jsonl")

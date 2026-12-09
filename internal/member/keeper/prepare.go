@@ -538,7 +538,7 @@ func (k *keeper) launchArgv() error {
 	}
 	k.floor = pinned
 	l, err := k.adapter.Preparer.Prepare(agent.RunFacts{
-		Inbound: k.inbound, ResumeRecorded: k.cfg.Launch.ResumeRecorded, ExtraSettings: k.cfg.Launch.ExtraSettings, Kit: k.kit, Run: k.run,
+		Inbound: k.inbound, ResumeRecorded: k.cfg.Launch.ResumeRecorded, RefuseFresh: k.cfg.Launch.Kind == cli.KindLXC, ExtraSettings: k.cfg.Launch.ExtraSettings, Kit: k.kit, Run: k.run,
 		Cwd: k.cfg.Cwd, Home: k.cfg.Env(envHome), ClaudeConfigDir: k.claudeConfigDir(),
 		Floor: pinned, Cmd: k.cfg.Launch.Cmd, Getenv: k.cfg.Env,
 		ReadTrusted: trustedRead, WriteRunFile: k.writeRunFile, Conversation: k.conversation, Logf: k.logf, Notef: k.notef,
