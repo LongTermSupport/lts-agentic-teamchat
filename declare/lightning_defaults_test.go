@@ -5,21 +5,30 @@ import "testing"
 // A Lightning entry that omits lightning_diagnostics reads true, as the install plays default it;
 // an explicit false reads false; an Element entry is unchanged (the key is refused there).
 func TestALightningEntryDefaultsDiagnosticsOn(t *testing.T) {
-	d := validDecl()
-	elementEntries(
-		map[string]any{"team": "alpha", "client": "lightning"},
-		map[string]any{"team": "beta", "client": "lightning", "lightning_diagnostics": false},
-		map[string]any{"team": "gamma", "client": "lightning", "lightning_diagnostics": true},
-		map[string]any{"team": "delta"},
-	)(d)
-	got, err := Decode(encode(t, d))
-	if err != nil {
-		t.Fatalf("Decode: %v", err)
+	cases := map[string]struct {
+		entries []map[string]any
+		want    []bool
+	}{
+		"absent on lightning, false, true": {[]map[string]any{
+			{"team": "alpha", "client": "lightning"},
+			{"team": "beta", "client": "lightning", "lightning_diagnostics": false},
+		}, []bool{true, false}},
+		"explicit true": {[]map[string]any{
+			{"team": "alpha", "client": "lightning", "lightning_diagnostics": true},
+			{"team": "beta"},
+		}, []bool{true, false}},
 	}
-	want := []bool{true, false, true, false}
-	for i, w := range want {
-		if got.Element[i].LightningDiagnostics != w {
-			t.Errorf("entry %d (%s): LightningDiagnostics = %v, want %v", i, got.Element[i].Team, got.Element[i].LightningDiagnostics, w)
+	for name, c := range cases {
+		d := validDecl()
+		elementEntries(c.entries...)(d)
+		got, err := Decode(encode(t, d))
+		if err != nil {
+			t.Fatalf("%s: Decode: %v", name, err)
+		}
+		for i, w := range c.want {
+			if got.Element[i].LightningDiagnostics != w {
+				t.Errorf("%s: entry %d (%s): LightningDiagnostics = %v, want %v", name, i, got.Element[i].Team, got.Element[i].LightningDiagnostics, w)
+			}
 		}
 	}
 	if !DefaultLightningDiagnostics() {
