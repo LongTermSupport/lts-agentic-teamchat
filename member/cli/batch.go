@@ -35,7 +35,7 @@ const (
 	msgBatchRead   exits.Template = "teamchat batch could not read its standard input: {}"
 	msgBatchEmpty  exits.Template = "teamchat batch got no action on its standard input; it takes JSON Lines, one action a line"
 	msgBatchBig    exits.Template = "teamchat batch takes at most {} bytes and {} actions"
-	msgBatchFailed = "teamchat batch stopped at line %d; sent before it: %d; none after it was run\n"
+	msgBatchFailed                = "teamchat batch stopped at line %d; sent before it: %d; none after it was run\n"
 )
 
 // batchVerbs are the speaking verbs a batch may carry.
