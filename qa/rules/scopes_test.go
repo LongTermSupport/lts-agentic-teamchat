@@ -97,6 +97,7 @@ func declaredScopes() []scopeRow {
 	allow("project_test_conn_read", connReadAllowances)
 	add("project_seat_number_text", scopeTree, seatTextTrees...)
 	allow("project_seat_number_text", seatTextAllowances)
+	add("project_role_branch", scopeTree, "proto", "internal/roles")
 	add("fixtures", scopeFixture, fixtureRoots...)
 	return rows
 }
