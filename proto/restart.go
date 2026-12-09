@@ -95,6 +95,46 @@ func decodeRestartReceiptObject(c *Content, obj Value) string {
 	return ""
 }
 
+// The names of JudgeRestart's refusals, each a valid restart receipt reason.
+const (
+	RestartSenderNotCoordinator = "sender-not-coordinator"
+	RestartSenderParked         = "sender-parked"
+	RestartTargetMalformed      = "target-malformed"
+	RestartTargetNotMember      = "target-not-member"
+	RestartTargetIsSender       = "target-is-sender"
+	RestartTargetCoordinator    = "target-coordinator"
+	RestartTargetParked         = "target-parked"
+)
+
+// JudgeRestart is the check a restart request passes, by the verb on send and again by the host
+// on its own copy of the verified roster, so neither trusts the other. It returns "" and true
+// when the request may go on, else the name of the first check that failed and false: the
+// sender is the roster's coordinator and not parked; the target is a well-formed agent ID that
+// is a member of the roster, is not the sender, is not a coordinator, and is not parked. Whether
+// the seat is declared, running or within a rate window is the host's own records, not this
+// function's.
+func JudgeRestart(roster Roster, sender string, req RestartRequest) (string, bool) {
+	if m, ok := roster.Members[sender]; !ok || m.Role != RoleCoordinator {
+		return RestartSenderNotCoordinator, false
+	} else if m.Parked {
+		return RestartSenderParked, false
+	}
+	target, member := roster.Members[req.Target]
+	switch {
+	case !restartTargetForm(req.Target):
+		return RestartTargetMalformed, false
+	case !member:
+		return RestartTargetNotMember, false
+	case req.Target == sender:
+		return RestartTargetIsSender, false
+	case target.Role == RoleCoordinator:
+		return RestartTargetCoordinator, false
+	case target.Parked:
+		return RestartTargetParked, false
+	}
+	return "", true
+}
+
 // RestartRequestContent is a restart request's event content: quiet (`m.notice`, no mentions),
 // its `body` a line for anyone reading the meta room. It is refused `schema` when a receiver
 // would not decode it.
