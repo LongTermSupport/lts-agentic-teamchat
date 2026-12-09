@@ -16,14 +16,14 @@ import (
 // The `restart` verb (Plan 00013 Task 2.1): the coordinator's request for one seat of its team,
 // posted to the meta room alone, judged on send by proto.JudgeRestart on the verified roster.
 
-// metaRoomOf is the meta room restartRoster names for team id.
-func metaRoomOf(id paths.TeamID) string { return "!" + strings.Repeat("m", 43) }
+// metaRoomOf is the meta room restartRoster names.
+func metaRoomOf() string { return "!" + strings.Repeat("m", 43) }
 
 // restartRoster is coordinatorRoster with a meta room: this member (agent 1) coordinates, agent 2
 // is a worker and agent 3 is a worker.
 func restartRoster(id paths.TeamID) proto.Roster {
 	r := coordinatorRoster(id)
-	r.Rooms.Meta = metaRoomOf(id)
+	r.Rooms.Meta = metaRoomOf()
 	return r
 }
 
@@ -50,7 +50,7 @@ func TestRestartIsPostedToTheMetaRoom(t *testing.T) {
 		ops := tid(t, "ops")
 		f := w.sendingUnder(ops, w.newStore(ops), restartRoster(ops))
 		restartPosted(t, w.askRestart(&ops, seat))
-		if got := f.notices.sentRooms(); !slices.Equal(got, []string{metaRoomOf(ops)}) {
+		if got := f.notices.sentRooms(); !slices.Equal(got, []string{metaRoomOf()}) {
 			t.Fatalf("%s: the request went to %v, want the meta room alone", seat, got)
 		}
 		want, err := proto.RestartRequestContent(proto.RestartRequest{Target: agent(ops, 2)})
@@ -123,7 +123,7 @@ func TestAQueuedRestartIsJudgedAgainAtItsPost(t *testing.T) {
 		f.notices.set(c.roster)
 		w.e.SetHealth(ops, up(startWall))
 		w.until(w.sendsLeft(ops))
-		if got := f.notices.sentRooms(); len(got) != c.posts || c.posts == 1 && got[0] != metaRoomOf(ops) {
+		if got := f.notices.sentRooms(); len(got) != c.posts || c.posts == 1 && got[0] != metaRoomOf() {
 			t.Errorf("%s: the request went to %v, want %d post to the meta room", name, got, c.posts)
 		}
 	}
