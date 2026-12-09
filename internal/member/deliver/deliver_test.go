@@ -495,21 +495,27 @@ func TestTwelveKiBExactlyAndOneByteOver(t *testing.T) {
 		}
 		return append(out, peer('f', sentMS+5, strings.Repeat("y", n)))
 	}
-	for n := 1; n <= 2000; n++ {
-		b := build(t, items(n), deliver.Facts{})
-		if len(b.IDs) < 6 {
-			t.Fatalf("no body length reaches exactly %d bytes", proto.MaxDeliveryBytes)
-		}
-		if proto.WireBytes(b.Text) != proto.MaxDeliveryBytes {
-			continue
-		}
-		over := build(t, items(n+1), deliver.Facts{})
-		if len(over.IDs) != 5 || !slices.Equal(over.Left, []string{id('f')}) || proto.WireBytes(over.Text) > proto.MaxDeliveryBytes {
-			t.Fatalf("one byte over: ids %d left %v, %d bytes", len(over.IDs), over.Left, proto.WireBytes(over.Text))
-		}
-		return
+	// The last entry fits for every body length up to one length and for none beyond it, so the
+	// longest body that fits is found by bisection, and it must bring the text to exactly the cap.
+	fits := func(n int) bool { return len(build(t, items(n), deliver.Facts{}).IDs) == 6 }
+	lo, hi := 1, 2000
+	if !fits(lo) || fits(hi) {
+		t.Fatalf("no body length reaches exactly %d bytes", proto.MaxDeliveryBytes)
 	}
-	t.Fatal("never reached the cap")
+	for hi-lo > 1 {
+		if mid := lo + (hi-lo)/2; fits(mid) {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	if got := proto.WireBytes(build(t, items(lo), deliver.Facts{}).Text); got != proto.MaxDeliveryBytes {
+		t.Fatalf("the longest body that fits is %d bytes on the wire, not %d", got, proto.MaxDeliveryBytes)
+	}
+	over := build(t, items(lo+1), deliver.Facts{})
+	if len(over.IDs) != 5 || !slices.Equal(over.Left, []string{id('f')}) || proto.WireBytes(over.Text) > proto.MaxDeliveryBytes {
+		t.Fatalf("one byte over: ids %d left %v, %d bytes", len(over.IDs), over.Left, proto.WireBytes(over.Text))
+	}
 }
 
 func TestASingleItemOverTheByteCapIsSentAlone(t *testing.T) {

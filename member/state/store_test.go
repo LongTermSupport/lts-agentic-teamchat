@@ -539,13 +539,16 @@ func TestStoreListCapsFireFirst(t *testing.T) {
 		}, "questions: unanswered is not at most 16"},
 		"questions token": {func(s *Store) { s.Questions.Token = new(strings.Repeat("~", maxNextBatch+1)) }, "questions: token is longer than 1024 bytes"},
 	} {
-		s := fullStore(t)
-		c.grow(&s)
-		_, err := s.encode()
-		var inv *InvalidError
-		if !errors.As(err, &inv) || !strings.Contains(inv.Rule, c.rule) {
-			t.Errorf("%s: encode = %v, want the rule %q", name, err, c.rule)
-		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := fullStore(t)
+			c.grow(&s)
+			_, err := s.encode()
+			var inv *InvalidError
+			if !errors.As(err, &inv) || !strings.Contains(inv.Rule, c.rule) {
+				t.Errorf("encode = %v, want the rule %q", err, c.rule)
+			}
+		})
 	}
 }
 
