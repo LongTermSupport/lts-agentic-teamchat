@@ -2,6 +2,7 @@ package proto
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -255,6 +256,43 @@ func TestJudgeRestart(t *testing.T) {
 		}
 		if reason != "" && (len(reason) > MaxRestartReason || !restartReasonRe.MatchString(reason)) {
 			t.Errorf("%s: reason %q is not a receipt's reason", name, reason)
+		}
+	}
+}
+
+// Composer.Restart composes the request for the meta room and judges it first by JudgeRestart: a
+// refusal is `role` for a sender's and `target` for a target's, its detail the check's name.
+func TestComposeRestart(t *testing.T) {
+	req := RestartRequest{Target: workerID}
+	out, err := composer(t, coordID).Restart(req)
+	if err != nil {
+		t.Fatalf("a coordinator's request is refused: %v", err)
+	}
+	want, err := RestartRequestContent(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Purpose != PurposeMeta || string(out.Content.Compact()) != string(want.Compact()) {
+		t.Errorf("composed purpose %q content %s, want meta and %s", out.Purpose, out.Content.Compact(), want.Compact())
+	}
+	if out.Forge != nil || out.DuplicateKey() != "" {
+		t.Errorf("a restart has no forge check and no duplicate window: %v %q", out.Forge, out.DuplicateKey())
+	}
+	if v := receive(t, out, coordID, adminID); v.Outcome != Fault || v.Content.Restart != req {
+		t.Errorf("the meta room's reader does not decode the composed request: %+v", v)
+	}
+	refusals := map[string]struct {
+		self, target, reason, detail string
+	}{
+		"a worker sends":        {workerID, lxcWorkerID, ReasonRole, RestartSenderNotCoordinator},
+		"the target is self":    {coordID, coordID, ReasonTarget, RestartTargetIsSender},
+		"the target is a human": {coordID, aliceID, ReasonTarget, RestartTargetMalformed},
+	}
+	for name, c := range refusals {
+		_, err := composer(t, c.self).Restart(RestartRequest{Target: c.target})
+		refusedWith(t, name, err, c.reason)
+		if re, ok := errors.AsType[*RefusalError](err); !ok || re.Detail != c.detail {
+			t.Errorf("%s: detail %v, want %q", name, err, c.detail)
 		}
 	}
 }

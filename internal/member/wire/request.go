@@ -43,9 +43,12 @@ const (
 	OpVerify  = "verify"
 	OpHistory = "history"
 
-	OpReply     = "reply"
-	OpSay       = "say"
-	OpPing      = "ping"
+	OpReply = "reply"
+	OpSay   = "say"
+	OpPing  = "ping"
+	// OpRestart is `restart` (Plan 00013): the coordinator's request, in the meta room, for a
+	// seat of its team to be started again.
+	OpRestart   = "restart"
 	OpReport    = "report"
 	OpQuestions = "questions"
 	OpAskHuman  = "ask-human"
@@ -77,6 +80,7 @@ var deadlines = map[string]time.Duration{
 	OpHookStop: 300 * time.Millisecond, OpHookSessionEnd: 300 * time.Millisecond,
 	OpRecv: 2 * time.Second, OpInbox: 2 * time.Second, OpStatus: 2 * time.Second,
 	OpReply: 30 * time.Second, OpSay: 30 * time.Second, OpPing: 30 * time.Second, OpVerify: 30 * time.Second,
+	OpRestart:  30 * time.Second,
 	OpReport:   30 * time.Second,
 	OpAskHuman: 30 * time.Second, OpThread: 30 * time.Second, OpClose: 30 * time.Second,
 	OpReopen:  30 * time.Second,
@@ -270,6 +274,13 @@ type PingArgs struct {
 	To            []string      `json:"to"`
 	ToCoordinator bool          `json:"to_coordinator"`
 	Branch        *string       `json:"branch"`
+}
+
+// RestartArgs are restart's: the seat's handle as the coordinator typed it, which the link
+// resolves against the team's verified roster.
+type RestartArgs struct {
+	Team *paths.TeamID `json:"team"`
+	Seat string        `json:"seat"`
 }
 
 // ReportArgs are report's: the --team, null for the one active team. The report is the

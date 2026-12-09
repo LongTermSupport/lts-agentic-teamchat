@@ -123,6 +123,12 @@ func (e *Engine) postRoom(ctx context.Context, h *held, p nextPost, token string
 		return e.reportsTarget(ctx, h, p, r)
 	case proto.PurposeQuestions:
 		return e.questionsTarget(ctx, h, p, r)
+	case proto.PurposeMeta:
+		if r.Rooms.Meta == "" {
+			e.logf("team %s: the roster names no meta room, so restart %s waits", p.id, p.entry.Txn)
+			return "", e.hold(ctx, h), true
+		}
+		return r.Rooms.Meta, nil, false
 	}
 	// recheck refuses every other room, so none reaches here; a room added there and not here
 	// is refused all the same.
@@ -172,8 +178,11 @@ func (e *Engine) droppedForbidden(ctx context.Context, h *held, entry state.Send
 	var held *sendHold
 	if err := e.do(ctx, func() {
 		msg := msgReportsRefused
-		if entry.Room == proto.PurposeQuestions {
+		switch entry.Room {
+		case proto.PurposeQuestions:
 			msg = msgQuestionsRefused
+		case proto.PurposeMeta:
+			msg = msgMetaRefused
 		}
 		xe := exits.New(exits.CodeForbidden, &h.id, msg, exits.Team(h.id))
 		held = e.dropSend(h, entry, sendResult{err: xe}, "queued "+entry.Kind+" "+entry.Txn+" was not posted: forbidden")

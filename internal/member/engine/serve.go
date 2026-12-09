@@ -78,7 +78,7 @@ func (e *Engine) Serve(ctx context.Context, req wire.Request, out RecordWriter) 
 			return doneOf(err)
 		}
 		return e.history(ctx, a, out)
-	case wire.OpSay, wire.OpPing, wire.OpReply, wire.OpReport:
+	case wire.OpSay, wire.OpPing, wire.OpRestart, wire.OpReply, wire.OpReport:
 		return e.serveSend(ctx, req, out)
 	case wire.OpAskHuman, wire.OpThread, wire.OpClose, wire.OpReopen, wire.OpRetitle, wire.OpBump, wire.OpQuestions:
 		return e.serveQuestions(ctx, req, out)
@@ -164,6 +164,12 @@ func (e *Engine) serveSend(ctx context.Context, req wire.Request, out RecordWrit
 			return doneOf(err)
 		}
 		return e.ping(ctx, a, req.Stdin, out)
+	case wire.OpRestart:
+		var a wire.RestartArgs
+		if err := wire.DecodeArgs(req.Args, &a); err != nil {
+			return doneOf(err)
+		}
+		return e.restart(ctx, a, req.Stdin, out)
 	case wire.OpReport:
 		var a wire.ReportArgs
 		if err := wire.DecodeArgs(req.Args, &a); err != nil {

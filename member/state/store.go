@@ -119,6 +119,9 @@ const (
 	SendPing   = "ping"
 	SendNotice = "notice"
 	SendReport = "report"
+	// SendRestart is the coordinator's restart request (Plan 00013), the one send to the meta
+	// room.
+	SendRestart = "restart"
 	// The coordinator's questions posts (A 10.2-10.4): a question, a thread post (a link-back
 	// too) and the retitle edit of its own question.
 	SendQuestion = "question"
@@ -140,7 +143,7 @@ const (
 var (
 	storeRooms  = proto.HumanPurposes
 	storeItems  = []string{records.KindHuman, records.KindPeer, records.KindPing, records.KindNotice, records.KindTimeout}
-	sendKinds   = []string{SendText, SendPing, SendNotice, SendReport, SendQuestion, SendThread, SendRetitle}
+	sendKinds   = []string{SendText, SendPing, SendNotice, SendReport, SendRestart, SendQuestion, SendThread, SendRetitle}
 	endReasons  = []string{"exit", "logout", "other"}
 	noneReasons = []string{ReasonRestart, ReasonLaunchFailed}
 	nonceRe     = regexp.MustCompile(`^[0-9a-f]{8}$`)
@@ -566,7 +569,9 @@ func (s *Sending) Fits() error {
 }
 
 func (s *Sending) check(c *rules, server string) {
-	c.need(txnRe.MatchString(s.Txn) && slices.Contains(storeRooms, s.Room) && slices.Contains(sendKinds, s.Kind) &&
+	// The meta room takes the restart request and nothing else, and the restart goes nowhere else.
+	room := slices.Contains(storeRooms, s.Room) && s.Kind != SendRestart || s.Room == proto.PurposeMeta && s.Kind == SendRestart
+	c.need(txnRe.MatchString(s.Txn) && room && slices.Contains(sendKinds, s.Kind) &&
 		validMS(s.SinceMS) && s.Type == proto.MessageType, "a send in flight is not well formed")
 	content, err := proto.Parse(s.Content)
 	c.need(err == nil && content.Kind() == proto.KindObject && content.Size() <= maxSendContent,
