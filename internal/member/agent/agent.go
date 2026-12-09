@@ -91,7 +91,42 @@ const MaxSettings = 64 << 10
 // inboundKey is the settings key that carries the run's inbound to the plugin.
 const inboundKey = "crossSessionInbound"
 
-const msgSettings exits.Template = "the kit's settings {} are not a JSON object without the inbound key"
+// The refusals of the kit's settings, each naming what is wrong with them.
+const (
+	msgSettingsRead      exits.Template = "the kit's settings {} cannot be read"
+	msgSettingsUntrusted exits.Template = "the kit's settings {} cannot be trusted: {}"
+	msgSettingsNotObject exits.Template = "the kit's settings {} are not a JSON object"
+	msgSettingsHoldKey   exits.Template = "the kit's settings {} hold the inbound key, which only the run sets"
+)
+
+// Untrusted is a trusted read's refusal of a file: Why is its fixed wording of what is wrong
+// with the file (the mode and which bits, the owner, the kind of file, the size), never the
+// file's content.
+type Untrusted struct{ Why string }
+
+func (u *Untrusted) Error() string { return "untrusted file: " + u.Why }
+
+// settingsRefusal is the launch's refusal of the kit's settings for the cause err names, with
+// has the inbound key when err is nil.
+func settingsRefusal(path string, err error) error {
+	if u, ok := errors.AsType[*Untrusted](err); ok {
+		return exits.New(exits.CodeRuntime, nil, msgSettingsUntrusted, exits.Name(path), exits.Words(u.Why))
+	}
+	_, syntax := errors.AsType[*json.SyntaxError](err)
+	_, typed := errors.AsType[*json.UnmarshalTypeError](err)
+	switch {
+	case err == nil:
+		return exits.New(exits.CodeRuntime, nil, msgSettingsHoldKey, exits.Name(path))
+	case errors.Is(err, errNotObject) || syntax || typed:
+		return exits.New(exits.CodeRuntime, nil, msgSettingsNotObject, exits.Name(path))
+	}
+	return exits.New(exits.CodeRuntime, nil, msgSettingsRead, exits.Name(path))
+}
+
+// errNotObject is settings that read as JSON null.
+var errNotObject = errors.New("null, not an object")
+
+const msgExtraSettingsUntrusted exits.Template = "the extra settings {} cannot be trusted: {}"
 
 const msgExtraSettings exits.Template = "the extra settings {} are not a regular file of this user holding a JSON object without crossSessionInbound, hooks or statusLine"
 
@@ -129,7 +164,7 @@ func (claude) Prepare(f RunFacts) (Launch, error) {
 	obj, err := readObject(f, settings)
 	if _, has := obj[inboundKey]; err != nil || has {
 		f.Logf("read %s: %v", settings, err)
-		return Launch{}, exits.New(exits.CodeRuntime, nil, msgSettings, exits.Name(settings))
+		return Launch{}, settingsRefusal(settings, err)
 	}
 	obj, err = underExtra(f, obj)
 	if err != nil {
@@ -170,7 +205,7 @@ func readObject(f RunFacts, path string) (map[string]json.RawMessage, error) {
 		return nil, err
 	}
 	if obj == nil {
-		return nil, errors.New("null, not an object")
+		return nil, errNotObject
 	}
 	return obj, nil
 }
@@ -191,6 +226,9 @@ func underExtra(f RunFacts, kit map[string]json.RawMessage) (map[string]json.Raw
 	}
 	if err != nil {
 		f.Logf("read %s: %v", f.ExtraSettings, err)
+		if u, ok := errors.AsType[*Untrusted](err); ok {
+			return nil, exits.New(exits.CodeLaunch, nil, msgExtraSettingsUntrusted, exits.Name(f.ExtraSettings), exits.Words(u.Why))
+		}
 		return nil, exits.New(exits.CodeLaunch, nil, msgExtraSettings, exits.Name(f.ExtraSettings))
 	}
 	maps.Copy(extra, kit)

@@ -160,16 +160,18 @@ func TestAClaudeRunWritesItsSettingsAndAppendsThePluginAndThem(t *testing.T) {
 	}
 }
 
-func TestKitSettingsThatAreNotAnObjectWithoutTheKeyAreRefused(t *testing.T) {
+func TestKitSettingsThatCannotBeUsedAreRefusedByTheirCause(t *testing.T) {
 	for name, tc := range map[string]struct {
 		text string
 		err  error
+		want string
 		log  string
 	}{
-		"unreadable":  {err: errors.New("not regular"), log: "not regular"},
-		"not JSON":    {text: "{", log: "unexpected end of JSON input"},
-		"null":        {text: "null", log: "null, not an object"},
-		"has the key": {text: `{"crossSessionInbound":"accept"}`, log: "<nil>"},
+		"unreadable":     {err: errors.New("no such file"), want: "cannot be read", log: "no such file"},
+		"group writable": {err: &Untrusted{Why: "mode 0664 has group write set"}, want: "cannot be trusted: mode 0664 has group write set", log: "mode 0664 has group write set"},
+		"not JSON":       {text: "{", want: "are not a JSON object", log: "unexpected end of JSON input"},
+		"null":           {text: "null", want: "are not a JSON object", log: "null, not an object"},
+		"has the key":    {text: `{"crossSessionInbound":"accept"}`, want: "hold the inbound key, which only the run sets", log: "<nil>"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			x := newFacts(t)
@@ -179,9 +181,9 @@ func TestKitSettingsThatAreNotAnObjectWithoutTheKeyAreRefused(t *testing.T) {
 			if !errors.As(err, &e) || e.Code != exits.CodeRuntime || len(l.Args) != 0 {
 				t.Fatalf("Prepare = %+v, %v", l, err)
 			}
-			want := "the kit's settings " + x.f.Kit.Settings() + " are not a JSON object without the inbound key"
+			want := "the kit's settings " + x.f.Kit.Settings() + " " + tc.want
 			if e.Message != want {
-				t.Errorf("message %q", e.Message)
+				t.Errorf("message %q, want %q", e.Message, want)
 			}
 			if len(x.log) != 1 || !strings.HasPrefix(x.log[0], "read "+x.f.Kit.Settings()+": ") || !strings.HasSuffix(x.log[0], tc.log) {
 				t.Errorf("log %q", x.log)
@@ -190,6 +192,18 @@ func TestKitSettingsThatAreNotAnObjectWithoutTheKeyAreRefused(t *testing.T) {
 				t.Errorf("written %q", x.written)
 			}
 		})
+	}
+}
+
+// An extra settings file a trusted read refuses says which condition failed.
+func TestExtraSettingsRefusedAsUntrustedNameTheCondition(t *testing.T) {
+	x := newFacts(t)
+	x.f.ExtraSettings = extraPath
+	x.extraErr = &Untrusted{Why: "mode 0664 has group write set"}
+	_, err := x.prepare()
+	var e *exits.Error
+	if !errors.As(err, &e) || e.Message != "the extra settings "+extraPath+" cannot be trusted: mode 0664 has group write set" {
+		t.Fatalf("Prepare = %v", err)
 	}
 }
 
@@ -351,6 +365,7 @@ func TestExtraSettingsRefused(t *testing.T) {
 		"hooks":                {text: `{"hooks":{}}`},
 		"a status line":        {text: `{"statusLine":{"type":"command","command":"x"}}`},
 		"a link or another's":  {err: errors.New("keeper: not a regular file of this user or root")},
+		"group writable":       {err: &Untrusted{Why: "mode 0664 has group write set"}},
 		"not JSON":             {text: "{"},
 		"null":                 {text: "null"},
 		"an array, not object": {text: "[]"},

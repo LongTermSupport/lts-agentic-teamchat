@@ -306,9 +306,6 @@ func (k *keeper) readDesired() (state.Desired, error) {
 	return state.DecodeDesired(data)
 }
 
-// errUntrusted is a file a trusted read refuses.
-var errUntrusted = errors.New("keeper: not a regular file of this user or root, free of group and other write, within its cap")
-
 // trustedRead reads a file another account may have placed (desired.json, the kit's
 // settings, run's extra settings): reached through no link, opened without blocking, a regular file of this user or
 // root that no group or other can write, at most limit bytes.
@@ -330,18 +327,38 @@ func readTrusted(f *os.File, limit int) ([]byte, error) {
 	if err := unix.Fstat(int(f.Fd()), &st); err != nil {
 		return nil, err
 	}
-	owner := int64(st.Uid) == int64(os.Geteuid()) || st.Uid == 0
-	if st.Mode&unix.S_IFMT != unix.S_IFREG || !owner || st.Mode&0o022 != 0 {
-		return nil, errUntrusted
+	if why := untrustedWhy(st); why != "" {
+		return nil, &agent.Untrusted{Why: why}
 	}
 	data, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))
 	if err != nil {
 		return nil, err
 	}
 	if len(data) > limit {
-		return nil, errUntrusted
+		return nil, &agent.Untrusted{Why: "over its size cap"}
 	}
 	return data, nil
+}
+
+// untrustedWhy is what is wrong with a file's kind, owner or mode for a trusted read, in the
+// wording the launch refusal shows, and "" for a file that is none of them.
+func untrustedWhy(st unix.Stat_t) string {
+	switch {
+	case st.Mode&unix.S_IFMT != unix.S_IFREG:
+		return "not a regular file"
+	case int64(st.Uid) != int64(os.Geteuid()) && st.Uid != 0:
+		return "owned by another user"
+	}
+	mode := fmt.Sprintf("mode %04o has ", st.Mode&0o777)
+	switch st.Mode & 0o022 {
+	case 0o020:
+		return mode + "group write set"
+	case 0o002:
+		return mode + "other write set"
+	case 0o022:
+		return mode + "group and other write set"
+	}
+	return ""
 }
 
 // sweep is step 3 (T8): each runtime left behind whose keeper.lock is free and whose keeper

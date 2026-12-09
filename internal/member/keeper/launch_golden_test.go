@@ -257,9 +257,9 @@ func TestGoldenClaudeRefused(t *testing.T) {
 		"kit settings": {
 			settings: `{"crossSessionInbound":"accept"}`,
 			stderr: `{"kind":"error","v":1,"exit":78,"code":"runtime","team":null,` +
-				`"message":"the kit's settings ` + goldenKitSettings + ` are not a JSON object without the inbound key"}` + "\n",
+				`"message":"the kit's settings ` + goldenKitSettings + ` hold the inbound key, which only the run sets"}` + "\n",
 			log: "read " + goldenKitSettings + ": <nil>\n" +
-				"launch refused: the kit's settings " + goldenKitSettings + " are not a JSON object without the inbound key\n",
+				"launch refused: the kit's settings " + goldenKitSettings + " hold the inbound key, which only the run sets\n",
 		},
 		"settings write": {
 			plant: true,
