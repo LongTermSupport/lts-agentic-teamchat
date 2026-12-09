@@ -112,10 +112,11 @@ through its `ci/<topic>` branch.
   not make the team untrusted. An old kit refuses a roster with the new role (the existing unknown
   role rule), so it cannot be told to treat the liaison as a worker; the mitigation is releasing the
   kit before any team declares one (Risks). Until Task 1.5 the liaison is no sender class.
-- [ ] ⬜ **Task 1.3**: `duty` gains `liaison`; `declare` (`declare/duties.go`, `declare/gate.go`,
-  `declare/values.go`) accepts one liaison per team, gated like a coordinator and optional in an old
-  approval file. Role convergence in `internal/apply` and `internal/health/view` assigns roles in one
-  function.
+- [x] ✅ **Task 1.3** (`duty.Liaison`, `roles.Liaison` and `roles.ForDuty`, the checks in `declare/duties.go`): `duty` gains `liaison`; `declare` accepts one liaison per team, given in `duties`
+  (so it is gated with the other duties and optional in an old approval file, which already has no
+  `duties` key). It is refused on a host member, as a second liaison, and in a team that names no
+  coordinator (D2). Role convergence in `internal/apply` (`DeriveRoster`, the member notice) and
+  `internal/health/view` assigns a seat's role through `roles.ForDuty` only.
 - [ ] ⬜ **Task 1.4**: Questions room (`questionsSpec`, `proto/filter.go`): the liaison is a poster
   at the coordinator's level and is the one woken for human posts while active; the coordinator stays
   a member, quietly. Without a liaison the output is as today (Task 1.0). The room topic names the

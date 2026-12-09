@@ -2,7 +2,7 @@
 // 00003). A role is named here once: proto's roster values and the declaration's duties are
 // checked against this set by this package's tests, so none can drift from it.
 //
-// Only the coordinator and the worker are on the wire today; the reviewer, the outside collaborator
+// Only the coordinator, the worker and the liaison are on the wire today; the reviewer, the outside collaborator
 // and the deployer follow the upgrade-first rule of the plan, every decoder learning them before any
 // writer writes one.
 package roles
@@ -25,10 +25,11 @@ const (
 	Reviewer     Role = "reviewer"
 	Collaborator Role = "collaborator"
 	Deployer     Role = "deployer"
+	Liaison      Role = "liaison"
 )
 
 // All is every role, in the order a table lists them.
-var All = []Role{Coordinator, Worker, Reviewer, Collaborator, Deployer}
+var All = []Role{Coordinator, Worker, Reviewer, Collaborator, Deployer, Liaison}
 
 // Contract is what a role is: whether the roster carries it yet, whether it needs a host
 // session (D6), and its model floors (D3, D4). A zero floor is none.
@@ -57,6 +58,7 @@ func (c Contract) AbsoluteFloor() (modelladder.Floor, bool) {
 var contracts = []Contract{
 	{Role: Coordinator, OnWire: true},
 	{Role: Worker, OnWire: true},
+	{Role: Liaison, OnWire: true},
 	{Role: Reviewer},
 	{Role: Collaborator},
 	{
@@ -124,13 +126,25 @@ func Parse(s string) (Role, bool) {
 }
 
 // OfDuty is the role a seat of duty d has on the wire: the coordinator duty is the coordinator role,
-// and the worker and host duties are workers (a host seat is a worker unless it is declared a
-// deployer).
+// the liaison duty is the liaison role, and the worker and host duties are workers (a host seat is
+// a worker unless it is declared a deployer).
 func OfDuty(d duty.Duty) Role {
-	if d == duty.Coordinator {
+	switch d {
+	case duty.Coordinator:
 		return Coordinator
+	case duty.Liaison:
+		return Liaison
 	}
 	return Worker
+}
+
+// ForDuty is the wire role of a seat: the coordinator's if it is the team's coordinator, else the
+// role its duty has. Every site that writes or reports a seat's role asks here.
+func ForDuty(coordinator bool, d duty.Duty) string {
+	if coordinator {
+		return string(Coordinator)
+	}
+	return string(OfDuty(d))
 }
 
 // ForSeat is the wire role of a seat that is the team's coordinator or is not.
