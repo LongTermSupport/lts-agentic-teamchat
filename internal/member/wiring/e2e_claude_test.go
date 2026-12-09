@@ -18,7 +18,6 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/hooktext"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/kit"
-	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testfiles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -101,7 +100,7 @@ func (w *world) claudeKit() {
 	check(w.t, errors.Join(root.RemoveAll("k"), root.MkdirAll("k/"+testDigest, 0o700), root.Close()))
 	k, err := paths.KitAt(w.kit)
 	check(w.t, err)
-	binary := testfiles.Executable(w.t)
+	binary := helperBinary(w.t)
 	check(w.t, errors.Join(kit.Assemble(w.kit, k, binary), binary.Close()))
 	check(w.t, os.Link(w.agent, w.dir+"/"+claudeName))
 }

@@ -211,10 +211,10 @@ func fitsLinkSocket(t *testing.T, rt string) {
 	}
 }
 
-// copySelf copies the test binary to path, a full path under the world's directory, executable.
+// copySelf copies the helper binary, this package's test binary built for the children, to path, a full path under the world's directory, executable.
 func (w *world) copySelf(path string) {
 	w.t.Helper()
-	in := testfiles.Executable(w.t)
+	in := helperBinary(w.t)
 	defer func() { check(w.t, in.Close()) }()
 	out := testfiles.OpenFile(w.t, w.dir, path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o700)
 	if _, err := io.Copy(out, in); err != nil {

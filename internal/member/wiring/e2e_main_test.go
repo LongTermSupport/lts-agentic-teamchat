@@ -41,7 +41,12 @@ func TestMain(m *testing.M) {
 	case claudeName:
 		os.Exit(fakeClaude(os.Args[1:], os.Stdin, os.Stdout))
 	}
-	os.Exit(leakcheck.Tests(m).Run())
+	code := leakcheck.Tests(m).Run()
+	if err := removeHelper(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		code = 1
+	}
+	os.Exit(code)
 }
 
 // The failpoint rows arm a point in the first process of a verb only: envArm is a comma list of
