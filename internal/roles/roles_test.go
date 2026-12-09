@@ -217,3 +217,19 @@ func TestSeatRoleFunctions(t *testing.T) {
 		}
 	}
 }
+
+// Plan 00004 Task 4.1: the liaison is told apart by this package's function, never by comparing a
+// wire role with a name written elsewhere.
+func TestIsLiaison(t *testing.T) {
+	for role, want := range map[string]bool{
+		proto.RoleLiaison:     true,
+		proto.RoleCoordinator: false,
+		proto.RoleWorker:      false,
+		proto.RoleProbe:       false,
+		"":                    false,
+	} {
+		if got := roles.IsLiaison(role); got != want {
+			t.Errorf("IsLiaison(%q) = %v, want %v", role, got, want)
+		}
+	}
+}

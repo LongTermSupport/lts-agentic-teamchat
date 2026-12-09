@@ -165,6 +165,9 @@ func ForSeat(coordinator bool) string {
 // IsCoordinator is whether the wire role is the coordinator's.
 func IsCoordinator(role string) bool { return role == string(Coordinator) }
 
+// IsLiaison is whether the wire role is the liaison's.
+func IsLiaison(role string) bool { return role == string(Liaison) }
+
 // IsWorker is whether the wire role is the worker's, and no other: a role that is neither the
 // coordinator nor a worker is not one.
 func IsWorker(role string) bool { return role == string(Worker) }
