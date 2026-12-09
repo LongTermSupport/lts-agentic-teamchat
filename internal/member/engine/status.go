@@ -220,6 +220,12 @@ func (e *Engine) unheld() []paths.TeamID {
 	for id := range e.addFailed {
 		ids[id] = struct{}{}
 	}
+	// A team added since is shown as the held team it now is, never also as a failed or refused add.
+	for id := range ids {
+		if h, ok := e.teams[id]; ok && !h.removed {
+			delete(ids, id)
+		}
+	}
 	return slices.SortedFunc(maps.Keys(ids), compareTeams)
 }
 
