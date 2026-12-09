@@ -200,6 +200,7 @@ const (
 	verbPlaceLXC    = "seat place-lxc"
 	verbSeatHandle  = "seat handle"
 	verbKitAssemble = "kit assemble"
+	verbSkillsCheck = "skills check"
 )
 
 // The flags the code names.
@@ -418,6 +419,16 @@ var table = []Verb{
 		Name:  verbKitAssemble,
 		Flags: []Flag{{Name: "into", Value: valueDir, Required: true, check: checkDir}},
 		Does:  "assembles this build's host kit (program, plugin, hooks, skill, settings) into its own empty digest directory; run by the install play",
+	},
+	{
+		Name: verbSkillsCheck,
+		Flags: []Flag{
+			{Name: flagRepo, Value: "URL|PATH", Required: true},
+			{Name: flagStore, Value: valueDir, Required: true, check: checkDir},
+			{Name: flagSigners, Value: "FILE", Required: true, check: checkFile},
+			{Name: flagInterval, Value: "D"},
+		},
+		Does: "fetches the newest signed stable tag of the skill repository when the interval (1h to 12h, default 6h) has elapsed, verifies it against the pinned signer and keeps it in the store, the last good version kept on any failure; run by the host's timer",
 	},
 	{Name: verbGuestCheck, Flags: []Flag{userFlag, required(teamFlag)}, Does: "checks an LXC guest's user can run a member session; stdin the team's reach facts"},
 	{Name: verbFindClaude, Flags: []Flag{userFlag}, Does: "answers where the user's interactive login shell finds claude and node, for the session's PATH"},

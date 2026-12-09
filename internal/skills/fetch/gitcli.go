@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 )
@@ -28,6 +29,16 @@ func (g GitCLI) run(ctx context.Context, args ...string) (string, string, error)
 		err = fmt.Errorf("git %s: %w: %s", args[0], err, strings.TrimSpace(errOut.String()))
 	}
 	return out.String(), errOut.String(), err
+}
+
+// Init makes Dir a bare repository, making the directory if need be; over one already there it
+// changes nothing.
+func (g GitCLI) Init(ctx context.Context) error {
+	if err := os.MkdirAll(g.Dir, 0o700); err != nil {
+		return err
+	}
+	_, _, err := g.run(ctx, "init", "--bare", "--quiet")
+	return err
 }
 
 // Fetch brings every tag of the remote in, forced so a moved tag shows as moved, and drops those

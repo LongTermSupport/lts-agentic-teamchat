@@ -101,14 +101,20 @@ Each is a default the owner may change.
 
 ### Phase 3: the periodic check and the rollout
 
-- [ ] ⬜ **Task 3.1**: The check, on a configurable interval with a floor and a ceiling; a clock
-  fake in tests. A newer verified tag assembles a new kit and replaces the old one the way a
-  binary update does today.
+- [x] ✅ **Task 3.1a** (`kit.PlaceWith`, `kit.Version`): a kit's identity is (binary, skills
+  version): the kit carries a `skills-version` file that `same` compares, so a new version with an
+  unchanged binary is stale and replaced. The directory stays named by the binary's digest
+  (`paths.HostKitDir` is unchanged; its callers are many).
+- [x] ✅ **Task 3.1b** (`internal/skills/check`, `teamchat skills check`): the check, on a
+  configurable interval (1h to 12h, refused by name outside) with a clock fake in tests; the
+  verb is a lifecycle verb the host's timer runs. Still to do: the timer itself and the step that
+  runs `kit assemble` from the store's current version (Task 3.2).
 - [ ] ⬜ **Task 3.2**: Rollout to every seat the host serves, remote seats of a team served
   elsewhere included; each seat's status shows the skill version it was launched with and the
   newest verified one.
 - [ ] ⬜ **Task 3.3**: A failed check is a named fact in status and in the host's report, not a
-  log line.
+  log line. Done: the last check (time, outcome, version, error name) is a state file beside the
+  store (`check.ReadState`), and a failed check exits non-zero. Not done: showing it in status.
 
 ### Phase 4: the running session, documentation, review
 

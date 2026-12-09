@@ -95,6 +95,11 @@ func LiaisonSkill(kit paths.Kit) string {
 	return kit.PluginDir() + "/" + liaisonSkillDir + "/SKILL.md"
 }
 
+// VersionFile is the kit's file naming the skills version it was assembled with: a kit's
+// identity is its binary and this version (Plan 00014 D4), the directory staying named by the
+// binary's digest.
+const VersionFile = "skills-version"
+
 // maxBinary caps the binary read into the kit.
 var maxBinary int64 = 256 << 20
 
@@ -160,6 +165,7 @@ func entriesWith(kit paths.Kit, binary io.Reader, set skills.Skills) []entry {
 		{"bin", dirMode, nil, 0},
 		{"bin/" + paths.MemberBinary, binMode, binary, maxBinary},
 		doc("settings.json", settings(kit)),
+		{VersionFile, fileMode, bytes.NewReader([]byte(set.Version + "\n")), maxDocument},
 		{"plugin", dirMode, nil, 0},
 		{plugin, dirMode, nil, 0},
 		{plugin + "/.claude-plugin", dirMode, nil, 0},
