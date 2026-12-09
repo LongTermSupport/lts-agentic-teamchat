@@ -66,7 +66,8 @@ against terms kept outside the repository, its gitleaks job for secrets.
 
 - Before each commit run the Go gate locally, from the repository root:
   `go -C qa tool go-qa --root .. run` (the tool is pinned by `qa/go.mod`; it installs and
-  verifies its release tools for amd64 and arm64 itself).
+  verifies its release tools for amd64 and arm64 itself). With no Go installed, fetch one as
+  [CLAUDE/LocalGo.md](CLAUDE/LocalGo.md) says, so the tests run before a push, not in CI.
 - Work is committed and pushed to a `ci/<topic>` branch. CI is go-qa-ci's reusable workflows,
   pinned by sha (`.github/workflows/ci.yml`), and runs on every push, documentation included.
   Their Scope jobs pick the mode: a docs-only change runs go-qa's repo-wide defences only; a code

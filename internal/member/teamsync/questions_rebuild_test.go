@@ -68,8 +68,14 @@ func TestQX1AnEmptiedStoreRebuildsTheSameQuestions(t *testing.T) {
 	w.inQuestions(coord, false)
 	first := w.newTeam(withIndexBuilder())
 	b := watchBuilds(first)
+	filters := filtersOf(first)
 	r := w.startTeam(first)
 	b.ended(t)
+	// The build is over, but a post made before the team's long-poll takes the questions room
+	// into its filter would be skipped by the poll still out: wait for a request that has it.
+	for coordinator := w.filterFor(true); nextFilter(t, filters) != coordinator; {
+		continue
+	}
 	ask := func(text string) func(proto.Composer) (proto.Outgoing, error) {
 		return func(c proto.Composer) (proto.Outgoing, error) {
 			return c.Question(proto.QuestionPost{Text: text + "\nContext: the deploy moved hosts.\nQuestion: " + text + "\nWhy a human: decision on the deploy"})

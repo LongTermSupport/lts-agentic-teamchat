@@ -13,15 +13,12 @@ func owedBuild(b team.Batch) bool {
 	return k != nil && k.Build != nil && k.Build.Start == nil && k.Index == nil && k.Token == nil && k.Last == nil
 }
 
-// movedOn waits until the sync has handled an answer: a long-poll from a position other than the
-// first one it sees. handle persists and settles an answer, a rebuild it owes begun, before the
-// next long-poll starts from that answer's position.
-func (r *running) movedOn(t *testing.T) {
+// movedPast waits for a long-poll from a position other than since, one made already or not yet:
+// the sync has handled an answer and goes on from it.
+func (r *running) movedPast(t *testing.T, since string) {
 	t.Helper()
-	first := r.poll(t)
-	since := first
-	for since == first {
-		since = r.poll(t)
+	for r.poll(t) == since {
+		continue
 	}
 }
 
@@ -64,6 +61,10 @@ func TestQX7ARedactionMetAfterTheBuildsStartBuildsAgain(t *testing.T) {
 	tm := w.newTeam(withIndexBuilder())
 	b := watchBuilds(tm)
 	r := w.startTeam(tm)
+	// The team's first sync has the room out of its filter, so it takes by without a word any
+	// post made before it: the redaction below is made only after the team's first long-poll,
+	// whose position it follows.
+	base := r.poll(t)
 	// The backward read: one page of events, then the room's start.
 	for page := range 2 {
 		w.heldWithin(t, g, fmt.Sprintf("the backward read's request %d", page+1))
@@ -76,8 +77,9 @@ func TestQX7ARedactionMetAfterTheBuildsStartBuildsAgain(t *testing.T) {
 	g.Open()
 	w.endedWithin(t, b, "the build's end after the redaction")
 	// At the head the filter takes questions, and the sync's first answer holds the redaction the
-	// build already met: once that answer is handled (the long-poll moves on), it owes no build.
-	r.movedOn(t)
+	// build already met: once that answer is handled (a long-poll from another position than the
+	// first one, whether it has been made yet or not), it owes no build.
+	r.movedPast(t, base)
 	if n := w.log.count("built again"); n != 1 {
 		t.Errorf("%d rebuilds for one redaction, want 1: the sync folded again what the build had folded", n)
 	}
