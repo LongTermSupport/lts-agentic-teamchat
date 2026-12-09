@@ -42,6 +42,7 @@ func TestTeamPolicyPrintsTheEffectivePolicy(t *testing.T) {
 		"floor\treviewer\t-\tnone\t-",
 		"floor\tcollaborator\t-\tnone\t-",
 		"floor\tdeployer\topus-5.5 high\tdeclared\tsonnet medium",
+		"floor\tliaison\t-\tnone\t-",
 		"deployers\t2",
 		"authorisers\talice,bob",
 		"allow\tworkers_talk",

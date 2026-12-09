@@ -54,11 +54,8 @@ func teamPolicy(_ context.Context, e Env, args []string) term.ExitCode {
 	b.WriteString("authorisers\t" + listText(decl.Policy.Authorisers) + "\n")
 	b.WriteString("allow\t" + listText(decl.Policy.Allow) + "\n")
 	for _, handle := range slices.Sorted(maps.Keys(roster.Members)) {
-		role := roles.Worker
-		if handle == roster.Coordinator {
-			role = roles.Coordinator
-		}
-		b.WriteString("seat\t" + handle + "\t" + string(role) + "\t" + roster.Members[handle].State + "\n")
+		role := roles.ForDuty(handle == roster.Coordinator, decl.DutyOf(handle))
+		b.WriteString("seat\t" + handle + "\t" + role + "\t" + roster.Members[handle].State + "\n")
 	}
 	return answer(e, b.String())
 }
