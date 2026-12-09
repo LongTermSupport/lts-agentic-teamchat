@@ -262,6 +262,9 @@ type Text struct {
 	To    []string
 	Text  string
 	Relay *Relay
+	// Quiet posts without the pill and without a human in m.mentions (Plan 00015); the post is
+	// delivered as any other.
+	Quiet bool
 }
 
 // Relay is a text's `relay` (A 7.3, 10.6): a human post in questions, by event ID, attached to
