@@ -35,7 +35,7 @@ func closedQ1(t *testing.T) Composer {
 	return c
 }
 
-func reopenPost(n int64, root, reply string) string {
+func reopenPost(root, reply string) string {
 	rel := `{"rel_type":"m.thread","event_id":"` + root + `","is_falling_back":false,"m.in_reply_to":{"event_id":"` + reply + `"}}`
 	return `{"msgtype":"m.notice","body":"Q1 reopened.","m.relates_to":` + rel + `,"teamchat.thread":{"v":1,"n":1,"reopen":true}}`
 }
@@ -70,7 +70,7 @@ func TestAReopenKeepsTheHumansUnansweredPost(t *testing.T) {
 	if n := r.post(qid('p'), aliceID, 7000, humanPost("I think it should stay open", threadRel(qid('a')))); n != 1 {
 		t.Fatalf("the human's post attached to Q%d, want Q1", n)
 	}
-	r.post(qid('r'), coordID, 6000, reopenPost(1, qid('a'), qid('a')))
+	r.post(qid('r'), coordID, 6000, reopenPost(qid('a'), qid('a')))
 	q := r.question(1)
 	if q.Closed || q.UnansweredCount() != 1 {
 		t.Errorf("Q1 after the reopen: closed %v, unanswered %d, want open with the post unanswered", q.Closed, q.UnansweredCount())
@@ -115,7 +115,7 @@ func TestAPlacedReopenOpensTheQuestionBeforeItsEcho(t *testing.T) {
 }
 
 func TestADecodedReopenIsAThreadFlagThatExcludesCloseWaitAndLink(t *testing.T) {
-	good := reopenPost(1, qid('a'), qid('a'))
+	good := reopenPost(qid('a'), qid('a'))
 	both := `{"msgtype":"m.notice","body":"x","m.relates_to":` + threadRel(qid('a')) +
 		`,"teamchat.thread":{"v":1,"n":1,"reopen":true,"wait":true}}`
 	if c, reason := DecodeContent(mustParse(t, good), QuestionKeys); reason != "" || !c.Thread.Reopen {
