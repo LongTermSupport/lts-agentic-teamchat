@@ -453,6 +453,9 @@ func TestALinkThatNeverAnswers(t *testing.T) {
 		l := w.hang()
 		before := w.listing()
 		for _, h := range kit.Hooks {
+			if h.Arg == "pre-tool-use" {
+				continue // judged alone: it never dials the link, so a hung link is nothing to it
+			}
 			got := w.hungHook(l, h.Arg)
 			want := tc.want
 			if h.Arg == "stop" || h.Arg == "session-end" {

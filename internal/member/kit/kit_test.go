@@ -135,7 +135,7 @@ func TestAssembleWritesTheSkill(t *testing.T) {
 	}
 }
 
-func TestTheHooksAreTheFourEventsByAbsolutePath(t *testing.T) {
+func TestTheHooksAreTheFiveEventsByAbsolutePath(t *testing.T) {
 	into := emptyDir(t)
 	kit := hostKit(t)
 	if err := Assemble(into, kit, strings.NewReader("bin")); err != nil {
@@ -146,13 +146,18 @@ func TestTheHooksAreTheFourEventsByAbsolutePath(t *testing.T) {
 		t.Errorf("keys %v", doc)
 	}
 	hooks, ok := doc["hooks"].(map[string]any)
-	if !ok || len(hooks) != 4 {
+	if !ok || len(hooks) != 5 {
 		t.Fatalf("hooks %v", doc["hooks"])
 	}
 	for event, arg := range map[string]string{
 		"SessionStart": "session-start", "UserPromptSubmit": "user-prompt-submit", "Stop": "stop", "SessionEnd": "session-end",
+		"PreToolUse": "pre-tool-use",
 	} {
-		want := []any{map[string]any{"hooks": []any{map[string]any{"type": "command", "command": kit.Binary() + " hook " + arg}}}}
+		entry := map[string]any{"hooks": []any{map[string]any{"type": "command", "command": kit.Binary() + " hook " + arg}}}
+		if event == "PreToolUse" {
+			entry["matcher"] = "Bash|Agent|Task"
+		}
+		want := []any{entry}
 		got, err := json.Marshal(hooks[event])
 		if err != nil {
 			t.Fatal(err)
