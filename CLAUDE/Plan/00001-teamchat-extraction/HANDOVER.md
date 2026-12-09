@@ -137,7 +137,7 @@ packages sit at the module root, the rest under `internal/` ([LAYOUT.md](LAYOUT.
 
 - `src-go/internal/teamchat/installplay`: it tests fedora-desktop's Ansible play and stays there.
 - The shared packages the bus imports are not here: they are in lts-agentic-go-kit
-  (<https://github.com/LongTermSupport/lts-agentic-go-kit>), required at `v0.1.0` in `go.mod`.
+  (<https://github.com/LongTermSupport/lts-agentic-go-kit>), required in `go.mod` (`v0.1.0` at the import).
   Their history is read in fedora-desktop the same way, under `src-go/internal/`.
 
 ## Changed after the import
