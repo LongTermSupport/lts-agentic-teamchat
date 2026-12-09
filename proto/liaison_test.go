@@ -166,6 +166,28 @@ func TestTheLiaisonSyncsTheQuestionsRoom(t *testing.T) {
 	}
 }
 
+// Plan 00004 Task 3.1: a progress update is built from the reports room, so the liaison, and only
+// the liaison, syncs it, once the side rooms are ready; every other seat's filter has no reports
+// room, so a team with no liaison filters byte for byte as before.
+func TestOnlyTheLiaisonSyncsTheReportsRoom(t *testing.T) {
+	r := withLiaison(testRoster(t))
+	with := func(r Roster, self string, ready bool) bool {
+		return strings.Contains(string(SyncFilter(r, anchors(self), ready).Compact()), r.Rooms.Reports)
+	}
+	if !with(r, workerID, true) {
+		t.Error("the liaison's filter lacks the reports room once the side rooms are ready")
+	}
+	if with(r, workerID, false) {
+		t.Error("the liaison's filter has the reports room before the side rooms are ready")
+	}
+	if with(r, coordID, true) || with(r, lxcWorkerID, true) {
+		t.Error("a coordinator's or a worker's filter has the reports room")
+	}
+	if with(testRoster(t), workerID, true) {
+		t.Error("a team with no liaison syncs the reports room")
+	}
+}
+
 // Plan 00004 Task 1.5: the liaison is a sender class of its own, the sender-class table lets it
 // send none of the ping verbs, and the questions-room verbs it may use are the next task's.
 func TestALiaisonIsASenderClassOfItsOwn(t *testing.T) {

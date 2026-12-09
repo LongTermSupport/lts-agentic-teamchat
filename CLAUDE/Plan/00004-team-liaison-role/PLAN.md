@@ -161,7 +161,7 @@ through its `ci/<topic>` branch.
 
 ### Phase 3: progress updates
 
-- [ ] ⬜ **Task 3.1**: A liaison read of the reports room and the open thread index
+- [ ] ⬜ **Task 3.1** (the liaison's sync filter now takes the reports room, proto/filter.go, once the side rooms are ready; the fold and the summary function are open): A liaison read of the reports room and the open thread index
   (`internal/member/teamsync`, `internal/member/team`) giving the facts for an update; a pure
   function builds the summary skeleton, tested on fixtures.
 - [ ] ⬜ **Task 3.2**: Update on a human's request in the questions room, and at a hand-over
