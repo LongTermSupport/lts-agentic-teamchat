@@ -397,7 +397,7 @@ func TestN3dSendArgsRefuseAMissingTeamOrAnUnknownKey(t *testing.T) {
 // DESIGN-questions-v2 2.1-2.7: the questions verbs' args decode strictly, every key present.
 func TestQuestionsArgsDecodeStrictly(t *testing.T) {
 	var a AskArgs
-	check(t, DecodeArgs(json.RawMessage(`{"team":null,"for":["repo.2"],"re":[],"remind_after_s":600,"check":true}`), &a))
+	check(t, DecodeArgs(json.RawMessage(`{"team":null,"for":["repo.2"],"re":[],"remind_after_s":600,"check":true,"handoff":false}`), &a))
 	if len(a.For) != 1 || len(a.Re) != 0 || a.RemindAfterS == nil || *a.RemindAfterS != 600 || !a.Check {
 		t.Fatalf("ask-human %+v", a)
 	}
