@@ -140,9 +140,9 @@ type Engine struct {
 	// addFailed is the teams whose add failed after the keeper handed them over: nothing is held
 	// for them, and status shows each as a team that is down.
 	addFailed map[paths.TeamID]struct{}
-	desired string
-	waiters []chan struct{}
-	acks    map[string]bool
+	desired   string
+	waiters   []chan struct{}
+	acks      map[string]bool
 	// recvRows are the receipt rows each recv's ack printed, by team (Plan 00267 Task 7.2):
 	// marked fetched when the ack delivers them, forgotten when it returns them.
 	recvRows map[string]map[paths.TeamID][]state.SentKey
