@@ -11,7 +11,7 @@ import (
 	"unicode"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
-	"github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
+	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -147,7 +147,7 @@ func (p Pick) check(checkout string) error {
 	switch {
 	case !paths.ValidGuestPath(checkout):
 		return exits.New(exits.CodeUsage, nil, msgHandleCheckout, exits.Words(verb))
-	case p.Role != "" && !roles.IsCoordinator(p.Role) && !roles.IsWorker(p.Role):
+	case p.Role != "" && !teamroles.IsCoordinator(p.Role) && !teamroles.IsWorker(p.Role):
 		return exits.New(exits.CodeUsage, nil, msgHandleRole, exits.Words(verb))
 	case p.Order != "" && p.Order != OrderNewest && p.Order != OrderOldest:
 		return exits.New(exits.CodeUsage, nil, msgHandleOrder, exits.Words(verb))

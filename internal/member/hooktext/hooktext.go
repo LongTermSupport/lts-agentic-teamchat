@@ -16,7 +16,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
+	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -217,9 +217,9 @@ func teamLines(t FrameTeam) []string {
 	}
 	lines := []string{head}
 	switch {
-	case roles.IsCoordinator(role):
+	case teamroles.IsCoordinator(role):
 		lines = append(lines, fill(tmplRoleCoordinator, id, id, id))
-	case roles.IsWorker(role):
+	case teamroles.IsWorker(role):
 		lines = append(lines, fill(tmplRoleWorker, id, id))
 	case role == proto.RoleProbe:
 		lines = append(lines, fill(tmplRoleProbe, id))

@@ -8,7 +8,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/agent"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/modelladder"
-	"github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
+	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
@@ -197,10 +197,10 @@ func (l *Launch) floorFrame(got parsed) error {
 		return usage(msgLaunchFloor)
 	}
 	l.Role, l.Floor, l.FloorEffort = got.value(flagRole), got.value(flagFloor), got.value(flagFloorEffort)
-	if !roles.IsCoordinator(l.Role) && !roles.IsWorker(l.Role) && l.Role != string(roles.Deployer) {
+	if !teamroles.IsCoordinator(l.Role) && !teamroles.IsWorker(l.Role) && l.Role != string(teamroles.Deployer) {
 		return usage(msgLaunchFloorRole)
 	}
-	if l.Role == string(roles.Deployer) && l.Kind != KindHost {
+	if l.Role == string(teamroles.Deployer) && l.Kind != KindHost {
 		return usage(msgLaunchFloorDeployer)
 	}
 	effort, err := modelladder.ParseEffort(l.FloorEffort)

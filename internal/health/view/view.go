@@ -23,7 +23,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/health"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/reissue"
-	"github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
+	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/rooms"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -220,7 +220,7 @@ func (r *reader) memberList() []status.Member {
 	out := make([]status.Member, 0, len(f.Members))
 	for _, handle := range slices.Sorted(maps.Keys(f.Members)) {
 		m := f.Members[handle]
-		role := roles.ForSeat(handle == f.Coordinator)
+		role := teamroles.ForSeat(handle == f.Coordinator)
 		d := r.in.Team.DutyOf(handle)
 		out = append(out, status.Member{Handle: handle, Kind: m.Kind, Role: role, Duty: &d, State: m.State, Rooms: r.roomsOf(handle)})
 	}

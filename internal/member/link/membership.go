@@ -14,7 +14,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/engine"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/hooktext"
-	"github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
+	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -205,7 +205,7 @@ func (l *link) tellFrame(v engine.HookView) error {
 			continue
 		}
 		told.Roles[t.Team] = t.Role
-		if roles.IsWorker(t.Role) {
+		if teamroles.IsWorker(t.Role) {
 			told.Coordinators[t.Team] = t.Coordinator
 		}
 	}
@@ -279,14 +279,14 @@ func tellTeam(m *proto.Membership, next, told state.Told, t engine.TeamRole, inS
 	role := t.Role
 	next.Roles[t.Team] = role
 	mt := proto.MembershipTeam{Team: t.Team.String(), Handle: t.Handle, Role: role, Description: t.Description, Current: true}
-	if roles.IsWorker(role) {
+	if teamroles.IsWorker(role) {
 		mt.Coordinator = t.Coordinator
 		next.Coordinators[t.Team] = t.Coordinator
 	}
 	switch {
 	case role == proto.RoleProbe:
 	case inSession && told.Roles[t.Team] == role:
-		if c, ok := told.Coordinators[t.Team]; roles.IsWorker(role) && (!ok || c != t.Coordinator) {
+		if c, ok := told.Coordinators[t.Team]; teamroles.IsWorker(role) && (!ok || c != t.Coordinator) {
 			m.Coordinators = append(m.Coordinators, mt)
 		}
 	case inSession:
