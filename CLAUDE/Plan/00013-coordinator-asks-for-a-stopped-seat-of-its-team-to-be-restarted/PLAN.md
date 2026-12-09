@@ -67,9 +67,11 @@ them, and one change on the LXC start path.
   added to the meta keys; fixtures in `proto/testdata/restart/`. The meta judge drops a request
   from anyone but the coordinator, and a receipt from every roster sender, since the host is no
   roster member.)
-- [ ] ⬜ **Task 1.3**: `proto.JudgeRestart(roster, event)`: the sender is the verified non-parked
+- [x] ✅ **Task 1.3**: `proto.JudgeRestart(roster, event)`: the sender is the verified non-parked
   coordinator, the target is a roster member that is not the sender and not a coordinator, the
   event is well formed; every refusal named. Table test, one row per refusal and a control row.
+  (Done as `JudgeRestart(roster, sender, req) (reason, ok)` in `proto/restart.go`; a parked
+  target is refused too.)
 
 ### Phase 2: the verb
 

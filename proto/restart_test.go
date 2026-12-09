@@ -213,3 +213,48 @@ func TestRestartFixtures(t *testing.T) {
 		pinCorpus(t, "restart/receipt-"+name+".json", indented(t, json.RawMessage(content.Compact())))
 	}
 }
+
+// JudgeRestart is the one check a restart request passes, on send and again at the host: the
+// sender is the verified, non-parked coordinator; the target is a roster member, not the
+// sender, not a coordinator, not parked; every refusal is a name.
+func TestJudgeRestart(t *testing.T) {
+	parkedWorker := testRoster(t)
+	parkedWorker.Members[workerID] = RosterMember{Role: RoleWorker, HumanText: true, Parked: true}
+	parkedCoord := testRoster(t)
+	parkedCoord.Members[coordID] = RosterMember{Role: RoleCoordinator, HumanText: true, Parked: true}
+	second := testRoster(t)
+	second.Members[workerID] = RosterMember{Role: RoleCoordinator, HumanText: true}
+	other := UserID("myrepo.9+desk.podman", testServer)
+	cases := map[string]struct {
+		roster Roster
+		sender string
+		target string
+		want   string
+	}{
+		"control: a worker":     {testRoster(t), coordID, workerID, ""},
+		"control: an lxc seat":  {testRoster(t), coordID, lxcWorkerID, ""},
+		"sender a worker":       {testRoster(t), workerID, lxcWorkerID, RestartSenderNotCoordinator},
+		"sender a human":        {testRoster(t), aliceID, workerID, RestartSenderNotCoordinator},
+		"sender the admin":      {testRoster(t), adminID, workerID, RestartSenderNotCoordinator},
+		"sender a stranger":     {testRoster(t), other, workerID, RestartSenderNotCoordinator},
+		"sender empty":          {testRoster(t), "", workerID, RestartSenderNotCoordinator},
+		"sender a parked coord": {parkedCoord, coordID, workerID, RestartSenderParked},
+		"target not a member":   {testRoster(t), coordID, other, RestartTargetNotMember},
+		"target a human":        {testRoster(t), coordID, aliceID, RestartTargetMalformed},
+		"target the admin":      {testRoster(t), coordID, adminID, RestartTargetMalformed},
+		"target empty":          {testRoster(t), coordID, "", RestartTargetMalformed},
+		"target a localpart":    {testRoster(t), coordID, "myrepo.2+desk.podman", RestartTargetMalformed},
+		"target the sender":     {testRoster(t), coordID, coordID, RestartTargetIsSender},
+		"target a coordinator":  {second, coordID, workerID, RestartTargetCoordinator},
+		"target parked":         {parkedWorker, coordID, workerID, RestartTargetParked},
+	}
+	for name, tc := range cases {
+		reason, ok := JudgeRestart(tc.roster, tc.sender, RestartRequest{Target: tc.target})
+		if reason != tc.want || ok != (tc.want == "") {
+			t.Errorf("%s: %q %v, want %q", name, reason, ok, tc.want)
+		}
+		if reason != "" && (len(reason) > MaxRestartReason || !restartReasonRe.MatchString(reason)) {
+			t.Errorf("%s: reason %q is not a receipt's reason", name, reason)
+		}
+	}
+}
