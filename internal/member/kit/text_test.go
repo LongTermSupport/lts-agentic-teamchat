@@ -569,6 +569,31 @@ func shippedLiaisonSkill(t *testing.T) string {
 	return string(data)
 }
 
+// skillVerbs is the verbs of every teamchat command a skill names in a code span, each parsed whole
+// with CL2's parser; a code span that starts teamchat and is no command is an error.
+func skillVerbs(t *testing.T, label, skill string) map[string]bool {
+	t.Helper()
+	verbs := map[string]bool{}
+	for _, m := range backtickRE.FindAllStringSubmatch(skill, -1) {
+		rest, ok := strings.CutPrefix(m[1], "teamchat ")
+		if !ok {
+			if strings.HasPrefix(m[1], "teamchat") {
+				t.Errorf("%s: the code span %q is no command", label, m[1])
+			}
+			continue
+		}
+		for _, cmd := range expand(fill(t, m[1], rest)) {
+			args := strings.Fields(cmd)
+			for i, a := range args {
+				args[i] = unquote(a)
+			}
+			parses(t, label, args)
+			verbs[args[0]] = true
+		}
+	}
+	return verbs
+}
+
 // Plan 00004 Task 1.7: the liaison's procedure is named for its directory, bounded and valid UTF-8,
 // every teamchat command it names is in a code span and parses whole with CL2's parser, and it
 // states the limits of the role: read-only, no authority, no agent verb.
@@ -585,24 +610,7 @@ func TestTheLiaisonSkillNamesWhatTheBinaryHas(t *testing.T) {
 	if found := scanned(t, "liaison SKILL.md prose", backtickRE.ReplaceAllString(skill, "")); len(found) != 0 {
 		t.Errorf("the liaison skill names commands outside code spans: %v", found)
 	}
-	verbs := map[string]bool{}
-	for _, m := range backtickRE.FindAllStringSubmatch(skill, -1) {
-		rest, ok := strings.CutPrefix(m[1], "teamchat ")
-		if !ok {
-			if strings.HasPrefix(m[1], "teamchat") {
-				t.Errorf("liaison SKILL.md: the code span %q is no command", m[1])
-			}
-			continue
-		}
-		for _, cmd := range expand(fill(t, m[1], rest)) {
-			args := strings.Fields(cmd)
-			for i, a := range args {
-				args[i] = unquote(a)
-			}
-			parses(t, "liaison SKILL.md", args)
-			verbs[args[0]] = true
-		}
-	}
+	verbs := skillVerbs(t, "liaison SKILL.md", skill)
 	for _, want := range []string{"recv", "status"} {
 		if !verbs[want] {
 			t.Errorf("the liaison skill does not teach teamchat %s", want)
