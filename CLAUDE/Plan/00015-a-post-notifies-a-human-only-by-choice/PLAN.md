@@ -1,0 +1,78 @@
+# Plan 00015: a post notifies a human only by choice
+
+**Status**: Not Started
+**Created**: 2026-12-09
+**Owner**: dev
+**Priority**: Medium
+**Issue**: [#117](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/117)
+
+## Overview
+
+A post addressed to a human always carries a mention: the matrix.to pill on a last line of the
+formatted body and the human's entry in `m.mentions` (the composer's `pilled` and `agentContent`
+in `proto/send.go`). It is not a choice, so a status update that needs no attention notifies the
+human exactly as a question that waits for them does. The owner asks that notifying be chosen for
+each message.
+
+Today the one quiet post is `thread --note`, a notice with no mention. A post that awaits or
+answers a human (`ask-human`, a waiting `thread` post, a reply to a human's post, a link back) and
+a `say` to a human notify. This plan makes the choice explicit on every verb that posts to a human,
+with a safe default: a human is never left unaware of a question because an agent forgot a flag.
+
+## Goals
+
+- `--quiet` on every verb that posts to a human posts without the pill and without the human's
+  `m.mentions` entry; the post is still delivered and held in its thread.
+- The defaults, stated in help: `ask-human` and a waiting `thread` post always notify (no quiet
+  form); a reply that answers a human, a link back and a `say` to a human notify unless `--quiet`;
+  `thread --note` stays quiet, and `--notify` on it is the opt-in where the verb is quiet by
+  default.
+- A refusal on send names the contradiction (for example `--quiet` on `ask-human`).
+- The coordinator skill says when to use `--quiet`.
+
+## Non-Goals
+
+- The `m.mentions` work of issue 88 (this plan only decides whether the entry is written).
+- Which human is mentioned (the roster's rule is unchanged).
+- A per-team or per-human default.
+
+## Decisions
+
+- **D1. The default is to notify** where a post awaits or answers a human; quiet is the explicit
+  opt-out, never the default, so no human is left unaware of a question.
+- **D2. A quiet post is a post.** It is delivered to every addressee and held in the thread; only
+  the mention is omitted.
+
+## Tasks
+
+### Phase 1: the composer
+
+- [ ] ⬜ **Task 1.1**: Pin today's mention behaviour per verb with tests (`say`, `reply`, `thread`,
+  `thread --note`, `ask-human`, link back): which carry the pill, which carry the `m.mentions`
+  entry. Frozen fixtures.
+- [ ] ⬜ **Task 1.2**: A `Quiet` choice on the composer's inputs; when set, no pill and no human in
+  `m.mentions`; refused where the post awaits a human. Table test, one row per verb and a control.
+
+### Phase 2: the verbs
+
+- [ ] ⬜ **Task 2.1**: `--quiet` on `say`, `reply` and a non-waiting `thread` post; `--notify` on
+  `thread --note`; refusals named; help and the verb table updated. Verb tests first.
+- [ ] ⬜ **Task 2.2**: The coordinator skill's guidance, in the repository that holds the skill
+  at the time, and the member skill's one line.
+
+### Phase 3: documentation and review
+
+- [ ] ⬜ **Task 3.1**: A page for team owners: the defaults, the flags, what a quiet post looks
+  like to the human.
+- [ ] ⬜ **Task 3.2**: An independent review of the whole diff; every blocking finding resolved.
+
+## Success Criteria
+
+- [ ] A `--quiet` post carries no pill and no mention of a human, and is delivered as any post.
+- [ ] A question that awaits a human cannot be posted quietly.
+- [ ] Every new test was seen red before its code; the go-qa gate is green.
+
+## Delivery & Milestones
+
+- Not started: issue 117 filed; this plan is its design. It is built after the first unit of
+  Plan 00014.

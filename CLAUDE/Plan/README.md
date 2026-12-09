@@ -34,12 +34,16 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00013-coordinator-asks-for-a-stopped-seat-of-its-team-to-be-restarted](00013-coordinator-asks-for-a-stopped-seat-of-its-team-to-be-restarted/PLAN.md) — In Progress: a coordinator asks for a stopped seat of its team to be restarted (issue 113)
 
+- [00014-skill-repository-with-signed-stable-tags](00014-skill-repository-with-signed-stable-tags/PLAN.md) — Not Started: the skills move to their own repository with signed stable tags that teamchat verifies, fetches and rolls out (issue 116)
+
+- [00015-a-post-notifies-a-human-only-by-choice](00015-a-post-notifies-a-human-only-by-choice/PLAN.md) — Not Started: whether a post notifies a human is chosen per message, `--quiet` (issue 117)
+
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
 
 ## Statistics
 
-- **Total**: 12
-- **Active**: 12
-- **Completed**: 0
+- **Total**: 15
+- **Active**: 14
+- **Completed**: 1
