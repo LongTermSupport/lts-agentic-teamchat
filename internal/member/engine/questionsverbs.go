@@ -450,6 +450,35 @@ func questionsPost(ctx context.Context, st sendTeam, id string, fetched *proto.V
 	return v, nil
 }
 
+// unkeptQuestion is the number of the question whose root is the thread root of human post id,
+// when the index holds that post attached to none and the root is a question's event: the closed
+// window dropped the question, so the index cannot place the post. 0 for any other post. A root
+// that cannot be fetched is an error, never a post outside the thread.
+func (e *Engine) unkeptQuestion(ctx context.Context, st sendTeam, id, root string) (int64, error) {
+	if root == "" {
+		return 0, nil
+	}
+	var unattached bool
+	if _, err := st.tm.Questions(ctx, func(qv team.QuestionsView) ([]team.Placement, error) {
+		attached, known := qv.Index.Attachment(id)
+		unattached = known && attached == 0
+		return nil, nil
+	}); err != nil {
+		return 0, err
+	}
+	if !unattached {
+		return 0, nil
+	}
+	rv, err := st.tm.Refetch(ctx, proto.PurposeQuestions, root)
+	if err != nil {
+		return 0, fetchErr(ctx, st.id, root, err)
+	}
+	if rv.Content.Key != proto.KeyQuestion {
+		return 0, nil
+	}
+	return rv.Content.Question.N, nil
+}
+
 // replyQuestions is QR1 with the link-back (2.3): a human post attached to Q<n> is answered in
 // Q<n>'s thread, then, when the post is not in that thread, linked back to at the top level; an
 // unattached post is answered in its own thread, or in a new one rooted at it. fetched is the
@@ -472,6 +501,10 @@ func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fet
 		return doneOf(exits.New(exits.CodeNotFound, &st.id, msgQNotHuman, exits.Team(st.id), exits.Name(id)))
 	}
 	human := v.Event.Sender
+	unkept, err := e.unkeptQuestion(ctx, st, id, v.Human.ThreadRoot)
+	if err != nil {
+		return doneOf(err)
+	}
 	var (
 		n        int64
 		linkBack bool
@@ -484,7 +517,7 @@ func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fet
 		n = attached
 		post := proto.ThreadPost{N: attached, Answers: id, To: human, Text: text}
 		if attached == 0 {
-			post.Root = v.Human.ThreadRoot
+			post.Root, post.N = v.Human.ThreadRoot, unkept
 		} else if q, ok := qv.Index.Question(attached); ok {
 			linkBack = v.Human.ThreadRoot != q.EventID
 		}
