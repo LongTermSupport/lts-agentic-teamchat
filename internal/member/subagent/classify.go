@@ -69,6 +69,8 @@ func Classify(verb, args []string) Verdict {
 		return refuse(strings.TrimSpace(name))
 	}
 	switch c {
+	case denied:
+		return refuse(name)
 	case allowed:
 		return Verdict{}
 	case unlessDigest:
