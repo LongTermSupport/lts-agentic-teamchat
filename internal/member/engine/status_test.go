@@ -636,3 +636,21 @@ func TestStatusShowsATeamWhoseAddFailed(t *testing.T) {
 		t.Fatalf("the failed add's record = %+v", recs[0])
 	}
 }
+
+// A team whose add failed and is added later is shown once, as the held team it now is: the
+// failed add's row does not outlive the add that made it (the review of issue 112).
+func TestAFailedAddIsNotShownOnceTheTeamIsHeld(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	dev := tid(t, "dev")
+	check(t, w.e.AddFailed(t.Context(), dev, errors.New("the join was refused")))
+	w.held(dev)
+	teams := 0
+	for _, r := range w.statusRecords(nil) {
+		if tm, ok := r.(records.Team); ok && tm.Team == dev {
+			teams++
+		}
+	}
+	if teams != 1 {
+		t.Fatalf("status holds %d team records of dev, want the one held team's", teams)
+	}
+}
