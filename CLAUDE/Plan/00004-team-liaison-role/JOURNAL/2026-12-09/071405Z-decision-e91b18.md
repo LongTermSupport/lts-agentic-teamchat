@@ -1,0 +1,3 @@
+## 07:14 · decision · — — Task 1.5 verbs fold into the hand-off
+
+The questions-room verbs half of Task 1.5 is folded into Task 2.1. A liaison posts in the questions room only to carry a hand-off, so the verbs' shape, the coordinator's receive rule for a liaison's post (`questions` in `proto/verdict.go`) and the questions index fold (`proto/questions_fold.go`) are designed once with the hand-off envelope, not guessed twice. Phase 1 is otherwise on main: the role, the duty, the roster rules, the frame and status line, the kit skill, and the docs. It can be released alone, and the kit must be released before any team declares a liaison.

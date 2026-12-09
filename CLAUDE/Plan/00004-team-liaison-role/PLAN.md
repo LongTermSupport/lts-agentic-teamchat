@@ -122,7 +122,7 @@ through its `ci/<topic>` branch.
   Without a liaison the output is as today (Task 1.0). The room topic names the liaison. Who is
   woken for a human post while the liaison is active reads the engine's and teamsync's coordinator
   branches, and is built with the relay in Phase 2, not here.
-- [ ] ⬜ **Task 1.5** (the sender class `proto.SenderLiaison` and the refusal and drop of every agent verb are built; the questions-room verbs below are not): Verb rules (`internal/member/engine/questionsverbs.go`, `member/cli/verbs.go`,
+- [ ] ⬜ **Task 1.5** (the sender class `proto.SenderLiaison` and the refusal and drop of every agent verb are built; the questions-room verbs below are built with the hand-off in Task 2.1, because what a liaison posts in questions is the hand-off, and the coordinator's receive rule in `proto/verdict.go` `questions` and the fold in `proto/questions_fold.go` take their shape from it): Verb rules (`internal/member/engine/questionsverbs.go`, `member/cli/verbs.go`,
   `internal/member/wire/request.go`): `thread`, `questions` and `reply` accept the liaison;
   `ask-human` accepts it only with `--handoff`; every other agent verb from a liaison is refused on
   send and dropped on receipt (the sender-class table in `proto`). One refusal test per verb first.
