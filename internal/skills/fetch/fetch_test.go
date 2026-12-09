@@ -18,14 +18,20 @@ type fakeGit struct {
 	fetchErr error
 	verified []string
 	readErr  error
+
+	refsErr   error
+	verifyErr error
 }
 
 func (g *fakeGit) Fetch(context.Context) error { return g.fetchErr }
 
-func (g *fakeGit) Refs(context.Context) ([]fetch.Ref, error) { return g.refs, nil }
+func (g *fakeGit) Refs(context.Context) ([]fetch.Ref, error) { return g.refs, g.refsErr }
 
 func (g *fakeGit) Verify(_ context.Context, ref string) (fetch.Verdict, error) {
 	g.verified = append(g.verified, ref)
+	if g.verifyErr != nil {
+		return 0, g.verifyErr
+	}
 	if v, ok := g.verdicts[ref]; ok {
 		return v, nil
 	}
