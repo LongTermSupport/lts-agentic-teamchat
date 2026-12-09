@@ -61,10 +61,10 @@ func (e *env) run() (Result, error) {
 	return Run(e.t.Context(), e.cfg)
 }
 
-// first runs a check that must update the store to version.
-func (e *env) first(version string) {
+// first runs a check that must update the store to v1.0.0.
+func (e *env) first() {
 	e.t.Helper()
-	e.src.result = resultOf(version)
+	e.src.result = resultOf("v1.0.0")
 	if _, err := e.run(); err != nil {
 		e.t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestFirstCheckUpdatesFromNothing(t *testing.T) {
 
 func TestNewerTagUpdatesAndKeepsThePrevious(t *testing.T) {
 	e := newEnv(t)
-	e.first("v1.0.0")
+	e.first()
 	e.now = e.now.Add(7 * time.Hour)
 	e.src.result = resultOf("v1.1.0")
 	res, err := e.run()
@@ -100,7 +100,7 @@ func TestNewerTagUpdatesAndKeepsThePrevious(t *testing.T) {
 
 func TestSameTagIsUnchanged(t *testing.T) {
 	e := newEnv(t)
-	e.first("v1.0.0")
+	e.first()
 	e.now = e.now.Add(7 * time.Hour)
 	res, err := e.run()
 	if err != nil || res.Outcome != Unchanged || res.New != "v1.0.0" {
@@ -113,7 +113,7 @@ func TestSameTagIsUnchanged(t *testing.T) {
 
 func TestNothingIsFetchedBeforeTheIntervalHasElapsed(t *testing.T) {
 	e := newEnv(t)
-	e.first("v1.0.0")
+	e.first()
 	e.now = e.now.Add(6*time.Hour - time.Second)
 	res, err := e.run()
 	if err != nil || res.Outcome != NotDue || e.src.calls != 1 {
@@ -127,7 +127,7 @@ func TestNothingIsFetchedBeforeTheIntervalHasElapsed(t *testing.T) {
 
 func TestAChangedSignerMakesTheCheckDueAtOnce(t *testing.T) {
 	e := newEnv(t)
-	e.first("v1.0.0")
+	e.first()
 	e.cfg.Signer = "signer-B"
 	res, err := e.run()
 	if err != nil || res.Outcome != Unchanged || e.src.calls != 2 {
@@ -147,7 +147,7 @@ func TestAFailureKeepsTheLastGoodAndIsNamed(t *testing.T) {
 		"ErrUnverified":  fetch.ErrUnverified,
 	} {
 		e := newEnv(t)
-		e.first("v1.0.0")
+		e.first()
 		e.now = e.now.Add(7 * time.Hour)
 		e.src.result, e.src.err = fetch.Result{}, errors.Join(errors.New("context"), cause)
 		res, err := e.run()
@@ -193,7 +193,7 @@ func TestAFailedCheckIsRetriedAtTheNextInterval(t *testing.T) {
 
 func TestAStoreThatRefusesTheTagIsAFailure(t *testing.T) {
 	e := newEnv(t)
-	e.first("v1.0.0")
+	e.first()
 	e.now = e.now.Add(7 * time.Hour)
 	moved := resultOf("v1.0.0")
 	moved.Skills.Files[skills.Member] = []byte("other")
@@ -228,7 +228,7 @@ func TestIntervalOutsideTheRangeIsRefusedByName(t *testing.T) {
 	for _, d := range []time.Duration{time.Hour, 12 * time.Hour} {
 		e := newEnv(t)
 		e.cfg.Interval = d
-		e.first("v1.0.0")
+		e.first()
 	}
 }
 
