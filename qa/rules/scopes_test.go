@@ -84,6 +84,8 @@ func declaredScopes() []scopeRow {
 	add("project_keeper_log_barrier", scopePackage, keeperPkg, teamchatPathsPkg)
 	allow("project_keeper_log_barrier", keeperLogReaders)
 	add("project_messages_loop", scopePackage, matrixPackage)
+	add("project_start_error_only_logged", scopePackage, linkPkg)
+	allow("project_start_error_only_logged", startPathFunctions)
 	add("project_problem_error_text", scopePackage, problemPackage)
 	add("project_refusal_reason_text", scopePackage, refusalProtoPkg, refusalExitsPkg)
 	add("project_seat_hold_unrecorded", scopePackage, seatPkg)
