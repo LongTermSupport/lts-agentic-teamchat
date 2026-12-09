@@ -179,7 +179,7 @@ func (h *held) warnSince(now int64) (int64, bool) {
 		found bool
 	)
 	for _, r := range h.store.OpenSent() {
-		if warnable(r, h.warnAfterMS(r), now) &&(!found || r.AtMS < since) {
+		if warnable(r, h.warnAfterMS(r), now) && (!found || r.AtMS < since) {
 			since, found = r.AtMS, true
 		}
 	}
