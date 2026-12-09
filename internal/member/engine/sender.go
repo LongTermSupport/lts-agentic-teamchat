@@ -255,6 +255,8 @@ func (e *Engine) recheck(p nextPost, token string, r proto.Roster) error {
 		return e.recheckMain(p, token, r, v)
 	case proto.PurposeReports:
 		return e.recheckReport(p, token, r, v)
+	case proto.PurposeMeta:
+		return e.recheckRestart(p, token, r, v)
 	case proto.PurposeQuestions:
 		if c, ok := r.Coordinator(); !ok || c != p.self {
 			return &proto.RefusalError{Reason: proto.ReasonRole, Detail: "only the coordinator posts in questions"}
@@ -350,7 +352,7 @@ func (e *Engine) sendFailed(ctx context.Context, h *held, entry state.Sending, u
 		switch entry.Room {
 		case proto.PurposeMain:
 			code, msg = exits.CodeForbidden, msgForbidden
-		case proto.PurposeReports, proto.PurposeQuestions:
+		case proto.PurposeReports, proto.PurposeQuestions, proto.PurposeMeta:
 			// A side room's post the homeserver forbids is that post's end alone (RP4, QS8); the
 			// team's main sends go on.
 			return e.droppedForbidden(ctx, h, entry)
@@ -585,7 +587,7 @@ func (e *Engine) recoverTried(ctx context.Context, t paths.TeamID, n team.Notice
 	if !ok && rc.cached != nil {
 		r, ok = *rc.cached, true
 	}
-	var mains, reports, questions []state.Sending
+	var mains, reports, questions, metas []state.Sending
 	for _, s := range rc.tried {
 		switch s.Room {
 		case proto.PurposeMain:
@@ -594,6 +596,8 @@ func (e *Engine) recoverTried(ctx context.Context, t paths.TeamID, n team.Notice
 			reports = append(reports, s)
 		case proto.PurposeQuestions:
 			questions = append(questions, s)
+		case proto.PurposeMeta:
+			metas = append(metas, s)
 		default:
 			return fmt.Errorf("engine: team %s: tried send %s is to room %q, which no recovery reads", t, s.Txn, s.Room)
 		}
@@ -611,7 +615,7 @@ func (e *Engine) recoverTried(ctx context.Context, t paths.TeamID, n team.Notice
 	for _, side := range []struct {
 		purpose string
 		tried   []state.Sending
-	}{{proto.PurposeReports, reports}, {proto.PurposeQuestions, questions}} {
+	}{{proto.PurposeReports, reports}, {proto.PurposeQuestions, questions}, {proto.PurposeMeta, metas}} {
 		if len(side.tried) == 0 {
 			continue
 		}

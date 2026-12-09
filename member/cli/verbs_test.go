@@ -29,7 +29,7 @@ func mustSeat(t *testing.T, s string) paths.SeatName {
 
 // B 2.2.1's verbs, every one, and no other.
 var bVerbs = []string{
-	"recv", "wait", "inbox", "reply", "say", "ping", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "questions",
+	"recv", "wait", "inbox", "reply", "say", "ping", "restart", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "questions",
 	"history", "verify", "permalink", "media", "status", "dropped", "work", "version", "help",
 	"run", "link", "hook", "status-line", "whoami", "reach", "tls", "seat disconnected", "seat set-aside", "seat place-issued",
 	"seat place-lxc", "seat handle", "kit assemble", "guest check", "guest find-claude", "guest place-bundle", "guest membership", "guest remove",
@@ -76,7 +76,7 @@ func TestOutsideAreTheHooksN3csVerbsAndTheSends(t *testing.T) {
 	want := []string{
 		"hook", "status-line", "whoami",
 		"run", "link", "recv", "wait", "inbox", "status", "verify", "history", "seat disconnected", "reach",
-		"tls", "reply", "say", "ping", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "questions", "dropped",
+		"tls", "reply", "say", "ping", "restart", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "questions", "dropped",
 		"permalink", "work", "media",
 	}
 	if got := Outside(); !slices.Equal(got, want) {
@@ -127,7 +127,7 @@ func TestTeamUses(t *testing.T) {
 		case TeamNone:
 		}
 	}
-	if !slices.Equal(one, []string{"reply", "say", "ping", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "verify", "permalink", "media", "work"}) {
+	if !slices.Equal(one, []string{"reply", "say", "ping", "restart", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "verify", "permalink", "media", "work"}) {
 		t.Errorf("single-team verbs %q", one)
 	}
 	if !slices.Equal(multi, []string{"recv", "wait", "inbox", "questions", "history", "status", "dropped"}) {
@@ -140,6 +140,7 @@ func TestUsageSpellsBsForms(t *testing.T) {
 		"reply":             "teamchat reply <event-id> [--verb V] [--ref R] [--to-coordinator] [--team T]",
 		"say":               "teamchat say --to N[,N...]|--to-coordinator [--wait-contact] [--team T]",
 		"ping":              "teamchat ping <verb> [<ref>] --to N[,N...]|--to-coordinator [--branch B] [--team T]",
+		"restart":           "teamchat restart <seat-handle> [--team T]",
 		"ask-human":         "teamchat ask-human [--for N,...] [--re ID,...] [--remind-after S] [--check] [--handoff] [--direct] [--skeleton] [--team T]",
 		"thread":            "teamchat thread Q<n> [--note] [--team T]",
 		"close":             "teamchat close Q<n>... [--team T]",

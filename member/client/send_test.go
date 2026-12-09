@@ -57,6 +57,16 @@ func TestSDc1RequestBytes(t *testing.T) {
 			`{"branch":null,"ref":null,"team":"beta","to":[],"to_coordinator":true,"verb":"halt"}`,
 		},
 		{
+			[]string{"restart", "repo.2", "--team", "alpha"},
+			nil, wire.OpRestart,
+			`{"seat":"repo.2","team":"alpha"}`,
+		},
+		{
+			[]string{"restart", "repo.2"},
+			nil, wire.OpRestart,
+			`{"seat":"repo.2","team":null}`,
+		},
+		{
 			[]string{"reply", eventID},
 			new("hello"), wire.OpReply,
 			`{"id":"` + eventID + `","ref":null,"team":null,"to_coordinator":false,"verb":null}`,

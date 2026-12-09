@@ -75,11 +75,14 @@ them, and one change on the LXC start path.
 
 ### Phase 2: the verb
 
-- [ ] ⬜ **Task 2.1**: The `restart` verb (`member/cli`, `internal/member/wire`,
+- [x] ✅ **Task 2.1**: The `restart` verb (`member/cli`, `internal/member/wire`,
   `internal/member/engine`): coordinator only, posts the event in the meta room, prints the
-  request id; refused on send by the same check. Verb tests first.
-- [ ] ⬜ **Task 2.2**: The sub-agent table row (`internal/member/subagent/classify.go`) as denied;
-  the existing test that fails on an unclassified verb proves it.
+  request id; refused on send by the same check. Verb tests first. (Done: `Composer.Restart` in
+  `proto`, the `restart` send kind to the meta room in `member/state`, `wire.OpRestart`, the
+  engine's `restart.go`; a queued request is judged again at its post.)
+- [x] ✅ **Task 2.2**: The sub-agent table row (`internal/member/subagent/classify.go`) as denied;
+  the existing test that fails on an unclassified verb proves it. (Done in its own commit; the
+  table's reverse check passes once the verb of 2.1 exists.)
 - [ ] ⬜ **Task 2.3**: The coordinator sees the receipt, or after a bound an unanswered note, in
   `teamchat status` and the delivery; the bound is a roster limit with a default.
 

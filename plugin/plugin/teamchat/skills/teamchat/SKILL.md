@@ -85,21 +85,21 @@ Every verb prints JSON Lines on stdout, a record a line, kind first. In several 
   (ask-human: 2 if its opener went), then `question`.
 - `teamchat questions`: `question`, and `unattached` for a human post no question holds and
   no agent answered.
+- `teamchat restart <name>`: coordinator: start a stopped seat; `sent`.
 - `teamchat bump Q<n>`: `sent` and `question` per question bumped, `bump` per one skipped.
 - `teamchat history`: recent room messages, oldest first, as `history`, others' too; a session
-  taking over a seat reads it first: past work, never a new request. to names the addressees;
+  taking over a seat reads it first: past work, no new request. to names the addressees;
   for_me false: never delivered to you, answer with `teamchat say --to <name>`. --since: the
   coordinator's window, then `window`; --shape: `shape`, bodiless.
-- `teamchat verify '<id>'`: `verified`; --room questions reads the questions room.
+- `teamchat verify '<id>'`: `verified`; --room questions: the questions room.
 - `teamchat permalink '<id>'`: `permalink`, a url for a human.
 - `teamchat media '<id>'`: `media`, a "media:" entry's file path.
-- `teamchat status`: `team`, `member`, `room`, `outbox`, `queued` (a send held
-  until the homeserver answers) and `runtime`; `teamchat help status` defines each count.
+- `teamchat status`: `team`, `member`, `room`, `outbox`, `queued` and `runtime`; (`teamchat help status`: each count).
 - `teamchat status '<id>'`: a `receipt` per member your say or ping went to: delivered, held,
   bounced (and why), recorded or none; `teamchat status --all-open`: every send still open.
 - `teamchat dropped`: a `dropped` per item your link dropped;
   `teamchat dropped --redeliver '<id>'` redelivers one.
-- `teamchat work list`: a `work` per item you track.
+- `teamchat work list`: a `work` per item.
 - `teamchat version`: `version`.
 - A verb over several teams prints `team-failed` per failed team.
 

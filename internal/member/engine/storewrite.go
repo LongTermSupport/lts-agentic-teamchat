@@ -203,6 +203,8 @@ func roomID(main string, r proto.Roster, purpose string) string {
 		return r.Rooms.Questions
 	case proto.PurposeReports:
 		return r.Rooms.Reports
+	case proto.PurposeMeta:
+		return r.Rooms.Meta
 	}
 	return ""
 }

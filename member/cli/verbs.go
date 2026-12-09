@@ -283,6 +283,10 @@ var table = []Verb{
 		Does:  "sends a closed-verb ping; the verb is required",
 		Notes: pingNotes,
 	},
+	{
+		Name: "restart", Team: TeamOne, Agent: true, Args: []Arg{{Name: "seat-handle"}},
+		Does: "the coordinator asks the host to start a stopped seat of its team again, by posting a restart request in the team's meta room; prints the request's event id, and a later receipt or unanswered note shows in status; a worker, a seat of another team and the coordinator's own seat are refused",
+	},
 	{Name: verbReport, Team: TeamOne, Agent: true, Does: "a quiet report to the reports room; headline then body on stdin"},
 	{
 		Name: verbAsk, Team: TeamOne, Agent: true,

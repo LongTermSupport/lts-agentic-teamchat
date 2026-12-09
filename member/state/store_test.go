@@ -477,6 +477,37 @@ func TestN3fAReportInFlightRoundTrips(t *testing.T) {
 	}
 }
 
+// Plan 00013: a restart request in flight is a send of kind restart to the meta room and nothing
+// else is: no other kind goes to meta, and a restart goes to no other room.
+func TestARestartInFlightRoundTrips(t *testing.T) {
+	s := sampleStore(t)
+	s.Outbox.Sending = append(s.Outbox.Sending, Sending{
+		Txn: txn, Room: proto.PurposeMeta, Kind: SendRestart, SinceMS: 1, Type: proto.MessageType,
+		Content: json.RawMessage(`{"body":"restart"}`),
+	})
+	data, err := s.encode()
+	check(t, err)
+	back, err := DecodeStore(data)
+	check(t, err)
+	got := back.Outbox.Sending[len(back.Outbox.Sending)-1]
+	if got.Kind != SendRestart || got.Room != proto.PurposeMeta || got.Ping != nil {
+		t.Fatalf("the restart in flight read back as %+v", got)
+	}
+	last := len(s.Outbox.Sending) - 1
+	for name, mutate := range map[string]func(*Sending){
+		"a text to meta":       func(x *Sending) { x.Kind = SendText },
+		"a restart to main":    func(x *Sending) { x.Room = proto.PurposeMain },
+		"a restart to reports": func(x *Sending) { x.Room = proto.PurposeReports },
+	} {
+		bad := s
+		bad.Outbox.Sending = slices.Clone(s.Outbox.Sending)
+		mutate(&bad.Outbox.Sending[last])
+		if _, err := bad.encode(); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}
+
 // TestStoreListCapsFireFirst holds each list's cap, entry count and entry size, firing before
 // the file cap: each grown store is refused by its own rule.
 func TestStoreListCapsFireFirst(t *testing.T) {

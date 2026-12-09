@@ -147,6 +147,28 @@ func RestartRequestContent(r RestartRequest) (Value, error) {
 	return content, nil
 }
 
+// Restart composes a restart request for the meta room (Plan 00013): JudgeRestart's check on the
+// sender's roster first, refused `role` for a sender's failure and `target` for a target's, its
+// detail the check's name; then the receiver's own decode. It is exempt from the duplicate window
+// (a second request after an unanswered one is the coordinator's to make); the bucket still
+// spends.
+func (c Composer) Restart(r RestartRequest) (Outgoing, error) {
+	if name, ok := JudgeRestart(c.Roster, c.Self, r); !ok {
+		if strings.HasPrefix(name, "sender-") {
+			return Outgoing{}, refused(ReasonRole, name)
+		}
+		return Outgoing{}, refused(ReasonTarget, name)
+	}
+	content, err := RestartRequestContent(r)
+	if err != nil {
+		return Outgoing{}, err
+	}
+	if err := c.screen(r.Target); err != nil {
+		return Outgoing{}, err
+	}
+	return Outgoing{Purpose: PurposeMeta, Content: content}, nil
+}
+
 // RestartReceiptContent is a restart receipt's event content, quiet like the request's. It is
 // refused `schema` when a receiver would not decode it.
 func RestartReceiptContent(r RestartReceipt) (Value, error) {

@@ -267,6 +267,7 @@ func TestDeadlineIsLN2sTable(t *testing.T) {
 		OpHookStop: 300 * time.Millisecond, OpHookSessionEnd: 300 * time.Millisecond,
 		OpRecv: 2 * time.Second, OpInbox: 2 * time.Second, OpStatus: 2 * time.Second,
 		OpReply: 30 * time.Second, OpSay: 30 * time.Second, OpPing: 30 * time.Second, OpVerify: 30 * time.Second,
+		OpRestart: 30 * time.Second, // Plan 00013: a send to the meta room
 		OpReport:  30 * time.Second, // RP6: a send's deadline, the reports state read and the join inside it
 		OpHistory: time.Minute, OpQuestions: time.Minute,
 		OpAskHuman: 30 * time.Second, OpThread: 30 * time.Second, OpClose: 30 * time.Second,
@@ -350,6 +351,11 @@ func TestN3dSendArgsDecodeStrictly(t *testing.T) {
 	if p.Verb != "review" || *p.Ref != "pr:o/r#1@x" || len(p.To) != 0 || *p.Branch != "feat/x" {
 		t.Fatalf("ping %+v", p)
 	}
+	var rs RestartArgs
+	check(t, DecodeArgs(json.RawMessage(`{"team":"alpha","seat":"repo.2"}`), &rs))
+	if rs.Team == nil || rs.Team.String() != "alpha" || rs.Seat != "repo.2" {
+		t.Fatalf("restart %+v", rs)
+	}
 }
 
 // n3f RP3: report's args are its --team alone; its text is the request's stdin.
@@ -379,13 +385,16 @@ func TestN3dSendArgsRefuseAMissingTeamOrAnUnknownKey(t *testing.T) {
 		raw string
 		out any
 	}{
-		"reply no team":     {`{"id":"$abc","verb":null,"ref":null,"to_coordinator":false}`, &ReplyArgs{}},
-		"reply unknown key": {`{"team":null,"id":"$abc","verb":null,"ref":null,"to_coordinator":false,"x":1}`, &ReplyArgs{}},
-		"say no team":       {`{"to":[],"to_coordinator":false,"wait_contact":false}`, &SayArgs{}},
-		"say no wait":       {`{"team":null,"to":[],"to_coordinator":false}`, &SayArgs{}},
-		"say unknown key":   {`{"team":null,"to":[],"to_coordinator":false,"text":"hi"}`, &SayArgs{}},
-		"ping no team":      {`{"verb":"halt","ref":null,"to":[],"to_coordinator":false,"branch":null}`, &PingArgs{}},
-		"ping unknown key":  {`{"team":null,"verb":"halt","ref":null,"to":[],"to_coordinator":false,"branch":null,"x":1}`, &PingArgs{}},
+		"reply no team":       {`{"id":"$abc","verb":null,"ref":null,"to_coordinator":false}`, &ReplyArgs{}},
+		"reply unknown key":   {`{"team":null,"id":"$abc","verb":null,"ref":null,"to_coordinator":false,"x":1}`, &ReplyArgs{}},
+		"say no team":         {`{"to":[],"to_coordinator":false,"wait_contact":false}`, &SayArgs{}},
+		"say no wait":         {`{"team":null,"to":[],"to_coordinator":false}`, &SayArgs{}},
+		"say unknown key":     {`{"team":null,"to":[],"to_coordinator":false,"text":"hi"}`, &SayArgs{}},
+		"ping no team":        {`{"verb":"halt","ref":null,"to":[],"to_coordinator":false,"branch":null}`, &PingArgs{}},
+		"ping unknown key":    {`{"team":null,"verb":"halt","ref":null,"to":[],"to_coordinator":false,"branch":null,"x":1}`, &PingArgs{}},
+		"restart no team":     {`{"seat":"repo.2"}`, &RestartArgs{}},
+		"restart no seat":     {`{"team":null}`, &RestartArgs{}},
+		"restart unknown key": {`{"team":null,"seat":"repo.2","x":1}`, &RestartArgs{}},
 	} {
 		err := DecodeArgs(json.RawMessage(c.raw), c.out)
 		if exit, code := refused(t, err); exit != 10 || code != exits.CodeSchema {
