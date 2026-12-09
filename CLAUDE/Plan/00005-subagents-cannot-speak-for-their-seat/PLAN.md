@@ -97,16 +97,16 @@ class "a code path that lets a non-seat-holder speak under a seat": Task 1.1 is 
   sub-agent Bash call and a sub-agent Agent call) as fixtures under `internal/member/hook/testdata`,
   taken from a real session, and a test that the key read is exactly `agent_id`, `tool_name`,
   `tool_input.command`. If the real key differs, the plan's key names change here before any code.
-- [ ] ⬜ **Task 1.2**: The classifier, a new package `internal/member/subagent`: a table test first over
+- [x] ✅ **Task 1.2**: The classifier, a new package `internal/member/subagent`: a table test first over
   every verb in `cli.Verbs()` (a test iterates the table and fails on an unclassified name, calling
   `internal/pkgexists.Named` first on every package path it names), then `Classify(verb, args)` returning
   allow or deny with a reason. D5's lists live here; flags decide `questions` and `work`.
-- [ ] ⬜ **Task 1.3**: The command finder, same package: given a Bash command text, return every
+- [x] ✅ **Task 1.3**: The command finder, same package: given a Bash command text, return every
   `teamchat` or `teamchat-admin` invocation found as a command word (bare, by path, behind `env`,
   `command`, `exec`, `nohup`, `time`, in `&&`, `||`, `;`, pipes, subshells, `$( )`, backticks), each
   with its verb and args. Table test first: each evasion form above denied, and `grep 'teamchat say' f`,
   `echo teamchat say` and a comment allowed (the words are mentioned, not run).
-- [ ] ⬜ **Task 1.4**: The decision function `Decide(Call) Verdict`: no agent id means allow; an agent id
+- [x] ✅ **Task 1.4**: The decision function `Decide(Call) Verdict`: no agent id means allow; an agent id
   with the Agent tool means deny; an agent id with Bash means every found invocation classified, any deny
   denies, a parse failure follows D4. Test first, including the main-session control for every denied case.
 - [x] ✅ **Task 1.5**: The hook: `pre-tool-use` joins `kit.Hooks` (with its matcher, `Bash|Agent|Task`;
@@ -118,13 +118,13 @@ class "a code path that lets a non-seat-holder speak under a seat": Task 1.1 is 
   `kit assemble` output matches `plugin/plugin/teamchat/hooks/hooks.json` (regenerate and commit it).
 - [ ] ⬜ **Task 1.6**: Refusal text in `hooktext` (D7), asserted to name the verb and the final reply and
   to carry no seat number, handle or room name (the `project_seat_number_text` rule runs on it).
-- [ ] ⬜ **Task 1.7**: Detector: a go-qa test (in `qa/rules` or an ordinary test over `cli.Verbs()`) that
+- [x] ✅ **Task 1.7**: Detector: a go-qa test (in `qa/rules` or an ordinary test over `cli.Verbs()`) that
   fails when a verb is added without a classification; wired so the QA gate is blocking. Run
   `go -C qa tool go-qa --root .. run`; commit; open the pull request.
 
 ### Phase 2: hard cases and the coordinator's text
 
-- [ ] ⬜ **Task 2.1**: Indirection forms: `bash -c '<text>'`, `sh -c`, `eval`, `xargs teamchat`, `find -exec`,
+- [x] ✅ **Task 2.1**: Indirection forms: `bash -c '<text>'`, `sh -c`, `eval`, `xargs teamchat`, `find -exec`,
   here-documents fed to a shell, and a command word that is a variable assigned earlier in the same text
   (`t=teamchat; $t say`). Parse the inner text recursively to a fixed depth; past it, deny. Tests first.
 - [ ] ⬜ **Task 2.2**: Cheap renames: a command word whose resolved basename or path is the running
