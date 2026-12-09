@@ -170,3 +170,22 @@ func TestTheRolesAgreeWithTheWireAndTheDuties(t *testing.T) {
 		t.Error("the coordinator and worker duties are the coordinator and worker roles")
 	}
 }
+
+// Plan 00004 Task 1.1: the wire roles are named in one place. A seat is a coordinator or a
+// worker by this package's functions, so a role that is neither is never taken for a worker.
+func TestSeatRoleFunctions(t *testing.T) {
+	if roles.ForSeat(true) != proto.RoleCoordinator || roles.ForSeat(false) != proto.RoleWorker {
+		t.Errorf("ForSeat names %q and %q", roles.ForSeat(true), roles.ForSeat(false))
+	}
+	for role, want := range map[string]struct{ coordinator, worker bool }{
+		proto.RoleCoordinator: {coordinator: true},
+		proto.RoleWorker:      {worker: true},
+		proto.RoleProbe:       {},
+		"reviewer":            {},
+		"":                    {},
+	} {
+		if roles.IsCoordinator(role) != want.coordinator || roles.IsWorker(role) != want.worker {
+			t.Errorf("%q: coordinator %v worker %v", role, roles.IsCoordinator(role), roles.IsWorker(role))
+		}
+	}
+}

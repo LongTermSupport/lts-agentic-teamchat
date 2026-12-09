@@ -9,5 +9,8 @@ const (
 	PurposeQuestions = "questions"
 )
 
-// RoleWorker is a constant that is not a room purpose.
-const RoleWorker = "worker"
+// The wire roles, constants that are not room purposes.
+const (
+	RoleCoordinator = "coordinator"
+	RoleWorker      = "worker"
+)

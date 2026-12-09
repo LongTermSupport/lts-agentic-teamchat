@@ -132,3 +132,18 @@ func OfDuty(d duty.Duty) Role {
 	}
 	return Worker
 }
+
+// ForSeat is the wire role of a seat that is the team's coordinator or is not.
+func ForSeat(coordinator bool) string {
+	if coordinator {
+		return string(Coordinator)
+	}
+	return string(Worker)
+}
+
+// IsCoordinator is whether the wire role is the coordinator's.
+func IsCoordinator(role string) bool { return role == string(Coordinator) }
+
+// IsWorker is whether the wire role is the worker's, and no other: a role that is neither the
+// coordinator nor a worker is not one.
+func IsWorker(role string) bool { return role == string(Worker) }
