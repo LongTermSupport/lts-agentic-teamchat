@@ -137,16 +137,23 @@ through its `ci/<topic>` branch.
 
 ### Phase 2: the hand-off
 
-- [ ] ⬜ **Task 2.1**: `ask-human` from a coordinator with an active liaison becomes a hand-off
-  envelope to the liaison, carrying the question verbatim (D5); the liaison posts it in the questions
-  room and the thread records both the coordinator and the liaison. A hand-off with no active liaison
+- [x] ✅ **Task 2.1** (built as a field, not a second post: the coordinator's question is the hand-off,
+  carries `handoff` naming the liaison and is posted verbatim, `proto.QuestionPost.Handoff`,
+  `ask-human --handoff`; the liaison, which reads the questions room and sends no agent verb, needs
+  no post of its own): `ask-human` from a coordinator with an active liaison becomes a hand-off
+  to the liaison, carrying the question verbatim (D5). A hand-off with no active liaison
   is refused with the reason.
-- [ ] ⬜ **Task 2.2**: `--direct` on `ask-human`: allowed when the liaison is inactive (D10) or the
+- [x] ✅ **Task 2.2** (`proto.HandoffWait`, `proto.DirectAllowed`, `proto.HandoffTimeoutS` 1800 as a
+  constant, not yet a roster limit; the timer is the question event's own `origin_server_ts`; with an
+  active liaison `ask-human` hands over by default and `--direct` is refused until a question has
+  waited the timeout): `--direct` on `ask-human`: allowed when the liaison is inactive (D10) or the
   hand-off timeout has passed (D7); refused otherwise, naming the remaining wait. The timeout is a
   recorded fact in the hand-off, not a saved time on the coordinator side.
-- [ ] ⬜ **Task 2.3**: Relay of the human's answer: the coordinator's own `teamchat` fetches and
-  verifies the answer event (as `verify` does) before it carries authority; a liaison's paraphrase
-  never does (D4). A relay older than 900 s is flagged stale.
+- [ ] ⬜ **Task 2.3** (the authority half is met: the coordinator drops every liaison post in the
+  questions room, so only a human's own post is an answer; the stale flag has no carrier while a
+  liaison's relay is information only, D4): Relay of the human's answer: the coordinator's own
+  `teamchat` fetches and verifies the answer event (as `verify` does) before it carries authority; a
+  liaison's paraphrase never does (D4). A relay older than 900 s is flagged stale.
 - [ ] ⬜ **Task 2.4**: `thread --ask` from a coordinator with an active liaison is a hand-off like
   `ask-human`; the coordinator's `AskUserQuestion` stays allowed until Phase 4.
 - [ ] ⬜ **Task 2.5**: Coordinator skill: hand human-facing work to the liaison, when to use

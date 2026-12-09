@@ -247,6 +247,23 @@ func TestAHandoffWithNoActiveLiaisonIsRefused(t *testing.T) {
 	refusedWith(t, "a parked liaison", err, ReasonTarget)
 }
 
+// Plan 00004 Task 2.3, D4: what a liaison posts in the questions room never reaches the coordinator
+// as a human's word. The coordinator reads humans there and drops the liaison, so a paraphrase of
+// an answer carries no authority; the human's own post does.
+func TestTheCoordinatorDropsALiaisonsQuestionsPost(t *testing.T) {
+	j := judge(t, coordID, PurposeQuestions)
+	j.Roster = withLiaison(j.Roster)
+	post := humanPost("Yes, use MIT.", "")
+	v := j.Judge(mustParse(t, event(workerID, 0, post)))
+	if v.Outcome != Drop || v.Reason != ReasonSender {
+		t.Errorf("a liaison's post in questions: %v %q, want a drop for sender", v.Outcome, v.Reason)
+	}
+	v = j.Judge(mustParse(t, event(aliceID, 0, post)))
+	if v.Outcome != Deliver {
+		t.Errorf("a human's post in questions: %v %q, want it delivered", v.Outcome, v.Reason)
+	}
+}
+
 // The notice of a member added as the liaison names the role `liaison`: it decodes, and it renders
 // as the entry's reason, as the coordinator's and the worker's do.
 func TestAnAddedLiaisonNoticeDecodesAndRenders(t *testing.T) {
