@@ -51,34 +51,46 @@ type replied struct {
 // else from one fetch; a plain reply in main to the item's sender, or with --verb an answer in
 // the ping's thread; then send's steps.
 func (e *Engine) reply(ctx context.Context, a wire.ReplyArgs, stdin *string, out RecordWriter) wire.Done {
-	text, err := replyText(a, stdin)
+	p, err := e.prepReply(ctx, a, stdin)
 	if err != nil {
 		return doneOf(err)
+	}
+	return e.sendPrepared(ctx, p, out)
+}
+
+// prepReply is reply's checks and resolution, up to its composer. A reply to a post in questions
+// is later: its post is composed against the questions index as it stands when it is sent.
+func (e *Engine) prepReply(ctx context.Context, a wire.ReplyArgs, stdin *string) (prepared, error) {
+	text, err := replyText(a, stdin)
+	if err != nil {
+		return prepared{}, err
 	}
 	t, _, err := e.single(ctx, a.Team, a.ID)
 	if err != nil {
-		return doneOf(err)
+		return prepared{}, err
 	}
 	st, err := e.replyTeam(ctx, t)
 	if err != nil {
-		return doneOf(err)
+		return prepared{}, err
 	}
 	it, err := e.repliedTo(ctx, st, a.ID)
 	if err != nil {
-		return doneOf(err)
+		return prepared{}, err
 	}
 	switch it.room {
 	case proto.PurposeMain:
 	case proto.PurposeQuestions:
 		if a.Verb != nil || a.ToCoordinator {
-			return doneOf(exits.New(exits.CodeUsage, &t, msgReplyQuestions))
+			return prepared{}, exits.New(exits.CodeUsage, &t, msgReplyQuestions)
 		}
-		return e.replyQuestions(ctx, st, a.ID, it.post, text, a.Quiet, out)
+		return prepared{later: func(ctx context.Context, out RecordWriter) wire.Done {
+			return e.replyQuestions(ctx, st, a.ID, it.post, text, a.Quiet, out)
+		}}, nil
 	default:
-		return doneOf(exits.New(exits.CodeUsage, &t, msgReplyRoom, exits.Name(it.room)))
+		return prepared{}, exits.New(exits.CodeUsage, &t, msgReplyRoom, exits.Name(it.room))
 	}
 	if a.Verb != nil {
-		return e.answerPing(ctx, st, a, it, out)
+		return answerPing(st, a, it)
 	}
 	to := []string{it.from}
 	if a.ToCoordinator {
@@ -86,23 +98,23 @@ func (e *Engine) reply(ctx context.Context, a wire.ReplyArgs, stdin *string, out
 		switch {
 		case !ok && st.cachedOnly:
 			// The cache is not known to be current: no absence is claimed from it (issue 192).
-			return doneOf(exits.New(exits.CodeUnreachable, &t, msgNoRoster, exits.Team(t)))
+			return prepared{}, exits.New(exits.CodeUnreachable, &t, msgNoRoster, exits.Team(t))
 		case !ok:
-			return doneOf(exits.New(exits.CodeUnknownMember, &t, msgNoCoordinator, exits.Team(t)))
+			return prepared{}, exits.New(exits.CodeUnknownMember, &t, msgNoCoordinator, exits.Team(t))
 		}
 		if c != st.self && !slices.Contains(to, c) {
 			to = append(to, c)
 		}
 	}
-	return e.send(ctx, st, state.SendText, func(c proto.Composer) (proto.Outgoing, error) {
+	return prepared{st: st, kind: state.SendText, compose: func(c proto.Composer) (proto.Outgoing, error) {
 		return c.Text(proto.Text{To: to, Text: text, Quiet: a.Quiet}, a.ID, text)
-	}, out)
+	}}, nil
 }
 
 // answerPing is reply --verb: an answer to a ping that expects one, to its sender.
-func (e *Engine) answerPing(ctx context.Context, st sendTeam, a wire.ReplyArgs, it replied, out RecordWriter) wire.Done {
+func answerPing(st sendTeam, a wire.ReplyArgs, it replied) (prepared, error) {
 	if rule, known := proto.Verbs[it.verb]; !it.ping || !known || !rule.ExpectsAnswer {
-		return doneOf(exits.New(exits.CodeRe, &st.id, msgNotAnswerable, exits.Name(a.ID)))
+		return prepared{}, exits.New(exits.CodeRe, &st.id, msgNotAnswerable, exits.Name(a.ID))
 	}
 	p := proto.Ping{Verb: *a.Verb, To: []string{it.from}}
 	if a.Ref != nil {
@@ -110,10 +122,10 @@ func (e *Engine) answerPing(ctx context.Context, st sendTeam, a wire.ReplyArgs, 
 	}
 	body := pingBody(p, st.namer())
 	asked := refAsked{verb: p.Verb, how: refFlag, sent: p.Ref, pinged: it.ref}
-	return e.send(ctx, st, state.SendPing, func(c proto.Composer) (proto.Outgoing, error) {
+	return prepared{st: st, kind: state.SendPing, compose: func(c proto.Composer) (proto.Outgoing, error) {
 		o, err := c.Ping(p, a.ID, body)
 		return o, refusalFor(st.id, err, asked)
-	}, out)
+	}}, nil
 }
 
 // replyText is the checks a reply's arguments take before any team is read: a TIMEOUT's key

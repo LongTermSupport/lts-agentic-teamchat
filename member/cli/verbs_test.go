@@ -49,7 +49,6 @@ func TestEveryVerbIsBuiltOrNamesItsSlice(t *testing.T) {
 	known := map[string]bool{"n3f": true}
 	for _, v := range Verbs() {
 		_, own := runs[v.Name]
-		own = own || v.Name == verbBatch // batch runs other verbs through Run, which reads runs
 		passed := slices.Contains(Outside(), v.Name)
 		slice, later := unbuilt[v.Name]
 		if n := btoi(own) + btoi(passed) + btoi(later); n != 1 {
@@ -59,8 +58,8 @@ func TestEveryVerbIsBuiltOrNamesItsSlice(t *testing.T) {
 			t.Errorf("%s lands in unknown slice %q", v.Name, slice)
 		}
 	}
-	if len(runs)+1+len(Outside())+len(unbuilt) != len(Verbs()) {
-		t.Errorf("%d built, %d passed in and %d unbuilt for %d verbs", len(runs)+1, len(Outside()), len(unbuilt), len(Verbs()))
+	if len(runs)+len(Outside())+len(unbuilt) != len(Verbs()) {
+		t.Errorf("%d built, %d passed in and %d unbuilt for %d verbs", len(runs), len(Outside()), len(unbuilt), len(Verbs()))
 	}
 }
 
@@ -77,7 +76,7 @@ func TestOutsideAreTheHooksN3csVerbsAndTheSends(t *testing.T) {
 	want := []string{
 		"hook", "status-line", "whoami",
 		"run", "link", "recv", "wait", "inbox", "status", "verify", "history", "seat disconnected", "reach",
-		"tls", "reply", "say", "ping", "restart", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "questions", "dropped",
+		"tls", "reply", "batch", "say", "ping", "restart", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "questions", "dropped",
 		"permalink", "work", "media",
 	}
 	if got := Outside(); !slices.Equal(got, want) {

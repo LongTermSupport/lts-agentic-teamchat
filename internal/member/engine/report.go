@@ -33,18 +33,27 @@ const (
 // check (10 secret), the room (RP4), the window and the gate (14, 15), and the charge; the
 // first three are the composer's, in its order, and the rest are send's.
 func (e *Engine) report(ctx context.Context, a wire.ReportArgs, stdin *string, whole int64, out RecordWriter) wire.Done {
-	st, err := e.reportingTeam(ctx, a.Team)
+	p, err := e.prepReport(ctx, a, stdin, whole)
 	if err != nil {
 		return doneOf(err)
 	}
+	return e.sendPrepared(ctx, p, out)
+}
+
+// prepReport is report's team and text, up to its composer.
+func (e *Engine) prepReport(ctx context.Context, a wire.ReportArgs, stdin *string, whole int64) (prepared, error) {
+	st, err := e.reportingTeam(ctx, a.Team)
+	if err != nil {
+		return prepared{}, err
+	}
 	if stdin == nil {
-		return doneOf(exits.New(exits.CodeUsage, &st.id, msgNoReportText))
+		return prepared{}, exits.New(exits.CodeUsage, &st.id, msgNoReportText)
 	}
 	text := *stdin
-	return e.send(ctx, st, state.SendReport, func(c proto.Composer) (proto.Outgoing, error) {
+	return prepared{st: st, kind: state.SendReport, compose: func(c proto.Composer) (proto.Outgoing, error) {
 		o, err := c.Report(text)
 		return o, reportBodyError(st.id, text, whole, err)
-	}, out)
+	}}, nil
 }
 
 // reportingTeam is the team a report goes to (CL6): the flag's, else the only team held. A team

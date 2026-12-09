@@ -34,6 +34,9 @@ const (
 // rules run here, before anything is sent; every other rule of a send is the link's.
 func sendArgs(e cli.Env, inv cli.Invocation, op string, clk stdinread.Clock) (any, readStdinText, error) {
 	switch op {
+	case wire.OpBatch:
+		a, err := batchArgs(e, inv, clk)
+		return a, readStdinText{}, err
 	case wire.OpSay:
 		text, err := readText(e, inv, clk)
 		a := wire.SayArgs{Team: inv.Team, To: addressees(inv), ToCoordinator: inv.Has(flagToCoordinator), WaitContact: inv.Has(flagWaitContact), Quiet: inv.Has(flagQuiet)}

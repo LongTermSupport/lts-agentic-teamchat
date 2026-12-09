@@ -60,7 +60,7 @@ var runs = map[string]RunFunc{
 var outside = []string{
 	verbHook, verbStatusLine, verbWhoami,
 	verbRun, "link", "recv", "wait", "inbox", "status", "verify", "history", "seat disconnected", "reach",
-	"tls", "reply", "say", "ping", "restart", verbReport, verbAsk, "thread", "close", "reopen", "retitle", "bump", verbQuestions, verbDropped,
+	"tls", "reply", verbBatch, "say", "ping", "restart", verbReport, verbAsk, "thread", "close", "reopen", "retitle", "bump", verbQuestions, verbDropped,
 	verbPermalink, verbWork, "media",
 }
 
@@ -108,10 +108,6 @@ func Run(e Env) term.ExitCode {
 	inv, err := Parse(e.Args)
 	if err != nil {
 		return exits.Write(e.Stderr, err)
-	}
-	if inv.Verb.Name == verbBatch {
-		// batch runs other verbs through Run, so it cannot sit in runs, which Run reads.
-		return runBatch(e, inv)
 	}
 	if run, ok := runs[inv.Verb.Name]; ok {
 		return run(e, inv)

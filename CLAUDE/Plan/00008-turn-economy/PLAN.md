@@ -92,17 +92,22 @@ and 2, apart from edit folding, Task 2.3):
 
 ### Phase 3: the outbound batch (issue 15)
 
-Built as a verb of `member/cli` (`member/cli/batch.go`): it parses every line with `Parse` before running any, then
-runs each action through `Run` with that line's body as its stdin, so each action answers its own records. A line
-carries `{"args":[...],"body":"text"}`; an action line without `--team` takes the batch's.
+`member/cli/batch.go` parses every line with `Parse` before anything is sent (`PlanBatch`); the client turns each
+action into its verb's own args and text and sends them as one `batch` op (`member/client/batch.go`), which the
+engine checks whole and then sends in order (`engine/batch.go`). Each action answers its own records. A line carries
+`{"args":[...],"body":"text"}`; an action line without `--team` takes the batch's.
 
 - [x] ✅ **Task 3.1**: test first, `cli`: `batch` reads JSON Lines, rejects a line that is not one known action, and
   rejects the whole batch before any send when a line fails the verb's grammar (`batch_test.go`). Not done: the
   composer's own checks (a body the composer refuses, an addressee that is no member) run when the action does, so
   such a failure stops the batch there, with the earlier actions sent and named.
-- [ ] ⬜ **Task 3.2**: `engine`: one op that checks every action with its composer before the first send, so a
-  batch is refused whole for a composer's refusal too, and sends the actions in order. Today the CLI runs each action
-  through its own verb.
+- [x] ✅ **Task 3.2**: `engine`: the `batch` op (`engine/batch.go`, `TestABatch...`) resolves every action, composes
+  `say`, `ping`, `reply` (in main, and `--verb`) and `report` with `composeSend`, runs the forge and reports-room checks,
+  and admits each team's sends whole (`admitsAll`) before the first send, so a composer's refusal refuses the batch whole
+  naming its line; then it sends in order, a send-time failure naming its line and the count sent. Not pre-composed: `thread`,
+  `close` and a `reply` to a post in questions, each composed against the questions index as the earlier sends leave it; their
+  args are checked up front and each runs at its turn. The request is bounded by the 64 KiB request line, so a batch is at
+  most 32 KiB of stdin.
 - [x] ✅ **Task 3.3**: the skill (both copies, inside the size cap, made room for by tightening other text) names
   `teamchat batch`.
 

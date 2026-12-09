@@ -98,17 +98,44 @@ type sendResult struct {
 
 // say is SD2's text: stdin to the resolved addressees in main.
 func (e *Engine) say(ctx context.Context, a wire.SayArgs, stdin *string, out RecordWriter) wire.Done {
-	text, err := stdinText(a.Team, stdin, msgNoText)
+	p, err := e.prepSay(ctx, a, stdin)
 	if err != nil {
 		return doneOf(err)
+	}
+	return e.sendPrepared(ctx, p, out)
+}
+
+// prepared is a send resolved up to its composer: the team, the kind and the compose a batch
+// checks before it sends anything. A verb that cannot be composed ahead (its compose reads what
+// an earlier send of the batch changes) is later: it runs when its turn comes.
+type prepared struct {
+	st      sendTeam
+	kind    string
+	compose composeFunc
+	later   func(ctx context.Context, out RecordWriter) wire.Done
+}
+
+// sendPrepared is p's send, or its own run when it is later.
+func (e *Engine) sendPrepared(ctx context.Context, p prepared, out RecordWriter) wire.Done {
+	if p.later != nil {
+		return p.later(ctx, out)
+	}
+	return e.send(ctx, p.st, p.kind, p.compose, out)
+}
+
+// prepSay is say's checks and resolution, up to its composer.
+func (e *Engine) prepSay(ctx context.Context, a wire.SayArgs, stdin *string) (prepared, error) {
+	text, err := stdinText(a.Team, stdin, msgNoText)
+	if err != nil {
+		return prepared{}, err
 	}
 	st, to, err := e.addressed(ctx, a.Team, a.To, a.ToCoordinator)
 	if err != nil {
-		return doneOf(err)
+		return prepared{}, err
 	}
-	return e.send(ctx, st, state.SendText, func(c proto.Composer) (proto.Outgoing, error) {
+	return prepared{st: st, kind: state.SendText, compose: func(c proto.Composer) (proto.Outgoing, error) {
 		return c.Text(proto.Text{To: to, Text: text, Quiet: a.Quiet}, "", text)
-	}, out)
+	}}, nil
 }
 
 // stdinText is the text of say or a plain reply, checked (n3d-D28: the client removed one
@@ -130,15 +157,24 @@ func stdinText(t *paths.TeamID, stdin *string, noText exits.Template) (string, e
 // ping is SD2's ping: a verb that is not an answer, with its reference, to the resolved
 // addressees in main (n3d-D15).
 func (e *Engine) ping(ctx context.Context, a wire.PingArgs, stdin *string, out RecordWriter) wire.Done {
+	p, err := e.prepPing(ctx, a, stdin)
+	if err != nil {
+		return doneOf(err)
+	}
+	return e.sendPrepared(ctx, p, out)
+}
+
+// prepPing is ping's checks and resolution, up to its composer.
+func (e *Engine) prepPing(ctx context.Context, a wire.PingArgs, stdin *string) (prepared, error) {
 	switch {
 	case stdin != nil:
-		return doneOf(exits.New(exits.CodeUsage, a.Team, msgPingStdin))
+		return prepared{}, exits.New(exits.CodeUsage, a.Team, msgPingStdin)
 	case a.Verb == proto.VerbAck || a.Verb == proto.VerbNack:
-		return doneOf(exits.New(exits.CodeUsage, a.Team, msgPingAnswer, exits.Words(a.Verb), exits.Words(a.Verb)))
+		return prepared{}, exits.New(exits.CodeUsage, a.Team, msgPingAnswer, exits.Words(a.Verb), exits.Words(a.Verb))
 	}
 	st, to, err := e.addressed(ctx, a.Team, a.To, a.ToCoordinator)
 	if err != nil {
-		return doneOf(err)
+		return prepared{}, err
 	}
 	p := proto.Ping{Verb: a.Verb, To: to}
 	if a.Ref != nil {
@@ -149,10 +185,10 @@ func (e *Engine) ping(ctx context.Context, a wire.PingArgs, stdin *string, out R
 	}
 	body := pingBody(p, st.namer())
 	asked := refAsked{verb: p.Verb, how: refArg, sent: p.Ref}
-	return e.send(ctx, st, state.SendPing, func(c proto.Composer) (proto.Outgoing, error) {
+	return prepared{st: st, kind: state.SendPing, compose: func(c proto.Composer) (proto.Outgoing, error) {
 		o, err := c.Ping(p, "", body)
 		return o, refusalFor(st.id, err, asked)
-	}, out)
+	}}, nil
 }
 
 // pingBody is a ping's display text (A 12.1): `<verb> [<ref>] -> <names>`.
