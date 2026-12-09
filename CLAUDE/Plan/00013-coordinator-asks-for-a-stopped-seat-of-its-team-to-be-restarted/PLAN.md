@@ -49,7 +49,9 @@ them, and one change on the LXC start path.
 - **D3. The meta room carries it,** as a typed event with a receipt event type, so the existing
   meta-room reader sees both.
 - **D4. A fresh start is explicit.** `--resume-recorded` with nothing recorded is a named refusal
-  unless a marker says the seat may start fresh (host answers on issue 113).
+  unless the seat's started-seat record carries the fresh-start field. The host administrators'
+  answer on issue 113: it is a field in that one root-only record, set only by the declaration,
+  never by a request, and cleared when a conversation is recorded.
 
 ## Tasks
 
@@ -77,8 +79,11 @@ them, and one change on the LXC start path.
 ### Phase 3: the LXC start path
 
 - [ ] ⬜ **Task 3.1**: `teamchat run --resume-recorded` with no recorded conversation on an LXC
-  seat is refused by name unless a fresh-start marker is present; ccy behaviour unchanged.
-  Test first.
+  seat is refused by name unless the started-seat record's fresh-start field is set; ccy behaviour
+  unchanged. Test first.
+- [ ] ⬜ **Task 3.2**: The fresh-start field in the started-seat record (`host/lxc/lxcstate`): set
+  by `lxc apply` from the declaration only, cleared when a conversation is recorded, never read from
+  a request; decode and encode with a frozen fixture, an old record without it reads as not set.
 
 ### Phase 4: documentation and review
 

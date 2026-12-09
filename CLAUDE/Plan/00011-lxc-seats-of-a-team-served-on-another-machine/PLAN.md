@@ -85,6 +85,24 @@ it and writes its detector before any fix.
 - [ ] ⬜ **Task 4.1**: Independent review of both diffs; every blocking finding resolved; coverage at
   or above the floor.
 
+### Phase 5: findings of the independent review
+
+- [ ] ⬜ **Task 5.1** (blocking): A seat whose bundle was never placed is adopted on a first apply
+  and recorded joined. Adopt checks the guest for the placed bundle and holds the seat back by name
+  when it is not there (D2); the adopt test then fails for the right reason on a seat with none.
+- [ ] ⬜ **Task 5.2** (blocking): A remote seat's duty is written as worker whatever it is. The
+  duty of a seat of a served team comes from the declaration (the served entry takes `coordinator`
+  and `duties` as a team does), or the seat is refused by name; never defaulted.
+- [ ] ⬜ **Task 5.3**: The boot test goes on to `RecordStarted` and `Reconcile`, so the restored
+  session is proved (Task 2.3).
+- [ ] ⬜ **Task 5.4**: A remote seat declared absent is refused only when the run reaches it
+  (`--only-teams`, `--member` scope it), and a remote seat can be removed on purpose, by a stated
+  route; the limit is recorded in the plan until then.
+- [ ] ⬜ **Task 5.5**: Tests for a mixed local and remote host, `--only-teams` and `--member`.
+- [ ] ⬜ **Task 5.6**: The reason the bridge-link part of the source check is skipped for a remote
+  seat is stated, or the check is run; the class statement (no analyzer can express it) is moved
+  into this plan from the journal.
+
 ## Success Criteria
 
 - [ ] A host with no local team and a declared LXC member of a remote team restores it at boot:
