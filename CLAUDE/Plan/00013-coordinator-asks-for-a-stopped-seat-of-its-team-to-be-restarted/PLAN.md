@@ -48,10 +48,16 @@ them, and one change on the LXC start path.
   own records. Neither trusts the other.
 - **D3. The meta room carries it,** as a typed event with a receipt event type, so the existing
   meta-room reader sees both.
-- **D4. A fresh start is explicit.** `--resume-recorded` with nothing recorded is a named refusal
-  unless the seat's started-seat record carries the fresh-start field. The host administrators'
-  answer on issue 113: it is a field in that one root-only record, set only by the declaration,
-  never by a request, and cleared when a conversation is recorded.
+- **D4. A fresh start is explicit.** `--resume-recorded` on an LXC seat with nothing recorded is a
+  named refusal unless the seat is declared `fresh_if_no_conversation` (the existing optional
+  boolean, false when absent; ccy seats already declare it). The host administrators' answer on
+  issue 113: it is never cleared; it stays declared, and the guest allows a fresh start only
+  when resuming finds nothing, so the host tracks nothing. It is set only by the declaration,
+  never by a request.
+- **D5. The receipt's sender is declared per host.** The host administrators' answer on issue 113:
+  not the admin account; each host's declaration names its own receipt sender (bus credentials
+  stay off the coordinator's machine), and no host unit talks to the bus yet. The judge and the
+  coordinator's view read a receipt only from the sender the team record names for that host.
 
 ## Tasks
 
@@ -84,7 +90,8 @@ them, and one change on the LXC start path.
   the existing test that fails on an unclassified verb proves it. (Done in its own commit; the
   table's reverse check passes once the verb of 2.1 exists.)
 - [ ] ⬜ **Task 2.3**: The coordinator sees the receipt, or after a bound an unanswered note, in
-  `teamchat status` and the delivery; the bound is a roster limit with a default.
+  `teamchat status` and the delivery; the bound is a roster limit with a default. A receipt counts
+  only from the sender the team record names for that host (D5).
 
 ### Phase 3: the LXC start path
 
@@ -95,12 +102,11 @@ them, and one change on the LXC start path.
   container, which cannot read the host's root-only record, so the host hands the fact to the
   guest through the session environment file the unit already names (`EnvironmentFile=`), which
   the host's start path writes on every start (`internal/host/lxc/restart.go`). Test first.
-- [ ] ⬜ **Task 3.2**: The fresh-start field in the started-seat record (`host/lxc/lxcstate`): set
-  by `lxc apply` from the declaration only, cleared when a conversation is recorded, never read from
-  a request; decode and encode with a frozen fixture, an old record without it reads as not set.
-  The host's start path writes `TEAMCHAT_FRESH_START=1` into that seat's session environment
-  file only while the field is set, and leaves the file's `PATH=` line as it is; the file is
-  rewritten on each start, so clearing the field removes the line.
+- [ ] ⬜ **Task 3.2**: The host's start path writes `TEAMCHAT_FRESH_START=1` into the seat's
+  session environment file while the declaration says `fresh_if_no_conversation`, and leaves the
+  file's `PATH=` line as it is; the file is rewritten on each start, so a declaration without it
+  writes no such line. Test first, with a frozen fixture of the file; nothing is stored in the
+  started-seat record and nothing is read from a request.
 
 ### Phase 4: documentation and review
 
