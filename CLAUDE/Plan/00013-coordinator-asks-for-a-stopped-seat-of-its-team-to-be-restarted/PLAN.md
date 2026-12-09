@@ -1,0 +1,99 @@
+# Plan 00013: coordinator asks for a stopped seat of its team to be restarted
+
+**Status**: Not Started
+**Created**: 2026-12-09
+**Owner**: dev
+**Priority**: Medium
+
+## Overview
+
+A team's human owner asked that coordinators be able to restart seats that are on the team but not
+running. No verb does this today: starting a seat is host-side, and a coordinator is a seat with no
+host authority. [Issue 113](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/113)
+holds the design and the host administrators' answers.
+
+The design keeps host power out of the seat. The coordinator sends a closed typed request in the
+team's meta room naming one seat of its own team; nothing in it is run. The host's unit reads the
+meta room by sync with a read-and-receipt identity, judges the request against its own records (the
+sender is the verified coordinator, the target is a seat the host declares as allowing restarts,
+the target is not the sender, the target is not running), starts the seat through the existing
+one-seat start, and posts a receipt. The host half is built by the host's administrators in their
+own plan. This plan is the teamchat half: the verb, the typed events, the check the host runs on
+them, and one change on the LXC start path.
+
+## Goals
+
+- A coordinator sends one restart request for one seat of its own team, and gets a receipt or an
+  unanswered report.
+- A function in the published API turns a meta-room event and the team's verified roster into a
+  request or a named refusal, so the host judges the sender and target by the same code the team
+  uses.
+- A sub-agent cannot send the verb; a worker cannot send it; a coordinator cannot name itself.
+- An LXC seat started with `--resume-recorded` and no recorded conversation is refused, unless the
+  seat is marked for a fresh start (the ccy behaviour).
+
+## Non-Goals
+
+- The host half: the declaration marking which seats allow a restart, the read-only sync identity,
+  the start itself, the "done" check. Those belong to the host's administrators.
+- Restarting a coordinator, a seat on the owner's laptop, or a seat of another team.
+- Coordinator failover (Plan 00002).
+
+## Decisions
+
+- **D1. The request is data.** It names a seat handle and nothing else; no command, path or
+  environment. Defaults here; the owner may change.
+- **D2. Judged twice.** The verb refuses on send (sender is a non-parked coordinator, target is a
+  member of the roster that is not the sender); the host judges again from the same function on its
+  own records. Neither trusts the other.
+- **D3. The meta room carries it,** as a typed event with a receipt event type, so the existing
+  meta-room reader sees both.
+- **D4. A fresh start is explicit.** `--resume-recorded` with nothing recorded is a named refusal
+  unless a marker says the seat may start fresh (host answers on issue 113).
+
+## Tasks
+
+### Phase 1: the request and the check
+
+- [ ] ⬜ **Task 1.1**: Pin the meta room today (its event types, who may post, what a reader
+  decodes) with tests, so the request adds to it and changes nothing else.
+- [ ] ⬜ **Task 1.2**: The typed request and receipt events in `proto` (`RestartRequest`,
+  `RestartReceipt`), encode and decode with frozen fixtures; an unknown field or a second seat is
+  a refusal.
+- [ ] ⬜ **Task 1.3**: `proto.JudgeRestart(roster, event)`: the sender is the verified non-parked
+  coordinator, the target is a roster member that is not the sender and not a coordinator, the
+  event is well formed; every refusal named. Table test, one row per refusal and a control row.
+
+### Phase 2: the verb
+
+- [ ] ⬜ **Task 2.1**: The `restart` verb (`member/cli`, `internal/member/wire`,
+  `internal/member/engine`): coordinator only, posts the event in the meta room, prints the
+  request id; refused on send by the same check. Verb tests first.
+- [ ] ⬜ **Task 2.2**: The sub-agent table row (`internal/member/subagent/classify.go`) as denied;
+  the existing test that fails on an unclassified verb proves it.
+- [ ] ⬜ **Task 2.3**: The coordinator sees the receipt, or after a bound an unanswered note, in
+  `teamchat status` and the delivery; the bound is a roster limit with a default.
+
+### Phase 3: the LXC start path
+
+- [ ] ⬜ **Task 3.1**: `teamchat run --resume-recorded` with no recorded conversation on an LXC
+  seat is refused by name unless a fresh-start marker is present; ccy behaviour unchanged.
+  Test first.
+
+### Phase 4: documentation and review
+
+- [ ] ⬜ **Task 4.1**: A page for a team owner and for the host's administrators: the event shapes,
+  what the host must check, what a refusal says. Linked from the plan.
+- [ ] ⬜ **Task 4.2**: An independent review of the whole diff; every blocking finding resolved.
+
+## Success Criteria
+
+- [ ] A coordinator's request for a declared seat of its team reaches the meta room and the host
+  function judges it; a worker, a sub-agent, a self-target and another team's seat are each refused
+  by name.
+- [ ] An LXC seat with no recorded conversation is not started fresh unless marked.
+- [ ] Every new test was seen red before its code; the go-qa gate is green.
+
+## Delivery & Milestones
+
+- Issue 113 and the host administrators' agreement to build the host half (on the issue).

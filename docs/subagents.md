@@ -42,7 +42,7 @@ acts on it. The refusal carries nothing of the seat: no handle, seat number or r
 - The finder (forms of running a binary) is `internal/member/subagent/find.go`; renames are
   `own.go`.
 - The hook, its payload keys and its deny answer are `internal/member/hook/pretooluse.go`.
-- The plan and its reasons are [Plan 00005](../CLAUDE/Plan/00005-subagents-cannot-speak-for-their-seat/PLAN.md).
+- The plan and its reasons are [Plan 00005](../CLAUDE/Plan/Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md).
 
 ## Known limits
 

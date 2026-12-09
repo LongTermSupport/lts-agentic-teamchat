@@ -140,7 +140,7 @@ class "a code path that lets a non-seat-holder speak under a seat": Task 1.1 is 
 
 ### Phase 3: review
 
-- [x] ✅ **Task 3.1** (written in [docs/subagents.md](../../../docs/subagents.md)): Documentation for a team's owner: what a sub-agent is refused and why, how to read a
+- [x] ✅ **Task 3.1** (written in [docs/subagents.md](../../../../docs/subagents.md)): Documentation for a team's owner: what a sub-agent is refused and why, how to read a
   refusal, where the lists live. One page, linked from the plan, no duplication of the verb table.
 - [x] ✅ **Task 3.2** (an independent review found bypasses; fixed: backslash escapes, shell flag groups, here-strings, a variable standing for a conditional flag, hard links; kept as documented limits in docs/subagents.md: unknown wrappers and value-taking wrapper options, pipes into a shell, runtimes calling the binary, a command word built from a variable, other shell tools, an over-limit payload): An independent review of the whole diff as the final step; every blocking finding
   resolved; coverage at or above the 90 percent floor.
