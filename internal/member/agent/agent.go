@@ -112,12 +112,12 @@ func settingsRefusal(path string, err error) error {
 	if u, ok := errors.AsType[*Untrusted](err); ok {
 		return exits.New(exits.CodeRuntime, nil, msgSettingsUntrusted, exits.Name(path), exits.Words(u.Why))
 	}
-	_, syntax := errors.AsType[*json.SyntaxError](err)
-	_, typed := errors.AsType[*json.UnmarshalTypeError](err)
+	var syntax *json.SyntaxError
+	var typed *json.UnmarshalTypeError
 	switch {
 	case err == nil:
 		return exits.New(exits.CodeRuntime, nil, msgSettingsHoldKey, exits.Name(path))
-	case errors.Is(err, errNotObject) || syntax || typed:
+	case errors.Is(err, errNotObject) || errors.As(err, &syntax) || errors.As(err, &typed):
 		return exits.New(exits.CodeRuntime, nil, msgSettingsNotObject, exits.Name(path))
 	}
 	return exits.New(exits.CodeRuntime, nil, msgSettingsRead, exits.Name(path))
