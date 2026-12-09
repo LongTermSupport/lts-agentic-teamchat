@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/skills"
@@ -22,15 +21,14 @@ type realRepo struct {
 	signers string
 }
 
-func run(t *testing.T, dir string, args ...string) string {
+func run(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := exec.Command(args[0], args[1:]...)
+	cmd := exec.CommandContext(t.Context(), args[0], args[1:]...)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v: %v\n%s", args, err, out)
 	}
-	return strings.TrimSpace(string(out))
 }
 
 func needTools(t *testing.T) {
@@ -45,12 +43,16 @@ func needTools(t *testing.T) {
 }
 
 func (r *realRepo) key(name string) string {
+	r.t.Helper()
 	path := filepath.Join(r.keys, name)
 	run(r.t, r.keys, "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", path)
 	return path
 }
 
-func newRealRepo(t *testing.T, pinned string) *realRepo {
+// pinned is the name of the key whose public half is the allowed signer.
+const pinned = "pinned"
+
+func newRealRepo(t *testing.T) *realRepo {
 	t.Helper()
 	needTools(t)
 	root := t.TempDir()
@@ -106,7 +108,7 @@ func (r *realRepo) fetcher() fetch.Fetcher {
 }
 
 func TestRealGitAcceptsATagSignedByThePinnedSigner(t *testing.T) {
-	r := newRealRepo(t, "pinned")
+	r := newRealRepo(t)
 	r.tag("v1.0.0", "pinned", false)
 	res, err := r.fetcher().Latest(context.Background(), nil)
 	if err != nil {
@@ -130,7 +132,7 @@ func TestRealGitRefusals(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			r := newRealRepo(t, "pinned")
+			r := newRealRepo(t)
 			c.make(r)
 			if _, err := r.fetcher().Latest(context.Background(), nil); !errors.Is(err, c.want) {
 				t.Fatalf("got %v, want %v", err, c.want)
@@ -141,7 +143,7 @@ func TestRealGitRefusals(t *testing.T) {
 
 // A tag deleted and made again on another commit is seen by the accepted map.
 func TestRealGitSeesAMovedTag(t *testing.T) {
-	r := newRealRepo(t, "pinned")
+	r := newRealRepo(t)
 	r.tag("v1.0.0", "pinned", false)
 	res, err := r.fetcher().Latest(context.Background(), nil)
 	if err != nil {
@@ -156,7 +158,7 @@ func TestRealGitSeesAMovedTag(t *testing.T) {
 }
 
 func TestRealGitFetchFailureIsAFailure(t *testing.T) {
-	r := newRealRepo(t, "pinned")
+	r := newRealRepo(t)
 	g := fetch.GitCLI{Dir: r.clone, Remote: filepath.Join(r.keys, "no-such-repository"), AllowedSigners: r.signers}
 	if _, err := (fetch.Fetcher{Git: g}).Latest(context.Background(), nil); err == nil {
 		t.Fatal("a fetch from nowhere passed")

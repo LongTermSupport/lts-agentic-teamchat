@@ -39,6 +39,14 @@ const (
 	fileMode     = 0o644
 )
 
+// The file system calls whose failure the tests inject.
+var (
+	rename    = os.Rename
+	symlink   = os.Symlink
+	mkdirTemp = os.MkdirTemp
+	readDir   = os.ReadDir
+)
+
 // Store is the directory the skill versions are kept in.
 type Store struct {
 	Dir string
@@ -118,14 +126,14 @@ func (s Store) place(set skills.Skills) error {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	tmp, err := os.MkdirTemp(s.Dir, tmpPrefix)
+	tmp, err := mkdirTemp(s.Dir, tmpPrefix)
 	if err != nil {
 		return err
 	}
 	if err := writeFiles(tmp, set); err != nil {
 		return errors.Join(err, os.RemoveAll(tmp))
 	}
-	if err := os.Rename(tmp, final); err != nil {
+	if err := rename(tmp, final); err != nil {
 		return errors.Join(err, os.RemoveAll(tmp))
 	}
 	return nil
@@ -176,10 +184,10 @@ func (s Store) promote(version string) error {
 // swapLink points the link name at target by renaming a new link over it.
 func (s Store) swapLink(name, target string) error {
 	tmp := filepath.Join(s.Dir, linkPrefix+name)
-	if err := os.Symlink(target, tmp); err != nil {
+	if err := symlink(target, tmp); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, filepath.Join(s.Dir, name)); err != nil {
+	if err := rename(tmp, filepath.Join(s.Dir, name)); err != nil {
 		return errors.Join(err, os.Remove(tmp))
 	}
 	return nil
@@ -187,7 +195,7 @@ func (s Store) swapLink(name, target string) error {
 
 // clearStale removes what an earlier interrupted Save left.
 func (s Store) clearStale() error {
-	entries, err := os.ReadDir(s.Dir)
+	entries, err := readDir(s.Dir)
 	if err != nil {
 		return err
 	}
@@ -214,7 +222,7 @@ func (s Store) prune() error {
 		}
 		keep[filepath.Base(target)] = true
 	}
-	entries, err := os.ReadDir(filepath.Join(s.Dir, versionsDir))
+	entries, err := readDir(filepath.Join(s.Dir, versionsDir))
 	if err != nil {
 		return err
 	}

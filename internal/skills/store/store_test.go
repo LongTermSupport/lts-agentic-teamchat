@@ -19,7 +19,10 @@ func set(version string) skills.Skills {
 	return skills.Skills{Version: version, Files: f}
 }
 
-func open(t *testing.T) store.Store { return store.Store{Dir: filepath.Join(t.TempDir(), "skills")} }
+func open(t *testing.T) store.Store {
+	t.Helper()
+	return store.Store{Dir: filepath.Join(t.TempDir(), "skills")}
+}
 
 func TestNothingSavedIsNone(t *testing.T) {
 	s := open(t)
