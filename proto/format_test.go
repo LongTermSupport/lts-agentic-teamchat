@@ -23,17 +23,18 @@ func formattedAs(t *testing.T, name string, content Value, body string) {
 }
 
 // alicePill is the link a Matrix client draws as a mention of the team's human, which a post that
-// mentions that human carries at the head of its formatted_body.
-const alicePill = `<a href="https://matrix.to/#/@alice:` + testServer + `">alice</a> `
+// mentions that human carries at the tail of its formatted_body: a client titles a thread by the
+// first line, so a mention up front would title every thread with the human's name (issue 54).
+const alicePill = `<br><a href="https://matrix.to/#/@alice:` + testServer + `">alice</a>`
 
-// formattedPilled is formattedAs for a post that mentions the human: the pill, then the HTML, and
-// the plain body unchanged (no pill in it).
+// formattedPilled is formattedAs for a post that mentions the human: the HTML, then the pill on a
+// last line, and the plain body unchanged (no pill in it).
 func formattedPilled(t *testing.T, name string, content Value, body string) {
 	t.Helper()
 	if got := at(t, content, "body").Str(); got != body {
 		t.Errorf("%s: body %q, want the markdown %q", name, got, body)
 	}
-	if got, want := at(t, content, keyFormattedBody).Str(), alicePill+richtext.HTML(body); got != want {
+	if got, want := at(t, content, keyFormattedBody).Str(), richtext.HTML(body)+alicePill; got != want {
 		t.Errorf("%s: formatted_body %q, want %q", name, got, want)
 	}
 }
