@@ -58,7 +58,7 @@ const qaModulePath = modulePath + "/qa"
 // is outside the module.
 var fixtureRoots = []string{
 	"fix", "ledger", "memahead", "messagesloop", "multipart", "pendingloss", "qitem", "qres",
-	"seathold/bad", "seathold/good", "seathold/late", "storeadd", "trustclass",
+	"seathold/bad", "seathold/good", "seathold/late", "startlog", "storeadd", "trustclass",
 }
 
 // basePackage is the package path without its test variant: "p [p.test]" and "p_test" are p.
