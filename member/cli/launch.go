@@ -197,7 +197,7 @@ func (l *Launch) floorFrame(got parsed) error {
 		return usage(msgLaunchFloor)
 	}
 	l.Role, l.Floor, l.FloorEffort = got.value(flagRole), got.value(flagFloor), got.value(flagFloorEffort)
-	if l.Role != proto.RoleCoordinator && l.Role != proto.RoleWorker && l.Role != string(roles.Deployer) {
+	if !roles.IsCoordinator(l.Role) && !roles.IsWorker(l.Role) && l.Role != string(roles.Deployer) {
 		return usage(msgLaunchFloorRole)
 	}
 	if l.Role == string(roles.Deployer) && l.Kind != KindHost {

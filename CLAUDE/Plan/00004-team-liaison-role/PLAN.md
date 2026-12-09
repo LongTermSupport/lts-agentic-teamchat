@@ -1,6 +1,6 @@
 # Plan 00004: team liaison seat
 
-**Status**: Not Started
+**Status**: In Progress
 **Created**: 2026-12-08
 **Owner**: dev
 **Priority**: Medium
@@ -94,7 +94,7 @@ through its `ci/<topic>` branch.
 - [ ] ⬜ **Task 1.0**: Golden tests that pin a roster with no liaison: envelopes, wake decisions,
   `questionsSpec` output, frame text, status line and `ask-human` outcomes are unchanged. They are
   written first and stay green through every later phase.
-- [ ] ⬜ **Task 1.1**: Name the defect class before the fix (Defence Before Fix): "a role compared
+- [x] ✅ **Task 1.1** (analyzer `project_role_branch`, swept; the seat role functions are `ForSeat`, `IsCoordinator` and `IsWorker` in `internal/roles`): Name the defect class before the fix (Defence Before Fix): "a role compared
   with `RoleCoordinator` or `RoleWorker` where a third role would fall into the worker branch"
   (`internal/apply/apply.go`, `internal/apply/member.go`, `internal/health/view/view.go`,
   `internal/loadgen/team.go`, `internal/member/link/membership.go`, `internal/member/guest/handle.go`,

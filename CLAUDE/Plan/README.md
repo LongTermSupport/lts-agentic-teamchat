@@ -16,7 +16,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00003-team-roles-and-minimum-models](00003-team-roles-and-minimum-models/PLAN.md) — Not Started: roles with contracts and minimum models (issue 91)
 
-- [00004-team-liaison-role](00004-team-liaison-role/PLAN.md) — Not Started: a liaison seat for the human interface (issue 92)
+- [00004-team-liaison-role](00004-team-liaison-role/PLAN.md) — In Progress: a liaison seat for the human interface (issue 92)
 
 - [00005-subagents-cannot-speak-for-their-seat](00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Not Started: a sub-agent cannot speak for its parent's seat (issue 93)
 

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/rooms"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -132,10 +133,7 @@ func Setup(ctx context.Context, o SetupOptions) (Team, error) {
 		return Team{}, err
 	}
 	for i := 1; i <= o.Agents; i++ {
-		a := Account{UserID: agentID(i, o.ServerName), Role: proto.RoleWorker}
-		if i == 1 {
-			a.Role = proto.RoleCoordinator
-		}
+		a := Account{UserID: agentID(i, o.ServerName), Role: roles.ForSeat(i == 1)}
 		password, err := randomKey()
 		if err != nil {
 			return Team{}, err
