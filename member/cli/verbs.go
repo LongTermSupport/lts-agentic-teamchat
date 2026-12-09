@@ -232,6 +232,9 @@ const (
 
 var teamFlag = Flag{Name: flagTeam, Value: "T", check: checkTeam}
 
+// quietFlag is --quiet (Plan 00015): the post carries no mention of a human.
+var quietFlag = Flag{Name: "quiet"}
+
 func required(f Flag) Flag {
 	f.Required = true
 	return f
@@ -268,8 +271,8 @@ var table = []Verb{
 	{Name: "inbox", Team: TeamMulti, Agent: true, Does: "lists what is pending without delivering it (no bodies)"},
 	{
 		Name: "reply", Team: TeamOne, Agent: true, Args: []Arg{eventArg},
-		Flags: []Flag{{Name: flagVerb, Value: "V", check: checkAnswer}, {Name: "ref", Value: "R"}, {Name: flagToC}},
-		Does:  "answers one item; text on stdin. --verb answers a ping with a closed verb. " + unnumberedHumanPost,
+		Flags: []Flag{{Name: flagVerb, Value: "V", check: checkAnswer}, {Name: "ref", Value: "R"}, {Name: flagToC}, quietFlag},
+		Does:  "answers one item; text on stdin. --verb answers a ping with a closed verb. A reply to a human notifies them unless --quiet (not with --verb). " + unnumberedHumanPost,
 		Notes: answerNotes,
 	},
 	{
@@ -277,8 +280,8 @@ var table = []Verb{
 		Does: `sends several of reply, say, ping, thread, close, report in one command; JSON Lines on stdin, one {"args":[...],"body":"text"} a line; every line is checked before the first is sent`,
 	},
 	{
-		Name: "say", Team: TeamOne, Agent: true, Flags: append(slices.Clone(toFlags), Flag{Name: "wait-contact"}),
-		Does: "starts a conversation with named members; text on stdin. --wait-contact holds it up to 10 s for the team's first contact in a session just started (a script's one-shot)",
+		Name: "say", Team: TeamOne, Agent: true, Flags: append(slices.Clone(toFlags), Flag{Name: "wait-contact"}, quietFlag),
+		Does: "starts a conversation with named members; text on stdin; a say to a human notifies them unless --quiet. --wait-contact holds it up to 10 s for the team's first contact in a session just started (a script's one-shot)",
 	},
 	{
 		Name: "ping", Team: TeamOne, Agent: true,
@@ -303,11 +306,11 @@ var table = []Verb{
 			{Name: "direct"},
 			{Name: "skeleton"},
 		},
-		Does: "the coordinator asks the team's humans a numbered question, notifying them, and opens its thread with a quiet first post; text on stdin. --check sends nothing; --handoff hands the question to the team's active liaison, who carries it to the humans (a team with a liaison does this by default; --direct asks the humans without it, once a question has waited 1800 s unanswered); --skeleton prints the form; the questions room renders markdown",
+		Does: "the coordinator asks the team's humans a numbered question, always notifying them (no --quiet), and opens its thread with a quiet first post; text on stdin. --check sends nothing; --handoff hands the question to the team's active liaison, who carries it to the humans (a team with a liaison does this by default; --direct asks the humans without it, once a question has waited 1800 s unanswered); --skeleton prints the form; the questions room renders markdown",
 	},
 	{
-		Name: "thread", Team: TeamOne, Agent: true, Args: []Arg{qArg}, Flags: []Flag{{Name: "note"}},
-		Does: "the coordinator posts in a question's thread, notifying the humans (--note: quietly); text on stdin. " + unnumberedHumanPost,
+		Name: "thread", Team: TeamOne, Agent: true, Args: []Arg{qArg}, Flags: []Flag{{Name: "note"}, {Name: "notify"}, quietFlag},
+		Does: "the coordinator posts in a question's thread, always notifying the humans, who it waits on; --note posts quietly, and --note --notify notifies them without waiting; --quiet is refused on a post that waits (use --note); text on stdin. " + unnumberedHumanPost,
 	},
 	{
 		Name: "close", Team: TeamOne, Agent: true, Args: []Arg{qsArg},

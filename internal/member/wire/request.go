@@ -254,9 +254,11 @@ type ReplyArgs struct {
 	Verb          *string       `json:"verb"`
 	Ref           *string       `json:"ref"`
 	ToCoordinator bool          `json:"to_coordinator"`
+	// Quiet is --quiet: the post carries no mention of a human (Plan 00015).
+	Quiet bool `json:"quiet"`
 }
 
-// SayArgs are say's: the addressees' handles, --to-coordinator and --wait-contact.
+// SayArgs are say's: the addressees' handles, --to-coordinator, --wait-contact and --quiet.
 type SayArgs struct {
 	Team          *paths.TeamID `json:"team"`
 	To            []string      `json:"to"`
@@ -264,6 +266,8 @@ type SayArgs struct {
 	// WaitContact is --wait-contact: the link holds the say for its teams' first contact in
 	// the run, for a script's one-shot session (Plan 00246 Task 8.11).
 	WaitContact bool `json:"wait_contact"`
+	// Quiet is --quiet: the post carries no mention of a human (Plan 00015).
+	Quiet bool `json:"quiet"`
 }
 
 // PingArgs are ping's: the verb, --ref, the addressees, --to-coordinator and --branch.
@@ -304,11 +308,14 @@ type AskArgs struct {
 	Direct       bool          `json:"direct"`
 }
 
-// ThreadArgs are thread's: the question and --note. The post is the request's stdin.
+// ThreadArgs are thread's: the question, --note, --notify and --quiet. The post is the
+// request's stdin.
 type ThreadArgs struct {
-	Team *paths.TeamID `json:"team"`
-	Q    string        `json:"q"`
-	Note bool          `json:"note"`
+	Team   *paths.TeamID `json:"team"`
+	Q      string        `json:"q"`
+	Note   bool          `json:"note"`
+	Notify bool          `json:"notify"`
+	Quiet  bool          `json:"quiet"`
 }
 
 // CloseArgs are close's: the questions, in the order given. The note, when given, is stdin.

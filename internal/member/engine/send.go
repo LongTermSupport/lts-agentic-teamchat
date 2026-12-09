@@ -107,7 +107,7 @@ func (e *Engine) say(ctx context.Context, a wire.SayArgs, stdin *string, out Rec
 		return doneOf(err)
 	}
 	return e.send(ctx, st, state.SendText, func(c proto.Composer) (proto.Outgoing, error) {
-		return c.Text(proto.Text{To: to, Text: text}, "", text)
+		return c.Text(proto.Text{To: to, Text: text, Quiet: a.Quiet}, "", text)
 	}, out)
 }
 

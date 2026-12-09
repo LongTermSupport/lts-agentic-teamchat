@@ -138,12 +138,12 @@ func TestTeamUses(t *testing.T) {
 
 func TestUsageSpellsBsForms(t *testing.T) {
 	for name, want := range map[string]string{
-		"reply":             "teamchat reply <event-id> [--verb V] [--ref R] [--to-coordinator] [--team T]",
-		"say":               "teamchat say --to N[,N...]|--to-coordinator [--wait-contact] [--team T]",
+		"reply":             "teamchat reply <event-id> [--verb V] [--ref R] [--to-coordinator] [--quiet] [--team T]",
+		"say":               "teamchat say --to N[,N...]|--to-coordinator [--wait-contact] [--quiet] [--team T]",
 		"ping":              "teamchat ping <verb> [<ref>] --to N[,N...]|--to-coordinator [--branch B] [--team T]",
 		"restart":           "teamchat restart <seat-handle> [--team T]",
 		"ask-human":         "teamchat ask-human [--for N,...] [--re ID,...] [--remind-after S] [--check] [--handoff] [--direct] [--skeleton] [--team T]",
-		"thread":            "teamchat thread Q<n> [--note] [--team T]",
+		"thread":            "teamchat thread Q<n> [--note] [--notify] [--quiet] [--team T]",
 		"close":             "teamchat close Q<n>... [--team T]",
 		"reopen":            "teamchat reopen Q<n> [--team T]",
 		"retitle":           "teamchat retitle Q<n> [--team T]",
@@ -173,6 +173,28 @@ func TestUsageSpellsBsForms(t *testing.T) {
 		}
 		if got := Usage(v); got != want {
 			t.Errorf("%s:\ngot  %s\nwant %s", name, got, want)
+		}
+	}
+}
+
+// help states the notify defaults and the quiet choice (Plan 00015): say, reply and thread take
+// --quiet, thread --note takes --notify, and ask-human and a waiting thread post always notify.
+func TestHelpStatesTheNotifyChoice(t *testing.T) {
+	for name, words := range map[string][]string{
+		"say":    {"--quiet", "notif"},
+		"reply":  {"--quiet", "notif"},
+		"thread": {"--quiet", "--notify", "--note", "always notif"},
+		verbAsk:  {"always notif", "no --quiet"},
+	} {
+		v, ok := lookup(name)
+		if !ok {
+			t.Fatalf("no verb %s", name)
+		}
+		got := helpVerb(v)
+		for _, w := range words {
+			if !strings.Contains(got, w) {
+				t.Errorf("help %s lacks %q: %q", name, w, got)
+			}
 		}
 	}
 }

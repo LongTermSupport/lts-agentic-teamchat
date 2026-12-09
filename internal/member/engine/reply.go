@@ -30,6 +30,7 @@ const (
 	msgOverheard      exits.Template = "team {}'s {} was not addressed to this member, so it is no item to reply to (history's `for_me` is false); write to its sender with teamchat say --to {}"
 	msgJudgedOut      exits.Template = "team {}'s {} is no item of this member: its link {} it by rule `{}`, so it was never delivered"
 	msgFetchFailed    exits.Template = "team {}'s homeserver did not answer for {}; try again later"
+	msgReplyVerbQuiet exits.Template = "--quiet contradicts --verb: an answer to a ping mentions no human, so there is nothing to silence"
 	msgReplyQuestions exits.Template = "a reply to a post in questions takes neither --verb nor --to-coordinator"
 	msgReplyRoom      exits.Template = "{} is a post in a room reply does not answer in; reply answers in main or questions"
 )
@@ -72,7 +73,7 @@ func (e *Engine) reply(ctx context.Context, a wire.ReplyArgs, stdin *string, out
 		if a.Verb != nil || a.ToCoordinator {
 			return doneOf(exits.New(exits.CodeUsage, &t, msgReplyQuestions))
 		}
-		return e.replyQuestions(ctx, st, a.ID, it.post, text, out)
+		return e.replyQuestions(ctx, st, a.ID, it.post, text, a.Quiet, out)
 	default:
 		return doneOf(exits.New(exits.CodeUsage, &t, msgReplyRoom, exits.Name(it.room)))
 	}
@@ -94,7 +95,7 @@ func (e *Engine) reply(ctx context.Context, a wire.ReplyArgs, stdin *string, out
 		}
 	}
 	return e.send(ctx, st, state.SendText, func(c proto.Composer) (proto.Outgoing, error) {
-		return c.Text(proto.Text{To: to, Text: text}, a.ID, text)
+		return c.Text(proto.Text{To: to, Text: text, Quiet: a.Quiet}, a.ID, text)
 	}, out)
 }
 
@@ -121,6 +122,8 @@ func replyText(a wire.ReplyArgs, stdin *string) (string, error) {
 	switch {
 	case strings.Contains(a.ID, "~"):
 		return "", exits.New(exits.CodeUsage, a.Team, msgTimeoutReply)
+	case a.Verb != nil && a.Quiet:
+		return "", exits.New(exits.CodeUsage, a.Team, msgReplyVerbQuiet)
 	case a.Verb == nil && a.Ref != nil:
 		return "", exits.New(exits.CodeUsage, a.Team, msgReplyRef)
 	case a.Verb == nil:
