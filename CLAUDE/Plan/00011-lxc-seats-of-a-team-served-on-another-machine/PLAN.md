@@ -1,0 +1,106 @@
+# Plan 00011: LXC seats of a team served on another machine
+
+**Status**: In Progress (designed against this repository's code; open decisions have defaults)
+**Created**: 2026-12-09
+**Owner**: dev
+**Priority**: High (a host carrying a remote team's seats needs a hand restart after every reboot)
+
+## Overview
+
+Issue [70](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/70): an LXC member seat of a
+team whose homeserver runs on another machine cannot be declared, so after a reboot nothing restarts
+it. The host's play refuses an `teamchat_lxc_members` entry whose team is not one of the teams the
+host itself runs, and `declare` refuses it too (`declare.readLXCMember`: "is not a team declared
+present"). The record and boot units (`teamchat-lxc-record.service`, `teamchat-lxc-boot.service`) are
+enabled only while such a member is declared, so a host that carries only a remote team's seats gets
+neither.
+
+The fix has two halves that must land together: this repository (the declaration and the seat's own
+record carry what the host needs about a team it does not run) and the fedora-desktop play that drives
+`teamchat-admin` (it accepts the member, hands the declaration over, and enables the two units for it).
+The fedora-desktop half is a branch of that repository, landed by the coordinator.
+
+## Goals
+
+- A declaration names an LXC member of a team served elsewhere (`served_by` in `teamchat_teams`), and
+  `lxc apply` places its session unit and records the seat, exactly as for a local team's member.
+- What the host needs about that team (the homeserver address and the seat's credentials) comes from
+  the seat's own record, not from a local team definition.
+- On a host with no local team, a reboot brings the member's session back: the record unit records the
+  running containers at shutdown and the boot unit restarts them and reconciles the recorded seats.
+- The class "a host path keyed on the host running the team" has a detector, so the next such gap is
+  caught before it ships.
+
+## Non-Goals
+
+- Running or installing the remote team on this host, or reaching the remote host (`served_by` is
+  already `ccy-teams`' route).
+- Changing how a local team's members are applied.
+- Moving credentials into a new store: the seat's record is the one place a seat's credentials live.
+
+## Decisions (owner may change any)
+
+- **D1** A member of a `served_by` team is declared in `teamchat_lxc_members` like any other member,
+  its team named in `teamchat_teams` with `served_by`. Default: no new key.
+- **D2** For such a member `lxc apply` places the unit and the record entry and starts nothing on the
+  homeserver side; the seat's bundle is the placed one (`seat place-issued`), whose own record names
+  the homeserver. A member whose bundle is not placed is held back by name, never started half made.
+- **D3** The boot path reads only the LXC record and the seat records, never the declaration, so a host
+  with no local team restores seats without a team definition (the property to prove first).
+
+## Tasks
+
+Each task: the test first and seen red, then the code. Defence Before Fix for the class: Task 1.1 names
+it and writes its detector before any fix.
+
+### Phase 1: the gap, read and pinned
+
+- [x] ✅ **Task 1.1**: Read, and write down in the journal, what an LXC seat needs from its team at
+  apply, at record and at boot (`declare`, `internal/host/lxc` apply, record, boot, reconcile,
+  `unitfiles`), and which of those reads a local team definition. Name the class and write its detector
+  (an analyzer or test that fails when a host path needs a locally run team where the seat's record
+  would do); prove it red on the present gap.
+- [x] ✅ **Task 1.2**: A test over a declaration with no local team and one LXC member of a `served_by`
+  team: it must decode (red today at `readLXCMember`).
+
+### Phase 2: this repository
+
+- [x] ✅ **Task 2.1**: `declare` accepts an LXC member of a served-elsewhere team.
+- [ ] ⬜ **Task 2.2**: `lxc apply` places the unit and the record entry for it, from the seat's own
+  record; a member with no placed bundle is held back by name.
+- [ ] ⬜ **Task 2.3**: The record and boot verbs restore it with no local team (D3), proved by a test
+  over a host with a record and no team.
+- [ ] ⬜ **Task 2.4**: Docs: the declaration key table and the remote-seat example, placeholders only.
+
+### Phase 3: the fedora-desktop play
+
+- [ ] ⬜ **Task 3.1**: `playbooks/imports/play-teamchat.yml` accepts a member of a `served_by` team
+  (the assertion near the declaration check), hands it to `lxc apply`, and enables the record and boot
+  units while any LXC member is declared, local team or not. A branch `ci/<topic>` of that repository
+  from its protected line, signed, CI green, landed by the coordinator.
+- [ ] ⬜ **Task 3.2**: Its own plan or journal entry there records the run the host agent makes.
+
+### Phase 4: review
+
+- [ ] ⬜ **Task 4.1**: Independent review of both diffs; every blocking finding resolved; coverage at
+  or above the floor.
+
+## Success Criteria
+
+- [ ] A host with no local team and a declared LXC member of a remote team restores it at boot:
+  `ccy-sessions verify-restore` reports it UP and the seat shows present in its team's `status`.
+- [ ] The detector is blocking in QA and was seen red on the original gap.
+- [ ] Every new test was seen red before its code; the go-qa gate is green; the fedora-desktop CI is
+  green.
+
+## Risks
+
+- **The seat's record may not hold the homeserver address today**, which would make D2 a wire change
+  first. Task 1.1 settles that before any code.
+- **The two repositories land separately**: the play must not enable the units for a member this
+  repository's `declare` still refuses. The play's change ships after this repository's release.
+
+## Delivery & Milestones
+
+- Phase 1 and 2: the pull request that merges the declaration, apply and boot changes.
+- Phase 3: the fedora-desktop branch, landed by the coordinator.

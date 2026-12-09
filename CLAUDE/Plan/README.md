@@ -30,12 +30,14 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00010-coordinator-assist-review](00010-coordinator-assist-review/PLAN.md) — Not Started: review and propose improvements that assist the coordinator (issue 103)
 
+- [00011-lxc-seats-of-a-team-served-on-another-machine](00011-lxc-seats-of-a-team-served-on-another-machine/PLAN.md) — In Progress: restore LXC seats of a team served elsewhere after a boot (issue 70)
+
 ## Completed Plans
 
 _No completed plans yet._
 
 ## Statistics
 
-- **Total**: 10
-- **Active**: 10
+- **Total**: 11
+- **Active**: 11
 - **Completed**: 0
