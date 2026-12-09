@@ -38,12 +38,14 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00015-a-post-notifies-a-human-only-by-choice](00015-a-post-notifies-a-human-only-by-choice/PLAN.md) — Not Started: whether a post notifies a human is chosen per message, `--quiet` (issue 117)
 
+- [00016-idle-seats-go-on-standby-and-wake-on-message](00016-idle-seats-go-on-standby-and-wake-on-message/PLAN.md) — Not Started: idle seats are compacted and exit, a message wakes them; design only (issue 119)
+
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
 
 ## Statistics
 
-- **Total**: 15
-- **Active**: 14
+- **Total**: 16
+- **Active**: 15
 - **Completed**: 1
