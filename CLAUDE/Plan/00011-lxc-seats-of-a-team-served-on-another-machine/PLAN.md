@@ -66,11 +66,11 @@ it and writes its detector before any fix.
 ### Phase 2: this repository
 
 - [x] ✅ **Task 2.1**: `declare` accepts an LXC member of a served-elsewhere team.
-- [ ] ⬜ **Task 2.2**: `lxc apply` places the unit and the record entry for it, from the seat's own
+- [x] ✅ **Task 2.2** (adopt in internal/host/lxc/apply.go; the bundle read and the bridge facts are Phase 5): `lxc apply` places the unit and the record entry for it, from the seat's own
   record; a member with no placed bundle is held back by name.
-- [ ] ⬜ **Task 2.3**: The record and boot verbs restore it with no local team (D3), proved by a test
+- [x] ✅ **Task 2.3** (TestBootRestoresAnAdoptedSeatWithNoLocalTeam, through reconcile): The record and boot verbs restore it with no local team (D3), proved by a test
   over a host with a record and no team.
-- [ ] ⬜ **Task 2.4**: Docs: the declaration key table and the remote-seat example, placeholders only.
+- [x] ✅ **Task 2.4** (the declaration comments in declare/declare.go name the served entry's keys and the remote member; no separate page): Docs: the declaration key table and the remote-seat example, placeholders only.
 
 ### Phase 3: the fedora-desktop play
 
