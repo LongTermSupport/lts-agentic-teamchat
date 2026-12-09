@@ -227,12 +227,12 @@ func TestAQuestionIsHandedToTheActiveLiaison(t *testing.T) {
 	if at(t, out.Content, "body").Str() != "Q1 "+goodQuestion {
 		t.Errorf("a hand-off rewords the question: %s", out.Content.Compact())
 	}
-	got := mustDecode(t, QuestionKeys, out.Content.Compact())
+	got := mustDecode(t, QuestionKeys, string(out.Content.Compact()))
 	if got.Question.Handoff != workerID {
 		t.Errorf("hand-off = %q, want the liaison %q", got.Question.Handoff, workerID)
 	}
 	plain := mustSend(t)(c.Question(QuestionPost{Text: goodQuestion}))
-	if got := mustDecode(t, QuestionKeys, plain.Content.Compact()); got.Question.Handoff != "" {
+	if got := mustDecode(t, QuestionKeys, string(plain.Content.Compact())); got.Question.Handoff != "" {
 		t.Errorf("a question that is no hand-off names %q", got.Question.Handoff)
 	}
 }
