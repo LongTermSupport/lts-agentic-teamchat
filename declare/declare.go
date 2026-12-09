@@ -641,6 +641,11 @@ func readElement(f fields, present map[string]bool) ([]ElementTeam, error) {
 	return out, checkLookSources(items, out)
 }
 
+// DefaultLightningDiagnostics is what a Lightning team's missing lightning_diagnostics means: on.
+// The reader and any play that deploys the declaration take it from here, so one entry has one
+// meaning. An Element team has no diagnostics (the key is refused there).
+func DefaultLightningDiagnostics() bool { return true }
+
 // elementSettings reads an entry's client and Lightning keys; each Lightning key is only for a
 // team whose client is Lightning.
 func elementSettings(ef fields, id paths.TeamID) (ElementTeam, error) {
@@ -653,7 +658,7 @@ func elementSettings(ef fields, id paths.TeamID) (ElementTeam, error) {
 		return e, ef.at(keyClient).fail("must be " + ClientElement + " or " + ClientLightning)
 	}
 	e.Client = client
-	if e.LightningDiagnostics, err = ef.optBool(keyLightningDiagnostics, false); err != nil {
+	if e.LightningDiagnostics, err = ef.optBool(keyLightningDiagnostics, client == ClientLightning && DefaultLightningDiagnostics()); err != nil {
 		return e, err
 	}
 	if e.LightningDiagnostics && client != ClientLightning {
