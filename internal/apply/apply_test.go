@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
+	"github.com/LongTermSupport/lts-agentic-teamchat/duty"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -515,6 +516,28 @@ func TestAsApproved(t *testing.T) {
 	team := asApproved(in.Team, g)
 	if team.Trust.Org != "approved-org" || team.URL != g.URL || team.Coordinator != other || in.Team.Trust.Org != "example-org" {
 		t.Fatalf("as approved %+v", team)
+	}
+}
+
+// Plan 00004 Task 1.3: a member the team declares the liaison is written as the liaison, and the
+// coordinator stays the coordinator.
+func TestDeriveRosterWritesTheLiaison(t *testing.T) {
+	team := input(t, teamDoc()).Team
+	team.Duties = map[string]duty.Duty{other: duty.Liaison}
+	f := NewRosterFile(alphaID())
+	f.Rev, f.Coordinator = 4, coord
+	f.Humans["alice"] = Human{State: HumanEnrolled}
+	f.Members[coord] = enrolled()
+	f.Members[other] = enrolled()
+	r, err := DeriveRoster(f, team)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Members[user(other)].Role; got != proto.RoleLiaison {
+		t.Fatalf("the declared liaison is a %q", got)
+	}
+	if got := r.Members[user(coord)].Role; got != proto.RoleCoordinator {
+		t.Fatalf("the coordinator is a %q", got)
 	}
 }
 

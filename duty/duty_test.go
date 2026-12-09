@@ -3,7 +3,7 @@ package duty
 import "testing"
 
 func TestParseIsTheClosedSet(t *testing.T) {
-	for _, s := range []string{"coordinator", "worker", "host"} {
+	for _, s := range []string{"coordinator", "worker", "host", "liaison"} {
 		if d, ok := Parse(s); !ok || string(d) != s {
 			t.Errorf("Parse(%q) = %q, %v", s, d, ok)
 		}
@@ -45,6 +45,18 @@ func TestOfDerivesTheDefaults(t *testing.T) {
 		if got := Of(c.handle, coord, nil); got != c.want {
 			t.Errorf("Of(%q) = %q, want %q", c.handle, got, c.want)
 		}
+	}
+}
+
+// The liaison is only ever declared: no handle is a liaison by default.
+func TestNoHandleIsALiaisonByDefault(t *testing.T) {
+	for _, h := range []string{"repo.1+home.podman", "repo.2+home.podman", "repo.3+home.lxc", "repo.4+home.host"} {
+		if got := Of(h, "repo.1+home.podman", nil); got == Liaison {
+			t.Errorf("Of(%q) = liaison with nothing declared", h)
+		}
+	}
+	if got := Of("repo.2+home.podman", "repo.1+home.podman", map[string]Duty{"repo.2+home.podman": Liaison}); got != Liaison {
+		t.Errorf("a declared liaison: %q", got)
 	}
 }
 

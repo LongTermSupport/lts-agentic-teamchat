@@ -24,7 +24,7 @@ func contract(t *testing.T, r roles.Role) roles.Contract {
 
 // Plan 00003 Task 1.2: the closed role set, each role with a contract held as data.
 func TestEveryRoleHasAContract(t *testing.T) {
-	want := []roles.Role{roles.Coordinator, roles.Worker, roles.Reviewer, roles.Collaborator, roles.Deployer}
+	want := []roles.Role{roles.Coordinator, roles.Worker, roles.Reviewer, roles.Collaborator, roles.Deployer, roles.Liaison}
 	if !slices.Equal(roles.All, want) {
 		t.Fatalf("the role set is %v, want %v", roles.All, want)
 	}
@@ -158,8 +158,8 @@ func TestTheRolesAgreeWithTheWireAndTheDuties(t *testing.T) {
 			onWire = append(onWire, string(r))
 		}
 	}
-	if !slices.Equal(onWire, []string{proto.RoleCoordinator, proto.RoleWorker}) {
-		t.Errorf("roles on the wire %v, want the roster's coordinator and worker", onWire)
+	if !slices.Equal(onWire, []string{proto.RoleCoordinator, proto.RoleWorker, proto.RoleLiaison}) {
+		t.Errorf("roles on the wire %v, want the roster's coordinator, worker and liaison", onWire)
 	}
 	for _, d := range duty.All {
 		if r := roles.OfDuty(d); !contract(t, r).OnWire {
@@ -168,6 +168,31 @@ func TestTheRolesAgreeWithTheWireAndTheDuties(t *testing.T) {
 	}
 	if roles.OfDuty(duty.Coordinator) != roles.Coordinator || roles.OfDuty(duty.Worker) != roles.Worker {
 		t.Error("the coordinator and worker duties are the coordinator and worker roles")
+	}
+	if roles.OfDuty(duty.Liaison) != roles.Liaison || roles.OfDuty(duty.Host) != roles.Worker {
+		t.Error("the liaison duty is the liaison role and a host seat is a worker")
+	}
+}
+
+// Plan 00004 Task 1.3: one function gives the wire role of a seat from whether it is the team's
+// coordinator and its duty, so no site decides a seat's role on its own.
+func TestForDuty(t *testing.T) {
+	cases := []struct {
+		coordinator bool
+		d           duty.Duty
+		want        string
+	}{
+		{true, duty.Coordinator, proto.RoleCoordinator},
+		{true, duty.Worker, proto.RoleCoordinator},
+		{false, duty.Worker, proto.RoleWorker},
+		{false, duty.Host, proto.RoleWorker},
+		{false, duty.Liaison, proto.RoleLiaison},
+		{false, duty.Duty(""), proto.RoleWorker},
+	}
+	for _, c := range cases {
+		if got := roles.ForDuty(c.coordinator, c.d); got != c.want {
+			t.Errorf("ForDuty(%v, %q) = %q, want %q", c.coordinator, c.d, got, c.want)
+		}
 	}
 }
 

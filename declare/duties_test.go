@@ -112,6 +112,81 @@ func TestDutiesRefused(t *testing.T) {
 	}
 }
 
+// Plan 00004 Task 1.3: a team's one liaison is declared in `duties`, as the seat's duty.
+func TestALiaisonIsDeclaredInDuties(t *testing.T) {
+	tm, err := decodeTeam0(t, func(m map[string]any) {
+		m["duties"] = map[string]any{podman2: "liaison"}
+	})
+	if err != nil {
+		t.Fatalf("Decode: %v", err)
+	}
+	if got := tm.DutyOf(podman2); got != duty.Liaison {
+		t.Fatalf("DutyOf = %s, want liaison", got)
+	}
+	if got := tm.roleOf(podman2); got != "liaison" {
+		t.Fatalf("roleOf = %s, want liaison", got)
+	}
+	if got := tm.roleOf("myrepo.1+desk.podman"); got != "coordinator" {
+		t.Fatalf("the coordinator's role = %s", got)
+	}
+}
+
+func TestALiaisonIsRefusedWhereTheTeamCannotHaveOne(t *testing.T) {
+	const podman4 = "myrepo.4+desk.podman"
+	cases := map[string]struct {
+		edit func(map[string]any)
+		want string
+	}{
+		"on a host member": {
+			func(m map[string]any) { m["duties"] = map[string]any{host3: "liaison"} },
+			"is a host member, which is never the liaison",
+		},
+		"a second liaison": {
+			func(m map[string]any) { m["duties"] = map[string]any{podman2: "liaison", podman4: "liaison"} },
+			"a team has one liaison",
+		},
+		"no coordinator declared": {
+			func(m map[string]any) {
+				delete(m, "coordinator")
+				m["duties"] = map[string]any{podman2: "liaison"}
+			},
+			"names no coordinator",
+		},
+		"the coordinator named": {
+			func(m map[string]any) { m["duties"] = map[string]any{"myrepo.1+desk.podman": "liaison"} },
+			"is the team's coordinator",
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := decodeTeam0(t, c.edit)
+			var fe *FieldError
+			if !errors.As(err, &fe) || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("err %v, want a field error with %q", err, c.want)
+			}
+		})
+	}
+}
+
+// A liaison is gated with the other duties, and approving a second one by `approve --add` is
+// refused as the declaration is.
+func TestApprovingALiaison(t *testing.T) {
+	approved := approvedOf(t, inputDoc())
+	doc := inputDoc()
+	docTeam(doc)["duties"] = map[string]any{podman2: "liaison"}
+	in := readInput(t, doc)
+	g, err := Approve(approved, in, &Change{Field: "duties", Op: OpAdd, Value: podman2 + "=liaison"})
+	if err != nil || g.Duties[podman2] != duty.Liaison {
+		t.Fatalf("approve --add: %v, %v", g.Duties, err)
+	}
+	if _, err := Approve(&g, in, &Change{Field: "duties", Op: OpAdd, Value: "myrepo.4+desk.podman=liaison"}); err == nil {
+		t.Fatal("a second liaison was approved")
+	}
+	if _, err := Approve(approved, in, &Change{Field: "duties", Op: OpAdd, Value: host3 + "=liaison"}); err == nil {
+		t.Fatal("a host liaison was approved")
+	}
+}
+
 func TestDutiesCapped(t *testing.T) {
 	_, err := decodeTeam0(t, func(m map[string]any) {
 		many := map[string]any{}
