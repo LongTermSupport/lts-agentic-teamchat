@@ -390,7 +390,7 @@ func (r *run) team(ctx context.Context, in declare.Input, targets map[Target]boo
 // machine, and the second kind added as members. A team served elsewhere has members only in the
 // present phase: this host runs nothing for it, so the absent phase has nothing to take off.
 func (r *run) scopeAndRemote(inputs []declare.Input, leaving []declare.Team, targets map[Target]bool) error {
-	if err := refuseRemoteAbsent(r.req.Decl); err != nil {
+	if err := r.refuseRemoteAbsent(); err != nil {
 		return err
 	}
 	var remote []declare.Input
@@ -404,12 +404,33 @@ func (r *run) scopeAndRemote(inputs []declare.Input, leaving []declare.Team, tar
 }
 
 // refuseRemoteAbsent refuses a member of a team served on another machine declared absent, by
-// name: taking a seat off a team this host does not run is not built, and it must not be dropped.
-func refuseRemoteAbsent(decl declare.Declaration) error {
-	for _, m := range decl.LXC {
-		if m.Remote && m.State != declare.StatePresent {
-			return invalid(fmt.Errorf("the member of team %s in %s is declared absent, and its team is served on another machine: lxc apply takes no seat off a team this host does not run", m.Team, m.Container))
+// name, when the run's scope reaches that seat: --only-teams names its team, or is absent, and
+// --member names the seat, or is absent. A seat the run does not reach is not this run's concern.
+// The limit, stated plainly: a remote seat cannot be removed on purpose. Taking a seat off a team
+// this host does not run is not built, so declaring one absent is an error for every run that
+// reaches it, until the declaration drops it or a removal route is built (Plan 00011, Task 5.4).
+func (r *run) refuseRemoteAbsent() error {
+	for _, m := range r.req.Decl.LXC {
+		if !m.Remote || m.State == declare.StatePresent {
+			continue
 		}
+		if r.req.OnlyTeams != nil && !slices.Contains(r.req.OnlyTeams, m.Team) {
+			continue
+		}
+		if r.req.Members != nil {
+			c, err := paths.ParseContainerName(m.Container)
+			if err != nil {
+				return invalid(err)
+			}
+			sid, err := seatOf(m.Team, m)
+			if err != nil {
+				return invalid(fmt.Errorf("an entry of container %s in team %s: %w", c, m.Team, err))
+			}
+			if !slices.Contains(r.req.Members, Target{Container: c, Key: sid.Key()}) {
+				continue
+			}
+		}
+		return invalid(fmt.Errorf("the member of team %s in %s is declared absent, and its team is served on another machine: lxc apply takes no seat off a team this host does not run", m.Team, m.Container))
 	}
 	return nil
 }
@@ -928,8 +949,11 @@ func (r *run) facts(g *guestBox, m *member, passwd []byte, addrs []netip.Addr) e
 		}
 	}
 	if m.remote {
-		// This host does not run the team, so it holds no networks to judge the guest against.
-		return nil
+		// The effective networks are a team's own (its declared networks and the firewall's set),
+		// and this host does not run the team, so it holds none to judge the guest's address
+		// against: that half of the source check is skipped. The other half, that the container's
+		// link is the host bridge and it has an address, needs no team, so it runs.
+		return guestfacts.Bridged(addrs, g.cfg.Link, r.d.Bridge)
 	}
 	effective, err := r.inputs[m.team.ID].EffectiveNetworks(r.d.BridgeNet)
 	if err != nil {

@@ -40,7 +40,13 @@ func seatLock(t *testing.T, team string) string {
 // holdSeat plants the seat lock with record and holds it LOCK_EX until the test ends.
 func holdSeat(t *testing.T, b *box, record string) func() {
 	t.Helper()
-	lock := seatLock(t, "t1")[1:]
+	return holdSeatOf(t, b, "t1", record)
+}
+
+// holdSeatOf is holdSeat for the seat of team.
+func holdSeatOf(t *testing.T, b *box, team, record string) func() {
+	t.Helper()
+	lock := seatLock(t, team)[1:]
 	writeTree(t, b.dir, map[string]string{lock: record})
 	f := testfiles.Open(t, b.dir, lock)
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {

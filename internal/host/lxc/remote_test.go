@@ -205,6 +205,24 @@ func TestBootRestoresAnAdoptedSeatWithNoLocalTeam(t *testing.T) {
 	if !slices.Equal(w.units.started, []string{"lxc@c1.service"}) {
 		t.Fatalf("started %v", w.units.started)
 	}
+	// The container is back; the seat's session is up and live, then recorded, then down and
+	// reconciled: the session is restored from the records, with no local team.
+	seat := "c1/" + keyOf(t, "far").String()
+	w.lxc.boxes["c1"].state = lxccmd.Running
+	release := holdSeatOf(t, w.lxc.boxes["c1"], "far", lockRecord)
+	got, err := RecordStarted(context.Background(), w.deps())
+	if err != nil || len(got) != 1 || got[0].String() != "ADDED\t"+seat {
+		t.Fatalf("record-started %v %v, want ADDED %s", got, err, seat)
+	}
+	release()
+	w.bus.calls = nil
+	recon, err := Reconcile(context.Background(), w.deps(), nil)
+	if err != nil || len(recon) != 1 || recon[0].String() != "STARTED\t"+seat+"\t" || Refused(recon) != 0 {
+		t.Fatalf("reconcile %v %v, want STARTED %s", recon, err, seat)
+	}
+	if !slices.Equal(w.bus.calls, []string{"ResetFailed " + unitOf(t, "far"), "Start " + unitOf(t, "far")}) {
+		t.Fatalf("systemd %v", w.bus.calls)
+	}
 }
 
 // A remote seat whose record says its bundle was never placed is not recorded joined: this host
@@ -230,5 +248,139 @@ func TestAdoptRefusesASeatWhoseBundleWasNeverPlaced(t *testing.T) {
 	}
 	if got := farEntry(t, w); got.Status != lxcstate.StatusDeferred || got.Why != whyBundleFailed {
 		t.Fatalf("the entry = %+v, want it left deferred with %q", got, whyBundleFailed)
+	}
+}
+
+// A remote seat's container must be on the host bridge and have an address, as any seat's must:
+// those two facts need no team's networks. The seat is refused by name and not recorded joined.
+func TestAdoptRefusesARemoteSeatOffTheBridge(t *testing.T) {
+	w := farWorld(t)
+	w.lxc.boxes["c1"].cfg["lxc.net.0.link"] = "virbr0"
+	r, err := w.apply(PhasePresent)
+	if err == nil && !slices.ContainsFunc(r.Lines, func(l Line) bool { return l.Team.String() == "far" && strings.Contains(l.Why, "bridge") }) {
+		t.Fatalf("no refusal naming the bridge: %v", r.Lines)
+	}
+	rec, found, rerr := lxcstate.ReadRecord(w.host, mustTeam(t, "far"))
+	if rerr != nil {
+		t.Fatal(rerr)
+	}
+	if e, ok := rec.Find(mustBox(t, "c1"), checkout, 1); found && ok && e.Status == lxcstate.StatusJoined {
+		t.Fatalf("the entry = %+v, want it not joined", e)
+	}
+}
+
+// mixedWorld is a host that runs team t1 in container c2 and holds one seat of team far, served on
+// another machine, in container c1.
+func mixedWorld(t *testing.T) *world {
+	t.Helper()
+	w := farWorld(t)
+	w.addBox("c2")
+	w.decl.Teams = []declare.Team{w.team("t1")}
+	w.decl.LXC = append(w.decl.LXC, w.member("t1", "c2"))
+	w.approveAll()
+	return w
+}
+
+// farRecorded is whether team far has a record entry of its seat, and localRecorded the same of
+// t1's seat in c2.
+func farRecorded(t *testing.T, w *world) bool {
+	t.Helper()
+	rec, _, err := lxcstate.ReadRecord(w.host, mustTeam(t, "far"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, ok := rec.Find(mustBox(t, "c1"), checkout, 1)
+	return ok
+}
+
+func localRecorded(t *testing.T, w *world) bool {
+	t.Helper()
+	_, ok := w.record().Find(mustBox(t, "c2"), checkout, 1)
+	return ok
+}
+
+// A host that runs one team and holds a seat of another applies both.
+func TestAMixedHostAppliesItsLocalAndItsRemoteTeam(t *testing.T) {
+	w := mixedWorld(t)
+	if _, err := w.apply(PhasePresent); err != nil {
+		t.Fatal(err)
+	}
+	if e := farEntry(t, w); e.Status != lxcstate.StatusJoined {
+		t.Errorf("the remote seat = %+v", e)
+	}
+	if !localRecorded(t, w) {
+		t.Error("the local seat has no record entry")
+	}
+	if len(w.roster.joins) != 1 {
+		t.Errorf("roster joins %v, want the local team's only", w.roster.joins)
+	}
+}
+
+// --only-teams naming the remote team leaves the local team alone.
+func TestOnlyTeamsNamingTheRemoteTeamLeavesTheLocalTeamAlone(t *testing.T) {
+	w := mixedWorld(t)
+	if _, err := w.apply(PhasePresent, "far"); err != nil {
+		t.Fatal(err)
+	}
+	if !farRecorded(t, w) || localRecorded(t, w) || len(w.roster.joins) != 0 {
+		t.Errorf("remote recorded %v, local recorded %v, joins %v", farRecorded(t, w), localRecorded(t, w), w.roster.joins)
+	}
+}
+
+// --only-teams naming only the local team leaves the remote seat alone.
+func TestOnlyTeamsNamingTheLocalTeamLeavesTheRemoteSeatAlone(t *testing.T) {
+	w := mixedWorld(t)
+	if _, err := w.apply(PhasePresent, "t1"); err != nil {
+		t.Fatal(err)
+	}
+	if farRecorded(t, w) || !localRecorded(t, w) {
+		t.Errorf("remote recorded %v, local recorded %v", farRecorded(t, w), localRecorded(t, w))
+	}
+}
+
+// --member naming a remote seat applies that seat and no other.
+func TestMemberNamingARemoteSeatAppliesThatSeatOnly(t *testing.T) {
+	w := mixedWorld(t)
+	w.members = []Target{{Container: mustBox(t, "c1"), Key: keyOf(t, "far")}}
+	if _, err := w.apply(PhasePresent); err != nil {
+		t.Fatal(err)
+	}
+	if e := farEntry(t, w); e.Status != lxcstate.StatusJoined || localRecorded(t, w) {
+		t.Errorf("the remote seat = %+v, local recorded %v", e, localRecorded(t, w))
+	}
+}
+
+// A remote seat declared absent refuses only a run that reaches it: --only-teams or --member that
+// leave it out do not.
+func TestARemoteAbsentSeatRefusesOnlyTheRunsThatReachIt(t *testing.T) {
+	far := Target{Container: mustBox(t, "c1"), Key: keyOf(t, "far")}
+	local := Target{Container: mustBox(t, "c2"), Key: keyOf(t, "t1")}
+	for _, tc := range []struct {
+		name    string
+		only    []string
+		members []Target
+		refused bool
+	}{
+		{"every team", nil, nil, true},
+		{"only-teams names the remote team", []string{"far"}, nil, true},
+		{"only-teams names the local team", []string{"t1"}, nil, false},
+		{"member names the remote seat", nil, []Target{far}, true},
+		{"member names the local seat", nil, []Target{local}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := mixedWorld(t)
+			w.decl.LXC[0].State = declare.StateAbsent
+			w.members = tc.members
+			_, err := w.apply(PhasePresent, tc.only...)
+			if tc.refused {
+				if err == nil || !strings.Contains(err.Error(), "far") || !strings.Contains(err.Error(), "served on another machine") {
+					t.Fatalf("err %v, want a refusal naming the team", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
 	}
 }

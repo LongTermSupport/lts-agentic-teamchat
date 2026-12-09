@@ -374,6 +374,16 @@ func TestSource(t *testing.T) {
 	refused(t, "no address", Source(nil, networks, "lxcbr0", "lxcbr0"), "no address")
 }
 
+// Bridged is Source's part that needs no team: the link and the presence of an address.
+func TestBridged(t *testing.T) {
+	addrs := []netip.Addr{netip.MustParseAddr("198.51.100.7")}
+	if err := Bridged(addrs, "lxcbr0", "lxcbr0"); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, "other link", Bridged(addrs, "virbr0", "lxcbr0"), "bridge")
+	refused(t, "no address", Bridged(nil, "lxcbr0", "lxcbr0"), "no address")
+}
+
 func TestStartTicks(t *testing.T) {
 	stat := "4242 (tmux: server) (x) S 1 4242 4242 0 -1 4194560 104 0 0 0 0 0 0 0 20 0 1 0 987654 9502720 400 18446744073709551615\n"
 	n, err := StartTicks([]byte(stat))

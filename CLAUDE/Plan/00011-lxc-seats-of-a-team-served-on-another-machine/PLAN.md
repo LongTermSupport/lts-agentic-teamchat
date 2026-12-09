@@ -93,15 +93,23 @@ it and writes its detector before any fix.
 - [x] ✅ **Task 5.2** (blocking) (a served entry takes `coordinator` and `duties`, checked by `checkDuties`, and RemoteInputs carries them into the copy): A remote seat's duty is written as worker whatever it is. The
   duty of a seat of a served team comes from the declaration (the served entry takes `coordinator`
   and `duties` as a team does), or the seat is refused by name; never defaulted.
-- [ ] ⬜ **Task 5.3**: The boot test goes on to `RecordStarted` and `Reconcile`, so the restored
+- [x] ✅ **Task 5.3** (the boot test goes on through `RecordStarted` (ADDED) and `Reconcile` (STARTED, unit reset and started) on a host with no local team; written to pass, it failed once on a wrong expectation of mine, so it does run): The boot test goes on to `RecordStarted` and `Reconcile`, so the restored
   session is proved (Task 2.3).
-- [ ] ⬜ **Task 5.4**: A remote seat declared absent is refused only when the run reaches it
+- [x] ✅ **Task 5.4** (refuseRemoteAbsent now honours `--only-teams` and `--member`, seen red with the scoping disabled; LIMIT: a remote seat cannot be removed on purpose today, declaring one absent refuses every run that reaches it, and no removal route is invented here; it is stated in the function's comment too): A remote seat declared absent is refused only when the run reaches it
   (`--only-teams`, `--member` scope it), and a remote seat can be removed on purpose, by a stated
   route; the limit is recorded in the plan until then.
-- [ ] ⬜ **Task 5.5**: Tests for a mixed local and remote host, `--only-teams` and `--member`.
-- [ ] ⬜ **Task 5.6**: The reason the bridge-link part of the source check is skipped for a remote
+- [x] ✅ **Task 5.5** (mixed host, `--only-teams` naming either team, `--member` naming a remote seat, and the absent-scope table; written to pass and mutation-checked by removing the three scope filters in `validate`, `remoteTeams` and `addMembers`, which failed three tests, then restored; the refusal scope tests were seen red): Tests for a mixed local and remote host, `--only-teams` and `--member`.
+- [x] ✅ **Task 5.6** (the check can run in part: the link-is-the-bridge and has-an-address facts need no team, so a remote seat now gets `guestfacts.Bridged`, seen red first; only the address-inside-the-team's-networks half is skipped, because the team's effective networks are held by the machine that runs it; the class statement follows): The reason the bridge-link part of the source check is skipped for a remote
   seat is stated, or the check is run; the class statement (no analyzer can express it) is moved
   into this plan from the journal.
+
+**Class statement (Defence Before Fix).** The class is a host path that needs a locally run team
+where the seat's own record would do. A syntactic analyzer cannot tell which team reads are
+legitimate, so no detector can express this class as a rule. The fixture set is the detector: the
+`farWorld` fixtures in `internal/host/lxc/remote_test.go` and `declare/servedmember_test.go` run
+decode, apply present, apply absent and the refusal with no local team, and fail when a path reaches
+for one. Any new host path over LXC members adds its case there. It was red before the fix
+(`readLXCMember` refused the member).
 
 ## Success Criteria
 
