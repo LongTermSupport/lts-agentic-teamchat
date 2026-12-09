@@ -1,6 +1,7 @@
 package wiring
 
 import (
+	"bytes"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -19,6 +20,9 @@ import (
 // (b), the sender's `status <id>`, needs a send the sender's own link made, so it is held by
 // the rows a link's send reaches (TestE2EARedactedSendBouncesToItsSender and the removal row);
 // `status` reads the receipts this table finds, as engine/sentstatus_test.go proves.
+
+// notReadyExit is the exit a verb makes while its team's room is not joined yet (exits.ExitUnreachable).
+const notReadyExit = 20
 
 // bounceRow is one forced drop: who posts it, its content, who bounces it and why.
 type bounceRow struct {
@@ -257,7 +261,15 @@ func (s *session) awaitStatus(id, state, reason string, receivers ...*session) {
 	s.w.t.Helper()
 	var last []map[string]any
 	eventually(s.w.t, func() bool {
-		last = s.records("status", id, "--team", teamName)
+		res := s.exec("status", id, "--team", teamName)
+		if res.ExitCode == notReadyExit && bytes.Contains(res.Stderr, []byte(`"code":"not-ready"`)) {
+			// The meta room is joined by the session's first sync; until then no receipt can be read.
+			return false
+		}
+		if res.ExitCode != 0 {
+			s.w.t.Fatalf("status %s: exit %d, stderr %s", id, res.ExitCode, res.Stderr)
+		}
+		last = parseRecords(s.w.t, res.Stdout)
 		return slices.ContainsFunc(last, func(r map[string]any) bool {
 			reasonIs := r["reason"] == reason || reason == "" && r["reason"] == nil
 			return r["kind"] == "receipt" && r["id"] == id && r["to"] == to && r["state"] == state && reasonIs
