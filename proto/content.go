@@ -513,7 +513,7 @@ func decodeNoticeObject(c *Content, obj Value) string {
 		}
 	case EventAdded, EventRole:
 		n.Role = f.str("role", true, ReasonSchema)
-		if n.Role != RoleCoordinator && n.Role != RoleWorker {
+		if !slices.Contains([]string{RoleCoordinator, RoleWorker, RoleLiaison}, n.Role) {
 			return ReasonSchema
 		}
 	}

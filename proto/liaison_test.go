@@ -216,3 +216,17 @@ func TestAnAgentVerbFromALiaisonIsDroppedOnReceipt(t *testing.T) {
 		}
 	}
 }
+
+// The notice of a member added as the liaison names the role `liaison`: it decodes, and it renders
+// as the entry's reason, as the coordinator's and the worker's do.
+func TestAnAddedLiaisonNoticeDecodesAndRenders(t *testing.T) {
+	c := mustDecode(t, AdminMainKeys, `{"body":"x","teamchat.notice":{"v":1,"event":"added","subject":"`+workerID+`","role":"liaison","to":["`+aliceID+`"]}}`)
+	if c.Notice.Role != RoleLiaison {
+		t.Fatalf("notice role = %q, want %q", c.Notice.Role, RoleLiaison)
+	}
+	e := noticeEntry(EventAdded)
+	e.Reason = RoleLiaison
+	if got := mustLines(t, e)[9]; got != "reason: liaison" {
+		t.Errorf("added liaison reason line = %q", got)
+	}
+}
