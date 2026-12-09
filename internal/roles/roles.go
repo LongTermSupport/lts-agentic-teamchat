@@ -134,6 +134,8 @@ func OfDuty(d duty.Duty) Role {
 		return Coordinator
 	case duty.Liaison:
 		return Liaison
+	case duty.Worker, duty.Host:
+		return Worker
 	}
 	return Worker
 }
