@@ -94,7 +94,7 @@ func testsErrorAndOnlyLogs(s *ast.IfStmt) bool {
 			return false
 		}
 		call, isCall := es.X.(*ast.CallExpr)
-		if !isCall || !(calls(call, "logf") || calls(call, "logErr")) {
+		if !isCall || (!calls(call, "logf") && !calls(call, "logErr")) {
 			return false
 		}
 	}
