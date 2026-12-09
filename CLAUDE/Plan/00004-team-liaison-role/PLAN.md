@@ -132,8 +132,8 @@ through its `ci/<topic>` branch.
 - [x] ✅ **Task 1.7** (`internal/member/kit/liaison.txt`, `paths.LiaisonSkillName`, `proto.LiaisonSkill`; the liaison's frame line names the skill; a kit now holds a third skill, so a consumer that lists a kit's parts lists it too): Kit text: a liaison skill (a new text under `internal/member/kit`, shipped in
   `plugin/plugin/teamchat/skills`) and the placement test (`kit/place_test.go`) extended; within the
   skill size cap.
-- [ ] ⬜ **Task 1.8**: Documentation: declaring a liaison, the one-session rule, and the contract the
-  external declaration and launch tool must meet.
+- [x] ✅ **Task 1.8**: Documentation: declaring a liaison, the one-session rule, and the contract the
+  external declaration and launch tool must meet. Written in [docs/liaison.md](../../../docs/liaison.md).
 
 ### Phase 2: the hand-off
 
