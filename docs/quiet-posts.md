@@ -12,7 +12,6 @@ team's owners; the plan behind it is
 | `ask-human`, and a `thread` post that waits on a human | always: it has no quiet form                  |
 | a `reply` that answers a human, and its link back      | yes, unless `--quiet`                         |
 | `say` to a human                                       | yes, unless `--quiet`                         |
-| a non-waiting `thread` post                            | yes, unless `--quiet`                         |
 | `thread --note`                                        | no: quiet already; `--notify` makes it notify |
 
 A question that waits for a human can never be posted quietly, so no human is left unaware of a

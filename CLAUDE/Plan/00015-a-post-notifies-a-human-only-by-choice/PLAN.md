@@ -1,6 +1,6 @@
 # Plan 00015: a post notifies a human only by choice
 
-**Status**: In Progress (Phases 1 and 2 built apart from the coordinator skill's guidance; Phase 3 follows)
+**Status**: In Progress (built, documented and reviewed; open only the coordinator skill's guidance, which goes to the repository that holds the skill)
 **Created**: 2026-12-09
 **Owner**: dev
 **Priority**: Medium
@@ -62,9 +62,16 @@ with a safe default: a human is never left unaware of a question because an agen
 
 ### Phase 3: documentation and review
 
-- [ ] ⬜ **Task 3.1**: A page for team owners: the defaults, the flags, what a quiet post looks
-  like to the human.
-- [ ] ⬜ **Task 3.2**: An independent review of the whole diff; every blocking finding resolved.
+- [x] ✅ **Task 3.1**: A page for team owners: the defaults, the flags, what a quiet post looks
+  like to the human: [docs/quiet-posts.md](../../../docs/quiet-posts.md).
+- [x] ✅ **Task 3.2**: An independent review of the whole diff; every blocking finding resolved.
+  Done by a reader who had not written it: no blocking defect. Corrected from its notes: the page
+  listed a quiet non-waiting `thread` post, which the `thread` verb refuses (a non-waiting post
+  exists only inside `reply`). Left, minor: an old client against a new engine gets a strict-decode
+  refusal that does not name the stale client; a note given `--notify` with no question number
+  falls through to a plain notice (unreachable today, the engine always passes one); no engine test
+  drives `say --quiet` or `reply --quiet` in the main room, which the composer table and client
+  tests cover.
 
 ## Success Criteria
 
