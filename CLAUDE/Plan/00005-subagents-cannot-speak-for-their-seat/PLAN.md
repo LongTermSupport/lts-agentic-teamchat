@@ -1,6 +1,6 @@
 # Plan 00005: a sub-agent cannot speak for its seat
 
-**Status**: In Progress (designed against this repository's code; every open decision has a default, owner may change)
+**Status**: Complete (the guard is a text filter with documented limits, see docs/subagents.md; every decision had a default, owner may change)
 **Created**: 2026-12-08
 **Owner**: dev
 **Priority**: Medium
@@ -147,16 +147,16 @@ class "a code path that lets a non-seat-holder speak under a seat": Task 1.1 is 
 
 ## Success Criteria
 
-- [ ] In a call carrying an agent id, each speaking, team-changing and lifecycle verb, by every form of
+- [x] In a call carrying an agent id, each speaking, team-changing and lifecycle verb, by every form of
   Task 1.3 and 2.1, is denied with a reason naming the final reply; the reads in D5 pass.
-- [ ] The Agent tool is denied in a sub-agent and allowed in the main session.
-- [ ] A call with no agent id gets no denial for any text, proved by a control row for each denied row.
-- [ ] A new verb with no classification fails a test; an unusable payload or an unparsable text that
+- [x] The Agent tool is denied in a sub-agent and allowed in the main session.
+- [x] A call with no agent id gets no denial for any text, proved by a control row for each denied row.
+- [x] A new verb with no classification fails a test; an unusable payload or an unparsable text that
   names `teamchat` is a named denial, never a pass.
-- [ ] The hook runs with the link down and never opens the link socket.
-- [ ] The kit's `hooks.json` carries the hook and matches what `kit assemble` writes; the coordinator
+- [x] The hook runs with the link down and never opens the link socket.
+- [x] The kit's `hooks.json` carries the hook and matches what `kit assemble` writes; the coordinator
   text says no fork sub-agents for worker tasks, in both copies.
-- [ ] Every new test was seen red before its code; the go-qa gate is green.
+- [x] Every new test was seen red before its code; the go-qa gate is green.
 
 ## Risks
 
