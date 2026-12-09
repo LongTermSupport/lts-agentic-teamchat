@@ -21,29 +21,33 @@ const (
 	msgQNoneCoordinated exits.Template = "this member coordinates no team held, so it keeps no questions; run status"
 	msgAskNoText        exits.Template = "ask-human reads the question on stdin; teamchat ask-human --skeleton prints its form"
 	msgThreadNoText     exits.Template = "thread reads its post on stdin"
-	msgRetitleNoText    exits.Template = "retitle reads the new headline on stdin"
-	msgAskRemind        exits.Template = "--remind-after is 600 to 604800 seconds"
-	msgAskTooMany       exits.Template = "--for and --re name at most 16 each"
-	msgAskRe            exits.Template = "--re names event ids"
-	msgAskForHuman      exits.Template = "{} is a human; --for names the seats that asked"
-	msgAskNoLiaison     exits.Template = "team {} has no active liaison to hand the question to; ask without --handoff"
-	msgAskDirectWait    exits.Template = "team {} hands its questions to its liaison; --direct is allowed after {} more seconds of an unanswered question"
-	msgAskHandoffDirect exits.Template = "--handoff and --direct are opposites; give one"
-	msgQForm            exits.Template = "the question does not follow the form (a headline, then Context: and Question: and Why a human: sections, then Options: numbered 1. to 9.); teamchat ask-human --skeleton prints it"
-	msgQWhy             exits.Template = "the Why a human: section starts with one of decision, physical, credential, preference"
-	msgQDuplicate       exits.Template = "{} is open with the same question; post in its thread with teamchat thread"
-	msgQOpenLimit       exits.Template = "team {} has 64 questions open; close some first"
-	msgQBlank           exits.Template = "a thread post that does not close its question has text"
-	msgQHeadline        exits.Template = "the headline is one line of 1 to 120 characters"
-	msgQName            exits.Template = "{} is not a question name; name one as Q<n>"
-	msgQNotKept         exits.Template = "team {} keeps no question {}; run teamchat questions --all"
-	msgQClosed          exits.Template = "{} is closed already"
-	msgQNotClosed       exits.Template = "{} is not closed; only a closed question is reopened"
-	msgQOtherSeat       exits.Template = "{} was asked by another seat; only its sender can edit it"
-	msgQUnposted        exits.Template = "{} is not posted yet; retitle it once it is"
-	msgQNotHuman        exits.Template = "team {} has no human post {} in questions"
-	msgQBumpUsage       exits.Template = "bump takes question names or --waiting, and a --min-age of 0 or more"
-	msgQPartial         exits.Template = "questions answered for some teams only; read the team-failed records"
+
+	msgThreadQuietNotify  exits.Template = "--quiet contradicts --notify: one posts without the mention, the other with it"
+	msgThreadNotifyNoNote exits.Template = "--notify contradicts a thread post that is not a --note: only a note is quiet by default, and any other post already notifies"
+	msgThreadQuietWaits   exits.Template = "--quiet contradicts a thread post that waits on the humans; use --note to post without notifying them"
+	msgRetitleNoText      exits.Template = "retitle reads the new headline on stdin"
+	msgAskRemind          exits.Template = "--remind-after is 600 to 604800 seconds"
+	msgAskTooMany         exits.Template = "--for and --re name at most 16 each"
+	msgAskRe              exits.Template = "--re names event ids"
+	msgAskForHuman        exits.Template = "{} is a human; --for names the seats that asked"
+	msgAskNoLiaison       exits.Template = "team {} has no active liaison to hand the question to; ask without --handoff"
+	msgAskDirectWait      exits.Template = "team {} hands its questions to its liaison; --direct is allowed after {} more seconds of an unanswered question"
+	msgAskHandoffDirect   exits.Template = "--handoff and --direct are opposites; give one"
+	msgQForm              exits.Template = "the question does not follow the form (a headline, then Context: and Question: and Why a human: sections, then Options: numbered 1. to 9.); teamchat ask-human --skeleton prints it"
+	msgQWhy               exits.Template = "the Why a human: section starts with one of decision, physical, credential, preference"
+	msgQDuplicate         exits.Template = "{} is open with the same question; post in its thread with teamchat thread"
+	msgQOpenLimit         exits.Template = "team {} has 64 questions open; close some first"
+	msgQBlank             exits.Template = "a thread post that does not close its question has text"
+	msgQHeadline          exits.Template = "the headline is one line of 1 to 120 characters"
+	msgQName              exits.Template = "{} is not a question name; name one as Q<n>"
+	msgQNotKept           exits.Template = "team {} keeps no question {}; run teamchat questions --all"
+	msgQClosed            exits.Template = "{} is closed already"
+	msgQNotClosed         exits.Template = "{} is not closed; only a closed question is reopened"
+	msgQOtherSeat         exits.Template = "{} was asked by another seat; only its sender can edit it"
+	msgQUnposted          exits.Template = "{} is not posted yet; retitle it once it is"
+	msgQNotHuman          exits.Template = "team {} has no human post {} in questions"
+	msgQBumpUsage         exits.Template = "bump takes question names or --waiting, and a --min-age of 0 or more"
+	msgQPartial           exits.Template = "questions answered for some teams only; read the team-failed records"
 )
 
 // questionsTeam is the team a questions verb acts on (2.x): resolved as a report's, and only a
@@ -404,6 +408,9 @@ func (e *Engine) thread(ctx context.Context, a wire.ThreadArgs, stdin *string, w
 	if err != nil {
 		return doneOf(err)
 	}
+	if err = threadChoice(a); err != nil {
+		return doneOf(err)
+	}
 	st, err := e.questionsTeam(ctx, a.Team)
 	if err != nil {
 		return doneOf(err)
@@ -416,13 +423,28 @@ func (e *Engine) thread(ctx context.Context, a wire.ThreadArgs, stdin *string, w
 		if _, err := keptQuestion(st, v, n); err != nil {
 			return proto.Outgoing{}, err
 		}
-		o, err := c.Thread(proto.ThreadPost{N: n, Text: text, Note: a.Note})
+		o, err := c.Thread(proto.ThreadPost{N: n, Text: text, Note: a.Note, Notify: a.Notify, Quiet: a.Quiet})
 		return o, threadError(st, text, whole, err)
 	})
 	if err != nil {
 		return doneOf(err)
 	}
 	return writeRecords(out, sentRecord(st.id, s), questionAfter(st, v, n, s, false, !a.Note))
+}
+
+// threadChoice refuses a thread's notify flags that contradict it, naming both, before any team
+// is read (Plan 00015): the post that waits on the humans is never quiet, and --notify is the
+// opt-in of --note alone.
+func threadChoice(a wire.ThreadArgs) error {
+	switch {
+	case a.Quiet && a.Notify:
+		return exits.New(exits.CodeUsage, a.Team, msgThreadQuietNotify)
+	case a.Notify && !a.Note:
+		return exits.New(exits.CodeUsage, a.Team, msgThreadNotifyNoNote)
+	case a.Quiet && !a.Note:
+		return exits.New(exits.CodeUsage, a.Team, msgThreadQuietWaits)
+	}
+	return nil
 }
 
 // threadError is a thread post's refusal: a size names both sizes, a blank post says so.
@@ -483,7 +505,7 @@ func (e *Engine) unkeptQuestion(ctx context.Context, st sendTeam, id, root strin
 // Q<n>'s thread, then, when the post is not in that thread, linked back to at the top level; an
 // unattached post is answered in its own thread, or in a new one rooted at it. fetched is the
 // post as reply's lookup already fetched it, nil when the store held the id.
-func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fetched *proto.Verdict, text string, out RecordWriter) wire.Done {
+func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fetched *proto.Verdict, text string, quiet bool, out RecordWriter) wire.Done {
 	v, err := questionsPost(ctx, st, id, fetched)
 	if err != nil {
 		return doneOf(err)
@@ -515,7 +537,7 @@ func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fet
 			return proto.Outgoing{}, exits.New(exits.CodeNotFound, &st.id, msgQNotHuman, exits.Team(st.id), exits.Name(id))
 		}
 		n = attached
-		post := proto.ThreadPost{N: attached, Answers: id, To: human, Text: text}
+		post := proto.ThreadPost{N: attached, Answers: id, To: human, Text: text, Quiet: quiet}
 		if attached == 0 {
 			post.Root, post.N = v.Human.ThreadRoot, unkept
 		} else if q, ok := qv.Index.Question(attached); ok {
@@ -533,7 +555,7 @@ func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fet
 	}
 	answer := *s.id
 	link, _, err := e.qpost(ctx, st, state.SendThread, false, func(c proto.Composer, _ team.QuestionsView) (proto.Outgoing, error) {
-		return c.LinkBack(proto.LinkPost{N: n, Post: id, Link: answer, To: human, Permalink: proto.Permalink(view.Room, answer)})
+		return c.LinkBack(proto.LinkPost{N: n, Post: id, Link: answer, To: human, Permalink: proto.Permalink(view.Room, answer), Quiet: quiet})
 	})
 	if err != nil {
 		e.logf("team %s: the link-back of %s was not sent: %v", st.id, answer, err)

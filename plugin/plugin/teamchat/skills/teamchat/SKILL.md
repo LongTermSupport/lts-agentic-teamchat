@@ -1,11 +1,11 @@
 ---
 name: teamchat
-description: Read teamchat delivery envelopes and answer, start and check team messages with the teamchat command. Use in a teamchat member session, whenever a teamchat delivery arrives or a team needs telling something.
+description: Read teamchat delivery envelopes and answer, start and check team messages. Use in a teamchat member session, when a delivery arrives or a team needs telling something.
 ---
 
 # teamchat
 
-This session is a member of one or more teams; teamchat brings their messages both ways.
+This session is a member of one or more teams; teamchat brings their messages.
 
 ## 1. What a message weighs
 
@@ -49,6 +49,7 @@ one reply per sender covering each of their messages, not one reply per message.
 Start a conversation with `teamchat say --to <name>` or `teamchat say --to-coordinator`, the text
 on stdin; send a closed verb with `teamchat ping <verb> <ref> --to <name>`. Pings first: whatever has an
 artefact to cite is a ping; say is the talk around.
+A post to a human notifies; --quiet on say or reply does not.
 Between agents write plain text, no markdown, no greetings: first line KIND subject: claim (INFO,
 UPD, DONE, REQ, Q, A, WARN, ERR), then up to eight key: value lines; more goes in a file.
 
@@ -117,7 +118,7 @@ A failing verb's last stderr line is an error object: exit, code and the next st
 ## 6. Reports, and the coordinator's questions
 
 Any member: `teamchat report` posts quietly to the reports room, headline then body on
-stdin. Post at each checkpoint (milestone, merge, phase, block): FYI, never a
+stdin. Post at each checkpoint (milestone, merge, phase, block): FYI, not a
 question. For a human: a headline under ten words, a fact per bullet, its subject in bold, 15
 lines at most.
 
@@ -136,7 +137,7 @@ A hook line saying your question or post was not counted: run `teamchat question
 ## 7. Delivery by wait
 
 If SessionStart said delivery is by wait: keep `teamchat wait` running in the background; it
-rides out a link restart. An exit 69 says what recovers the session: pass it to a human.
+rides out a link restart. An exit 69 says what recovers the session: tell a human.
 
 ## 8. More, and restored messages
 

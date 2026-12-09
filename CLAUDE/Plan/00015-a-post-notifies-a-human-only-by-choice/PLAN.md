@@ -1,6 +1,6 @@
 # Plan 00015: a post notifies a human only by choice
 
-**Status**: Not Started
+**Status**: In Progress (Phases 1 and 2 built apart from the coordinator skill's guidance; Phase 3 follows)
 **Created**: 2026-12-09
 **Owner**: dev
 **Priority**: Medium
@@ -47,18 +47,18 @@ with a safe default: a human is never left unaware of a question because an agen
 
 ### Phase 1: the composer
 
-- [ ] ⬜ **Task 1.1**: Pin today's mention behaviour per verb with tests (`say`, `reply`, `thread`,
+- [x] ✅ **Task 1.1**: Pin today's mention behaviour per verb with tests (`say`, `reply`, `thread`,
   `thread --note`, `ask-human`, link back): which carry the pill, which carry the `m.mentions`
   entry. Frozen fixtures.
-- [ ] ⬜ **Task 1.2**: A `Quiet` choice on the composer's inputs; when set, no pill and no human in
+- [x] ✅ **Task 1.2**: A `Quiet` choice on the composer's inputs; when set, no pill and no human in
   `m.mentions`; refused where the post awaits a human. Table test, one row per verb and a control.
 
 ### Phase 2: the verbs
 
-- [ ] ⬜ **Task 2.1**: `--quiet` on `say`, `reply` and a non-waiting `thread` post; `--notify` on
+- [x] ✅ **Task 2.1**: `--quiet` on `say`, `reply` and a non-waiting `thread` post; `--notify` on
   `thread --note`; refusals named; help and the verb table updated. Verb tests first.
 - [ ] ⬜ **Task 2.2**: The coordinator skill's guidance, in the repository that holds the skill
-  at the time, and the member skill's one line.
+  at the time (not done: it goes to another repository), and the member skill's one line (done).
 
 ### Phase 3: documentation and review
 

@@ -39,12 +39,13 @@ func TestSDc1RequestBytes(t *testing.T) {
 		op    string
 		want  string
 	}{
-		{[]string{"say", "--to", "bob,carol"}, new("hello"), wire.OpSay, `{"team":null,"to":["bob","carol"],"to_coordinator":false,"wait_contact":false}`},
-		{[]string{"say", "--to-coordinator", "--team", "alpha"}, new("hello"), wire.OpSay, `{"team":"alpha","to":[],"to_coordinator":true,"wait_contact":false}`},
+		{[]string{"say", "--to", "bob,carol"}, new("hello"), wire.OpSay, `{"quiet":false,"team":null,"to":["bob","carol"],"to_coordinator":false,"wait_contact":false}`},
+		{[]string{"say", "--to", "alice", "--quiet"}, new("hello"), wire.OpSay, `{"quiet":true,"team":null,"to":["alice"],"to_coordinator":false,"wait_contact":false}`},
+		{[]string{"say", "--to-coordinator", "--team", "alpha"}, new("hello"), wire.OpSay, `{"quiet":false,"team":"alpha","to":[],"to_coordinator":true,"wait_contact":false}`},
 		{
 			[]string{"say", "--to-coordinator", "--wait-contact", "--team", "alpha"},
 			new("hello"), wire.OpSay,
-			`{"team":"alpha","to":[],"to_coordinator":true,"wait_contact":true}`,
+			`{"quiet":false,"team":"alpha","to":[],"to_coordinator":true,"wait_contact":true}`,
 		},
 		{
 			[]string{"ping", "review", "docs/a.md", "--to", "bob", "--branch", "main"},
@@ -69,17 +70,22 @@ func TestSDc1RequestBytes(t *testing.T) {
 		{
 			[]string{"reply", eventID},
 			new("hello"), wire.OpReply,
-			`{"id":"` + eventID + `","ref":null,"team":null,"to_coordinator":false,"verb":null}`,
+			`{"id":"` + eventID + `","quiet":false,"ref":null,"team":null,"to_coordinator":false,"verb":null}`,
+		},
+		{
+			[]string{"reply", eventID, "--quiet"},
+			new("hello"), wire.OpReply,
+			`{"id":"` + eventID + `","quiet":true,"ref":null,"team":null,"to_coordinator":false,"verb":null}`,
 		},
 		{
 			[]string{"reply", eventID, "--to-coordinator", "--team", "alpha"},
 			new("hello"), wire.OpReply,
-			`{"id":"` + eventID + `","ref":null,"team":"alpha","to_coordinator":true,"verb":null}`,
+			`{"id":"` + eventID + `","quiet":false,"ref":null,"team":"alpha","to_coordinator":true,"verb":null}`,
 		},
 		{
 			[]string{"reply", eventID, "--verb", "done", "--ref", "abc123"},
 			nil, wire.OpReply,
-			`{"id":"` + eventID + `","ref":"abc123","team":null,"to_coordinator":false,"verb":"done"}`,
+			`{"id":"` + eventID + `","quiet":false,"ref":"abc123","team":null,"to_coordinator":false,"verb":"done"}`,
 		},
 	} {
 		w := newWorld(t)

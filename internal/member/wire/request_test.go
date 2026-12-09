@@ -337,13 +337,13 @@ func TestVerifyArgsDecodeStrictly(t *testing.T) {
 // 10 schema.
 func TestN3dSendArgsDecodeStrictly(t *testing.T) {
 	var r ReplyArgs
-	check(t, DecodeArgs(json.RawMessage(`{"team":"alpha","id":"$abc","verb":"ack","ref":null,"to_coordinator":false}`), &r))
-	if r.Team == nil || r.Team.String() != "alpha" || r.ID != "$abc" || *r.Verb != "ack" || r.Ref != nil || r.ToCoordinator {
+	check(t, DecodeArgs(json.RawMessage(`{"team":"alpha","id":"$abc","verb":"ack","ref":null,"to_coordinator":false,"quiet":true}`), &r))
+	if r.Team == nil || r.Team.String() != "alpha" || r.ID != "$abc" || *r.Verb != "ack" || r.Ref != nil || r.ToCoordinator || !r.Quiet {
 		t.Fatalf("reply %+v", r)
 	}
 	var s SayArgs
-	check(t, DecodeArgs(json.RawMessage(`{"team":null,"to":["repo.3+site.lxc"],"to_coordinator":true,"wait_contact":true}`), &s))
-	if s.Team != nil || len(s.To) != 1 || !s.ToCoordinator || !s.WaitContact {
+	check(t, DecodeArgs(json.RawMessage(`{"team":null,"to":["repo.3+site.lxc"],"to_coordinator":true,"wait_contact":true,"quiet":true}`), &s))
+	if s.Team != nil || len(s.To) != 1 || !s.ToCoordinator || !s.WaitContact || !s.Quiet {
 		t.Fatalf("say %+v", s)
 	}
 	var p PingArgs
@@ -385,11 +385,13 @@ func TestN3dSendArgsRefuseAMissingTeamOrAnUnknownKey(t *testing.T) {
 		raw string
 		out any
 	}{
-		"reply no team":       {`{"id":"$abc","verb":null,"ref":null,"to_coordinator":false}`, &ReplyArgs{}},
-		"reply unknown key":   {`{"team":null,"id":"$abc","verb":null,"ref":null,"to_coordinator":false,"x":1}`, &ReplyArgs{}},
-		"say no team":         {`{"to":[],"to_coordinator":false,"wait_contact":false}`, &SayArgs{}},
-		"say no wait":         {`{"team":null,"to":[],"to_coordinator":false}`, &SayArgs{}},
-		"say unknown key":     {`{"team":null,"to":[],"to_coordinator":false,"text":"hi"}`, &SayArgs{}},
+		"reply no team":       {`{"id":"$abc","verb":null,"ref":null,"to_coordinator":false,"quiet":false}`, &ReplyArgs{}},
+		"reply no quiet":      {`{"team":null,"id":"$abc","verb":null,"ref":null,"to_coordinator":false}`, &ReplyArgs{}},
+		"reply unknown key":   {`{"team":null,"id":"$abc","verb":null,"ref":null,"to_coordinator":false,"quiet":false,"x":1}`, &ReplyArgs{}},
+		"say no team":         {`{"to":[],"to_coordinator":false,"wait_contact":false,"quiet":false}`, &SayArgs{}},
+		"say no wait":         {`{"team":null,"to":[],"to_coordinator":false,"quiet":false}`, &SayArgs{}},
+		"say no quiet":        {`{"team":null,"to":[],"to_coordinator":false,"wait_contact":false}`, &SayArgs{}},
+		"say unknown key":     {`{"team":null,"to":[],"to_coordinator":false,"wait_contact":false,"quiet":false,"text":"hi"}`, &SayArgs{}},
 		"ping no team":        {`{"verb":"halt","ref":null,"to":[],"to_coordinator":false,"branch":null}`, &PingArgs{}},
 		"ping unknown key":    {`{"team":null,"verb":"halt","ref":null,"to":[],"to_coordinator":false,"branch":null,"x":1}`, &PingArgs{}},
 		"restart no team":     {`{"seat":"repo.2"}`, &RestartArgs{}},
@@ -411,8 +413,8 @@ func TestQuestionsArgsDecodeStrictly(t *testing.T) {
 		t.Fatalf("ask-human %+v", a)
 	}
 	var th ThreadArgs
-	check(t, DecodeArgs(json.RawMessage(`{"team":"alpha","q":"Q4","note":true}`), &th))
-	if th.Q != "Q4" || !th.Note {
+	check(t, DecodeArgs(json.RawMessage(`{"team":"alpha","q":"Q4","note":true,"notify":true,"quiet":false}`), &th))
+	if th.Q != "Q4" || !th.Note || !th.Notify || th.Quiet {
 		t.Fatalf("thread %+v", th)
 	}
 	var c CloseArgs
@@ -437,7 +439,8 @@ func TestQuestionsArgsDecodeStrictly(t *testing.T) {
 		out any
 	}{
 		"ask-human no check":  {`{"team":null,"for":[],"re":[],"remind_after_s":null}`, &AskArgs{}},
-		"thread unknown key":  {`{"team":null,"q":"Q4","note":false,"ask":true}`, &ThreadArgs{}},
+		"thread unknown key":  {`{"team":null,"q":"Q4","note":false,"notify":false,"quiet":false,"ask":true}`, &ThreadArgs{}},
+		"thread no notify":    {`{"team":null,"q":"Q4","note":false}`, &ThreadArgs{}},
 		"close no team":       {`{"qs":["Q4"]}`, &CloseArgs{}},
 		"bump no min age":     {`{"team":null,"qs":[],"waiting":true,"note":null}`, &BumpArgs{}},
 		"questions no digest": {`{"team":null,"all":false,"waiting":false,"for":null}`, &QuestionsArgs{}},

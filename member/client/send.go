@@ -19,6 +19,7 @@ import (
 const (
 	flagToCoordinator = "to-coordinator"
 	flagWaitContact   = "wait-contact"
+	flagQuiet         = "quiet"
 )
 
 const (
@@ -35,7 +36,7 @@ func sendArgs(e cli.Env, inv cli.Invocation, op string, clk stdinread.Clock) (an
 	switch op {
 	case wire.OpSay:
 		text, err := readText(e, inv, clk)
-		a := wire.SayArgs{Team: inv.Team, To: addressees(inv), ToCoordinator: inv.Has(flagToCoordinator), WaitContact: inv.Has(flagWaitContact)}
+		a := wire.SayArgs{Team: inv.Team, To: addressees(inv), ToCoordinator: inv.Has(flagToCoordinator), WaitContact: inv.Has(flagWaitContact), Quiet: inv.Has(flagQuiet)}
 		return a, readStdinText{text: text}, err
 	case wire.OpReport:
 		text, err := readCapped(e, inv, clk, proto.MaxReportBody)
@@ -53,7 +54,7 @@ func sendArgs(e cli.Env, inv cli.Invocation, op string, clk stdinread.Clock) (an
 	}
 	a := wire.ReplyArgs{
 		Team: inv.Team, ID: inv.Args[0], Verb: optionalFlag(inv, "verb"), Ref: optionalFlag(inv, "ref"),
-		ToCoordinator: inv.Has(flagToCoordinator),
+		ToCoordinator: inv.Has(flagToCoordinator), Quiet: inv.Has(flagQuiet),
 	}
 	if a.Verb != nil {
 		return a, readStdinText{}, nil
