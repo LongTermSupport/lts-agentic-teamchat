@@ -480,6 +480,40 @@ func TestExplicitValuesKept(t *testing.T) {
 	}
 }
 
+// Plan 00013 D4: a member may be declared fresh_if_no_conversation, false when absent; the key
+// travels in the team's input, and is written there only when it is set.
+func TestAMemberDeclaresFreshIfNoConversation(t *testing.T) {
+	d := validDecl()
+	got, err := Decode(encode(t, d))
+	if err != nil || got.LXC[0].FreshIfNoConversation {
+		t.Fatalf("absent: %+v, %v", got.LXC, err)
+	}
+	lxc0(d)["fresh_if_no_conversation"] = true
+	got, err = Decode(encode(t, d))
+	if err != nil || !got.LXC[0].FreshIfNoConversation {
+		t.Fatalf("declared: %+v, %v", got.LXC, err)
+	}
+	raw := got.Inputs()[0].Encode()
+	if !strings.Contains(string(raw), `"fresh_if_no_conversation":true`) {
+		t.Errorf("the input does not carry the key: %s", raw)
+	}
+	back, err := DecodeInput(raw)
+	if err != nil || !back.LXC[0].FreshIfNoConversation {
+		t.Fatalf("round trip: %+v, %v", back.LXC, err)
+	}
+	plain, err := Decode(encode(t, validDecl()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(plain.Inputs()[0].Encode()), "fresh_if_no_conversation") {
+		t.Errorf("an unset key is written into the input")
+	}
+	lxc0(d)["fresh_if_no_conversation"] = "yes"
+	if _, err := Decode(encode(t, d)); err == nil {
+		t.Errorf("a non-boolean was accepted")
+	}
+}
+
 func TestInputs(t *testing.T) {
 	d, err := Decode(encode(t, validDecl()))
 	if err != nil {
