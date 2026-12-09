@@ -1,6 +1,6 @@
 # Plan 00013: coordinator asks for a stopped seat of its team to be restarted
 
-**Status**: Not Started
+**Status**: In Progress
 **Created**: 2026-12-09
 **Owner**: dev
 **Priority**: Medium
@@ -57,8 +57,10 @@ them, and one change on the LXC start path.
 
 ### Phase 1: the request and the check
 
-- [ ] ⬜ **Task 1.1**: Pin the meta room today (its event types, who may post, what a reader
-  decodes) with tests, so the request adds to it and changes nothing else.
+- [x] ✅ **Task 1.1**: Pin the meta room today (its event types, who may post, what a reader
+  decodes) with tests, so the request adds to it and changes nothing else. (Done:
+  `TestVerdictMetaPinned`, `TestMetaKeysAreMetasOwn` in `proto/meta_test.go`, plus a routing corpus
+  file; they pass on the unchanged code.)
 - [ ] ⬜ **Task 1.2**: The typed request and receipt events in `proto` (`RestartRequest`,
   `RestartReceipt`), encode and decode with frozen fixtures; an unknown field or a second seat is
   a refusal.
