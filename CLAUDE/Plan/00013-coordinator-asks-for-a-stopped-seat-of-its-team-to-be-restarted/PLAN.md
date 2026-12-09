@@ -118,8 +118,8 @@ them, and one change on the LXC start path.
 
 ### Phase 4: documentation and review
 
-- [ ] ⬜ **Task 4.1**: A page for a team owner and for the host's administrators: the event shapes,
-  what the host must check, what a refusal says. Linked from the plan.
+- [x] ✅ **Task 4.1**: A page for a team owner and for the host's administrators: the event shapes,
+  what the host must check, what a refusal says: [docs/restart-requests.md](../../../docs/restart-requests.md).
 - [ ] ⬜ **Task 4.2**: An independent review of the whole diff; every blocking finding resolved.
 
 ## Success Criteria
