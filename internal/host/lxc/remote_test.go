@@ -134,3 +134,29 @@ func TestBootRestoresAnAdoptedSeatWithNoLocalTeam(t *testing.T) {
 		t.Fatalf("started %v", w.units.started)
 	}
 }
+
+// A remote seat whose record says its bundle was never placed is not recorded joined: this host
+// cannot reissue a bundle of a team it does not run, so the seat is refused by name and its
+// record is left as it was.
+func TestAdoptRefusesASeatWhoseBundleWasNeverPlaced(t *testing.T) {
+	w := farWorld(t)
+	if _, err := w.apply(PhasePresent); err != nil {
+		t.Fatal(err)
+	}
+	e := farEntry(t, w)
+	e.Status, e.Why = lxcstate.StatusDeferred, whyBundleFailed
+	rec, _, err := lxcstate.ReadRecord(w.host, mustTeam(t, "far"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lxcstate.WriteRecord(w.host, rec.Set(e, 1), w.deps().OwnerGID); err != nil {
+		t.Fatal(err)
+	}
+	_, err = w.apply(PhasePresent)
+	if err == nil || !strings.Contains(err.Error(), "bundle") || !strings.Contains(err.Error(), "far") {
+		t.Fatalf("err %v, want a refusal naming the bundle and the team", err)
+	}
+	if got := farEntry(t, w); got.Status != lxcstate.StatusDeferred || got.Why != whyBundleFailed {
+		t.Fatalf("the entry = %+v, want it left deferred with %q", got, whyBundleFailed)
+	}
+}

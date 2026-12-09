@@ -1170,6 +1170,10 @@ func (r *run) joins(ctx context.Context, team paths.TeamID) error {
 // or placed. The record, membership copy and unit steps follow as for any seat.
 func (r *run) adopt(live []*member) {
 	for _, m := range live {
+		if m.needsReissue() {
+			r.refuse(m, "bundle", fmt.Errorf("its record says the bundle is not placed (%s), and only the machine that runs team %s can reissue it", m.prior.Why, m.team.ID))
+			continue
+		}
 		m.handle = cmp.Or(m.handle, m.want)
 		m.settled = true
 	}
