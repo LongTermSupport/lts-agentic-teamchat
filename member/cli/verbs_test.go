@@ -163,7 +163,7 @@ func TestUsageSpellsBsForms(t *testing.T) {
 		"guest membership":  "teamchat guest membership --user U --key K",
 		"guest find-claude": "teamchat guest find-claude --user U",
 		"guest remove":      "teamchat guest remove --user U --key K|--checkout DIR --team T [--role R] [--newest] [--oldest]",
-		"hook":              "teamchat hook session-start|user-prompt-submit|stop|session-end",
+		"hook":              "teamchat hook session-start|user-prompt-submit|stop|session-end|pre-tool-use",
 	} {
 		v, ok := lookup(name)
 		if !ok {

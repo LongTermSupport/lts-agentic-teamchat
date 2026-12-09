@@ -140,7 +140,7 @@ func oneOf(words ...string) func(string) bool {
 }
 
 // HookEvents are the hook events of B 2.8, as the kit's hooks.json names them.
-var HookEvents = []string{"session-start", "user-prompt-submit", "stop", "session-end"}
+var HookEvents = []string{"session-start", "user-prompt-submit", "stop", "session-end", "pre-tool-use"}
 
 // The history rooms.
 var historyRooms = []string{"main", roomQuestions}
@@ -165,7 +165,7 @@ var (
 	checkEvent     = &checker{proto.ValidEventID, "<{}> is an event id: $ and 43 characters"}
 	checkEventFlag = &checker{proto.ValidEventID, "--{} takes an event id: $ and 43 characters"}
 	checkQ         = &checker{proto.ValidQuestion, "<{}> is a question as Q<n>, such as Q4"}
-	checkHook      = &checker{oneOf(HookEvents...), "<{}> is one of session-start, user-prompt-submit, stop, session-end"}
+	checkHook      = &checker{oneOf(HookEvents...), "<{}> is one of session-start, user-prompt-submit, stop, session-end, pre-tool-use"}
 )
 
 // The verbs' names that the code names.
