@@ -120,7 +120,17 @@ them, and one change on the LXC start path.
 
 - [x] ✅ **Task 4.1**: A page for a team owner and for the host's administrators: the event shapes,
   what the host must check, what a refusal says: [docs/restart-requests.md](../../../docs/restart-requests.md).
-- [ ] ⬜ **Task 4.2**: An independent review of the whole diff; every blocking finding resolved.
+- [x] ✅ **Task 4.2**: An independent review of the whole diff; every blocking finding resolved.
+  Done by a reader who had not written it: no blocking defect in the code. Its three notes: the
+  page described the host half as if built here (corrected: it is the host administrators' and
+  outside this repository); the fresh-start fact is read from the keeper's own environment, so a
+  seat that runs its own start line could grant itself the leave, which only starts it fresh
+  (accepted: nothing a request or the roster carries can reach it); and a parked coordinator
+  passes the member-side judge, since the host's `JudgeRestart` is the one check for it, so it
+  holds only once the host half lands.
+- [ ] ⬜ **Task 4.3**: Nothing writes `receipt_sender` into a team record yet, so no receipt counts:
+  the declaration and record side of Decision D5 (the admin and `declare` side, with a frozen
+  fixture), built with the host half.
 
 ## Success Criteria
 

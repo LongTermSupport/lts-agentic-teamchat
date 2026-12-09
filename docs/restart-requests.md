@@ -31,6 +31,12 @@ a short name of the failed check, lower-case words joined by hyphens, never pros
 
 ## What the host checks
 
+This repository holds the shared judgement, the verb and the coordinator's half (the receipt and
+the unanswered note). The host's reader of the meta room and its receipt writer are built by the
+host's administrators, outside this repository, and a request goes unanswered until they land;
+the coordinator is then told, after the bound, that it had no receipt. What follows is what that
+host half must do.
+
 The host reads the meta room with its own identity and judges each request against its own copy of
 the team's verified roster, so it trusts neither the sender's verb nor the roster the sender saw.
 `proto.JudgeRestart` is the shared judgement: the sender is the roster's coordinator and not parked;
