@@ -6,6 +6,8 @@ type Call struct {
 	AgentID string
 	Tool    string
 	Command string
+	// Own, when set, names the running binary under another name (Plan 00005 Task 2.2).
+	Own Own
 }
 
 // Decide is the verdict on one tool call (Plan 00005 D1 to D5). A call with no agent id is the
@@ -20,13 +22,13 @@ func Decide(c Call) Verdict {
 	case "Agent", "Task":
 		return refuse("the " + c.Tool + " tool (starting a further sub-agent)")
 	case "Bash":
-		return decideBash(c.Command)
+		return decideBash(c.Command, c.Own)
 	}
 	return Verdict{}
 }
 
-func decideBash(command string) Verdict {
-	invs, err := Find(command)
+func decideBash(command string, own Own) Verdict {
+	invs, err := FindOwn(command, own)
 	if err != nil {
 		return Verdict{Deny: true, Reason: "This command names teamchat and cannot be judged, so it is refused in a sub-agent. " + finalReply}
 	}

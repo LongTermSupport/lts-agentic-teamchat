@@ -36,10 +36,25 @@ var twoWordVerbs = []string{"guest", "seat", "kit"}
 // that only mention teamchat run nothing and are not found. A text that names teamchat and
 // cannot be judged is ErrUnjudgeable; one that does not name it is never an error.
 func Find(text string) ([]Invocation, error) {
-	return find(text, 0)
+	return find(text, 0, nil)
 }
 
-func find(text string, depth int) ([]Invocation, error) {
+// Own says whether a command word names the running teamchat binary under another name: a
+// rename, a path, a symlink to it (Plan 00005 Task 2.2).
+type Own func(word string) bool
+
+// FindOwn is Find that also takes a command word own accepts as a teamchat binary. A nil own is
+// Find.
+func FindOwn(text string, own Own) ([]Invocation, error) {
+	return find(text, 0, own)
+}
+
+// isBinary is whether a command word runs a teamchat binary, by its name or by own.
+func isBinary(word string, own Own) bool {
+	return slices.Contains(binaries, path.Base(word)) || (own != nil && own(word))
+}
+
+func find(text string, depth int, own Own) ([]Invocation, error) {
 	names := strings.Contains(text, "teamchat")
 	if depth > maxDepth {
 		return nil, unjudgeable(names)
@@ -56,9 +71,9 @@ func find(text string, depth int) ([]Invocation, error) {
 		}
 		switch x := n.(type) {
 		case *syntax.Stmt:
-			failed = heredocs(x, depth, names, &found)
+			failed = heredocs(x, depth, names, &found, own)
 		case *syntax.CallExpr:
-			failed = call(x, depth, names, &found)
+			failed = call(x, depth, names, &found, own)
 		}
 		return failed == nil
 	})
@@ -78,7 +93,7 @@ func unjudgeable(names bool) error {
 }
 
 // call reads one simple command.
-func call(c *syntax.CallExpr, depth int, names bool, found *[]Invocation) error {
+func call(c *syntax.CallExpr, depth int, names bool, found *[]Invocation, own Own) error {
 	if len(c.Args) == 0 {
 		return nil
 	}
@@ -95,16 +110,16 @@ func call(c *syntax.CallExpr, depth int, names bool, found *[]Invocation) error 
 		}
 		words = append(words, s)
 	}
-	return process(words, depth, found)
+	return process(words, depth, found, own)
 }
 
 // process reads a command's words: the binary's run, or the command a wrapper runs.
-func process(words []string, depth int, found *[]Invocation) error {
+func process(words []string, depth int, found *[]Invocation, own Own) error {
 	for len(words) > 0 {
 		name := path.Base(words[0])
 		switch {
-		case slices.Contains(binaries, name):
-			*found = append(*found, invocation(name, words[1:]))
+		case isBinary(words[0], own):
+			*found = append(*found, invocation(canonical(name), words[1:]))
 			return nil
 		case name == "env":
 			words = skipWhile(words[1:], func(s string) bool { return strings.HasPrefix(s, "-") || strings.Contains(s, "=") })
@@ -115,11 +130,11 @@ func process(words []string, depth int, found *[]Invocation) error {
 		case name == "timeout":
 			words = skipTimeout(words[1:])
 		case slices.Contains([]string{"bash", "sh", "zsh", "dash", "ksh"}, name):
-			return shellText(words[1:], depth, found)
+			return shellText(words[1:], depth, found, own)
 		case name == "eval":
-			return nested(strings.Join(words[1:], " "), depth, found)
+			return nested(strings.Join(words[1:], " "), depth, found, own)
 		case name == "xargs" || name == "find":
-			j := slices.IndexFunc(words[1:], func(s string) bool { return slices.Contains(binaries, path.Base(s)) })
+			j := slices.IndexFunc(words[1:], func(s string) bool { return isBinary(s, own) })
 			if j < 0 {
 				return nil
 			}
@@ -129,6 +144,15 @@ func process(words []string, depth int, found *[]Invocation) error {
 		}
 	}
 	return nil
+}
+
+// canonical is the binary's name as the tables know it: a renamed teamchat is teamchat, the
+// rename having been recognised by own.
+func canonical(name string) string {
+	if slices.Contains(binaries, name) {
+		return name
+	}
+	return "teamchat"
 }
 
 func invocation(name string, args []string) Invocation {
@@ -170,24 +194,24 @@ func skipTimeout(words []string) []string {
 }
 
 // shellText reads the script a shell is given with -c (flags like -lc end in c).
-func shellText(args []string, depth int, found *[]Invocation) error {
+func shellText(args []string, depth int, found *[]Invocation, own Own) error {
 	for i, a := range args {
 		if strings.HasPrefix(a, "-") && strings.HasSuffix(a, "c") && i+1 < len(args) {
-			return nested(args[i+1], depth, found)
+			return nested(args[i+1], depth, found, own)
 		}
 	}
 	return nil
 }
 
 // nested reads a shell's own text one level deeper.
-func nested(text string, depth int, found *[]Invocation) error {
-	more, err := find(text, depth+1)
+func nested(text string, depth int, found *[]Invocation, own Own) error {
+	more, err := find(text, depth+1, own)
 	*found = append(*found, more...)
 	return err
 }
 
 // heredocs reads the here-document a statement feeds a shell, as that shell's script.
-func heredocs(s *syntax.Stmt, depth int, names bool, found *[]Invocation) error {
+func heredocs(s *syntax.Stmt, depth int, names bool, found *[]Invocation, own Own) error {
 	c, ok := s.Cmd.(*syntax.CallExpr)
 	if !ok || len(c.Args) == 0 {
 		return nil
@@ -204,7 +228,7 @@ func heredocs(s *syntax.Stmt, depth int, names bool, found *[]Invocation) error 
 		if !ok {
 			return unjudgeable(names)
 		}
-		if err := nested(body, depth, found); err != nil {
+		if err := nested(body, depth, found, own); err != nil {
 			return err
 		}
 	}

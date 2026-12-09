@@ -1,0 +1,3 @@
+## 13:35 · decision · — — The member skill sentence is dropped, the refusal says it
+
+The member skill sentence of Task 2.3 is dropped. skill.txt is loaded into every member's context and holds 8188 of its 8192 bytes (maxSkill, the comment on it says it is kept short on purpose), so a sentence would mean raising a cap that costs every seat's context, or cutting other text. The sentence earns little: a sub-agent that tries a speaking verb is refused by the hook, and the refusal text itself names the final reply as its only channel (Task 1.6). The coordinator's sentence is in both copies of its skill, where the cap was raised on its own review. The cost of leaving the member skill as it is: a sub-agent reads the rule only when it is refused.

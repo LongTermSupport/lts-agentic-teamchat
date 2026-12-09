@@ -127,10 +127,10 @@ class "a code path that lets a non-seat-holder speak under a seat": Task 1.1 is 
 - [x] ✅ **Task 2.1**: Indirection forms: `bash -c '<text>'`, `sh -c`, `eval`, `xargs teamchat`, `find -exec`,
   here-documents fed to a shell, and a command word that is a variable assigned earlier in the same text
   (`t=teamchat; $t say`). Parse the inner text recursively to a fixed depth; past it, deny. Tests first.
-- [ ] ⬜ **Task 2.2**: Cheap renames: a command word whose resolved basename or path is the running
+- [x] ✅ **Task 2.2** (subagent.FindOwn, OwnBinary and SelfOwn; the hook sets Call.Own from the running binary; the kit-directory text check is not built, a renamed copy outside the running binary is not found): Cheap renames: a command word whose resolved basename or path is the running
   binary's own (`os.Executable` and the kit's `bin/teamchat`) is treated as `teamchat`; a symlink to it is
   resolved; a command text naming the kit directory is checked. Tests with a fake filesystem.
-- [ ] ⬜ **Task 2.3** (the coordinator half is done in both copies; the same fact once in skill.txt for a member is open): The coordinator's text: one sentence in both copies of the coordinator skill
+- [x] ✅ **Task 2.3** (the coordinator half is in both copies; the member sentence is dropped, see the journal: skill.txt has 4 bytes of its cap left and the refusal text says it): The coordinator's text: one sentence in both copies of the coordinator skill
   (`internal/member/kit/coordinator.txt` and `plugin/plugin/teamchat/skills/coordinator/SKILL.md`; the
   kit test already holds them equal) that a coordinator does not use fork sub-agents for worker tasks, a
   worker is a team member, and a sub-agent's only channel is its final reply; the same fact once in

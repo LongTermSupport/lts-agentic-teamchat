@@ -49,6 +49,7 @@ func preToolUse(e cli.Env, clk stdinread.Clock) hooktext.Answer {
 			call.Command = c.Str()
 		}
 	}
+	call.Own = subagent.SelfOwn()
 	verdict := subagent.Decide(call)
 	if !verdict.Deny {
 		return hooktext.Empty()
