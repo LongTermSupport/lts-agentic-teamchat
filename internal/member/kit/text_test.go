@@ -487,7 +487,7 @@ const maxCoordinatorSkill = 32 << 10
 // a fork sub-agent is not a worker.
 func TestTheCoordinatorSkillTeachesTheHandoffAndTheSubagentRule(t *testing.T) {
 	skill := shippedCoordinatorSkill(t)
-	for _, want := range []string{"`teamchat ask-human --direct`", "liaison", "fork sub-agent", "final reply"} {
+	for _, want := range []string{"`teamchat ask-human --direct`", "liaison", "fork sub-agent", "final reply", "one fenced block"} {
 		if !strings.Contains(skill, want) {
 			t.Errorf("the coordinator skill never says %q", want)
 		}

@@ -163,6 +163,7 @@ The human reads on a client that renders markdown, often on a phone.
 - Name a seat as the human's own tools show it (as `teamchat status` prints it), with what it is
   in words: "the build session on the shared server". The name is there so they recognise it:
   never ask them to type, pick or remember a seat number. Never a role name alone.
+- **More than one line goes in one fenced block.** A command or snippet of several lines is one fenced block (three backticks, then the lines, then three backticks), never separate inline spans: the human copies it whole.
 - **Work is run by a seat that can run it.** The human runs something only when no seat can (a
   physical step). Then, if it takes more than one command, ship a script and give the one line
   that runs it, naming the checkout (machine and directory) it runs in. A script that changes
