@@ -217,6 +217,36 @@ func TestAnAgentVerbFromALiaisonIsDroppedOnReceipt(t *testing.T) {
 	}
 }
 
+// Plan 00004 Task 2.1: a coordinator's question may be handed off to the active liaison. The
+// question is posted as it is, and carries the liaison it was handed to; with no active liaison the
+// hand-off is refused with the reason, and a question that is not a hand-off carries no such field.
+func TestAQuestionIsHandedToTheActiveLiaison(t *testing.T) {
+	c := composer(t, coordID)
+	c.Roster = withLiaison(c.Roster)
+	out := mustSend(t)(c.Question(QuestionPost{Text: goodQuestion, Handoff: true}))
+	if at(t, out.Content, "body").Str() != "Q1 "+goodQuestion {
+		t.Errorf("a hand-off rewords the question: %s", out.Content.Compact())
+	}
+	got := mustDecode(t, QuestionKeys, out.Content.Compact())
+	if got.Question.Handoff != workerID {
+		t.Errorf("hand-off = %q, want the liaison %q", got.Question.Handoff, workerID)
+	}
+	plain := mustSend(t)(c.Question(QuestionPost{Text: goodQuestion}))
+	if got := mustDecode(t, QuestionKeys, plain.Content.Compact()); got.Question.Handoff != "" {
+		t.Errorf("a question that is no hand-off names %q", got.Question.Handoff)
+	}
+}
+
+func TestAHandoffWithNoActiveLiaisonIsRefused(t *testing.T) {
+	c := composer(t, coordID)
+	_, err := c.Question(QuestionPost{Text: goodQuestion, Handoff: true})
+	refusedWith(t, "no liaison", err, ReasonTarget)
+	c.Roster = withLiaison(c.Roster)
+	c.Roster.Members[workerID] = RosterMember{Role: RoleLiaison, HumanText: true, Parked: true}
+	_, err = c.Question(QuestionPost{Text: goodQuestion, Handoff: true})
+	refusedWith(t, "a parked liaison", err, ReasonTarget)
+}
+
 // The notice of a member added as the liaison names the role `liaison`: it decodes, and it renders
 // as the entry's reason, as the coordinator's and the worker's do.
 func TestAnAddedLiaisonNoticeDecodesAndRenders(t *testing.T) {

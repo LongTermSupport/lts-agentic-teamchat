@@ -36,6 +36,8 @@ type QuestionPost struct {
 	Text         string
 	AskedBy, Re  []string
 	RemindAfterS int64
+	// Handoff hands the question to the team's active liaison; the post names it.
+	Handoff bool
 }
 
 // ThreadPost is a coordinator's post in questions (A 10.3). With N it goes in Q<N>'s thread,
@@ -265,6 +267,13 @@ func (c Composer) Question(q QuestionPost) (Outgoing, error) {
 	}
 	if q.RemindAfterS != 0 {
 		obj = append(obj, M("remind_after_s", Int(q.RemindAfterS)))
+	}
+	if q.Handoff {
+		liaison, ok := c.Roster.Liaison()
+		if !ok {
+			return Outgoing{}, refused(ReasonTarget, "the team has no active liaison to hand the question to")
+		}
+		obj = append(obj, M("handoff", Str(liaison)))
 	}
 	content := c.pilled(agentContent(MsgText, body, c.Roster.Humans, Relation{}, KeyQuestion, kitted(obj)), c.Roster.Humans)
 	if _, err := decodeSent(content, QuestionKeys); err != nil {

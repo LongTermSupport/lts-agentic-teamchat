@@ -287,6 +287,7 @@ type AskArgs struct {
 	Re           []string      `json:"re"`
 	RemindAfterS *int64        `json:"remind_after_s"`
 	Check        bool          `json:"check"`
+	Handoff      bool          `json:"handoff"`
 }
 
 // ThreadArgs are thread's: the question and --note. The post is the request's stdin.

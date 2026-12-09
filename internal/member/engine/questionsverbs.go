@@ -25,6 +25,7 @@ const (
 	msgAskTooMany       exits.Template = "--for and --re name at most 16 each"
 	msgAskRe            exits.Template = "--re names event ids"
 	msgAskForHuman      exits.Template = "{} is a human; --for names the seats that asked"
+	msgAskNoLiaison     exits.Template = "team {} has no active liaison to hand the question to; ask without --handoff"
 	msgQForm            exits.Template = "the question does not follow the form (a headline, then Context: and Question: and Why a human: sections, then Options: numbered 1. to 9.); teamchat ask-human --skeleton prints it"
 	msgQWhy             exits.Template = "the Why a human: section starts with one of decision, physical, credential, preference"
 	msgQDuplicate       exits.Template = "{} is open with the same question; post in its thread with teamchat thread"
@@ -244,7 +245,7 @@ func (e *Engine) askHuman(ctx context.Context, a wire.AskArgs, stdin *string, wh
 	if err != nil {
 		return doneOf(err)
 	}
-	post := proto.QuestionPost{Text: text, AskedBy: asked, Re: a.Re}
+	post := proto.QuestionPost{Text: text, AskedBy: asked, Re: a.Re, Handoff: a.Handoff}
 	if a.RemindAfterS != nil {
 		post.RemindAfterS = *a.RemindAfterS
 	}
@@ -337,6 +338,8 @@ func askError(st sendTeam, n int64, text string, whole int64, v team.QuestionsVi
 		return exits.New(exits.CodeBody, &st.id, msgQWhy)
 	case re.Reason == proto.ReasonBody:
 		return exits.New(exits.CodeBody, &st.id, msgQForm)
+	case re.Reason == proto.ReasonTarget:
+		return exits.New(exits.CodeTarget, &st.id, msgAskNoLiaison, exits.Team(st.id))
 	case re.Reason == proto.ReasonDuplicate:
 		if open, dup := openDuplicate(v, n, text); dup {
 			return exits.New(exits.CodeDuplicate, &st.id, msgQDuplicate, exits.Name(proto.QuestionName(int(open))))

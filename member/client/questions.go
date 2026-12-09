@@ -49,7 +49,7 @@ Options:
 
 // skeleton is ask-human --skeleton: the form on stdout, with no session and nothing sent.
 func skeleton(e cli.Env, inv cli.Invocation) term.ExitCode {
-	for _, f := range []string{"for", "re", "remind-after", "check", "team"} {
+	for _, f := range []string{"for", "re", "remind-after", "check", "handoff", "team"} {
 		if inv.Has(f) {
 			return exits.Write(e.Stderr, exits.New(exits.CodeUsage, nil, msgSkeletonFlags))
 		}
@@ -68,7 +68,7 @@ func questionsArgs(e cli.Env, inv cli.Invocation, op string, clk stdinread.Clock
 	switch op {
 	case wire.OpAskHuman:
 		text, err := readCapped(e, inv, clk, proto.MaxQuestionBody)
-		a := wire.AskArgs{Team: inv.Team, For: listFlag(inv, "for"), Re: listFlag(inv, "re"), Check: inv.Has("check")}
+		a := wire.AskArgs{Team: inv.Team, For: listFlag(inv, "for"), Re: listFlag(inv, "re"), Check: inv.Has("check"), Handoff: inv.Has("handoff")}
 		if s, given := inv.Flag("remind-after"); given {
 			n, perr := strconv.ParseInt(s, 10, 64)
 			if perr != nil {

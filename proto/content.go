@@ -283,6 +283,8 @@ type Question struct {
 	AskedBy, Re  []string
 	RemindAfterS int64
 	Why          string
+	// Handoff is the liaison the question was handed to, "" when it was not.
+	Handoff string
 }
 
 // Thread is `teamchat.thread` (A 10.3); N 0 is the reply to an unattached human post. Wait is a
@@ -532,9 +534,12 @@ func decodeQuestionObject(c *Content, obj Value) string {
 		Re:           f.strs("re", false, ReasonSchema),
 		RemindAfterS: f.integer("remind_after_s", false, 0, ReasonSchema),
 		Why:          f.str("why", false, ReasonSchema),
+		Handoff:      f.str("handoff", false, ReasonSchema),
 	}
 	switch {
 	case f.has("why") && !slices.Contains(WhyWords, q.Why):
+		return ReasonSchema
+	case f.has("handoff") && q.Handoff == "":
 		return ReasonSchema
 	case f.rule != "" || q.N < 1 || q.N > MaxQuestionN || !strings.HasPrefix(c.Body, QuestionName(int(q.N))+" "):
 		return ReasonSchema

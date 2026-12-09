@@ -351,6 +351,11 @@ func TestAskHumanRefusals(t *testing.T) {
 	refusedCode(t, "unknown seat", firstOf(w.q(wire.OpAskHuman, wire.AskArgs{For: []string{"nobody"}}, new(askBody))), exits.CodeUnknownMember)
 	refusedCode(t, "a human seat", firstOf(w.q(wire.OpAskHuman, wire.AskArgs{For: []string{"alice"}}, new(askBody))), exits.CodeUnknownMember)
 	refusedCode(t, "remind", firstOf(w.q(wire.OpAskHuman, wire.AskArgs{RemindAfterS: new(int64(5))}, new(askBody))), exits.CodeUsage)
+	d = firstOf(w.q(wire.OpAskHuman, wire.AskArgs{Handoff: true}, new(askBody)))
+	refusedCode(t, "a hand-off with no liaison", d, exits.CodeTarget)
+	if !strings.Contains(d.Error.Message, "no active liaison") {
+		t.Errorf("the hand-off refusal does not say why: %q", d.Error.Message)
+	}
 	refusedCode(t, "no stdin", firstOf(w.q(wire.OpAskHuman, wire.AskArgs{}, nil)), exits.CodeUsage)
 	if a := w.q(wire.OpAskHuman, wire.AskArgs{}, new(askBody)); a.d.Error != nil {
 		t.Fatalf("the first ask = %v", a.d.Error)
