@@ -1,0 +1,136 @@
+[
+  {
+    "name": "receipt by admin",
+    "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
+    "room": "meta",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@admin:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart receipt\",\"m.mentions\":{},\"teamchat.restart_receipt\":{\"v\":1,\"of\":\"$ppppppppppppppppppppppppppppppppppppppppppp\",\"outcome\":\"done\",\"kit\":1}}}",
+    "outcome": "drop",
+    "reason": "role"
+  },
+  {
+    "name": "receipt by coordinator",
+    "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
+    "room": "meta",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@myrepo.1+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart receipt\",\"m.mentions\":{},\"teamchat.restart_receipt\":{\"v\":1,\"of\":\"$ppppppppppppppppppppppppppppppppppppppppppp\",\"outcome\":\"done\",\"kit\":1}}}",
+    "outcome": "drop",
+    "reason": "role"
+  },
+  {
+    "name": "receipt by human",
+    "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
+    "room": "meta",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@alice:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart receipt\",\"m.mentions\":{},\"teamchat.restart_receipt\":{\"v\":1,\"of\":\"$ppppppppppppppppppppppppppppppppppppppppppp\",\"outcome\":\"done\",\"kit\":1}}}",
+    "outcome": "drop",
+    "reason": "role"
+  },
+  {
+    "name": "receipt by stranger",
+    "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
+    "room": "meta",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@bob:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart receipt\",\"m.mentions\":{},\"teamchat.restart_receipt\":{\"v\":1,\"of\":\"$ppppppppppppppppppppppppppppppppppppppppppp\",\"outcome\":\"done\",\"kit\":1}}}",
+    "outcome": "drop",
+    "reason": "sender"
+  },
+  {
+    "name": "receipt by worker",
+    "receiver": "@myrepo.1+desk.podman:myteam.teamchat.internal",
+    "room": "meta",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@myrepo.2+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart receipt\",\"m.mentions\":{},\"teamchat.restart_receipt\":{\"v\":1,\"of\":\"$ppppppppppppppppppppppppppppppppppppppppppp\",\"outcome\":\"done\",\"kit\":1}}}",
+    "outcome": "drop",
+    "reason": "role"
+  },
+  {
+    "name": "receipt in main",
+    "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
+    "room": "main",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@myrepo.1+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart receipt\",\"m.mentions\":{},\"teamchat.restart_receipt\":{\"v\":1,\"of\":\"$ppppppppppppppppppppppppppppppppppppppppppp\",\"outcome\":\"done\",\"kit\":1}}}",
+    "outcome": "drop",
+    "reason": "schema"
+  },
+  {
+    "name": "request by admin",
+    "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
+    "room": "meta",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@admin:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart\",\"m.mentions\":{},\"teamchat.restart\":{\"v\":1,\"target\":\"@myrepo.2+desk.podman:myteam.teamchat.internal\",\"kit\":1}}}",
+    "outcome": "drop",
+    "reason": "role"
+  },
+  {
+    "name": "request by coordinator",
+    "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
+    "room": "meta",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@myrepo.1+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart\",\"m.mentions\":{},\"teamchat.restart\":{\"v\":1,\"target\":\"@myrepo.2+desk.podman:myteam.teamchat.internal\",\"kit\":1}}}",
+    "outcome": "fault"
+  },
+  {
+    "name": "request by human",
+    "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
+    "room": "meta",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@alice:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart\",\"m.mentions\":{},\"teamchat.restart\":{\"v\":1,\"target\":\"@myrepo.2+desk.podman:myteam.teamchat.internal\",\"kit\":1}}}",
+    "outcome": "drop",
+    "reason": "role"
+  },
+  {
+    "name": "request by parked",
+    "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
+    "room": "meta",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@other.4+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart\",\"m.mentions\":{},\"teamchat.restart\":{\"v\":1,\"target\":\"@myrepo.2+desk.podman:myteam.teamchat.internal\",\"kit\":1}}}",
+    "outcome": "drop",
+    "reason": "sender"
+  },
+  {
+    "name": "request by probe",
+    "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
+    "room": "meta",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@teamchat.probe+desk.host:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart\",\"m.mentions\":{},\"teamchat.restart\":{\"v\":1,\"target\":\"@myrepo.2+desk.podman:myteam.teamchat.internal\",\"kit\":1}}}",
+    "outcome": "drop",
+    "reason": "role"
+  },
+  {
+    "name": "request by self",
+    "receiver": "@myrepo.1+desk.podman:myteam.teamchat.internal",
+    "room": "meta",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@myrepo.1+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart\",\"m.mentions\":{},\"teamchat.restart\":{\"v\":1,\"target\":\"@myrepo.2+desk.podman:myteam.teamchat.internal\",\"kit\":1}}}",
+    "outcome": "ignore",
+    "reason": "self"
+  },
+  {
+    "name": "request by stranger",
+    "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
+    "room": "meta",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@bob:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart\",\"m.mentions\":{},\"teamchat.restart\":{\"v\":1,\"target\":\"@myrepo.2+desk.podman:myteam.teamchat.internal\",\"kit\":1}}}",
+    "outcome": "drop",
+    "reason": "sender"
+  },
+  {
+    "name": "request by worker",
+    "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
+    "room": "meta",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@myrepo.3+desk.lxc:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart\",\"m.mentions\":{},\"teamchat.restart\":{\"v\":1,\"target\":\"@myrepo.2+desk.podman:myteam.teamchat.internal\",\"kit\":1}}}",
+    "outcome": "drop",
+    "reason": "role"
+  },
+  {
+    "name": "request in main",
+    "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
+    "room": "main",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@myrepo.1+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart\",\"m.mentions\":{},\"teamchat.restart\":{\"v\":1,\"target\":\"@myrepo.2+desk.podman:myteam.teamchat.internal\",\"kit\":1}}}",
+    "outcome": "drop",
+    "reason": "schema"
+  },
+  {
+    "name": "request in reports",
+    "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
+    "room": "reports",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@myrepo.1+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart\",\"m.mentions\":{},\"teamchat.restart\":{\"v\":1,\"target\":\"@myrepo.2+desk.podman:myteam.teamchat.internal\",\"kit\":1}}}",
+    "outcome": "fault"
+  },
+  {
+    "name": "request malformed",
+    "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
+    "room": "meta",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@myrepo.1+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"restart\",\"m.mentions\":{},\"teamchat.restart\":{\"v\":1}}}",
+    "outcome": "drop",
+    "reason": "schema"
+  }
+]

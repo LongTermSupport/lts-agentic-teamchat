@@ -1,0 +1,11 @@
+{
+  "msgtype": "m.notice",
+  "body": "restart already-running $ppppppppppppppppppppppppppppppppppppppppppp",
+  "m.mentions": {},
+  "teamchat.restart_receipt": {
+    "v": 1,
+    "of": "$ppppppppppppppppppppppppppppppppppppppppppp",
+    "outcome": "already-running",
+    "kit": 1
+  }
+}

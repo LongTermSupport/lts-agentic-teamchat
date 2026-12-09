@@ -58,7 +58,7 @@ var typeForm = regexp.MustCompile(`^[A-Za-z0-9._-]{1,100}$`)
 
 var (
 	// typedKeys are the typed keys of A 7.1 and 7.7 (proto's).
-	typedKeys   = []string{proto.KeyPing, proto.KeyText, proto.KeyNotice, proto.KeyReport, proto.KeyQuestion, proto.KeyThread, proto.KeyCarried, proto.KeyReceipt}
+	typedKeys   = []string{proto.KeyPing, proto.KeyText, proto.KeyNotice, proto.KeyReport, proto.KeyQuestion, proto.KeyThread, proto.KeyCarried, proto.KeyReceipt, proto.KeyRestart, proto.KeyRestartReceipt}
 	rels        = []string{"", RelThread, RelReply, RelEdit, Other}
 	memberships = []string{"join", "leave", "invite", "ban", "knock", Other}
 	purposes    = proto.Purposes()

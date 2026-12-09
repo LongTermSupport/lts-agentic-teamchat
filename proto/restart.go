@@ -1,0 +1,124 @@
+package proto
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// The typed keys of a restart (Plan 00013): the coordinator's request for a stopped seat of its
+// team to be started again, and the host's receipt for it. Both are the meta room's.
+const (
+	KeyRestart        = "teamchat.restart"
+	KeyRestartReceipt = "teamchat.restart_receipt"
+)
+
+// The outcomes of a restart receipt.
+const (
+	RestartDone           = "done"
+	RestartRefused        = "refused"
+	RestartAlreadyRunning = "already-running"
+)
+
+// RestartOutcomes is the closed set of a restart receipt's outcomes.
+var RestartOutcomes = []string{RestartDone, RestartRefused, RestartAlreadyRunning}
+
+// MaxRestartReason bounds a refusal's reason: a short name of the failed check.
+const MaxRestartReason = 40
+
+// restartReasonRe is a refusal's reason: lower-case words joined by hyphens, never prose.
+var restartReasonRe = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
+// RestartRequest is `teamchat.restart`: the one seat to start again, named by its user ID (the
+// roster's key for it). It carries nothing else, so there is nothing for a host to run: no
+// command, path or environment, and a second field is refused.
+type RestartRequest struct {
+	Target string
+}
+
+// RestartReceipt is `teamchat.restart_receipt`: the host's answer to the request event Of. Reason
+// is set for a refusal and only then, and names the check that failed.
+type RestartReceipt struct {
+	Of      string
+	Outcome string
+	Reason  string
+}
+
+// restartTargetForm is whether id is the user ID of an agent: `@<handle>:<server>`, any server
+// (that the server is the team's is the roster lookup's).
+func restartTargetForm(id string) bool {
+	if !userIDForm(id) {
+		return false
+	}
+	_, isHandle := ParseHandle(strings.SplitN(id[1:], ":", 2)[0])
+	return isHandle
+}
+
+// onlyKeys is whether obj has no member outside keys.
+func onlyKeys(obj Value, keys ...string) bool {
+	for _, m := range obj.Members() {
+		if !slices.Contains(keys, m.Key) {
+			return false
+		}
+	}
+	return true
+}
+
+func decodeRestartObject(c *Content, obj Value) string {
+	f := readFields(obj, ReasonSchema)
+	r := RestartRequest{Target: f.str("target", true, ReasonSchema)}
+	if f.rule != "" || !onlyKeys(obj, "v", "target", "kit") || !restartTargetForm(r.Target) {
+		return ReasonSchema
+	}
+	c.Restart = r
+	return ""
+}
+
+func decodeRestartReceiptObject(c *Content, obj Value) string {
+	f := readFields(obj, ReasonSchema)
+	r := RestartReceipt{
+		Of:      f.str("of", true, ReasonSchema),
+		Outcome: f.str("outcome", true, ReasonSchema),
+		Reason:  f.str("reason", false, ReasonSchema),
+	}
+	switch {
+	case f.rule != "" || !onlyKeys(obj, "v", "of", "outcome", "reason", "kit"):
+		return ReasonSchema
+	case !ValidEventID(r.Of) || !slices.Contains(RestartOutcomes, r.Outcome):
+		return ReasonSchema
+	case f.has("reason") != (r.Outcome == RestartRefused):
+		return ReasonSchema
+	case f.has("reason") && (len(r.Reason) > MaxRestartReason || !restartReasonRe.MatchString(r.Reason)):
+		return ReasonSchema
+	}
+	c.RestartReceipt = r
+	return ""
+}
+
+// RestartRequestContent is a restart request's event content: quiet (`m.notice`, no mentions),
+// its `body` a line for anyone reading the meta room. It is refused `schema` when a receiver
+// would not decode it.
+func RestartRequestContent(r RestartRequest) (Value, error) {
+	obj := []Member{M("v", Int(WireMajor)), M("target", Str(r.Target))}
+	content := Obj(M("msgtype", Str(MsgNotice)), M("body", Str("restart "+r.Target)), M(keyMentions, Obj()), M(KeyRestart, kitted(obj)))
+	if _, err := decodeSent(content, MetaKeys); err != nil {
+		return Value{}, err
+	}
+	return content, nil
+}
+
+// RestartReceiptContent is a restart receipt's event content, quiet like the request's. It is
+// refused `schema` when a receiver would not decode it.
+func RestartReceiptContent(r RestartReceipt) (Value, error) {
+	obj := []Member{M("v", Int(WireMajor)), M("of", Str(r.Of)), M("outcome", Str(r.Outcome))}
+	body := "restart " + r.Outcome
+	if r.Reason != "" {
+		obj = append(obj, M("reason", Str(r.Reason)))
+		body += " (" + r.Reason + ")"
+	}
+	content := Obj(M("msgtype", Str(MsgNotice)), M("body", Str(body+" "+r.Of)), M(keyMentions, Obj()), M(KeyRestartReceipt, kitted(obj)))
+	if _, err := decodeSent(content, MetaKeys); err != nil {
+		return Value{}, err
+	}
+	return content, nil
+}
