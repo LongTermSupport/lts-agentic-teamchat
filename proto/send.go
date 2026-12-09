@@ -594,6 +594,10 @@ func (c Composer) threadRelation(t ThreadPost) (Relation, error) {
 	}
 	q, ok := c.Questions.Question(t.N)
 	switch {
+	case !ok && t.Answers != "" && t.Root != "" && known && attached == 0 && ValidEventID(t.Root) && t.Root != t.Answers:
+		// The closed window dropped the question, yet the human's post is in the thread rooted
+		// at its event: the answer stays in that thread, naming its number.
+		return InThread(t.Root, t.Answers, false), nil
 	case !ok:
 		return Relation{}, refused(ReasonTarget, QuestionName(int(t.N))+" is not a question")
 	case t.Answers == "" && t.Root != "":

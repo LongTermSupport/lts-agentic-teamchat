@@ -103,6 +103,7 @@ type sentEv struct {
 		Why string `json:"why"`
 	} `json:"teamchat.question"`
 	Thread struct {
+		N    int64  `json:"n"`
 		Wait bool   `json:"wait"`
 		Link string `json:"link"`
 	} `json:"teamchat.thread"`
@@ -443,6 +444,69 @@ func TestReplyInTheThreadSendsNoLinkBack(t *testing.T) {
 	humanPost(t, f, ops, evID(qHumanThreadEv), "MIT", evID(qOwnEv), startWall+1)
 	if a := w.reply(wire.ReplyArgs{ID: evID(qHumanThreadEv)}, new("Done.")); a.d.Error != nil || a.out.kinds() != "sent" {
 		t.Fatalf("reply = %v, records %s", a.d.Error, a.out.kinds())
+	}
+}
+
+// Issue 118: a reply to a human's post in a closed question's thread is a thread post of that
+// question, whether the post came after the close or before it.
+func TestReplyInAClosedQuestionsThreadStaysInTheThread(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		closeBefore bool
+	}{{"post after the close", true}, {"post before the close", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := newWorld(t, state.DeliverySocket)
+			ops := tid(t, "ops")
+			f := w.coordinating(ops, qHumanThreadEv)
+			countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall)
+			closeIt := func() {
+				threadFold(t, f, ops, proto.ThreadPost{N: 1, Close: true, Note: true, Text: "Q1 closed."}, evID(qOwnEv+200), startWall+1)
+			}
+			if tc.closeBefore {
+				closeIt()
+			}
+			humanPost(t, f, ops, evID(qHumanThreadEv), "MIT", evID(qOwnEv), startWall+2)
+			if !tc.closeBefore {
+				closeIt()
+			}
+			if q, ok := f.q.idx.Question(1); !ok || !q.Closed {
+				t.Fatalf("Q1 = %+v, %v; want closed", q, ok)
+			}
+			if a := w.reply(wire.ReplyArgs{ID: evID(qHumanThreadEv)}, new("Done.")); a.d.Error != nil || a.out.kinds() != "sent" {
+				t.Fatalf("reply = %v, records %s", a.d.Error, a.out.kinds())
+			}
+			s := sentContent(t, f, 0)
+			if s.Rel.RelType != "m.thread" || s.Rel.EventID != evID(qOwnEv) || s.Thread.N != 1 {
+				t.Errorf("the answer = %+v thread %+v, want a thread post of Q1 rooted at the question", s.Rel, s.Thread)
+			}
+		})
+	}
+}
+
+// Issue 118: Q1 is closed last, after more closed questions than the index keeps, so the closed
+// window drops it at once. A human's post in its thread, rooted at the question, is still answered
+// in that thread, or refused by name; it is never posted outside the thread.
+func TestReplyInATrimmedClosedQuestionsThreadIsNotPostedOutside(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	f := w.coordinating(ops, qHumanThreadEv)
+	countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall)
+	for i := 2; i <= proto.MaxClosedQuestions+2; i++ {
+		countQuestion(t, f, ops, evID(qOwnEv+1000+i), agent(ops, 1), startWall+int64(i))
+		threadFold(t, f, ops, proto.ThreadPost{N: int64(i), Close: true, Note: true, Text: "closed."}, evID(qOwnEv+2000+i), startWall+int64(i))
+	}
+	threadFold(t, f, ops, proto.ThreadPost{N: 1, Close: true, Note: true, Text: "Q1 closed."}, evID(qOwnEv+200), startWall+500)
+	humanPost(t, f, ops, evID(qHumanThreadEv), "MIT", evID(qOwnEv), startWall+501)
+	f.setVerdict(evID(qOwnEv), proto.Verdict{
+		Outcome: proto.Index, Event: proto.Event{ID: evID(qOwnEv), Sender: agent(ops, 1)},
+		Content: proto.Content{Key: proto.KeyQuestion, Question: proto.Question{N: 1}},
+	})
+	if a := w.reply(wire.ReplyArgs{ID: evID(qHumanThreadEv)}, new("Done.")); a.d.Error != nil || a.out.kinds() != "sent" {
+		t.Fatalf("reply = %v, records %s", a.d.Error, a.out.kinds())
+	}
+	s := sentContent(t, f, 0)
+	if s.Rel.RelType != "m.thread" || s.Rel.EventID != evID(qOwnEv) || s.Thread.N != 1 {
+		t.Errorf("the answer = %+v thread %+v, want a thread post of Q1 rooted at the question", s.Rel, s.Thread)
 	}
 }
 
