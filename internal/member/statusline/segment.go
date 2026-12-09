@@ -34,8 +34,9 @@ type word struct {
 	span int
 }
 
-// segment is the team segment, or "" for none.
-func segment(getenv func(string) string, clk clock.Clock) string {
+// segment is the team segment, or "" for none; recorded is a note on the observation of the model,
+// "" for none, drawn red with the rest.
+func segment(getenv func(string) string, clk clock.Clock, recorded string) string {
 	run, err := client.Runtime(getenv)
 	if err != nil {
 		return ""
@@ -67,6 +68,9 @@ func segment(getenv func(string) string, clk clock.Clock) string {
 			text += " (last: " + h.Event + ", " + h.Reason + ", " + strconv.FormatInt(h.Bytes, 10) + " bytes)"
 		}
 		ws.note(text)
+	}
+	if recorded != "" {
+		ws.note(recorded)
 	}
 	if len(ws) == 0 {
 		return ""

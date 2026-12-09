@@ -1,0 +1,3 @@
+## 00:09 · finding · — — Task 3.1: the model and effort are recorded
+
+Task 3.1 built, and Task 0.1 settled from Claude Code's published status line input: it carries `model.id` and `model.display_name`, and `effort.level` (low, medium, high, xhigh or max) only when the current model supports an effort; for an unsupported level it shows the level that ran. A fallback shows as a different `model.id`. The status line records `model.id` and `effort.level` in the run's `observed.json` (`state.Observed`, effort null when absent), rewriting only when either changes; an id that is not a model id is a red note and is never echoed. The status line's old "writes no file" is now "writes observed.json". The real input stays a parked fixture: the tests use the documented shapes.

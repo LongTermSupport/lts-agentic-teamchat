@@ -10,7 +10,8 @@
 //
 // It always exits 0 (OF1): a missing settings file, an unreadable status.json, a team down or a
 // link stopped are drawn, never an exit. Its one other exit is a cancel by SIGTERM, SIGINT or
-// SIGHUP: 128+n with nothing on stdout. It writes no file.
+// SIGHUP: 128+n with nothing on stdout. Its one write is observed.json, the model id and effort
+// level of the input, rewritten only when either changes (Plan 00003 Task 3.1).
 package statusline
 
 import (
@@ -79,7 +80,7 @@ func run(e cli.Env, d deps) term.ExitCode {
 		return cancelExit(ctx)
 	}
 	text := inner
-	if seg := segment(e.Getenv, d.clock); seg != "" {
+	if seg := segment(e.Getenv, d.clock, observe(e.Getenv, raw, d.clock)); seg != "" {
 		if text != "" {
 			text += "\n"
 		}
