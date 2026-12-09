@@ -70,6 +70,7 @@ func TestAssembleBuildsTheKit(t *testing.T) {
 		"plugin/teamchat/skills/liaison":              fs.ModeDir | 0o755,
 		"plugin/teamchat/skills/liaison/SKILL.md":     0o644,
 		"settings.json":                               0o644,
+		"skills-version":                              0o644,
 	}
 	got := map[string]fs.FileMode{}
 	err := filepath.WalkDir(into, func(p string, d fs.DirEntry, err error) error {

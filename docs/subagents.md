@@ -13,7 +13,7 @@ refused.
 - Every verb that speaks (`say`, `reply`, `ping`, `thread`, `ask-human`, `report`), changes a
   thread (`close`, `reopen`, `retitle`, `bump`), takes the seat's deliveries (`recv`, `wait`, and
   `dropped --redeliver`), or starts or changes the seat (`run`, `hook`, `link`, `tls`, `seat ...`,
-  `guest ...`, `kit assemble`).
+  `guest ...`, `kit assemble`, `skills check`).
 - `questions --digest` (it posts) and every `work` action but `list`.
 - Every `teamchat-admin` and `teamchat-loadgen` verb.
 - The `Agent` and `Task` tools, so a sub-agent starts no further sub-agent.

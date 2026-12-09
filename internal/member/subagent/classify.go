@@ -42,7 +42,7 @@ var byName = map[string]class{
 	"run": denied, "hook": denied, "link": denied, "tls": denied, "seat disconnected": denied,
 	"seat set-aside": denied, "seat place-issued": denied, "seat place-lxc": denied, "seat handle": denied,
 	"guest check": denied, "guest find-claude": denied, "guest place-bundle": denied,
-	"guest membership": denied, "guest remove": denied, "kit assemble": denied,
+	"guest membership": denied, "guest remove": denied, "kit assemble": denied, "skills check": denied,
 
 	"inbox": allowed, "history": allowed, "verify": allowed, "permalink": allowed, "media": allowed,
 	"status": allowed, "reach": allowed, "version": allowed, "help": allowed, "whoami": allowed, "status-line": allowed,
