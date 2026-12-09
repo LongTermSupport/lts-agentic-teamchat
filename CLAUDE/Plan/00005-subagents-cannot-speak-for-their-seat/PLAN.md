@@ -140,7 +140,7 @@ class "a code path that lets a non-seat-holder speak under a seat": Task 1.1 is 
 
 ### Phase 3: review
 
-- [ ] ⬜ **Task 3.1**: Documentation for a team's owner: what a sub-agent is refused and why, how to read a
+- [x] ✅ **Task 3.1** (written in [docs/subagents.md](../../../docs/subagents.md)): Documentation for a team's owner: what a sub-agent is refused and why, how to read a
   refusal, where the lists live. One page, linked from the plan, no duplication of the verb table.
 - [ ] ⬜ **Task 3.2**: An independent review of the whole diff as the final step; every blocking finding
   resolved; coverage at or above the 90 percent floor.
