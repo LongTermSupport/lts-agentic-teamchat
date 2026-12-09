@@ -27,7 +27,7 @@ const (
 	problemHostCoordinator = "is a host member, which is never the coordinator"
 	problemHostLiaison     = "is a host member, which is never the liaison"
 	problemSecondLiaison   = "is a second liaison: a team has one liaison"
-	problemNoCoordinator   = "is the liaison of a team that names no coordinator: declare coordinator first"
+	problemNoCoordinator   = "is the liaison of a team that declares none: set coordinator first"
 	problemNotHandle       = "is not an agent handle"
 )
 

@@ -150,7 +150,7 @@ func TestALiaisonIsRefusedWhereTheTeamCannotHaveOne(t *testing.T) {
 				delete(m, "coordinator")
 				m["duties"] = map[string]any{podman2: "liaison"}
 			},
-			"names no coordinator",
+			"set coordinator first",
 		},
 		"the coordinator named": {
 			func(m map[string]any) { m["duties"] = map[string]any{"myrepo.1+desk.podman": "liaison"} },
