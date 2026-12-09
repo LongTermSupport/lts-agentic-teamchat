@@ -2,13 +2,17 @@ package lxc
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
+	"github.com/LongTermSupport/lts-agentic-teamchat/duty"
 	"github.com/LongTermSupport/lts-agentic-teamchat/host/lxc/lxcstate"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host/lxc/lxccmd"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // farWorld is a host that runs no team, with one container holding the one seat of a team
@@ -24,7 +28,25 @@ func farWorld(t *testing.T) *world {
 		LXC:    []declare.LXCMember{m},
 	}
 	w.approveAll()
+	placeBundle(t, w, "far")
 	return w
+}
+
+// bundlePath is where the seat of team in c1 keeps its placed bundle, under the seat user's home.
+func bundlePath(t *testing.T, team string) string {
+	t.Helper()
+	k := seatID(t, team).Key()
+	layout, err := paths.LXCLayout("/srv/agent1", paths.GuestRuntimeDir(k), k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return layout.Seat(mustTeam(t, team)).Bundle()
+}
+
+// placeBundle puts a bundle where the seat of team in c1 keeps one, as the team's own machine did.
+func placeBundle(t *testing.T, w *world, team string) {
+	t.Helper()
+	writeTree(t, w.lxc.boxes["c1"].dir, map[string]string{strings.TrimPrefix(bundlePath(t, team), "/"): `{"bundle":"placed"}`})
 }
 
 func farEntry(t *testing.T, w *world) lxcstate.Entry {
@@ -76,6 +98,56 @@ func TestPresentAdoptsAMemberOfATeamServedElsewhere(t *testing.T) {
 		return l.Kind == Changed && l.Team.String() == "far" && strings.HasPrefix(l.Why, "unit placed")
 	}) {
 		t.Errorf("no CHANGED line of team far says its unit was placed: %v", r.Lines)
+	}
+}
+
+// A remote seat whose bundle is not in the guest is held back by name, not recorded joined: the
+// machine that runs its team has not placed one, and this host cannot.
+func TestAdoptRefusesASeatWithNoBundleInTheGuest(t *testing.T) {
+	w := farWorld(t)
+	if err := os.Remove(filepath.Join(w.lxc.boxes["c1"].dir, bundlePath(t, "far"))); err != nil {
+		t.Fatal(err)
+	}
+	_, err := w.apply(PhasePresent)
+	if err == nil || !strings.Contains(err.Error(), "bundle") || !strings.Contains(err.Error(), "far") {
+		t.Fatalf("err %v, want a refusal naming the bundle and the team", err)
+	}
+	rec, found, rerr := lxcstate.ReadRecord(w.host, mustTeam(t, "far"))
+	if rerr != nil {
+		t.Fatal(rerr)
+	}
+	if e, ok := rec.Find(mustBox(t, "c1"), checkout, 1); found && ok && e.Status == lxcstate.StatusJoined {
+		t.Fatalf("the entry = %+v, want it not joined", e)
+	}
+}
+
+func farDutyOf(t *testing.T, w *world) duty.Duty {
+	t.Helper()
+	if _, err := w.apply(PhasePresent); err != nil {
+		t.Fatal(err)
+	}
+	cp, found, err := lxcstate.ReadCopy(w.host, mustBox(t, "c1"), seatID(t, "far"))
+	if err != nil || !found || len(cp.Seats) != 1 {
+		t.Fatalf("copy %+v found %v err %v", cp, found, err)
+	}
+	return cp.Seats[0].Duty
+}
+
+// A remote seat declared liaison in its served entry keeps that duty in the host copy.
+func TestAdoptedSeatKeepsTheDutyItsServedEntryDeclares(t *testing.T) {
+	w := farWorld(t)
+	w.decl.Served[0].Coordinator = "repo.2+desk.podman"
+	w.decl.Served[0].Duties = map[string]duty.Duty{firstHandle: duty.Liaison}
+	if got := farDutyOf(t, w); got != duty.Liaison {
+		t.Fatalf("duty = %q, want liaison", got)
+	}
+}
+
+// A remote seat with no declared duty is a worker.
+func TestAdoptedSeatWithNoDutiesIsAWorker(t *testing.T) {
+	w := farWorld(t)
+	if got := farDutyOf(t, w); got != duty.Worker && got != "" {
+		t.Fatalf("duty = %q, want worker", got)
 	}
 }
 

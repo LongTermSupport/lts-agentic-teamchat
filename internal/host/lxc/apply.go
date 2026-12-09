@@ -27,6 +27,7 @@ import (
 	memberstate "github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/seat"
 	"github.com/LongTermSupport/lts-agentic-teamchat/status"
 )
 
@@ -1174,9 +1175,35 @@ func (r *run) adopt(live []*member) {
 			r.refuse(m, "bundle", fmt.Errorf("its record says the bundle is not placed (%s), and only the machine that runs team %s can reissue it", m.prior.Why, m.team.ID))
 			continue
 		}
+		if err := r.bundlePlaced(m); err != nil {
+			r.refuse(m, "bundle", err)
+			continue
+		}
 		m.handle = cmp.Or(m.handle, m.want)
 		m.settled = true
 	}
+}
+
+// bundlePlaced is nil when the seat's bundle is in the guest, put there by the machine that runs
+// its team; otherwise it names what is missing. A read that could not decide is an error too.
+func (r *run) bundlePlaced(m *member) error {
+	g := r.boxOf(m)
+	if g == nil || g.root == nil {
+		return fmt.Errorf("the guest of %s is not open to look for the bundle", m.box)
+	}
+	layout, err := paths.LXCLayout(m.acct.Home, paths.GuestRuntimeDir(m.key), m.key)
+	if err != nil {
+		return fmt.Errorf("%w: %w", guestfacts.ErrRefused, err)
+	}
+	bundle := layout.Seat(m.team.ID).Bundle()
+	_, _, found, err := g.rootOf(m).ReadFile(bundle, seat.MaxBundle)
+	if err != nil {
+		return fmt.Errorf("reading %s: %w", bundle, err)
+	}
+	if !found {
+		return fmt.Errorf("%w: no bundle is placed at %s, and only the machine that runs team %s can place it", guestfacts.ErrRefused, bundle, m.team.ID)
+	}
+	return nil
 }
 
 // join is one seat's join; true is a join made.

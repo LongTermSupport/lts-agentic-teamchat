@@ -87,10 +87,10 @@ it and writes its detector before any fix.
 
 ### Phase 5: findings of the independent review
 
-- [ ] ⬜ **Task 5.1** (blocking): A seat whose bundle was never placed is adopted on a first apply
+- [x] ✅ **Task 5.1** (blocking) (adopt reads the placed bundle from the guest and refuses the seat by name when absent; the test world places it, a new test has none): A seat whose bundle was never placed is adopted on a first apply
   and recorded joined. Adopt checks the guest for the placed bundle and holds the seat back by name
   when it is not there (D2); the adopt test then fails for the right reason on a seat with none.
-- [ ] ⬜ **Task 5.2** (blocking): A remote seat's duty is written as worker whatever it is. The
+- [x] ✅ **Task 5.2** (blocking) (a served entry takes `coordinator` and `duties`, checked by `checkDuties`, and RemoteInputs carries them into the copy): A remote seat's duty is written as worker whatever it is. The
   duty of a seat of a served team comes from the declaration (the served entry takes `coordinator`
   and `duties` as a team does), or the seat is refused by name; never defaulted.
 - [ ] ⬜ **Task 5.3**: The boot test goes on to `RecordStarted` and `Reconcile`, so the restored

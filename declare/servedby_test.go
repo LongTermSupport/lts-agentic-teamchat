@@ -27,7 +27,7 @@ func TestServedByIsAcceptedAloneAndKeptOutOfTheInstalledTeams(t *testing.T) {
 }
 
 func TestServedByBesideAnInstallFieldIsRefusedNamingBoth(t *testing.T) {
-	for _, key := range []string{"port", "networks", "humans", "coordinator", "description", "trust", "purge", "name", "url", "colour"} {
+	for _, key := range []string{"port", "networks", "humans", "description", "trust", "purge", "name", "url", "colour"} {
 		_, err := Decode([]byte(`{"teamchat_teams":[{"team":"far","state":"present","served_by":"host-a","` + key + `":1}]}`))
 		wantField(t, err, "teamchat_teams[0]."+key, "")
 		if !strings.Contains(err.Error(), "served_by") {
