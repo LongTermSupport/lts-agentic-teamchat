@@ -110,7 +110,8 @@
       "human_ceiling_s": 10,
       "typing_cap_s": 60,
       "coalesce_quiet_s": 2,
-      "coalesce_ceiling_s": 10
+      "coalesce_ceiling_s": 10,
+      "restart_receipt_s": 300
     }
   },
   "server": "myteam.teamchat.internal"

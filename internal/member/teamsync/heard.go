@@ -226,6 +226,9 @@ func (r heardReader) forward(ctx context.Context, c matrix.Pager, at *heardRead)
 // heardOf is event v of the meta room as a receipt to this member: a member's receipt that
 // decodes (A 7.6's rule 05 decodes it onto its fault) and names this member.
 func (t *Team) heardOf(judge proto.Judge, v proto.Value) (state.Heard, bool) {
+	if h, ok := restartHeardOf(judge, v); ok {
+		return h, true
+	}
 	verdict := t.judge(judge, v)
 	c := verdict.Content
 	if verdict.Outcome != proto.Fault || c.Key != proto.KeyReceipt {
@@ -237,6 +240,31 @@ func (t *Team) heardOf(judge proto.Judge, v proto.Value) (state.Heard, bool) {
 		return state.Heard{}, false
 	}
 	return state.Heard{Of: r.Of, From: verdict.Event.Sender, State: r.State, Reason: r.Reason, AtMS: r.At}, true
+}
+
+// restartHeardOf is event v of the meta room as a host's restart receipt (Plan 00013): its
+// content decodes as one, and its sender is the receipt sender some member's roster entry names
+// (D5). The judge drops such an event, the host being no roster member, so it is read here from
+// the raw event; a roster member's, or any other sender's, is not a receipt. Which seat's host
+// the sender speaks for is the request's row, which the engine checks.
+func restartHeardOf(judge proto.Judge, v proto.Value) (state.Heard, bool) {
+	sender := str(v, "sender")
+	named := false
+	for id := range judge.Roster.Members {
+		if judge.Roster.RestartReceiptFrom(id, sender) {
+			named = true
+			break
+		}
+	}
+	if !named {
+		return state.Heard{}, false
+	}
+	c, reason := proto.DecodeContent(member(v, "content"), proto.MetaKeys)
+	if reason != "" || c.Key != proto.KeyRestartReceipt {
+		return state.Heard{}, false
+	}
+	r := c.RestartReceipt
+	return state.Heard{Restart: true, Of: r.Of, From: sender, State: r.Outcome, Reason: r.Reason, AtMS: originTs(v)}, true
 }
 
 // noteKit keeps the highest kit seen from member id since the link started (C7): 0 for an

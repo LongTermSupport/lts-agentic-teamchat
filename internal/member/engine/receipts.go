@@ -6,6 +6,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // PendingReceipts is t's read receipts not yet sent, and a channel closed when they next change
@@ -115,21 +116,40 @@ func oldestOpen(rows []state.Sent, fromMS int64) (int64, bool) {
 // when it is later than the receipt the row holds; one store write, none when nothing moved. The
 // receipt warning timer is armed again, for a row that closed.
 func (e *Engine) Heard(ctx context.Context, t paths.TeamID, hs []state.Heard) error {
-	if err := e.change(ctx, t, func(_ *held, s *state.Store) (bool, error) {
-		return hear(s, hs), nil
+	if err := e.change(ctx, t, func(h *held, s *state.Store) (bool, error) {
+		return hear(s, hs, h.roster), nil
 	}); err != nil {
 		return err
 	}
 	return e.do(ctx, e.armWarn)
 }
 
-// hear moves s's sent rows by hs; whether any moved.
-func hear(s *state.Store, hs []state.Heard) bool {
+// hear moves s's sent rows by hs; whether any moved. A host's restart receipt counts only from
+// the sender the team record, r, names for the seat the request was for (D5); with no roster
+// cached none can be judged and none counts, so it is read again once one is.
+func hear(s *state.Store, hs []state.Heard, r *proto.Roster) bool {
 	moved := false
 	for _, h := range hs {
+		if h.Restart && !restartSenderNamed(s, h, r) {
+			continue
+		}
 		moved = s.Hear(h) || moved
 	}
 	return moved
+}
+
+// restartSenderNamed is whether h's sender is the one r names for the seat of the restart row h
+// answers.
+func restartSenderNamed(s *state.Store, h state.Heard, r *proto.Roster) bool {
+	if r == nil {
+		return false
+	}
+	for _, row := range s.SentOf(h.Of) {
+		if row.Restart && r.RestartReceiptFrom(row.To, h.From) {
+			return true
+		}
+	}
+	return false
 }
 
 // receiptsChanged is the channel the next change of h's receipts (read or owed) closes; on the

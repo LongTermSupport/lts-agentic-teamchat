@@ -44,6 +44,12 @@ type RestartReceipt struct {
 	Reason  string
 }
 
+// RestartReasonForm is whether reason is a refusal's reason as a receipt may carry it: bounded
+// lower-case words joined by hyphens.
+func RestartReasonForm(reason string) bool {
+	return len(reason) <= MaxRestartReason && restartReasonRe.MatchString(reason)
+}
+
 // restartTargetForm is whether id is the user ID of an agent: `@<handle>:<server>`, any server
 // (that the server is the team's is the roster lookup's).
 func restartTargetForm(id string) bool {

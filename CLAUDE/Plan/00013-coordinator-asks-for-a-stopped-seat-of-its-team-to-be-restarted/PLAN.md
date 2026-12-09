@@ -89,9 +89,14 @@ them, and one change on the LXC start path.
 - [x] ✅ **Task 2.2**: The sub-agent table row (`internal/member/subagent/classify.go`) as denied;
   the existing test that fails on an unclassified verb proves it. (Done in its own commit; the
   table's reverse check passes once the verb of 2.1 exists.)
-- [ ] ⬜ **Task 2.3**: The coordinator sees the receipt, or after a bound an unanswered note, in
+- [ ] 🟨 **Task 2.3**: The coordinator sees the receipt, or after a bound an unanswered note, in
   `teamchat status` and the delivery; the bound is a roster limit with a default. A receipt counts
-  only from the sender the team record names for that host (D5).
+  only from the sender the team record names for that host (D5). (Built: the request is a row of
+  the sent list for its seat, so `status '<id>'`, the delivery's STATUS section and the
+  `no receipt:` fact carry it; the bound is the roster limit `restart_receipt_s`, default 300,
+  60 to 3600; the team record gains the optional member field `receipt_sender`, and the receipt is
+  read from the meta room only from that sender, per request against its seat. Remains: the
+  admin and declaration side writing `receipt_sender` into a team record.)
 
 ### Phase 3: the LXC start path
 

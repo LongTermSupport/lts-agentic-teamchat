@@ -28,12 +28,16 @@ const (
 	maxNoReceipt = 1024
 )
 
-// warnAfterMS is h's limit in milliseconds: the roster's receipt_warn_s as cached, else the
-// default (the state goroutine calls no team method, so the team's own roster is not asked).
-func (h *held) warnAfterMS() int64 {
+// warnAfterMS is row r's limit in milliseconds: the roster's receipt_warn_s as cached, for a
+// restart request its restart_receipt_s, else the default (the state goroutine calls no team
+// method, so the team's own roster is not asked).
+func (h *held) warnAfterMS(r state.Sent) int64 {
 	limits := proto.DefaultLimits()
 	if h.roster != nil {
 		limits = h.roster.Limits
+	}
+	if r.Restart {
+		return limits.RestartReceiptS * 1000
 	}
 	return limits.ReceiptWarnS * 1000
 }
@@ -79,8 +83,8 @@ func (e *Engine) nextWarn() (int64, bool) {
 		if !eligible(h, nil) || h.team == nil {
 			continue
 		}
-		after := h.warnAfterMS()
 		for _, r := range h.store.OpenSent() {
+			after := h.warnAfterMS(r)
 			if r.WarnedMS != 0 || now > r.AtMS+after+openReadMS {
 				continue
 			}
@@ -174,9 +178,8 @@ func (h *held) warnSince(now int64) (int64, bool) {
 		since int64
 		found bool
 	)
-	after := h.warnAfterMS()
 	for _, r := range h.store.OpenSent() {
-		if warnable(r, after, now) && (!found || r.AtMS < since) {
+		if warnable(r, h.warnAfterMS(r), now) &&(!found || r.AtMS < since) {
 			since, found = r.AtMS, true
 		}
 	}
@@ -207,10 +210,9 @@ func (e *Engine) warnTeam(id paths.TeamID, heard []state.Heard) {
 	var warned []proto.NoReceipt
 	if err := e.changeLocked(id, func(h *held, s *state.Store) (bool, error) {
 		warned = nil
-		changed := hear(s, heard)
-		after := h.warnAfterMS()
+		changed := hear(s, heard, h.roster)
 		for _, r := range s.OpenSent() {
-			if !warnable(r, after, now) {
+			if !warnable(r, h.warnAfterMS(r), now) {
 				continue
 			}
 			fact, err := noReceiptOf(id, r, now)
@@ -260,5 +262,5 @@ func noReceiptOf(t paths.TeamID, r state.Sent, now int64) (proto.NoReceipt, erro
 	if !ok {
 		return proto.NoReceipt{}, fmt.Errorf("sent row %s's addressee %s is no agent of team %s", r.ID, r.To, t)
 	}
-	return proto.NoReceipt{ID: r.ID, To: hd.String(), Minutes: int(max((now-r.AtMS)/warnMinuteMS, 1))}, nil
+	return proto.NoReceipt{ID: r.ID, To: hd.String(), Minutes: int(max((now-r.AtMS)/warnMinuteMS, 1)), Restart: r.Restart}, nil
 }

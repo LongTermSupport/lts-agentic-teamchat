@@ -43,6 +43,8 @@ type HeldBack struct {
 type NoReceipt struct {
 	ID, To  string
 	Minutes int
+	// Restart is a restart request (Plan 00013): To is the seat, and the line says so.
+	Restart bool
 }
 
 // line is the fact's line, or false when a slot fails its grammar.
@@ -54,6 +56,10 @@ func (n NoReceipt) line() (string, bool) {
 	if n.Minutes == 1 {
 		unit = " minute"
 	}
+	if n.Restart {
+		return "no receipt: your restart request '" + n.ID + "' for " + n.To + " has had no receipt for " + strconv.Itoa(n.Minutes) + unit +
+			"; read it with teamchat status '" + n.ID + "'", true
+	}
 	return "no receipt: your send '" + n.ID + "' to " + n.To + " has had no receipt for " + strconv.Itoa(n.Minutes) + unit +
 		"; read it with teamchat status '" + n.ID + "'", true
 }
@@ -63,11 +69,26 @@ func (n NoReceipt) line() (string, bool) {
 // ("" for delivered and recorded).
 type ReceiptLine struct {
 	ID, To, State, Reason string
+	// Restart is a row for a restart request (Plan 00013): To is the seat, State the host's
+	// outcome (RestartOutcomes) and Reason the refusal's, "" for the others.
+	Restart bool
 }
 
 // line is the row's `receipt:` line, or false when a slot fails its grammar.
 func (r ReceiptLine) line() (string, bool) {
 	_, handle := ParseHandle(r.To)
+	if r.Restart {
+		refused := r.State == RestartRefused
+		if !ValidEventID(r.ID) || !handle || !slices.Contains(RestartOutcomes, r.State) || refused != (r.Reason != "") ||
+			refused && !RestartReasonForm(r.Reason) {
+			return "", false
+		}
+		line := "receipt: '" + r.ID + "' to " + r.To + ": restart " + r.State
+		if refused {
+			line += " (" + r.Reason + ")"
+		}
+		return line, true
+	}
 	reasons := reasonsFor(r.State)
 	if !ValidEventID(r.ID) || !handle || !slices.Contains(ReceiptStates, r.State) ||
 		(reasons == nil) != (r.Reason == "") || reasons != nil && !slices.Contains(reasons, r.Reason) {
