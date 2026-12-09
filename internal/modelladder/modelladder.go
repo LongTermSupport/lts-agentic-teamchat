@@ -247,3 +247,42 @@ func (f Floor) AllowsModel(m Model) bool {
 func (f Floor) AllowsEffort(e Effort) bool {
 	return f.Family != 0 && e != EffortUnknown && e >= f.Effort
 }
+
+// Verdict is what a floor makes of what a session reported (Plan 00003 Task 3.2).
+type Verdict int
+
+// The verdicts. Unverified is nothing reported yet, which is not a pass and not a breach.
+const (
+	Unverified Verdict = iota
+	OK
+	Below
+)
+
+// String is the verdict's word in the run's record.
+func (v Verdict) String() string {
+	switch v {
+	case OK:
+		return "ok"
+	case Below:
+		return "below"
+	}
+	return "unverified"
+}
+
+// Judge is f's verdict on a session that reported model and effort: Unverified when it reported
+// no model, OK when it meets f, Below otherwise. A model that is off the ladder and an effort that
+// is not reported or not read are Below, never a pass (D17).
+func Judge(f Floor, model string, effort *string) Verdict {
+	if model == "" {
+		return Unverified
+	}
+	m, err := ParseModel(model)
+	if err != nil || effort == nil {
+		return Below
+	}
+	e, err := ParseEffort(*effort)
+	if err != nil || !Meets(m, e, f) {
+		return Below
+	}
+	return OK
+}

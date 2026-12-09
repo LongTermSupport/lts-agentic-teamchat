@@ -62,6 +62,11 @@ type keeper struct {
 	watch     <-chan WatchEvent
 	argv      []string
 
+	// floor is the floor of the launch frame, nil for a launch without one; verdict is the last
+	// judgement written against it (Plan 00003 Task 3.2).
+	floor   *modelladder.Floor
+	verdict *state.Verdict
+
 	desired      *state.Desired
 	desiredState string
 	desiredCode  *string
@@ -531,6 +536,7 @@ func (k *keeper) launchArgv() error {
 	if has {
 		pinned = &floor
 	}
+	k.floor = pinned
 	l, err := k.adapter.Preparer.Prepare(agent.RunFacts{
 		Inbound: k.inbound, ResumeRecorded: k.cfg.Launch.ResumeRecorded, ExtraSettings: k.cfg.Launch.ExtraSettings, Kit: k.kit, Run: k.run,
 		Cwd: k.cfg.Cwd, Home: k.cfg.Env(envHome), ClaudeConfigDir: k.claudeConfigDir(),

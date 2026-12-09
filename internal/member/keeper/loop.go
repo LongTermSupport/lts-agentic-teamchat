@@ -495,6 +495,7 @@ func (k *keeper) startCmd() {
 		k.tell(k.link, wire.Msg{Kind: wire.KindPID, PID: &k.cmdProc}, nil)
 	}
 	k.logf("CMD %d started", proc.Pid())
+	k.judgeFloor()
 	k.bg.Go(func() {
 		st, werr := proc.Wait()
 		k.send(func() { k.cmdExited(st, werr) })

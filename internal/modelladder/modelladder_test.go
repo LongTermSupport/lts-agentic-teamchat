@@ -240,3 +240,41 @@ func FuzzParseModel(f *testing.F) {
 		}
 	})
 }
+
+// Plan 00003 Task 3.2: a floor judges what a session reported: ok, below, or unverified when
+// nothing was reported, and an effort or a model not reported or not read is below (D17).
+func TestJudge(t *testing.T) {
+	floor, err := ParseFloor("opus-5.5", High)
+	if err != nil {
+		t.Fatal(err)
+	}
+	str := func(s string) *string { return &s }
+	for name, tc := range map[string]struct {
+		model  string
+		effort *string
+		want   Verdict
+	}{
+		"nothing observed":       {model: "", effort: nil, want: Unverified},
+		"at the floor":           {model: "claude-opus-5-5", effort: str("high"), want: OK},
+		"above the floor":        {model: "claude-fable-5-2", effort: str("max"), want: OK},
+		"a suffixed id":          {model: "claude-opus-5-5[1m]", effort: str("high"), want: OK},
+		"a lower family":         {model: "claude-sonnet-5-5", effort: str("high"), want: Below},
+		"a lower version":        {model: "claude-opus-5-4", effort: str("high"), want: Below},
+		"a lower effort":         {model: "claude-opus-5-5", effort: str("medium"), want: Below},
+		"no effort reported":     {model: "claude-opus-5-5", effort: nil, want: Below},
+		"an unread effort":       {model: "claude-opus-5-5", effort: str("ultra"), want: Below},
+		"a model off the ladder": {model: "gpt-5", effort: str("high"), want: Below},
+	} {
+		if got := Judge(floor, tc.model, tc.effort); got != tc.want {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
+	if Judge(Floor{}, "claude-opus-5-5", nil) != Below {
+		t.Error("a zero floor allows nothing, so a session under it is below")
+	}
+	for v, want := range map[Verdict]string{Unverified: "unverified", OK: "ok", Below: "below"} {
+		if v.String() != want {
+			t.Errorf("%d reads %q", v, v.String())
+		}
+	}
+}
