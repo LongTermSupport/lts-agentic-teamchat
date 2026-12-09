@@ -356,6 +356,7 @@ func TestAskHumanRefusals(t *testing.T) {
 	if !strings.Contains(d.Error.Message, "no active liaison") {
 		t.Errorf("the hand-off refusal does not say why: %q", d.Error.Message)
 	}
+	refusedCode(t, "opposite routes", firstOf(w.q(wire.OpAskHuman, wire.AskArgs{Handoff: true, Direct: true}, new(askBody))), exits.CodeUsage)
 	refusedCode(t, "no stdin", firstOf(w.q(wire.OpAskHuman, wire.AskArgs{}, nil)), exits.CodeUsage)
 	if a := w.q(wire.OpAskHuman, wire.AskArgs{}, new(askBody)); a.d.Error != nil {
 		t.Fatalf("the first ask = %v", a.d.Error)

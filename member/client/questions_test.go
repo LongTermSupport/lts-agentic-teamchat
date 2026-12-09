@@ -28,12 +28,12 @@ func TestQuestionsVerbsRequestBytes(t *testing.T) {
 		{
 			[]string{"ask-human", "--for", "repo.2,repo.3", "--re", eventID, "--remind-after", "600", "--check"},
 			"the question\n", new("the question"),
-			wire.OpAskHuman, `{"check":true,"for":["repo.2","repo.3"],"handoff":false,"re":["` + eventID + `"],"remind_after_s":600,"team":null}`, 30 * time.Second,
+			wire.OpAskHuman, `{"check":true,"direct":false,"for":["repo.2","repo.3"],"handoff":false,"re":["` + eventID + `"],"remind_after_s":600,"team":null}`, 30 * time.Second,
 		},
 		{
 			[]string{"ask-human", "--team", "alpha"},
 			"q", new("q"),
-			wire.OpAskHuman, `{"check":false,"for":[],"handoff":false,"re":[],"remind_after_s":null,"team":"alpha"}`, 30 * time.Second,
+			wire.OpAskHuman, `{"check":false,"direct":false,"for":[],"handoff":false,"re":[],"remind_after_s":null,"team":"alpha"}`, 30 * time.Second,
 		},
 		{[]string{"thread", "Q4", "--note"}, "more\n", new("more"), wire.OpThread, `{"note":true,"q":"Q4","team":null}`, 30 * time.Second},
 		{[]string{"close", "Q4", "Q5"}, "", nil, wire.OpClose, `{"qs":["Q4","Q5"],"team":null}`, 30 * time.Second},

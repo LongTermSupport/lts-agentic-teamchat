@@ -140,7 +140,7 @@ func TestUsageSpellsBsForms(t *testing.T) {
 		"reply":             "teamchat reply <event-id> [--verb V] [--ref R] [--to-coordinator] [--team T]",
 		"say":               "teamchat say --to N[,N...]|--to-coordinator [--wait-contact] [--team T]",
 		"ping":              "teamchat ping <verb> [<ref>] --to N[,N...]|--to-coordinator [--branch B] [--team T]",
-		"ask-human":         "teamchat ask-human [--for N,...] [--re ID,...] [--remind-after S] [--check] [--handoff] [--skeleton] [--team T]",
+		"ask-human":         "teamchat ask-human [--for N,...] [--re ID,...] [--remind-after S] [--check] [--handoff] [--direct] [--skeleton] [--team T]",
 		"thread":            "teamchat thread Q<n> [--note] [--team T]",
 		"close":             "teamchat close Q<n>... [--team T]",
 		"retitle":           "teamchat retitle Q<n> [--team T]",

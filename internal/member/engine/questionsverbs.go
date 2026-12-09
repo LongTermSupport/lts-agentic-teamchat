@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
@@ -26,6 +27,8 @@ const (
 	msgAskRe            exits.Template = "--re names event ids"
 	msgAskForHuman      exits.Template = "{} is a human; --for names the seats that asked"
 	msgAskNoLiaison     exits.Template = "team {} has no active liaison to hand the question to; ask without --handoff"
+	msgAskDirectWait    exits.Template = "team {} hands its questions to its liaison; --direct is allowed after {} more seconds of an unanswered question"
+	msgAskHandoffDirect exits.Template = "--handoff and --direct are opposites; give one"
 	msgQForm            exits.Template = "the question does not follow the form (a headline, then Context: and Question: and Why a human: sections, then Options: numbered 1. to 9.); teamchat ask-human --skeleton prints it"
 	msgQWhy             exits.Template = "the Why a human: section starts with one of decision, physical, credential, preference"
 	msgQDuplicate       exits.Template = "{} is open with the same question; post in its thread with teamchat thread"
@@ -245,13 +248,18 @@ func (e *Engine) askHuman(ctx context.Context, a wire.AskArgs, stdin *string, wh
 	if err != nil {
 		return doneOf(err)
 	}
-	post := proto.QuestionPost{Text: text, AskedBy: asked, Re: a.Re, Handoff: a.Handoff}
+	post := proto.QuestionPost{Text: text, AskedBy: asked, Re: a.Re}
 	if a.RemindAfterS != nil {
 		post.RemindAfterS = *a.RemindAfterS
 	}
 	var n int64
 	s, v, err := e.qpost(ctx, st, state.SendQuestion, a.Check, func(c proto.Composer, v team.QuestionsView) (proto.Outgoing, error) {
 		n = v.Index.Next()
+		handoff, err := handoffRoute(st, c, v.Index, a)
+		if err != nil {
+			return proto.Outgoing{}, err
+		}
+		post.Handoff = handoff
 		o, err := c.Question(post)
 		if err != nil {
 			return o, askError(st, n, text, whole, v, err)
@@ -280,6 +288,20 @@ func (e *Engine) askHuman(ctx context.Context, a wire.AskArgs, stdin *string, wh
 	return writeRecords(out, sentRecord(st.id, s), sentRecord(st.id, opened), questionAfter(st, openedView, n, s, true, true))
 }
 
+// handoffRoute is whether ask-human hands its question to the liaison (Plan 00004 D3): by default
+// when the team has an active liaison, when asked to with --handoff, and not when --direct is
+// given, which is refused until a question has waited out the hand-off timeout.
+func handoffRoute(st sendTeam, c proto.Composer, index *proto.QuestionIndex, a wire.AskArgs) (bool, error) {
+	if a.Direct {
+		if wait, ok := proto.DirectAllowed(c.Roster, index, c.NowMs); !ok {
+			return false, exits.New(exits.CodeTarget, &st.id, msgAskDirectWait, exits.Team(st.id), exits.Words(strconv.FormatInt(wait, 10)))
+		}
+		return false, nil
+	}
+	_, active := c.Roster.Liaison()
+	return a.Handoff || active, nil
+}
+
 // openerText is the first post in Q<n>'s thread, which ask-human posts as soon as the question
 // is posted (issue #506): the thread exists from the start, so a link to a post inside it (the
 // digest's) opens the thread in a client that opens a thread only for a post in it. A question
@@ -293,6 +315,8 @@ func openerText(n int64) string {
 // askUsage is ask-human's arguments checked before any team is read.
 func askUsage(a wire.AskArgs) error {
 	switch {
+	case a.Handoff && a.Direct:
+		return exits.New(exits.CodeUsage, a.Team, msgAskHandoffDirect)
 	case a.RemindAfterS != nil && (*a.RemindAfterS < proto.MinRemindS || *a.RemindAfterS > proto.MaxRemindS):
 		return exits.New(exits.CodeUsage, a.Team, msgAskRemind)
 	case len(a.For) > proto.MaxAskedBy || len(a.Re) > proto.MaxAskedBy:

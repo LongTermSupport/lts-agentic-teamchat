@@ -292,9 +292,10 @@ var table = []Verb{
 			{Name: "remind-after", Value: "S", check: checkCount},
 			{Name: "check"},
 			{Name: "handoff"},
+			{Name: "direct"},
 			{Name: "skeleton"},
 		},
-		Does: "the coordinator asks the team's humans a numbered question, notifying them, and opens its thread with a quiet first post; text on stdin. --check sends nothing; --handoff hands the question to the team's active liaison, who carries it to the humans; --skeleton prints the form; the questions room renders markdown",
+		Does: "the coordinator asks the team's humans a numbered question, notifying them, and opens its thread with a quiet first post; text on stdin. --check sends nothing; --handoff hands the question to the team's active liaison, who carries it to the humans (a team with a liaison does this by default; --direct asks the humans without it, once a question has waited 1800 s unanswered); --skeleton prints the form; the questions room renders markdown",
 	},
 	{
 		Name: "thread", Team: TeamOne, Agent: true, Args: []Arg{qArg}, Flags: []Flag{{Name: "note"}},
