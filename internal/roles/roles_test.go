@@ -184,6 +184,9 @@ func TestForDuty(t *testing.T) {
 	}{
 		{true, duty.Coordinator, proto.RoleCoordinator},
 		{true, duty.Worker, proto.RoleCoordinator},
+		// A coordinator-duty seat the roster has not promoted is a worker, so a change of
+		// coordinator never writes two.
+		{false, duty.Coordinator, proto.RoleWorker},
 		{false, duty.Worker, proto.RoleWorker},
 		{false, duty.Host, proto.RoleWorker},
 		{false, duty.Liaison, proto.RoleLiaison},

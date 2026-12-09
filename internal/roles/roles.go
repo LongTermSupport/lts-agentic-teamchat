@@ -140,13 +140,18 @@ func OfDuty(d duty.Duty) Role {
 	return Worker
 }
 
-// ForDuty is the wire role of a seat: the coordinator's if it is the team's coordinator, else the
-// role its duty has. Every site that writes or reports a seat's role asks here.
+// ForDuty is the wire role of a seat: the coordinator's if the roster makes it the coordinator, the
+// liaison's if its duty is the liaison, else a worker. A seat whose duty is the coordinator's but
+// that the roster does not yet make one is a worker until it is promoted, so a change of
+// coordinator never writes two. Every site that writes or reports a seat's role asks here.
 func ForDuty(coordinator bool, d duty.Duty) string {
-	if coordinator {
+	switch {
+	case coordinator:
 		return string(Coordinator)
+	case d == duty.Liaison:
+		return string(Liaison)
 	}
-	return string(OfDuty(d))
+	return string(Worker)
 }
 
 // ForSeat is the wire role of a seat that is the team's coordinator or is not.
