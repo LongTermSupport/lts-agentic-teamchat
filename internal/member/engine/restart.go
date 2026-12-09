@@ -13,7 +13,7 @@ import (
 
 const (
 	msgRestartRole   exits.Template = "restart refused ({}): only a team's coordinator, not parked, asks for a restart"
-	msgRestartTarget exits.Template = "restart refused ({}): name one other seat of this team that is no coordinator and not parked; run status for the members"
+	msgRestartTarget exits.Template = "restart refused ({}): name one other seat of this team, not a coordinator and not parked; run status for the members"
 	msgMetaRefused   exits.Template = "the homeserver forbids this member's restart request to the meta room of team {}; tell a human"
 	msgRestartStdin  exits.Template = "restart reads no text; it takes the seat's handle"
 	msgRestartNoMeta exits.Template = "team {} has no meta room, so a restart cannot be asked; tell a human"
