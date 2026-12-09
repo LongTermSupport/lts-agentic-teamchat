@@ -67,6 +67,8 @@ func TestAssembleBuildsTheKit(t *testing.T) {
 		"plugin/teamchat/skills/teamchat/SKILL.md":    0o644,
 		"plugin/teamchat/skills/coordinator":          fs.ModeDir | 0o755,
 		"plugin/teamchat/skills/coordinator/SKILL.md": 0o644,
+		"plugin/teamchat/skills/liaison":              fs.ModeDir | 0o755,
+		"plugin/teamchat/skills/liaison/SKILL.md":     0o644,
 		"settings.json":                               0o644,
 	}
 	got := map[string]fs.FileMode{}
@@ -119,6 +121,12 @@ func TestAssembleWritesTheSkill(t *testing.T) {
 	}
 	if strings.TrimPrefix(CoordinatorSkill(kit), kit.PluginDir()+"/") != "skills/coordinator/SKILL.md" {
 		t.Errorf("coordinator skill path %s", CoordinatorSkill(kit))
+	}
+	if data := testfiles.Read(t, into, "plugin/teamchat/skills/liaison/SKILL.md"); !bytes.Equal(data, liaisonSkill) {
+		t.Error("the liaison skill is not the embedded one")
+	}
+	if strings.TrimPrefix(LiaisonSkill(kit), kit.PluginDir()+"/") != "skills/liaison/SKILL.md" {
+		t.Errorf("liaison skill path %s", LiaisonSkill(kit))
 	}
 	if strings.TrimPrefix(kit.PluginHooks(), kit.String()+"/") != "plugin/teamchat/hooks/hooks.json" ||
 		strings.TrimPrefix(kit.Settings(), kit.String()+"/") != "settings.json" ||
@@ -200,6 +208,9 @@ func TestTheSkillIsNamedForThePlugin(t *testing.T) {
 	}
 	if paths.CoordinatorSkillName != paths.PluginName+":"+filepath.Base(filepath.Dir(CoordinatorSkill(hostKit(t)))) {
 		t.Errorf("%s at %s", paths.CoordinatorSkillName, CoordinatorSkill(hostKit(t)))
+	}
+	if paths.LiaisonSkillName != paths.PluginName+":"+filepath.Base(filepath.Dir(LiaisonSkill(hostKit(t)))) {
+		t.Errorf("%s at %s", paths.LiaisonSkillName, LiaisonSkill(hostKit(t)))
 	}
 }
 

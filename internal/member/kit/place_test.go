@@ -52,7 +52,7 @@ func TestPartsNamesEveryEntryOfTheKit(t *testing.T) {
 	wanted := []string{
 		"bin/teamchat", "settings.json", "plugin/teamchat/.claude-plugin/plugin.json",
 		"plugin/teamchat/hooks/hooks.json", "plugin/teamchat/skills/teamchat/SKILL.md",
-		"plugin/teamchat/skills/coordinator/SKILL.md",
+		"plugin/teamchat/skills/coordinator/SKILL.md", "plugin/teamchat/skills/liaison/SKILL.md",
 	}
 	for _, want := range wanted {
 		if !slices.Contains(parts, want) {
@@ -68,7 +68,7 @@ func TestPartsNamesEveryEntryOfTheKit(t *testing.T) {
 func TestDirsAreThePartsMadeAsDirectories(t *testing.T) {
 	k := hostKit(t)
 	dirs := Dirs(k)
-	for _, want := range []string{"bin", "plugin/teamchat/skills/teamchat", "plugin/teamchat/skills/coordinator"} {
+	for _, want := range []string{"bin", "plugin/teamchat/skills/teamchat", "plugin/teamchat/skills/coordinator", "plugin/teamchat/skills/liaison"} {
 		if !slices.Contains(dirs, want) {
 			t.Errorf("dirs %v lack %s", dirs, want)
 		}

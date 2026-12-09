@@ -129,7 +129,7 @@ through its `ci/<topic>` branch.
 - [x] ✅ **Task 1.6** (frame line and status line letter built; the guest's seat-by-role picker and the load rig take coordinator and worker only and are left so, for want of a use): Session frame, status line and guest: `hooktext` role line for the liaison
   (read-only, no development, hands answers back), the letter `l` in `statusline/segment.go`, the
   liaison in `internal/member/guest/handle.go`, `internal/loadgen/team.go` for the rig.
-- [ ] ⬜ **Task 1.7**: Kit text: a liaison skill (a new text under `internal/member/kit`, shipped in
+- [x] ✅ **Task 1.7** (`internal/member/kit/liaison.txt`, `paths.LiaisonSkillName`, `proto.LiaisonSkill`; the liaison's frame line names the skill; a kit now holds a third skill, so a consumer that lists a kit's parts lists it too): Kit text: a liaison skill (a new text under `internal/member/kit`, shipped in
   `plugin/plugin/teamchat/skills`) and the placement test (`kit/place_test.go`) extended; within the
   skill size cap.
 - [ ] ⬜ **Task 1.8**: Documentation: declaring a liaison, the one-session rule, and the contract the

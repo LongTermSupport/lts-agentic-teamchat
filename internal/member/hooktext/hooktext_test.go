@@ -328,7 +328,7 @@ func templateTexts(t *testing.T) map[string]string {
 // sharedTexts are the proto constants a template may join to its literals (Plan 00265 R17).
 var sharedTexts = map[string]string{
 	"proto.AuthorityCoordinator": proto.AuthorityCoordinator, "proto.AuthorityPeer": proto.AuthorityPeer,
-	"proto.CoordinatorSkill": proto.CoordinatorSkill,
+	"proto.CoordinatorSkill": proto.CoordinatorSkill, "proto.LiaisonSkill": proto.LiaisonSkill,
 }
 
 // constText is a template's text: string literals joined by +, and the shared proto texts.
@@ -364,7 +364,7 @@ func TestTheFrameStatesTheLiaisonsRole(t *testing.T) {
 	f := Frame([]FrameTeam{{Team: alpha, Handle: "myrepo.3+desk.podman", Role: proto.RoleLiaison, Coordinator: "myrepo.2+desk.podman", Current: true}}, state.DeliverySocket)
 	for _, want := range []string{
 		"team alpha: you are myrepo.3+desk.podman, the liaison (coordinator: myrepo.2+desk.podman).",
-		"In team alpha you are the team's liaison",
+		"In team alpha you are the team's liaison: load the " + paths.LiaisonSkillName + " skill",
 		"no development, no edits and no commits",
 		"information only",
 		"confirmed in the questions room",

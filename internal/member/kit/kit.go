@@ -52,12 +52,19 @@ var skill []byte
 //go:embed coordinator.txt
 var coordinatorSkill []byte
 
+// liaisonSkill is the liaison's procedure, the plugin's third skill; only the SessionStart frame
+// of a liaison seat names it.
+//
+//go:embed liaison.txt
+var liaisonSkill []byte
+
 // skillDir is the skill's directory in the plugin: Claude Code names a plugin's skill
 // <plugin>:<directory>, so this makes it paths.SkillName; coordinatorSkillDir makes
-// paths.CoordinatorSkillName.
+// paths.CoordinatorSkillName; liaisonSkillDir makes paths.LiaisonSkillName.
 const (
 	skillDir            = "skills/" + paths.Product
 	coordinatorSkillDir = "skills/coordinator"
+	liaisonSkillDir     = "skills/liaison"
 )
 
 // Skill is the path of kit's SKILL.md.
@@ -66,6 +73,11 @@ func Skill(kit paths.Kit) string { return kit.PluginDir() + "/" + skillDir + "/S
 // CoordinatorSkill is the path of kit's coordinator SKILL.md.
 func CoordinatorSkill(kit paths.Kit) string {
 	return kit.PluginDir() + "/" + coordinatorSkillDir + "/SKILL.md"
+}
+
+// LiaisonSkill is the path of kit's liaison SKILL.md.
+func LiaisonSkill(kit paths.Kit) string {
+	return kit.PluginDir() + "/" + liaisonSkillDir + "/SKILL.md"
 }
 
 // maxBinary caps the binary read into the kit.
@@ -130,6 +142,8 @@ func entries(kit paths.Kit, binary io.Reader) []entry {
 		{plugin + "/" + skillDir + "/SKILL.md", fileMode, bytes.NewReader(skill), maxDocument},
 		{plugin + "/" + coordinatorSkillDir, dirMode, nil, 0},
 		{plugin + "/" + coordinatorSkillDir + "/SKILL.md", fileMode, bytes.NewReader(coordinatorSkill), maxDocument},
+		{plugin + "/" + liaisonSkillDir, dirMode, nil, 0},
+		{plugin + "/" + liaisonSkillDir + "/SKILL.md", fileMode, bytes.NewReader(liaisonSkill), maxDocument},
 	}
 }
 

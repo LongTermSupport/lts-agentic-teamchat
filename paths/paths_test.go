@@ -99,6 +99,13 @@ func TestTheNoticesCoordinatorSkillIsTheKits(t *testing.T) {
 	}
 }
 
+// Plan 00004 Task 1.7: the skill a liaison's frame names (proto) is the skill the kit ships.
+func TestTheFramesLiaisonSkillIsTheKits(t *testing.T) {
+	if proto.LiaisonSkill != LiaisonSkillName {
+		t.Errorf("proto names the skill %q, the kit ships %q", proto.LiaisonSkill, LiaisonSkillName)
+	}
+}
+
 func TestFixedNames(t *testing.T) {
 	for _, c := range []struct{ got, want string }{
 		{MemberBinaryPath, "/usr/local/bin/teamchat"},

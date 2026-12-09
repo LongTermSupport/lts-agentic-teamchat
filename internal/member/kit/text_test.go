@@ -545,6 +545,77 @@ func TestTheCoordinatorSkillNamesWhatTheBinaryHas(t *testing.T) {
 	}
 }
 
+// maxLiaisonSkill bounds the liaison's procedure, which only a liaison loads.
+const maxLiaisonSkill = 6 << 10
+
+// shippedLiaisonSkill is the liaison's SKILL.md as a kit holds it.
+func shippedLiaisonSkill(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "kit")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	k, err := paths.KitAt(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = kit.Assemble(dir, k, strings.NewReader("bin")); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(kit.LiaisonSkill(k))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// Plan 00004 Task 1.7: the liaison's procedure is named for its directory, bounded and valid UTF-8,
+// every teamchat command it names is in a code span and parses whole with CL2's parser, and it
+// states the limits of the role: read-only, no authority, no agent verb.
+func TestTheLiaisonSkillNamesWhatTheBinaryHas(t *testing.T) {
+	skill := shippedLiaisonSkill(t)
+	if len(skill) > maxLiaisonSkill || !utf8.ValidString(skill) {
+		t.Errorf("the liaison skill is %d bytes (cap %d), valid UTF-8 %v", len(skill), maxLiaisonSkill, utf8.ValidString(skill))
+	}
+	name := strings.TrimPrefix(paths.LiaisonSkillName, paths.PluginName+":")
+	front, ok := strings.CutPrefix(skill, "---\nname: "+name+"\ndescription: ")
+	if !ok || strings.Index(front, "\n---\n") < 40 {
+		t.Fatalf("frontmatter: %q", skill[:min(len(skill), 200)])
+	}
+	if found := scanned(t, "liaison SKILL.md prose", backtickRE.ReplaceAllString(skill, "")); len(found) != 0 {
+		t.Errorf("the liaison skill names commands outside code spans: %v", found)
+	}
+	verbs := map[string]bool{}
+	for _, m := range backtickRE.FindAllStringSubmatch(skill, -1) {
+		rest, ok := strings.CutPrefix(m[1], "teamchat ")
+		if !ok {
+			if strings.HasPrefix(m[1], "teamchat") {
+				t.Errorf("liaison SKILL.md: the code span %q is no command", m[1])
+			}
+			continue
+		}
+		for _, cmd := range expand(fill(t, m[1], rest)) {
+			args := strings.Fields(cmd)
+			for i, a := range args {
+				args[i] = unquote(a)
+			}
+			parses(t, "liaison SKILL.md", args)
+			verbs[args[0]] = true
+		}
+	}
+	for _, want := range []string{"recv", "status"} {
+		if !verbs[want] {
+			t.Errorf("the liaison skill does not teach teamchat %s", want)
+		}
+	}
+	flat := strings.Join(strings.Fields(skill), " ")
+	for _, want := range []string{"You are read-only", "information only", "confirmed by the human in the questions room", "You send no agent verb"} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("the liaison skill does not say %q", want)
+		}
+	}
+}
+
 // The coordinator check fails on a verb the CLI does not have, a lifecycle verb, and a flag the
 // verb does not take.
 func TestTheCoordinatorCheckCanFail(t *testing.T) {
@@ -640,7 +711,7 @@ func TestTheSkillWeighsTheCoordinatorsEntry(t *testing.T) {
 // A merge that takes both lines' copy of one section leaves it twice, and the cap then fails for
 // the wrong reason: no heading of either skill appears twice.
 func TestNoSkillHeadingAppearsTwice(t *testing.T) {
-	for name, text := range map[string]string{"skill": shippedSkill(t), "coordinator": shippedCoordinatorSkill(t)} {
+	for name, text := range map[string]string{"skill": shippedSkill(t), "coordinator": shippedCoordinatorSkill(t), "liaison": shippedLiaisonSkill(t)} {
 		seen := map[string]bool{}
 		for line := range strings.SplitSeq(text, "\n") {
 			if !strings.HasPrefix(line, "#") {
@@ -663,6 +734,7 @@ func TestThePluginSkillCopiesAreTheKits(t *testing.T) {
 	for _, c := range []struct{ kit, plugin string }{
 		{"skill.txt", "teamchat/SKILL.md"},
 		{"coordinator.txt", "coordinator/SKILL.md"},
+		{"liaison.txt", "liaison/SKILL.md"},
 	} {
 		want := testfiles.Read(t, ".", c.kit)
 		if got := testfiles.Read(t, pluginSkillDir, c.plugin); string(got) != string(want) {
