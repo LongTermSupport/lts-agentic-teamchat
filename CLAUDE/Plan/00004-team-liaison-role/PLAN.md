@@ -91,9 +91,15 @@ through its `ci/<topic>` branch.
 
 ### Phase 1: the role (smallest useful slice, released alone)
 
-- [ ] ⬜ **Task 1.0**: Golden tests that pin a roster with no liaison: envelopes, wake decisions,
+- [x] ✅ **Task 1.0** (met by the exact-text tests already in the tree, no second layer written): Golden tests that pin a roster with no liaison: envelopes, wake decisions,
   `questionsSpec` output, frame text, status line and `ask-human` outcomes are unchanged. They are
-  written first and stay green through every later phase.
+  written first and stay green through every later phase. The pinning tests are
+  `proto/rooms_test.go` (`TestDesiredMembership`, `TestDesiredStateSideRooms`: the questions room's
+  members, topic and power levels as literal JSON), `internal/member/hooktext/hooktext_test.go`
+  (`TestFrame`, `TestTeamLines`), `internal/member/statusline/statusline_test.go`, and
+  `internal/member/engine/questionsverbs_test.go` (`TestAskHumanRefusals` and the reply cases).
+  A change to any of them in a later task is a change of the no-liaison behaviour and is refused in
+  review.
 - [x] ✅ **Task 1.1** (analyzer `project_role_branch`, swept; the seat role functions are `ForSeat`, `IsCoordinator` and `IsWorker` in `internal/roles`): Name the defect class before the fix (Defence Before Fix): "a role compared
   with `RoleCoordinator` or `RoleWorker` where a third role would fall into the worker branch"
   (`internal/apply/apply.go`, `internal/apply/member.go`, `internal/health/view/view.go`,
