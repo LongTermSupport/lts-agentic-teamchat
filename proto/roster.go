@@ -494,6 +494,24 @@ func (r Roster) validHumans(server string) bool {
 	return distinctList(r.Humans, 1, maxHumans, func(id string) bool { return ClassifyUserID(id, server) == IDHuman })
 }
 
+// liveCount is 1 for a member that is not parked, else 0.
+func liveCount(m RosterMember) int {
+	if m.Parked {
+		return 0
+	}
+	return 1
+}
+
+// validReceiptSender is whether a member's receipt sender is none, or a user ID that is neither
+// a member of the team nor a human of it.
+func (r Roster) validReceiptSender(s string) bool {
+	if s == "" {
+		return true
+	}
+	_, member := r.Members[s]
+	return !member && !slices.Contains(r.Humans, s) && userIDForm(s)
+}
+
 // validMembers: every key an agent of this server; the probe role exactly on the probe handle,
 // at most one; at most one non-parked coordinator and at most one non-parked liaison, neither
 // without human text.
@@ -507,26 +525,20 @@ func (r Roster) validMembers(server string) bool {
 		if !ok || h.IsProbe() != (m.Role == RoleProbe) {
 			return false
 		}
-		if s := m.ReceiptSender; s != "" {
-			if _, member := r.Members[s]; member || slices.Contains(r.Humans, s) || !userIDForm(s) {
-				return false
-			}
+		if !r.validReceiptSender(m.ReceiptSender) {
+			return false
 		}
 		switch m.Role {
 		case RoleCoordinator:
 			if !m.HumanText {
 				return false
 			}
-			if !m.Parked {
-				coordinators++
-			}
+			coordinators += liveCount(m)
 		case RoleLiaison:
 			if !m.HumanText {
 				return false
 			}
-			if !m.Parked {
-				liaisons++
-			}
+			liaisons += liveCount(m)
 		case RoleProbe:
 			probes++
 		case RoleWorker:

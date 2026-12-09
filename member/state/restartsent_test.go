@@ -66,11 +66,11 @@ func TestAnOrdinaryReceiptAndARestartReceiptStayApart(t *testing.T) {
 
 func TestARestartRowIsHeldWellFormed(t *testing.T) {
 	cases := map[string]func(r *Sent){
-		"a restart outcome on an ordinary row":     func(r *Sent) { r.Restart, r.State, r.StateMS = false, proto.RestartDone, 3 },
-		"a receipt state on a restart row":         func(r *Sent) { r.State, r.StateMS = proto.ReceiptDelivered, 3 },
-		"a refusal with no reason":                 func(r *Sent) { r.State, r.StateMS = proto.RestartRefused, 3 },
-		"a done with a reason":                     func(r *Sent) { r.State, r.Reason, r.StateMS = proto.RestartDone, "rate-limited", 3 },
-		"a refusal whose reason is not a name":     func(r *Sent) { r.State, r.Reason, r.StateMS = proto.RestartRefused, "Not Kebab", 3 },
+		"a restart outcome on an ordinary row": func(r *Sent) { r.Restart, r.State, r.StateMS = false, proto.RestartDone, 3 },
+		"a receipt state on a restart row":     func(r *Sent) { r.State, r.StateMS = proto.ReceiptDelivered, 3 },
+		"a refusal with no reason":             func(r *Sent) { r.State, r.StateMS = proto.RestartRefused, 3 },
+		"a done with a reason":                 func(r *Sent) { r.State, r.Reason, r.StateMS = proto.RestartDone, "rate-limited", 3 },
+		"a refusal whose reason is not a name": func(r *Sent) { r.State, r.Reason, r.StateMS = proto.RestartRefused, "Not Kebab", 3 },
 	}
 	for name, spoil := range cases {
 		s := sampleStore(t)
