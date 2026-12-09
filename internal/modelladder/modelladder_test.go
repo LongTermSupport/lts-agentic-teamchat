@@ -244,7 +244,7 @@ func FuzzParseModel(f *testing.F) {
 // Plan 00003 Task 3.2: a floor judges what a session reported: ok, below, or unverified when
 // nothing was reported, and an effort or a model not reported or not read is below (D17).
 func TestJudge(t *testing.T) {
-	floor, err := ParseFloor("opus-5.5", High)
+	floor, err := modelladder.ParseFloor("opus-5.5", modelladder.High)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,27 +252,27 @@ func TestJudge(t *testing.T) {
 	for name, tc := range map[string]struct {
 		model  string
 		effort *string
-		want   Verdict
+		want   modelladder.Verdict
 	}{
-		"nothing observed":       {model: "", effort: nil, want: Unverified},
-		"at the floor":           {model: "claude-opus-5-5", effort: str("high"), want: OK},
-		"above the floor":        {model: "claude-fable-5-2", effort: str("max"), want: OK},
-		"a suffixed id":          {model: "claude-opus-5-5[1m]", effort: str("high"), want: OK},
-		"a lower family":         {model: "claude-sonnet-5-5", effort: str("high"), want: Below},
-		"a lower version":        {model: "claude-opus-5-4", effort: str("high"), want: Below},
-		"a lower effort":         {model: "claude-opus-5-5", effort: str("medium"), want: Below},
-		"no effort reported":     {model: "claude-opus-5-5", effort: nil, want: Below},
-		"an unread effort":       {model: "claude-opus-5-5", effort: str("ultra"), want: Below},
-		"a model off the ladder": {model: "gpt-5", effort: str("high"), want: Below},
+		"nothing observed":       {model: "", effort: nil, want: modelladder.Unverified},
+		"at the floor":           {model: "claude-opus-5-5", effort: str("high"), want: modelladder.OK},
+		"above the floor":        {model: "claude-fable-5-2", effort: str("max"), want: modelladder.OK},
+		"a suffixed id":          {model: "claude-opus-5-5[1m]", effort: str("high"), want: modelladder.OK},
+		"a lower family":         {model: "claude-sonnet-5-5", effort: str("high"), want: modelladder.Below},
+		"a lower version":        {model: "claude-opus-5-4", effort: str("high"), want: modelladder.Below},
+		"a lower effort":         {model: "claude-opus-5-5", effort: str("medium"), want: modelladder.Below},
+		"no effort reported":     {model: "claude-opus-5-5", effort: nil, want: modelladder.Below},
+		"an unread effort":       {model: "claude-opus-5-5", effort: str("ultra"), want: modelladder.Below},
+		"a model off the ladder": {model: "gpt-5", effort: str("high"), want: modelladder.Below},
 	} {
-		if got := Judge(floor, tc.model, tc.effort); got != tc.want {
+		if got := modelladder.Judge(floor, tc.model, tc.effort); got != tc.want {
 			t.Errorf("%s: %v, want %v", name, got, tc.want)
 		}
 	}
-	if Judge(Floor{}, "claude-opus-5-5", nil) != Below {
+	if modelladder.Judge(modelladder.Floor{}, "claude-opus-5-5", nil) != modelladder.Below {
 		t.Error("a zero floor allows nothing, so a session under it is below")
 	}
-	for v, want := range map[Verdict]string{Unverified: "unverified", OK: "ok", Below: "below"} {
+	for v, want := range map[modelladder.Verdict]string{modelladder.Unverified: "unverified", modelladder.OK: "ok", modelladder.Below: "below"} {
 		if v.String() != want {
 			t.Errorf("%d reads %q", v, v.String())
 		}
