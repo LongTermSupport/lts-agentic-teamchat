@@ -37,7 +37,7 @@ const (
 // allowed; every other verb is refused, recv, wait and dropped --redeliver among them, as a
 // sub-agent that takes the parent's deliveries starves the parent.
 var byName = map[string]class{
-	"recv": denied, "wait": denied, "reply": denied, "say": denied, "ping": denied, "thread": denied,
+	"recv": denied, "wait": denied, "reply": denied, "say": denied, "ping": denied, "restart": denied, "thread": denied,
 	"close": denied, "reopen": denied, "retitle": denied, "bump": denied, "report": denied, "ask-human": denied,
 	"run": denied, "hook": denied, "link": denied, "tls": denied, "seat disconnected": denied,
 	"seat set-aside": denied, "seat place-issued": denied, "seat place-lxc": denied, "seat handle": denied,
