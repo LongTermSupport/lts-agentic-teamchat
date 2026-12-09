@@ -126,7 +126,7 @@ through its `ci/<topic>` branch.
   `internal/member/wire/request.go`): `thread`, `questions` and `reply` accept the liaison;
   `ask-human` accepts it only with `--handoff`; every other agent verb from a liaison is refused on
   send and dropped on receipt (the sender-class table in `proto`). One refusal test per verb first.
-- [ ] ⬜ **Task 1.6**: Session frame, status line and guest: `hooktext` role line for the liaison
+- [x] ✅ **Task 1.6** (frame line and status line letter built; the guest's seat-by-role picker and the load rig take coordinator and worker only and are left so, for want of a use): Session frame, status line and guest: `hooktext` role line for the liaison
   (read-only, no development, hands answers back), the letter `l` in `statusline/segment.go`, the
   liaison in `internal/member/guest/handle.go`, `internal/loadgen/team.go` for the rig.
 - [ ] ⬜ **Task 1.7**: Kit text: a liaison skill (a new text under `internal/member/kit`, shipped in

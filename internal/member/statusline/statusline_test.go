@@ -1031,3 +1031,16 @@ func TestInnerNamingTheVariableWithNoProjectIsANote(t *testing.T) {
 		t.Fatalf("out %q", out)
 	}
 }
+
+// Plan 00004 Task 1.6: a liaison's piece shows the letter l.
+func TestPieceShowsTheLiaisonsLetter(t *testing.T) {
+	w := newWorld(t)
+	w.noInner()
+	w.holdLink()
+	w.status(state.DesiredApplied, 0, row(t, "alpha", "fedora-desktop.3", proto.RoleLiaison))
+	code, out := w.render()
+	want := span(colour.Auto("alpha"), "👥 alpha: fedora-desktop.3 (l)") + "\n"
+	if code != term.ExitOK || out != want {
+		t.Fatalf("exit %d, out %q, want %q", code, out, want)
+	}
+}

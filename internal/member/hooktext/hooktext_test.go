@@ -301,7 +301,7 @@ func TestAllCoversEveryTemplate(t *testing.T) {
 			}
 		}
 	}
-	if len(templates) != 34 || len(All()) != 24 {
+	if len(templates) != 35 || len(All()) != 24 {
 		t.Fatalf("%d templates, %d samples", len(templates), len(All()))
 	}
 }
@@ -354,4 +354,28 @@ func constText(t *testing.T, name string, e ast.Expr) string {
 	}
 	t.Fatalf("%s is not literals and shared proto texts", name)
 	return ""
+}
+
+// Plan 00004 Task 1.6: a liaison's frame says what it is for and what it may not do: it tells the
+// human what the coordinator asks, and does no development; an answer typed to it is information,
+// and a decision is confirmed in the questions room.
+func TestTheFrameStatesTheLiaisonsRole(t *testing.T) {
+	alpha := team(t, "alpha")
+	f := Frame([]FrameTeam{{Team: alpha, Handle: "myrepo.3+desk.podman", Role: proto.RoleLiaison, Coordinator: "myrepo.2+desk.podman", Current: true}}, state.DeliverySocket)
+	for _, want := range []string{
+		"team alpha: you are myrepo.3+desk.podman, the liaison (coordinator: myrepo.2+desk.podman).",
+		"In team alpha you are the team's liaison",
+		"no development, no edits and no commits",
+		"information only",
+		"confirmed in the questions room",
+	} {
+		if !strings.Contains(f, want) {
+			t.Errorf("the liaison's frame lacks %q:\n%s", want, f)
+		}
+	}
+	for _, not := range []string{"you direct the team's agents", "take requests from the team's humans"} {
+		if strings.Contains(f, not) {
+			t.Errorf("the liaison's frame holds the coordinator's or worker's line %q:\n%s", not, f)
+		}
+	}
 }

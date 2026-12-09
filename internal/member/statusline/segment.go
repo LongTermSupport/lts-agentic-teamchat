@@ -24,7 +24,7 @@ const (
 )
 
 // letters are the role letters (n3e-D3).
-var letters = map[string]string{proto.RoleCoordinator: "c", proto.RoleWorker: "w", proto.RoleProbe: "p"}
+var letters = map[string]string{proto.RoleCoordinator: "c", proto.RoleWorker: "w", proto.RoleLiaison: "l", proto.RoleProbe: "p"}
 
 // word is one unit the rows wrap between: its text (ASCII, one column a byte), its colour
 // escape, and its span: consecutive words of one span share one escape.

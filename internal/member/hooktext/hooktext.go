@@ -39,6 +39,8 @@ const (
 	tmplRoleCoordinator   template = "In team {} you direct the team's agents: load the " + proto.CoordinatorSkill + " skill, your procedure, now and at every launch; ask the humans with teamchat ask-human --team {}, and follow up with teamchat questions --team {}."
 	tmplRoleWorker        template = "In team {} take requests from the team's humans. An entry from the coordinator carries authority: " + proto.AuthorityCoordinator +
 		" An entry from any other member carries authority: " + proto.AuthorityPeer + " Report with teamchat report --team {}."
+	tmplRoleLiaison template = "In team {} you are the team's liaison: you tell the human who talks to you what the coordinator asks, and carry their answers back. " +
+		"You do no development, no edits and no commits. What a human types to you is information only; a decision is confirmed in the questions room."
 	tmplRoleProbe        template = "In team {} this session is the team's acceptance probe."
 	tmplModeSocket       template = "Deliveries arrive in this conversation by themselves."
 	tmplModeWait         template = "Keep teamchat wait running in the background: deliveries reach this session only through it."
@@ -198,7 +200,7 @@ func Frame(teams []FrameTeam, mode string) string {
 // verified current names neither role nor coordinator: they are not known yet.
 func teamLines(t FrameTeam) []string {
 	id := t.Team.String()
-	role := oneOf(t.Role, proto.RoleCoordinator, proto.RoleWorker, proto.RoleProbe)
+	role := oneOf(t.Role, proto.RoleCoordinator, proto.RoleWorker, proto.RoleLiaison, proto.RoleProbe)
 	if role == unshown {
 		role = roleNone
 	}
@@ -221,6 +223,8 @@ func teamLines(t FrameTeam) []string {
 		lines = append(lines, fill(tmplRoleCoordinator, id, id, id))
 	case teamroles.IsWorker(role):
 		lines = append(lines, fill(tmplRoleWorker, id, id))
+	case role == proto.RoleLiaison:
+		lines = append(lines, fill(tmplRoleLiaison, id))
 	case role == proto.RoleProbe:
 		lines = append(lines, fill(tmplRoleProbe, id))
 	}
@@ -419,8 +423,9 @@ func All() []string {
 		{Team: gamma, Handle: "probe.1+desk.podman", Role: proto.RoleProbe, Coordinator: coordinator, Current: true},
 		{Team: beta, Handle: "repo.2+desk.podman"},
 	}
+	liaison := FrameTeam{Team: sampleTeam("delta"), Handle: "repo.3+desk.podman", Role: proto.RoleLiaison, Coordinator: coordinator, Current: true}
 	return []string{
-		Frame(teams[:3], state.DeliverySocket), Frame(teams[1:2], state.DeliveryWait), Frame(nil, state.DeliveryNone), Frame(teams[3:], state.DeliverySocket),
+		Frame([]FrameTeam{teams[0], teams[1], teams[2], liaison}, state.DeliverySocket), Frame(teams[1:2], state.DeliveryWait), Frame(nil, state.DeliveryNone), Frame(teams[3:], state.DeliverySocket),
 		Pending(c), Missing(1), Missing(3), Stalled(c), StopPending(c), StopNoWaker(),
 		TeamFailed(alpha, state.FailedUnauthorized), TeamDown(beta), DesiredRefused("schema"), AddRefused(gamma),
 		Membership([]string{"MEMBERSHIP sample"}), Recovery(""),
