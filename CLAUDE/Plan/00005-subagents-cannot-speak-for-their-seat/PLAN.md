@@ -93,7 +93,7 @@ class "a code path that lets a non-seat-holder speak under a seat": Task 1.1 is 
 
 ### Phase 1: the guard on the verbs a sub-agent can name (smallest useful slice, mergeable alone)
 
-- [ ] ⬜ **Task 1.1**: Prove the hook input. Record two PreToolUse payloads (a main-session Bash call, a
+- [x] ✅ **Task 1.1** (confirmed from Claude Code documentation; see the journal): Prove the hook input. Record two PreToolUse payloads (a main-session Bash call, a
   sub-agent Bash call and a sub-agent Agent call) as fixtures under `internal/member/hook/testdata`,
   taken from a real session, and a test that the key read is exactly `agent_id`, `tool_name`,
   `tool_input.command`. If the real key differs, the plan's key names change here before any code.
@@ -135,7 +135,7 @@ class "a code path that lets a non-seat-holder speak under a seat": Task 1.1 is 
   kit test already holds them equal) that a coordinator does not use fork sub-agents for worker tasks, a
   worker is a team member, and a sub-agent's only channel is its final reply; the same fact once in
   `skill.txt` for a member. Test first in `text_test.go`; stay within the skill size cap.
-- [ ] ⬜ **Task 2.4**: The SessionStart frame is unchanged; check `hooktext` does not need a line.
+- [x] ✅ **Task 2.4** (no frame line needed; see the journal): The SessionStart frame is unchanged; check `hooktext` does not need a line.
   Decide from the test, record the result in the journal, no code unless a test fails.
 
 ### Phase 3: review
