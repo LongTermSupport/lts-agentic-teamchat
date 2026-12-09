@@ -10,7 +10,6 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/modelladder"
 	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
-	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // Mode is a launch's agent: Claude Code, or a plain command (B 2.4.1 step 5).
