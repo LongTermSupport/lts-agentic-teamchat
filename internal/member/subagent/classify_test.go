@@ -34,6 +34,7 @@ func TestClassify(t *testing.T) {
 		{"say", []string{"say"}, nil, true, "say"},
 		{"ping", []string{"ping"}, nil, true, "ping"},
 		{"restart", []string{"restart"}, nil, true, "restart"},
+		{"batch", []string{"batch"}, nil, true, "batch"},
 		{"report", []string{"report"}, nil, true, "report"},
 		{"ask-human", []string{"ask-human"}, nil, true, "ask-human"},
 		{"thread", []string{"thread"}, nil, true, "thread"},
