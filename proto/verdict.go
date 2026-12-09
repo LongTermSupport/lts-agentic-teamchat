@@ -260,7 +260,20 @@ func (j Judge) Judge(raw Value) Verdict {
 // receipt reader, and a receipt that does not decode is dropped with its reason, never receipted.
 func (j Judge) meta(v Verdict) Verdict {
 	v.Outcome = Fault
-	if _, receipt := v.Event.Content.Get(KeyReceipt); !receipt || v.Class != SenderCoordinator && v.Class != SenderWorker {
+	_, receipt := v.Event.Content.Get(KeyReceipt)
+	_, restart := v.Event.Content.Get(KeyRestart)
+	_, restartReceipt := v.Event.Content.Get(KeyRestartReceipt)
+	switch {
+	case restart && v.Class != SenderCoordinator:
+		return drop(v, ReasonRole)
+	case restartReceipt:
+		// The host posts a restart receipt from an identity that is no roster member, so a
+		// sender this judge classifies at all is not the host: its restart receipt is a
+		// forgery. The receipt's reader checks the host identity itself and decodes with
+		// DecodeContent.
+		return drop(v, ReasonRole)
+	case restart:
+	case !receipt || v.Class != SenderCoordinator && v.Class != SenderWorker:
 		return v
 	}
 	c, reason := DecodeContent(v.Event.Content, MetaKeys)

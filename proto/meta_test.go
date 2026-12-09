@@ -136,7 +136,7 @@ func TestInviteToMetaRefused(t *testing.T) {
 // Nothing but a report goes to the reports room: every other typed key is refused there, and a
 // receipt is meta's alone.
 func TestReportsRoomTakesReportsOnly(t *testing.T) {
-	if !slices.Equal(ReportKeys, []string{KeyReport}) || !slices.Equal(MetaKeys, []string{KeyReceipt}) {
+	if !slices.Equal(ReportKeys, []string{KeyReport}) || !slices.Equal(MetaKeys, []string{KeyReceipt, KeyRestart, KeyRestartReceipt}) {
 		t.Fatalf("reports keys %v meta keys %v", ReportKeys, MetaKeys)
 	}
 	content, err := ReceiptContent(Receipt{Of: "$" + strings.Repeat("e", 43), To: []string{workerID}, State: ReceiptDelivered, At: 1})

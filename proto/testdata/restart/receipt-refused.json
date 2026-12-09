@@ -1,0 +1,12 @@
+{
+  "msgtype": "m.notice",
+  "body": "restart refused (not-declared) $ppppppppppppppppppppppppppppppppppppppppppp",
+  "m.mentions": {},
+  "teamchat.restart_receipt": {
+    "v": 1,
+    "of": "$ppppppppppppppppppppppppppppppppppppppppppp",
+    "outcome": "refused",
+    "reason": "not-declared",
+    "kit": 1
+  }
+}

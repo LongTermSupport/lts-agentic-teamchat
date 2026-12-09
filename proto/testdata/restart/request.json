@@ -1,0 +1,10 @@
+{
+  "msgtype": "m.notice",
+  "body": "restart @myrepo.2+desk.podman:myteam.teamchat.internal",
+  "m.mentions": {},
+  "teamchat.restart": {
+    "v": 1,
+    "target": "@myrepo.2+desk.podman:myteam.teamchat.internal",
+    "kit": 1
+  }
+}

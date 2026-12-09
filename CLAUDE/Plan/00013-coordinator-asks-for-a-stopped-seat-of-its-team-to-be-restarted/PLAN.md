@@ -61,9 +61,12 @@ them, and one change on the LXC start path.
   decodes) with tests, so the request adds to it and changes nothing else. (Done:
   `TestVerdictMetaPinned`, `TestMetaKeysAreMetasOwn` in `proto/meta_test.go`, plus a routing corpus
   file; they pass on the unchanged code.)
-- [ ] ⬜ **Task 1.2**: The typed request and receipt events in `proto` (`RestartRequest`,
+- [x] ✅ **Task 1.2**: The typed request and receipt events in `proto` (`RestartRequest`,
   `RestartReceipt`), encode and decode with frozen fixtures; an unknown field or a second seat is
-  a refusal.
+  a refusal. (Done: `proto/restart.go`, keys `teamchat.restart` and `teamchat.restart_receipt`
+  added to the meta keys; fixtures in `proto/testdata/restart/`. The meta judge drops a request
+  from anyone but the coordinator, and a receipt from every roster sender, since the host is no
+  roster member.)
 - [ ] ⬜ **Task 1.3**: `proto.JudgeRestart(roster, event)`: the sender is the verified non-parked
   coordinator, the target is a roster member that is not the sender and not a coordinator, the
   event is well formed; every refusal named. Table test, one row per refusal and a control row.

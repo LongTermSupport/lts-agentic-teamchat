@@ -21,7 +21,7 @@ const (
 	KeyReceipt  = "teamchat.receipt"
 )
 
-var typedKeys = []string{KeyPing, KeyText, KeyNotice, KeyReport, KeyQuestion, KeyThread, KeyCarried, KeyReceipt}
+var typedKeys = []string{KeyPing, KeyText, KeyNotice, KeyReport, KeyQuestion, KeyThread, KeyCarried, KeyReceipt, KeyRestart, KeyRestartReceipt}
 
 // The typed keys a room takes from its senders (A 7.1): an agent's in main, the admin's in main
 // (A 7.6 rule 06), and the side rooms'. The reports room, a human one, takes reports alone; the
@@ -30,7 +30,7 @@ var (
 	MainKeys      = []string{KeyPing, KeyText, KeyNotice}
 	AdminMainKeys = []string{KeyNotice, KeyCarried}
 	ReportKeys    = []string{KeyReport}
-	MetaKeys      = []string{KeyReceipt}
+	MetaKeys      = []string{KeyReceipt, KeyRestart, KeyRestartReceipt}
 	QuestionKeys  = []string{KeyQuestion, KeyThread}
 )
 
@@ -240,6 +240,9 @@ type Content struct {
 	Thread   Thread
 	Carried  Carried
 	Receipt  Receipt
+	Restart  RestartRequest
+	// RestartReceipt is the host's answer to a restart request.
+	RestartReceipt RestartReceipt
 	// Retitles is the question root a coordinator's retitle edit replaces (A 10.4): Body is then
 	// the new body, Question the new content's object.
 	Retitles string
@@ -316,6 +319,9 @@ var objectDecoders = map[string]func(c *Content, obj Value) string{
 	KeyThread:   decodeThreadObject,
 	KeyCarried:  decodeCarriedObject,
 	KeyReceipt:  decodeReceiptObject,
+
+	KeyRestart:        decodeRestartObject,
+	KeyRestartReceipt: decodeRestartReceiptObject,
 }
 
 // DecodeContent decodes an agent event's content under A 7.1, given the typed keys its room and
