@@ -103,7 +103,7 @@ func readQuestionsMessage(raw json.RawMessage, r proto.Roster, server string) (m
 		c, reason := proto.DecodeContent(content, proto.QuestionKeys)
 		m.kind, m.text, m.content = records.KindNotice, c.Body, c
 		return m, reason == ""
-	case proto.SenderWorker, proto.SenderProbe, proto.SenderNone:
+	case proto.SenderWorker, proto.SenderProbe, proto.SenderNone, proto.SenderLiaison:
 	}
 	return message{}, false
 }
@@ -142,7 +142,7 @@ func readMessage(raw json.RawMessage, r proto.Roster, server string) (message, b
 			m.kind = records.KindNotice
 		}
 		return m, reason == ""
-	case proto.SenderNone:
+	case proto.SenderNone, proto.SenderLiaison:
 	}
 	return message{}, false
 }

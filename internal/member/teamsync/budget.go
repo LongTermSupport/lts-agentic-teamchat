@@ -7,7 +7,7 @@ import "github.com/LongTermSupport/lts-agentic-teamchat/proto"
 func budgeted(v proto.Verdict) bool {
 	switch v.Class {
 	case proto.SenderCoordinator, proto.SenderWorker, proto.SenderProbe:
-	case proto.SenderNone, proto.SenderAdmin, proto.SenderHuman:
+	case proto.SenderNone, proto.SenderAdmin, proto.SenderHuman, proto.SenderLiaison:
 		return false
 	}
 	return !v.Carried && (v.Kind == proto.KindPeer || v.Kind == proto.KindPing || v.Kind == proto.KindNotice)
