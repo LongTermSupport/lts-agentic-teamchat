@@ -108,6 +108,10 @@ func Run(e Env) term.ExitCode {
 	if err != nil {
 		return exits.Write(e.Stderr, err)
 	}
+	if inv.Verb.Name == verbBatch {
+		// batch runs other verbs through Run, so it cannot sit in runs, which Run reads.
+		return runBatch(e, inv)
+	}
 	if run, ok := runs[inv.Verb.Name]; ok {
 		return run(e, inv)
 	}

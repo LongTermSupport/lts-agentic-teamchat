@@ -36,7 +36,7 @@ func TestEverySingleTeamVerbWithTwoTeamsAndNoTeamIsAmbiguous(t *testing.T) {
 			t.Errorf("%s: %q", v.Name, e.Message)
 		}
 	}
-	if n != 15 {
+	if n != 16 {
 		t.Errorf("%d single-team verbs", n)
 	}
 }

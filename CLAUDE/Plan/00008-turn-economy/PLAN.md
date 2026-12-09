@@ -92,19 +92,19 @@ and 2, apart from edit folding, Task 2.3):
 
 ### Phase 3: the outbound batch (issue 15)
 
-Held for two reasons, neither of which a session without Go and without the owner can clear: the kit's text test
-(`internal/member/kit/text_test.go`) requires the skill to name every agent verb, and `skill.txt` is at 8183 of its
-8192-byte cap, which only the owner raises; and the verb touches the CLI table, its help tests and the client's
-op switches, which want a compiler. The design below stands. Cheapest shape when it is built: `batch` is a verb of
-`member/cli`'s own `runs`, which parses every line with `Parse` before running any, then runs each through `Run`
-with that line's body as its stdin.
+Built as a verb of `member/cli` (`member/cli/batch.go`): it parses every line with `Parse` before running any, then
+runs each action through `Run` with that line's body as its stdin, so each action answers its own records. A line
+carries `{"args":[...],"body":"text"}`; an action line without `--team` takes the batch's.
 
-- [ ] ⬜ **Task 3.1**: test first, `cli`: `batch` reads JSON Lines, rejects a line that is not one known action, and
-  rejects the whole batch before any send when one action fails its composer's check.
-- [ ] ⬜ **Task 3.2**: `engine`: one op that sends the validated actions in order and answers one record per action;
-  a failed send is named by its line number.
-- [ ] ⬜ **Task 3.3**: the skill (both copies, inside the size caps, which are the owner's to raise) tells a session to
-  answer several deliveries with one batch.
+- [x] ✅ **Task 3.1**: test first, `cli`: `batch` reads JSON Lines, rejects a line that is not one known action, and
+  rejects the whole batch before any send when a line fails the verb's grammar (`batch_test.go`). Not done: the
+  composer's own checks (a body the composer refuses, an addressee that is no member) run when the action does, so
+  such a failure stops the batch there, with the earlier actions sent and named.
+- [ ] ⬜ **Task 3.2**: `engine`: one op that checks every action with its composer before the first send, so a
+  batch is refused whole for a composer's refusal too, and sends the actions in order. Today the CLI runs each action
+  through its own verb.
+- [x] ✅ **Task 3.3**: the skill (both copies, inside the size cap, made room for by tightening other text) names
+  `teamchat batch`.
 
 ### Phase 4: measure (issue 15)
 

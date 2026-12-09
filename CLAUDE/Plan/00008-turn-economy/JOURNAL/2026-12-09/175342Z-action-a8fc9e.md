@@ -1,0 +1,3 @@
+## 17:53 · action · — — The batch verb is built
+
+The batch verb is built as a verb of member/cli: JSON Lines on stdin, one {"args":[...],"body":"text"} a line; every line is parsed with the verb's own grammar before the first runs, then each action runs through Run with its body as stdin and answers its own records. A failed action stops the batch and names its line and how many were sent before it. Tasks 3.1 and 3.3 are done; Task 3.2 stays open, the composer-level check before the first send, which needs an engine op. The skill names the verb and stays inside its 8192-byte cap (8185) by tightening other text, with the plugin copy equal; the kit's pinned wording on answering several messages is untouched.

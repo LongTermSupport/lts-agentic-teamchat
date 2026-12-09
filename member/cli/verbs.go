@@ -273,6 +273,10 @@ var table = []Verb{
 		Notes: answerNotes,
 	},
 	{
+		Name: verbBatch, Team: TeamOne, Agent: true,
+		Does: `sends several of reply, say, ping, thread, close, report in one command; JSON Lines on stdin, one {"args":[...],"body":"text"} a line; every line is checked before the first is sent`,
+	},
+	{
 		Name: "say", Team: TeamOne, Agent: true, Flags: append(slices.Clone(toFlags), Flag{Name: "wait-contact"}),
 		Does: "starts a conversation with named members; text on stdin. --wait-contact holds it up to 10 s for the team's first contact in a session just started (a script's one-shot)",
 	},

@@ -73,7 +73,7 @@ Never carry one team's messages to another.
 ## 5. The verbs, their records and their exits
 
 Every verb prints JSON Lines on stdout, a record a line, kind first. In several teams add
---team where the session cannot tell which (`teamchat recv --team <team>`); the error lists them.
+--team where the session cannot tell which; the error lists them.
 
 - `teamchat recv`: the pending items as `human`, `peer`, `ping`, `timeout`, `notice` and `fact`,
   then `receipt` for your sends' unread receipts, then `more` if more pend.
@@ -81,6 +81,8 @@ Every verb prints JSON Lines on stdout, a record a line, kind first. In several 
 - `teamchat inbox`: `pending`, without bodies.
 - `teamchat reply '<id>'`, `teamchat say --to <name>`, `teamchat ping <verb> <ref> --to <name>`
   and `teamchat report`: `sent`; its to names the recipients.
+- `teamchat batch`: several of reply, say, ping, thread, close, report in one command; stdin is a
+  line of JSON per action, args and body; every line is checked first.
 - `teamchat ask-human`, `teamchat thread Q<n>`, `teamchat close Q<n>`, `teamchat reopen Q<n>`, `teamchat retitle Q<n>`: `sent`
   (ask-human: 2 if its opener went), then `question`.
 - `teamchat questions`: `question`, and `unattached` for a human post no question holds and
@@ -94,7 +96,7 @@ Every verb prints JSON Lines on stdout, a record a line, kind first. In several 
 - `teamchat verify '<id>'`: `verified`; --room questions: the questions room.
 - `teamchat permalink '<id>'`: `permalink`, a url for a human.
 - `teamchat media '<id>'`: `media`, a "media:" entry's file path.
-- `teamchat status`: `team`, `member`, `room`, `outbox`, `queued` and `runtime`; (`teamchat help status`: each count).
+- `teamchat status`: `team`, `member`, `room`, `outbox`, `queued` and `runtime`.
 - `teamchat status '<id>'`: a `receipt` per member your say or ping went to: delivered, held,
   bounced (and why), recorded or none; `teamchat status --all-open`: every send still open.
 - `teamchat dropped`: a `dropped` per item your link dropped;
@@ -127,8 +129,7 @@ preference) and Options:. --for names the seats waiting on the answer, --re thei
 
 `teamchat thread Q<n>` posts in the question's thread, notifying the humans (--note: quietly);
 `teamchat close Q<n>` closes it, `teamchat retitle Q<n>` retitles it from stdin,
-`teamchat bump --waiting` reminds humans. `teamchat questions` lists open questions and
-unanswered human replies (--digest: the waiting, linked).
+`teamchat bump --waiting` reminds humans.
 
 A hook line saying your question or post was not counted: run `teamchat questions`, ask again.
 

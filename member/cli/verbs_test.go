@@ -29,7 +29,7 @@ func mustSeat(t *testing.T, s string) paths.SeatName {
 
 // B 2.2.1's verbs, every one, and no other.
 var bVerbs = []string{
-	"recv", "wait", "inbox", "reply", "say", "ping", "restart", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "questions",
+	"recv", "wait", "inbox", "reply", "batch", "say", "ping", "restart", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "questions",
 	"history", "verify", "permalink", "media", "status", "dropped", "work", "version", "help",
 	"run", "link", "hook", "status-line", "whoami", "reach", "tls", "seat disconnected", "seat set-aside", "seat place-issued",
 	"seat place-lxc", "seat handle", "kit assemble", "guest check", "guest find-claude", "guest place-bundle", "guest membership", "guest remove",
@@ -49,6 +49,7 @@ func TestEveryVerbIsBuiltOrNamesItsSlice(t *testing.T) {
 	known := map[string]bool{"n3f": true}
 	for _, v := range Verbs() {
 		_, own := runs[v.Name]
+		own = own || v.Name == verbBatch // batch runs other verbs through Run, which reads runs
 		passed := slices.Contains(Outside(), v.Name)
 		slice, later := unbuilt[v.Name]
 		if n := btoi(own) + btoi(passed) + btoi(later); n != 1 {
@@ -58,8 +59,8 @@ func TestEveryVerbIsBuiltOrNamesItsSlice(t *testing.T) {
 			t.Errorf("%s lands in unknown slice %q", v.Name, slice)
 		}
 	}
-	if len(runs)+len(Outside())+len(unbuilt) != len(Verbs()) {
-		t.Errorf("%d built, %d passed in and %d unbuilt for %d verbs", len(runs), len(Outside()), len(unbuilt), len(Verbs()))
+	if len(runs)+1+len(Outside())+len(unbuilt) != len(Verbs()) {
+		t.Errorf("%d built, %d passed in and %d unbuilt for %d verbs", len(runs)+1, len(Outside()), len(unbuilt), len(Verbs()))
 	}
 }
 
@@ -127,7 +128,7 @@ func TestTeamUses(t *testing.T) {
 		case TeamNone:
 		}
 	}
-	if !slices.Equal(one, []string{"reply", "say", "ping", "restart", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "verify", "permalink", "media", "work"}) {
+	if !slices.Equal(one, []string{"reply", "batch", "say", "ping", "restart", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "verify", "permalink", "media", "work"}) {
 		t.Errorf("single-team verbs %q", one)
 	}
 	if !slices.Equal(multi, []string{"recv", "wait", "inbox", "questions", "history", "status", "dropped"}) {
