@@ -344,7 +344,9 @@ func (l *link) awaitAdds(ctx context.Context, hold <-chan time.Time, seats int) 
 				l.logf("link: %d of %d adds came before another message; ready without the rest", n, seats)
 				return &r
 			}
-			l.add(ctx, r.m.Add, r.fd)
+			if err := l.add(ctx, r.m.Add, r.fd); err != nil {
+				return &received{err: err}
+			}
 			n++
 		case <-hold:
 			l.logf("link: %d of %d adds came in 10 s; ready without the rest", n, seats)
@@ -370,7 +372,11 @@ func (l *link) dispatch(ctx context.Context, r received) bool {
 	m := r.m
 	switch m.Kind {
 	case wire.KindAdd:
-		l.add(ctx, m.Add, r.fd)
+		if err := l.add(ctx, m.Add, r.fd); err != nil {
+			l.logf("link: the engine is not taking adds, the session ends: %v", err)
+			l.finish(ctx, howKeeperDied)
+			return true
+		}
 	case wire.KindRemove:
 		l.remove(ctx, m.Remove)
 	case wire.KindOwed:
@@ -390,11 +396,19 @@ func (l *link) dispatch(ctx context.Context, r received) bool {
 		l.oweSession(f)
 	case wire.KindDesired:
 		l.setGeneration(m.Desired.Generation)
-		l.logErr("set the desired membership", l.eng.SetDesired(ctx, *m.Desired))
+		if err := l.eng.SetDesired(ctx, *m.Desired); err != nil {
+			l.logf("link: set the desired membership: %v; the session ends", err)
+			l.finish(ctx, howKeeperDied)
+			return true
+		}
 	case wire.KindSignal:
 		l.queueSignal(ctx, *m.Signal)
 	case wire.KindRefused:
-		l.logErr("show a refused add", l.eng.Refuse(ctx, m.Refused.Team, m.Refused.HolderRun))
+		if err := l.eng.Refuse(ctx, m.Refused.Team, m.Refused.HolderRun); err != nil {
+			l.logf("link: show a refused add: %v; the session ends", err)
+			l.finish(ctx, howKeeperDied)
+			return true
+		}
 	case wire.KindEnd:
 		l.finish(ctx, m.End.How)
 		return true
@@ -404,17 +418,21 @@ func (l *link) dispatch(ctx context.Context, r received) bool {
 	return false
 }
 
-// add takes a seat's descriptor as its lock and gives the engine the team; a failure is the
-// team's, logged, and never the link's.
-func (l *link) add(ctx context.Context, a *wire.Add, fd *os.File) {
+// add takes a seat's descriptor as its lock and gives the engine the team. A failure is the
+// team's, never the link's: it is logged and shown in status as a team that is down, so a seat
+// that never got its team does not look healthy (issue 112). The error is the engine's refusal to
+// show it, which means the link is ending.
+func (l *link) add(ctx context.Context, a *wire.Add, fd *os.File) error {
 	sl, err := lock.AdoptSeat(l.cfg.StateRoot, fd, l.cfg.Layout.Seat(a.Team))
 	if err != nil {
 		l.logf("link: add %s: adopt the seat: %v", a.Team, err)
-		return
+		return l.eng.AddFailed(ctx, a.Team, err)
 	}
 	if err := l.eng.Add(ctx, a.Team, sl, a.RemovedUserIDs, a.Duty); err != nil {
 		l.logf("link: add %s: %v", a.Team, err)
+		return l.eng.AddFailed(ctx, a.Team, err)
 	}
+	return nil
 }
 
 // remove is LN8's link half: the engine's removal, removed to the keeper, then from memory

@@ -41,7 +41,7 @@ func All() []*analysis.Analyzer {
 		ForeignStrictParse, RefusalReasonText, QuestionUnresolved, StoreRefusalLost,
 		PendingLossUnsettled, MemoryAheadOfStore, TrustClassUnproven, MultipartSendUnchecked,
 		MessagesLoop, SeatNumberText, TestWaitUnbounded,
-		RoleLiteral, RoleBranch,
+		RoleLiteral, RoleBranch, StartErrorOnlyLogged,
 	}
 }
 

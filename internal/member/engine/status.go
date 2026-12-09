@@ -131,7 +131,7 @@ func (e *Engine) buildStatus() state.Status {
 			e.cfg.OnState(report)
 		}
 	}
-	for _, id := range slices.SortedFunc(maps.Keys(e.refused), compareTeams) {
+	for _, id := range e.unheld() {
 		rows = append(rows, state.StatusTeam{Team: id, Down: true, Delivery: state.DeliveryNone, Colour: teamColour(id, nil)})
 	}
 	return state.Status{
@@ -194,6 +194,33 @@ func (e *Engine) Refuse(ctx context.Context, t paths.TeamID, holder paths.RunID)
 		e.logf("team %s: the add was refused, the seat is held by run %s", t, holder)
 		e.publish()
 	})
+}
+
+// AddFailed shows a team whose add failed after the keeper handed it over (nothing is held for
+// it) as a team that is down, in status and status.json, so a seat that never got its team does
+// not look healthy (issue 112).
+func (e *Engine) AddFailed(ctx context.Context, t paths.TeamID, cause error) error {
+	return e.do(ctx, func() {
+		if _, ok := e.teams[t]; ok {
+			return
+		}
+		e.addFailed[t] = struct{}{}
+		e.logf("team %s: the add failed, no seat is held: %v", t, cause)
+		e.publish()
+	})
+}
+
+// unheld is the teams status shows with no seat held: the adds the keeper refused and the adds
+// that failed, in team order, each once.
+func (e *Engine) unheld() []paths.TeamID {
+	ids := map[paths.TeamID]struct{}{}
+	for id := range e.refused {
+		ids[id] = struct{}{}
+	}
+	for id := range e.addFailed {
+		ids[id] = struct{}{}
+	}
+	return slices.SortedFunc(maps.Keys(ids), compareTeams)
 }
 
 // SetDesired is the keeper's last read of the desired membership (RC1's link half).
@@ -342,7 +369,7 @@ func (e *Engine) snapshot(only *paths.TeamID) ([]teamView, []paths.TeamID) {
 		}
 		views = append(views, v)
 	}
-	for _, id := range slices.SortedFunc(maps.Keys(e.refused), compareTeams) {
+	for _, id := range e.unheld() {
 		if only == nil || *only == id {
 			refused = append(refused, id)
 		}

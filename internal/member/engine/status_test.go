@@ -611,3 +611,28 @@ func TestForgeLoginProblemSaysWhenItClears(t *testing.T) {
 		t.Fatalf("problems %+v", got)
 	}
 }
+
+// A team whose add failed after the keeper handed it over is shown as a team that is down, in
+// status.json and in status, beside the refused ones: a seat that never got its team must not look
+// healthy (issue 112).
+func TestStatusShowsATeamWhoseAddFailed(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops, dev := tid(t, "ops"), tid(t, "dev")
+	w.held(ops)
+	check(t, w.e.AddFailed(t.Context(), dev, errors.New("the join was refused")))
+	st := w.status()
+	if len(st.Teams) != 2 {
+		t.Fatalf("status.json = %+v", st)
+	}
+	if row := st.Teams[1]; row.Team != dev || !row.Down || row.Delivery != state.DeliveryNone {
+		t.Fatalf("the failed add's row = %+v", row)
+	}
+	recs := w.statusRecords(&dev)
+	if len(recs) == 0 {
+		t.Fatal("status has no record of the team whose add failed")
+	}
+	tm, ok := recs[0].(records.Team)
+	if !ok || tm.Team != dev || !tm.Down {
+		t.Fatalf("the failed add's record = %+v", recs[0])
+	}
+}

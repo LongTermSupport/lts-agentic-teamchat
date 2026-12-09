@@ -137,6 +137,9 @@ type Engine struct {
 	// Everything below is the state goroutine's alone.
 	teams   map[paths.TeamID]*held
 	refused map[paths.TeamID]paths.RunID
+	// addFailed is the teams whose add failed after the keeper handed them over: nothing is held
+	// for them, and status shows each as a team that is down.
+	addFailed map[paths.TeamID]struct{}
 	desired string
 	waiters []chan struct{}
 	acks    map[string]bool
@@ -190,7 +193,7 @@ func New(cfg Config) (*Engine, error) {
 	}
 	e := &Engine{
 		cfg: cfg, ops: make(chan func()), done: make(chan struct{}),
-		teams: map[paths.TeamID]*held{}, refused: map[paths.TeamID]paths.RunID{},
+		teams: map[paths.TeamID]*held{}, refused: map[paths.TeamID]paths.RunID{}, addFailed: map[paths.TeamID]struct{}{},
 		desired: state.DesiredApplied, acks: map[string]bool{}, recvRows: map[string]map[paths.TeamID][]state.SentKey{}, sent: map[paths.TeamID]wire.State{},
 		kick: make(chan struct{}, 1), members: make(chan memberReq), hit: hitPoint, unusable: cfg.Unusable,
 		coalescing: coalesce,
