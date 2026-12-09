@@ -21,11 +21,13 @@ refused.
 - Reads pass: `inbox`, `history`, `verify`, `permalink`, `media`, `status`, `reach`, `version`,
   `help`, `whoami`, `status-line`, `questions`, `dropped`, `work list`.
 
-The guard reads the command text, so it finds the verb behind `env`, `nohup`, `timeout`, `xargs`,
-`find -exec`, `bash -c`, `eval` and a here-document fed to a shell, to a fixed depth, and it finds
-a renamed or symlinked copy of the running binary. A command text that names teamchat and cannot
+The guard reads the command text and refuses what it can see: the verb behind `env`, `nohup`,
+`timeout`, `nice`, `xargs`, `find -exec`, `bash -c` (also `-ce`), `eval`, and a here-document or
+here-string fed to a shell, to a fixed depth, with backslash escapes read, and a renamed,
+symlinked or hard-linked copy of the running binary. A command text that names teamchat and cannot
 be judged (it does not parse, a command word is a variable, it nests too deep) is refused, never
-passed.
+passed, and so is a conditional verb (`questions`, `dropped`) given an
+argument the guard could not read.
 
 ## Reading a refusal
 
@@ -44,7 +46,13 @@ acts on it. The refusal carries nothing of the seat: no handle, seat number or r
 
 ## Known limits
 
+The guard is a text filter, not a security boundary. A sub-agent set on speaking can get past it
+with a wrapper it does not know (`sudo`, `stdbuf`, `flock`, `script -c`), a wrapper option that
+takes a value (`env -u X`, `timeout -s KILL`), `echo ... | bash`, a language runtime calling the
+binary, a command word built from a variable when the text never says teamchat, or a shell tool
+other than Bash. It stops the accident and the casual attempt, and says why. Closing the rest
+needs the seat's identity kept from the sub-agent, which this guard does not do.
+
 The payload keys the hook reads (`agent_id`, `tool_name`, `tool_input.command`) come from Claude
-Code's documentation; no real payload has been recorded. A payload the hook cannot read is
-allowed, because refusing it would block the main session's every call. A renamed copy that is
-not the running binary is not found.
+Code's documentation; no real payload has been recorded. A payload the hook cannot read, or one
+over the size limit, is allowed, because refusing it would block the main session's every call.

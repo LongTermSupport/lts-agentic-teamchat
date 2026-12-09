@@ -30,7 +30,18 @@ func SelfOwn() Own {
 	if err != nil {
 		return nil
 	}
-	return OwnBinary(exe, resolveOnDisk)
+	self, err := os.Stat(exe)
+	if err != nil {
+		return nil
+	}
+	return func(word string) bool {
+		path, ok := resolveOnDisk(word)
+		if !ok {
+			return false
+		}
+		got, serr := os.Stat(path)
+		return serr == nil && os.SameFile(self, got)
+	}
 }
 
 // resolveOnDisk is the file a command word names: found on the path when it holds no slash, then

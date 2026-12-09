@@ -23,6 +23,8 @@ func TestDecide(t *testing.T) {
 		{"sub-agent starts a task", Call{AgentID: "a1", Tool: "Task"}, true, "Task"},
 		{"sub-agent unparsable", Call{AgentID: "a1", Tool: "Bash", Command: `teamchat say "x`}, true, "cannot be judged"},
 		{"sub-agent dynamic", Call{AgentID: "a1", Tool: "Bash", Command: `$x say # teamchat`}, true, "cannot be judged"},
+		{"sub-agent digest through a variable", Call{AgentID: "a1", Tool: "Bash", Command: `D=--digest; teamchat questions $D`}, true, "questions"},
+		{"sub-agent redeliver through a variable", Call{AgentID: "a1", Tool: "Bash", Command: `teamchat dropped "$R"`}, true, "dropped"},
 		{"sub-agent other tool", Call{AgentID: "a1", Tool: "Read"}, false, ""},
 		{"sub-agent unrelated bash", Call{AgentID: "a1", Tool: "Bash", Command: `ls "x`}, false, ""},
 	}

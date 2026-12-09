@@ -77,12 +77,12 @@ func Classify(verb, args []string) Verdict {
 		if slices.Contains(args, "--digest") {
 			return refuse(name + " --digest")
 		}
-		return Verdict{}
+		return unlessUnread(name, args)
 	case unlessRedeliver:
 		if slices.Contains(args, "--redeliver") {
 			return refuse(name + " --redeliver")
 		}
-		return Verdict{}
+		return unlessUnread(name, args)
 	case workList:
 		if len(args) > 0 && args[0] == "list" {
 			return Verdict{}
@@ -90,6 +90,16 @@ func Classify(verb, args []string) Verdict {
 		return refuse(name)
 	}
 	return refuse(name)
+}
+
+// unlessUnread allows a conditional verb only when every argument was read: an argument the
+// finder could not read (a variable, a substitution) arrives as an empty word, and it may be the
+// very flag the condition looks for.
+func unlessUnread(name string, args []string) Verdict {
+	if slices.Contains(args, "") {
+		return refuse(name + " with an argument that is not a literal")
+	}
+	return Verdict{}
 }
 
 // ClassifyBinary judges the other two binaries: every teamchat-admin and teamchat-loadgen verb

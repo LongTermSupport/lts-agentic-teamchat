@@ -24,8 +24,9 @@ const (
 	keyCommand   = "command"
 )
 
-// maxCommand bounds the command text the guard judges; a longer one is not read, which is
-// refused in a sub-agent only if it names teamchat past the bound (it cannot be judged).
+// maxCommand bounds the command text the guard judges. It equals the payload limit, so a command
+// past it is a payload past the limit, which is read as nothing and allowed: a known limit, kept
+// in docs/subagents.md.
 const maxCommand = wire.MaxHookStdin
 
 // preToolUse is the answer to one PreToolUse event: Claude Code's deny answer for a sub-agent's

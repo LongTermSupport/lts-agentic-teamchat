@@ -196,7 +196,7 @@ func skipTimeout(words []string) []string {
 // shellText reads the script a shell is given with -c (flags like -lc end in c).
 func shellText(args []string, depth int, found *[]Invocation, own Own) error {
 	for i, a := range args {
-		if strings.HasPrefix(a, "-") && strings.HasSuffix(a, "c") && i+1 < len(args) {
+		if strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && strings.Contains(a, "c") && i+1 < len(args) {
 			return nested(args[i+1], depth, found, own)
 		}
 	}
@@ -221,10 +221,14 @@ func heredocs(s *syntax.Stmt, depth int, names bool, found *[]Invocation, own Ow
 		return nil
 	}
 	for _, r := range s.Redirs {
-		if r.Hdoc == nil {
+		doc := r.Hdoc
+		if doc == nil && r.Op == syntax.WordHdoc {
+			doc = r.Word
+		}
+		if doc == nil {
 			continue
 		}
-		body, ok := literal(r.Hdoc)
+		body, ok := literal(doc)
 		if !ok {
 			return unjudgeable(names)
 		}
@@ -235,6 +239,19 @@ func heredocs(s *syntax.Stmt, depth int, names bool, found *[]Invocation, own Ow
 	return nil
 }
 
+// unescape drops the backslash of an escape the shell reads: before any character when only is
+// empty (an unquoted word), else before one of the characters in only (inside double quotes).
+func unescape(s, only string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+1 < len(s) && (only == "" || strings.IndexByte(only, s[i+1]) >= 0) {
+			i++
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
 // literal is a word's text when it is only literal and quoted text, false when anything in it
 // is expanded (a variable, a substitution, a glob-free arithmetic): what it names is not known.
 func literal(w *syntax.Word) (string, bool) {
@@ -242,7 +259,7 @@ func literal(w *syntax.Word) (string, bool) {
 	for _, p := range w.Parts {
 		switch x := p.(type) {
 		case *syntax.Lit:
-			b.WriteString(x.Value)
+			b.WriteString(unescape(x.Value, ""))
 		case *syntax.SglQuoted:
 			b.WriteString(x.Value)
 		case *syntax.DblQuoted:
@@ -251,7 +268,7 @@ func literal(w *syntax.Word) (string, bool) {
 				if !ok {
 					return "", false
 				}
-				b.WriteString(l.Value)
+				b.WriteString(unescape(l.Value, "$`\"\\"))
 			}
 		default:
 			return "", false

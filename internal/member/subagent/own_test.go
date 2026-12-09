@@ -102,3 +102,23 @@ func TestTheRunningBinaryIsFoundByALinkToIt(t *testing.T) {
 		t.Fatal("a file that is not the running binary is its own")
 	}
 }
+
+// A hard link to the running binary is the binary too: the same file under a second name.
+func TestAHardLinkToTheRunningBinaryIsItsOwn(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(filepath.Dir(exe), "tc-hardlink")
+	if err = os.Link(exe, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if rerr := os.Remove(link); rerr != nil {
+			t.Error(rerr)
+		}
+	})
+	if isOwn := SelfOwn(); isOwn == nil || !isOwn(link) {
+		t.Fatal("a hard link to the running binary is not its own")
+	}
+}

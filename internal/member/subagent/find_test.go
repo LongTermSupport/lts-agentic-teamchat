@@ -62,6 +62,11 @@ func TestFindReachesEveryFormThatRunsTeamchat(t *testing.T) {
 		{"a function body", `f() { teamchat say; }; f`, "teamchat:say"},
 		{"an if", `if true; then teamchat say; fi`, "teamchat:say"},
 		{"a heredoc to a shell", "bash <<'EOF'\nteamchat say\nEOF", "teamchat:say"},
+		{"a here-string to a shell", `bash <<< 'teamchat say'`, "teamchat:say"},
+		{"a backslash in the name", `t\eamchat say hi`, "teamchat:say"},
+		{"a backslash before the verb", `teamchat s\ay hi`, "teamchat:say"},
+		{"bash -ce", `bash -ce 'teamchat say'`, "teamchat:say"},
+		{"bash -ec", `bash -ec 'teamchat say'`, "teamchat:say"},
 	}
 	for _, r := range rows {
 		t.Run(r.name, func(t *testing.T) {
