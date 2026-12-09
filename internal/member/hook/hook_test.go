@@ -300,7 +300,7 @@ func TestEveryKitHookHasAnOp(t *testing.T) {
 	}
 	want := map[string]string{
 		"session-start": wire.OpHookSessionStart, "user-prompt-submit": wire.OpHookPrompt,
-		"stop": wire.OpHookStop, "session-end": wire.OpHookSessionEnd,
+		"stop": wire.OpHookStop, "session-end": wire.OpHookSessionEnd, "pre-tool-use": opPreToolUse,
 	}
 	for arg, op := range want {
 		if ev, ok := eventOf(arg); !ok || ev.op != op {
@@ -312,7 +312,7 @@ func TestEveryKitHookHasAnOp(t *testing.T) {
 // n3e-D15: an event outside kit.Hooks is 64, the only exit but 0.
 func TestABadEventIs64(t *testing.T) {
 	w := newWorld(t)
-	for _, inv := range []cli.Invocation{{Args: []string{"pre-tool-use"}}, {}} {
+	for _, inv := range []cli.Invocation{{Args: []string{"post-tool-use"}}, {}} {
 		w.stderr.Reset()
 		if code := run(w.env0(), inv, w.deps()); code != exits.ExitUsage || w.stderr.Len() == 0 {
 			t.Fatalf("%v: exit %d, stderr %q", inv.Args, code, w.stderr.String())
@@ -321,7 +321,7 @@ func TestABadEventIs64(t *testing.T) {
 	if w.dials.Load() != 0 || w.stdout.Len() != 0 {
 		t.Fatalf("%d dials, stdout %q", w.dials.Load(), w.stdout.String())
 	}
-	if _, err := cli.Parse([]string{"hook", "pre-tool-use"}); err == nil {
+	if _, err := cli.Parse([]string{"hook", "post-tool-use"}); err == nil {
 		t.Fatal("the parser took an event outside kit.Hooks")
 	}
 }

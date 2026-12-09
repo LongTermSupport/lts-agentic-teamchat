@@ -308,15 +308,15 @@ func TestTheBinaryMustReadWholeAndBounded(t *testing.T) {
 	}
 }
 
-func TestHookEventsAreClaudeCodesFour(t *testing.T) {
+func TestHookEventsAreClaudeCodesFive(t *testing.T) {
 	events := make([]string, 0, len(Hooks))
 	args := make([]string, 0, len(Hooks))
 	for _, h := range Hooks {
 		events = append(events, h.Event)
 		args = append(args, h.Arg)
 	}
-	if !slices.Equal(events, []string{"SessionStart", "UserPromptSubmit", "Stop", "SessionEnd"}) ||
-		!slices.Equal(args, []string{"session-start", "user-prompt-submit", "stop", "session-end"}) {
+	if !slices.Equal(events, []string{"SessionStart", "UserPromptSubmit", "Stop", "SessionEnd", "PreToolUse"}) ||
+		!slices.Equal(args, []string{"session-start", "user-prompt-submit", "stop", "session-end", "pre-tool-use"}) {
 		t.Errorf("%v %v", events, args)
 	}
 }

@@ -50,7 +50,7 @@ const (
 	maxAnswer = 1 << 20
 )
 
-const msgEvent exits.Template = "teamchat hook takes one of session-start, user-prompt-submit, stop, session-end"
+const msgEvent exits.Template = "teamchat hook takes one of session-start, user-prompt-submit, stop, session-end, pre-tool-use"
 
 // event is one hook: its link op and Claude Code's name for it.
 type event struct {
@@ -64,6 +64,7 @@ var ops = map[string]string{
 	"user-prompt-submit": wire.OpHookPrompt,
 	"stop":               wire.OpHookStop,
 	"session-end":        wire.OpHookSessionEnd,
+	"pre-tool-use":       opPreToolUse,
 }
 
 func eventOf(arg string) (event, bool) {
@@ -99,6 +100,9 @@ func run(e cli.Env, inv cli.Invocation, d deps) term.ExitCode {
 	}
 	if !ok {
 		return exits.Write(e.Stderr, exits.New(exits.CodeUsage, nil, msgEvent))
+	}
+	if ev.op == opPreToolUse {
+		return say(e, preToolUse(e, d.clock))
 	}
 	r, err := client.Runtime(e.Getenv)
 	if err != nil {
