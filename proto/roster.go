@@ -463,6 +463,16 @@ func (r Roster) Coordinator() (string, bool) {
 	return "", false
 }
 
+// Liaison is the non-parked liaison, if any.
+func (r Roster) Liaison() (string, bool) {
+	for id, m := range r.Members {
+		if m.Role == RoleLiaison && !m.Parked {
+			return id, true
+		}
+	}
+	return "", false
+}
+
 func (r Roster) validHumans(server string) bool {
 	return distinctList(r.Humans, 1, maxHumans, func(id string) bool { return ClassifyUserID(id, server) == IDHuman })
 }

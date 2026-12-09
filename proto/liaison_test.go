@@ -1,6 +1,10 @@
 package proto
 
-import "testing"
+import (
+	"slices"
+	"strings"
+	"testing"
+)
 
 // The liaison is a roster role: at most one live, never without human text, parked ones free.
 // (A liaison with no coordinator is refused at apply, D2; a roster that loses its coordinator
@@ -61,5 +65,104 @@ func TestALiaisonIsNeitherCoordinatorNorWorker(t *testing.T) {
 	}
 	if got := r.Sender(workerID, testServer); got != SenderNone {
 		t.Fatalf("Sender = %v, want none until the liaison's verbs are admitted", got)
+	}
+}
+
+func withLiaison(r Roster) Roster {
+	r.Members[workerID] = RosterMember{Role: RoleLiaison, HumanText: true}
+	return r
+}
+
+// Liaison is the non-parked liaison, as Coordinator is the non-parked coordinator.
+func TestRosterLiaisonAccessor(t *testing.T) {
+	if id, ok := testRoster(t).Liaison(); ok {
+		t.Fatalf("a roster with no liaison named %q", id)
+	}
+	r := withLiaison(testRoster(t))
+	if id, ok := r.Liaison(); !ok || id != workerID {
+		t.Fatalf("Liaison() = %q, %v", id, ok)
+	}
+	r.Members[workerID] = RosterMember{Role: RoleLiaison, HumanText: true, Parked: true}
+	if id, ok := r.Liaison(); ok {
+		t.Fatalf("a parked liaison named %q", id)
+	}
+}
+
+// Plan 00004 Task 1.4: the questions room lets the liaison post beside the coordinator and the
+// humans, and its topic names the liaison. Every other fact of the room is as it is without one.
+func TestTheQuestionsRoomNamesAndEmpowersTheLiaison(t *testing.T) {
+	plain := specFor(t, Desired(testServer, testRoster(t), allRooms(), "", ""), PurposeQuestions)
+	r := withLiaison(testRoster(t))
+	questions := specFor(t, Desired(testServer, r, allRooms(), "", ""), PurposeQuestions)
+
+	coordHandle, _ := Localpart(coordID, testServer)
+	liaisonHandle, _ := Localpart(workerID, testServer)
+	wantTopic := `{"topic":"Questions the coordinator ` + coordHandle + ` could not answer itself. Answer here; the liaison ` +
+		liaisonHandle + ` carries them to the human, and the coordinator reads every message in this room."}`
+	if got := string(stateOf(t, questions, "m.room.topic").Compact()); got != wantTopic {
+		t.Fatalf("topic %s\nwant %s", got, wantTopic)
+	}
+	users, ok := stateOf(t, questions, "m.room.power_levels").Get("users")
+	if !ok {
+		t.Fatal("no users in the power levels")
+	}
+	var want []string
+	for _, id := range sortedUnion([]string{aliceID, coordID, workerID}, nil) {
+		want = append(want, `"`+id+`":50`)
+	}
+	if got := string(users.Compact()); got != "{"+strings.Join(want, ",")+"}" {
+		t.Fatalf("users %s", got)
+	}
+	if err := CheckPowerLevels(stateOf(t, questions, "m.room.power_levels"), testServer); err != nil {
+		t.Fatalf("the liaison's power levels break A 6.4: %v", err)
+	}
+	if !slices.Equal(questions.Members, plain.Members) || !slices.Equal(questions.Invite, plain.Invite) {
+		t.Fatalf("members %v invite %v, want those of a team with no liaison", questions.Members, questions.Invite)
+	}
+	for _, typ := range []string{"m.room.name", "m.room.join_rules", "m.room.history_visibility", "m.room.guest_access"} {
+		if !stateOf(t, questions, typ).Equal(stateOf(t, plain, typ)) {
+			t.Errorf("%s differs from a team with no liaison", typ)
+		}
+	}
+}
+
+// A parked liaison, and a liaison in a team whose coordinator is parked (the room is closed), change
+// nothing about the room.
+func TestAParkedLiaisonOrAClosedRoomIsAsWithNone(t *testing.T) {
+	plain := specFor(t, Desired(testServer, testRoster(t), allRooms(), "", ""), PurposeQuestions)
+	r := testRoster(t)
+	r.Members[workerID] = RosterMember{Role: RoleLiaison, HumanText: true, Parked: true}
+	parked := specFor(t, Desired(testServer, r, allRooms(), "", ""), PurposeQuestions)
+	for _, typ := range []string{"m.room.topic", "m.room.power_levels"} {
+		if !stateOf(t, parked, typ).Equal(stateOf(t, plain, typ)) {
+			t.Errorf("a parked liaison changed %s", typ)
+		}
+	}
+	closed := withLiaison(testRoster(t))
+	closed.Members[coordID] = RosterMember{Role: RoleCoordinator, HumanText: true, Parked: true}
+	room := specFor(t, Desired(testServer, closed, allRooms(), "", ""), PurposeQuestions)
+	if got := string(stateOf(t, room, "m.room.topic").Compact()); got != `{"topic":"This team has no coordinator now, so this room is closed."}` {
+		t.Fatalf("closed topic %s", got)
+	}
+	if ev, ok := stateOf(t, room, "m.room.power_levels").Get("events"); !ok || string(ev.Compact()) != `{"m.room.message":100}` {
+		t.Fatalf("closed room events %s", ev.Compact())
+	}
+}
+
+// The liaison reads the questions room, so its sync asks for it once the room is ready, as the
+// coordinator's does; a worker's never does.
+func TestTheLiaisonSyncsTheQuestionsRoom(t *testing.T) {
+	r := withLiaison(testRoster(t))
+	with := func(self string, ready bool) bool {
+		return strings.Contains(string(SyncFilter(r, anchors(self), ready).Compact()), r.Rooms.Questions)
+	}
+	if !with(workerID, true) {
+		t.Error("the liaison's filter lacks the questions room once it is ready")
+	}
+	if with(workerID, false) {
+		t.Error("the liaison's filter has the questions room before it is ready")
+	}
+	if !with(coordID, true) || with(lxcWorkerID, true) {
+		t.Error("the coordinator syncs the questions room and a worker does not")
 	}
 }

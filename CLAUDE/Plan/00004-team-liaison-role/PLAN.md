@@ -117,10 +117,11 @@ through its `ci/<topic>` branch.
   `duties` key). It is refused on a host member, as a second liaison, and in a team that names no
   coordinator (D2). Role convergence in `internal/apply` (`DeriveRoster`, the member notice) and
   `internal/health/view` assigns a seat's role through `roles.ForDuty` only.
-- [ ] ⬜ **Task 1.4**: Questions room (`questionsSpec`, `proto/filter.go`): the liaison is a poster
-  at the coordinator's level and is the one woken for human posts while active; the coordinator stays
-  a member, quietly. Without a liaison the output is as today (Task 1.0). The room topic names the
-  liaison.
+- [x] ✅ **Task 1.4** (`Roster.Liaison`, `questionsSpec`, `readsQuestions` in `proto/filter.go`; the wake rule is Phase 2's relay): Questions room (`questionsSpec`, `proto/filter.go`): the liaison is a poster
+  at the coordinator's level and syncs the room once it is ready; the coordinator stays a member.
+  Without a liaison the output is as today (Task 1.0). The room topic names the liaison. Who is
+  woken for a human post while the liaison is active reads the engine's and teamsync's coordinator
+  branches, and is built with the relay in Phase 2, not here.
 - [ ] ⬜ **Task 1.5**: Verb rules (`internal/member/engine/questionsverbs.go`, `member/cli/verbs.go`,
   `internal/member/wire/request.go`): `thread`, `questions` and `reply` accept the liaison;
   `ask-human` accepts it only with `--handoff`; every other agent verb from a liaison is refused on

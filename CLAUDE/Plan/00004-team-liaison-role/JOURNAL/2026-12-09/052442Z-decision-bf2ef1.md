@@ -1,0 +1,3 @@
+## 05:24 · decision · — — Task 1.4 stops at the proto layer
+
+Task 1.4 is built in proto only: the roster names its liaison (Roster.Liaison), the questions room gives the liaison the coordinator's posting level and names it in the topic, and the liaison syncs the room as the coordinator does. A team with no liaison, a parked liaison and a closed room are byte-identical to before. The wake rule (who is woken for a human post) is left to Phase 2: it lives in the engine and teamsync coordinator branches (about a dozen sites) and is the relay itself, so building it here would be the relay without its hand-off.
