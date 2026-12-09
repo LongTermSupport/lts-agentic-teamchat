@@ -38,6 +38,7 @@ const (
 	msgQName            exits.Template = "{} is not a question name; name one as Q<n>"
 	msgQNotKept         exits.Template = "team {} keeps no question {}; run teamchat questions --all"
 	msgQClosed          exits.Template = "{} is closed already"
+	msgQNotClosed       exits.Template = "{} is not closed; only a closed question is reopened"
 	msgQOtherSeat       exits.Template = "{} was asked by another seat; only its sender can edit it"
 	msgQUnposted        exits.Template = "{} is not posted yet; retitle it once it is"
 	msgQNotHuman        exits.Template = "team {} has no human post {} in questions"
@@ -575,6 +576,56 @@ func (e *Engine) closeOne(ctx context.Context, st sendTeam, n int64, note string
 	r := questionAfter(st, v, n, s, false, false)
 	r.Retitled = &retitled
 	return append(recs, r), nil
+}
+
+// reopenQuestion is the coordinator's reopen of one closed question: a quiet reopening post, then
+// the retitle back (the closed prefix gone) when this seat posted its root. The question is
+// judged before anything is sent.
+func (e *Engine) reopenQuestion(ctx context.Context, a wire.ReopenArgs, stdin *string, out RecordWriter) wire.Done {
+	n, err := questionN(a.Team, a.Q)
+	if err != nil {
+		return doneOf(err)
+	}
+	st, err := e.questionsTeam(ctx, a.Team)
+	if err != nil {
+		return doneOf(err)
+	}
+	note := ""
+	if stdin != nil {
+		note = *stdin
+	}
+	if _, err := st.tm.Questions(ctx, func(v team.QuestionsView) ([]team.Placement, error) {
+		q, err := keptQuestion(st, v, n)
+		if err != nil {
+			return nil, err
+		}
+		if !q.Closed {
+			return nil, exits.New(exits.CodeTarget, &st.id, msgQNotClosed, exits.Name(proto.QuestionName(int(n))))
+		}
+		return nil, nil
+	}); err != nil {
+		return doneOf(err)
+	}
+	s, v, err := e.qpost(ctx, st, state.SendThread, false, func(c proto.Composer, _ team.QuestionsView) (proto.Outgoing, error) {
+		o, err := c.Thread(proto.ThreadPost{N: n, Text: note, Reopen: true})
+		return o, threadError(st, note, int64(len(note)), err)
+	})
+	if err != nil {
+		return doneOf(err)
+	}
+	recs := []records.Record{sentRecord(st.id, s)}
+	retitled := false
+	if q, ok := v.Index.Question(n); ok && q.From == st.self && q.EventID != "" {
+		rs, rv, err := e.retitlePost(ctx, st, n, q.Headline)
+		if err != nil {
+			return doneOf(err)
+		}
+		recs = append(recs, sentRecord(st.id, rs))
+		v, retitled = rv, true
+	}
+	r := questionAfter(st, v, n, s, false, false)
+	r.Retitled = &retitled
+	return writeRecords(out, append(recs, r)...)
 }
 
 // retitlePost fetches Q<n>'s root and posts its retitle edit under headline.

@@ -27,7 +27,7 @@ import (
 // clientVerbs are the link.sock verbs, each client.Main's.
 var clientVerbs = []string{
 	"recv", "wait", "inbox", "status", "verify", "history", "reply", "say", "ping", "report",
-	"ask-human", "thread", "close", "retitle", "bump", "questions", "dropped",
+	"ask-human", "thread", "close", "reopen", "retitle", "bump", "questions", "dropped",
 	"permalink", "media",
 }
 

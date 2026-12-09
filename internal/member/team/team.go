@@ -448,7 +448,7 @@ func PlacementOf(txn string, content json.RawMessage) (Placement, bool) {
 		q := dc.Question
 		return Placement{Txn: txn, Question: &q, Body: dc.Body}, true
 	case dc.Key == proto.KeyThread && dc.Thread.Link == "":
-		th := proto.PlacedThread{N: dc.Thread.N, Close: dc.Thread.Close, ReplyTo: dc.Relation.InReplyTo}
+		th := proto.PlacedThread{N: dc.Thread.N, Close: dc.Thread.Close, Reopen: dc.Thread.Reopen, ReplyTo: dc.Relation.InReplyTo}
 		return Placement{Txn: txn, Thread: &th}, true
 	}
 	return Placement{}, false

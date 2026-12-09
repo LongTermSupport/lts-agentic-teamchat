@@ -38,6 +38,7 @@ func TestQuestionsVerbsRequestBytes(t *testing.T) {
 		{[]string{"thread", "Q4", "--note"}, "more\n", new("more"), wire.OpThread, `{"note":true,"q":"Q4","team":null}`, 30 * time.Second},
 		{[]string{"close", "Q4", "Q5"}, "", nil, wire.OpClose, `{"qs":["Q4","Q5"],"team":null}`, 30 * time.Second},
 		{[]string{"close", "Q4"}, "settled\n", new("settled"), wire.OpClose, `{"qs":["Q4"],"team":null}`, 30 * time.Second},
+		{[]string{"reopen", "Q4"}, "back on\n", new("back on"), wire.OpReopen, `{"q":"Q4","team":null}`, 30 * time.Second},
 		{[]string{"retitle", "Q4"}, "New headline\n", new("New headline"), wire.OpRetitle, `{"q":"Q4","team":null}`, 30 * time.Second},
 		{[]string{"bump", "--waiting"}, "", nil, wire.OpBump, `{"min_age_s":3600,"note":null,"qs":[],"team":null,"waiting":true}`, 30 * time.Second},
 		{[]string{"bump", "Q2", "Q3", "--note", "still?", "--min-age", "0"}, "", nil, wire.OpBump, `{"min_age_s":0,"note":"still?","qs":["Q2","Q3"],"team":null,"waiting":false}`, 30 * time.Second},

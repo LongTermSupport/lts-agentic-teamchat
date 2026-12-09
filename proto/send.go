@@ -3,6 +3,7 @@ package proto
 import (
 	"html"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/richtext"
@@ -48,11 +49,13 @@ type QuestionPost struct {
 // Root is the thread an unattached post is in ("" for a top-level post, which becomes a new
 // thread's root): a reply without N stays in the human's thread, never a plain reply in the
 // room. With N and no Answers, Root is Q<N>'s event, which the question's own send answered:
-// it lets a post open Q<N>'s thread before the index has folded the question's echo.
+// it lets a post open Q<N>'s thread before the index has folded the question's echo. Reopen
+// puts a closed Q<N> back to open, quietly, and is refused on a question that is not closed.
 type ThreadPost struct {
 	N                 int64
 	Text              string
 	Close, Note       bool
+	Reopen            bool
 	Answers, To, Root string
 }
 
@@ -301,11 +304,16 @@ func (c Composer) Thread(t ThreadPost) (Outgoing, error) {
 	if class, err := c.agent(); err != nil || class != SenderCoordinator {
 		return Outgoing{}, questionsRole(err)
 	}
+	if t.Reopen {
+		if err := c.checkReopen(t); err != nil {
+			return Outgoing{}, err
+		}
+	}
 	rel, err := c.threadRelation(t)
 	if err != nil {
 		return Outgoing{}, err
 	}
-	body, err := ThreadBody(t.N, t.Text, t.Close)
+	body, err := threadText(t)
 	if err != nil {
 		return Outgoing{}, err
 	}
@@ -316,6 +324,9 @@ func (c Composer) Thread(t ThreadPost) (Outgoing, error) {
 	if t.Close {
 		obj = append(obj, M("close", Bool(true)))
 	}
+	if t.Reopen {
+		obj = append(obj, M("reopen", Bool(true)))
+	}
 	msgtype, mentioned := MsgNotice, []string(nil)
 	switch {
 	case t.Answers != "" && t.To != "":
@@ -323,7 +334,7 @@ func (c Composer) Thread(t ThreadPost) (Outgoing, error) {
 			return Outgoing{}, refused(ReasonTarget, "a reply mentions the human it answers")
 		}
 		msgtype, mentioned = MsgText, []string{t.To}
-	case t.Answers == "" && t.N > 0 && !t.Note && !t.Close:
+	case t.Answers == "" && t.N > 0 && !t.Note && !t.Close && !t.Reopen:
 		msgtype, mentioned = MsgText, c.Roster.Humans
 		obj = append(obj, M("wait", Bool(true)))
 	}
@@ -336,6 +347,33 @@ func (c Composer) Thread(t ThreadPost) (Outgoing, error) {
 	}
 	key := DuplicateKey(KeyThread, "", rel.InReplyTo, nil, body)
 	return Outgoing{Purpose: PurposeQuestions, Content: content, dupKey: key, dedupe: true}, nil
+}
+
+// threadText is a thread post's body: its text, or for a blank reopen `Q<n> reopened.`.
+func threadText(t ThreadPost) (string, error) {
+	if t.Reopen && strings.TrimSpace(t.Text) == "" {
+		return QuestionName(int(t.N)) + " reopened.", nil
+	}
+	return ThreadBody(t.N, t.Text, t.Close)
+}
+
+// checkReopen refuses a reopen that is not one: it names a question and nothing else (no close,
+// no answered post), the question is kept and closed, and reopening it keeps the open questions
+// within MaxOpenQuestions.
+func (c Composer) checkReopen(t ThreadPost) error {
+	if t.N == 0 || t.Close || t.Answers != "" {
+		return refused(ReasonSchema, "a reopen names a question and neither closes nor answers a post")
+	}
+	q, ok := c.Questions.Question(t.N)
+	switch {
+	case !ok || q.Redacted():
+		return refused(ReasonTarget, QuestionName(int(t.N))+" is not a question")
+	case !q.Closed:
+		return refused(ReasonTarget, QuestionName(int(t.N))+" is not closed")
+	case c.Questions.Open() >= MaxOpenQuestions:
+		return refused(ReasonTarget, "the team has "+strconv.Itoa(MaxOpenQuestions)+" open questions; close one before reopening "+QuestionName(int(t.N)))
+	}
+	return nil
 }
 
 // LinkBack composes the link-back (A 10.3): after the coordinator answered, in Q<N>'s thread,

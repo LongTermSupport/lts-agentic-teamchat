@@ -305,6 +305,10 @@ var table = []Verb{
 		Name: "close", Team: TeamOne, Agent: true, Args: []Arg{qsArg},
 		Does: "the coordinator closes questions with a quiet thread post (a note on stdin, if given; a stdin silent for 0.9 s is none) and retitles its own",
 	},
+	{
+		Name: "reopen", Team: TeamOne, Agent: true, Args: []Arg{qArg},
+		Does: "the coordinator reopens a closed question with a quiet thread post (a note on stdin, if given; a stdin silent for 0.9 s is none) and retitles its own back",
+	},
 	{Name: "retitle", Team: TeamOne, Agent: true, Args: []Arg{qArg}, Does: "the coordinator edits its own question's headline; the new headline on stdin"},
 	{
 		Name: "bump", Team: TeamOne, Agent: true, Args: []Arg{{Name: "question", Form: "Q<n>", Optional: true, Repeat: true, check: checkQ}},

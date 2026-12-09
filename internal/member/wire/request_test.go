@@ -270,7 +270,7 @@ func TestDeadlineIsLN2sTable(t *testing.T) {
 		OpReport:  30 * time.Second, // RP6: a send's deadline, the reports state read and the join inside it
 		OpHistory: time.Minute, OpQuestions: time.Minute,
 		OpAskHuman: 30 * time.Second, OpThread: 30 * time.Second, OpClose: 30 * time.Second,
-		OpRetitle: 30 * time.Second, OpBump: 30 * time.Second,
+		OpReopen: 30 * time.Second, OpRetitle: 30 * time.Second, OpBump: 30 * time.Second,
 		OpSentStatus: 30 * time.Second, // Plan 00267 C5: it reads the reports room
 		OpDropped:    30 * time.Second, // C6: --redeliver re-fetches an item
 		OpPermalink:  30 * time.Second, // Plan 00271 Task 2.6: it may read the question index

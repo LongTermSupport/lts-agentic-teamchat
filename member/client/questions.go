@@ -83,8 +83,11 @@ func questionsArgs(e cli.Env, inv cli.Invocation, op string, clk stdinread.Clock
 	case wire.OpRetitle:
 		text, err := readCapped(e, inv, clk, proto.MaxThreadBody)
 		return wire.RetitleArgs{Team: inv.Team, Q: inv.Args[0]}, text, err
-	case wire.OpClose:
-		a := wire.CloseArgs{Team: inv.Team, Qs: inv.Args}
+	case wire.OpClose, wire.OpReopen:
+		var a any = wire.CloseArgs{Team: inv.Team, Qs: inv.Args}
+		if op == wire.OpReopen {
+			a = wire.ReopenArgs{Team: inv.Team, Q: inv.Args[0]}
+		}
 		if term.FileIsTerminal(e.Stdin) {
 			return a, readStdinText{}, nil
 		}

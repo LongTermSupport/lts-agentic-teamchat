@@ -625,6 +625,44 @@ func TestCloseRetitlesOnlyItsOwnRoot(t *testing.T) {
 	}
 }
 
+// reopen: a quiet reopening post, then the retitle back of an own root (the closed prefix gone);
+// another seat's root is not edited and the record says retitled false. An open question is
+// 10 target and an unknown one 12 not found.
+func TestReopenRetitlesOnlyItsOwnRoot(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	f := w.coordinating(ops)
+	countQuestion(t, f, ops, evID(qOtherEv), agent(ops, 3), startWall)
+	countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall+1)
+	refusedCode(t, "open", firstOf(w.q(wire.OpReopen, wire.ReopenArgs{Q: "Q2"}, nil)), exits.CodeTarget)
+	if a := w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1", "Q2"}}, nil); a.d.Error != nil {
+		t.Fatalf("close = %v", a.d.Error)
+	}
+	sent := len(f.notices.sent())
+	a := w.q(wire.OpReopen, wire.ReopenArgs{Q: "Q2"}, nil)
+	if a.d.Error != nil || a.out.kinds() != "sent,sent,question" {
+		t.Fatalf("reopen = %v, records %s", a.d.Error, a.out.kinds())
+	}
+	reopening := sentContent(t, f, sent)
+	if reopening.MsgType != proto.MsgNotice || reopening.Body != "Q2 reopened." {
+		t.Errorf("the reopening post = %v", reopening)
+	}
+	edit := sentContent(t, f, sent+1)
+	if edit.Rel.RelType != "m.replace" || edit.Rel.EventID != evID(qOwnEv) || strings.Contains(edit.NewContent.Body, proto.ClosedTitle) {
+		t.Errorf("the retitle back = %v", edit)
+	}
+	qs := recordsOf[records.Question](a)
+	if len(qs) != 1 || qs[0].Retitled == nil || !*qs[0].Retitled || qs[0].State == proto.QuestionClosed {
+		t.Errorf("the record = %+v", qs)
+	}
+	other := w.q(wire.OpReopen, wire.ReopenArgs{Q: "Q1"}, nil)
+	if qs := recordsOf[records.Question](other); other.d.Error != nil || len(qs) != 1 || qs[0].Retitled == nil || *qs[0].Retitled {
+		t.Errorf("another seat's root: %v %+v", other.d.Error, qs)
+	}
+	refusedCode(t, "reopened already", firstOf(w.q(wire.OpReopen, wire.ReopenArgs{Q: "Q2"}, nil)), exits.CodeTarget)
+	refusedCode(t, "unknown", firstOf(w.q(wire.OpReopen, wire.ReopenArgs{Q: "Q9"}, nil)), exits.CodeNotFound)
+}
+
 // retitle (2.5): the new headline on an own root; another seat's root is 10 target.
 func TestRetitle(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
