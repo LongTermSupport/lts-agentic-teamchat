@@ -89,11 +89,18 @@ them, and one change on the LXC start path.
 ### Phase 3: the LXC start path
 
 - [ ] ⬜ **Task 3.1**: `teamchat run --resume-recorded` with no recorded conversation on an LXC
-  seat is refused by name unless the started-seat record's fresh-start field is set; ccy behaviour
-  unchanged. Test first.
+  seat is refused by name unless the session environment names a fresh start
+  (`TEAMCHAT_FRESH_START=1`, see Task 3.2); ccy behaviour unchanged (today it starts fresh with a
+  note, `internal/member/agent/agent.go`). The seat's unit text is frozen and runs inside the
+  container, which cannot read the host's root-only record, so the host hands the fact to the
+  guest through the session environment file the unit already names (`EnvironmentFile=`), which
+  the host's start path writes on every start (`internal/host/lxc/restart.go`). Test first.
 - [ ] ⬜ **Task 3.2**: The fresh-start field in the started-seat record (`host/lxc/lxcstate`): set
   by `lxc apply` from the declaration only, cleared when a conversation is recorded, never read from
   a request; decode and encode with a frozen fixture, an old record without it reads as not set.
+  The host's start path writes `TEAMCHAT_FRESH_START=1` into that seat's session environment
+  file only while the field is set, and leaves the file's `PATH=` line as it is; the file is
+  rewritten on each start, so clearing the field removes the line.
 
 ### Phase 4: documentation and review
 
