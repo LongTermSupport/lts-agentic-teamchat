@@ -205,7 +205,7 @@ handlers:
       #   mode: block            # block (default) | warn (advisory only)
 
     merge_to_main_approval: # A human approves the parent-to-main merge when
-      enabled: false  # DISABLED: main moves by fast-forward to a CI-green commit under branch protection
+      enabled: false  # DISABLED: main takes a signed merge commit CI-green on a ci/ branch, under branch protection
       priority: 20            # Enable for worktree-based projects; inert until the key is true
 
     lock_file_edit_blocker: # Prevents editing package lock files
@@ -1241,7 +1241,8 @@ autonomy:
   environments: [docker, podman, lxc, generic]
   hosts: []
 
-# Branch policy. main is the protected line: it moves only by fast-forward to a CI-green commit.
+# Branch policy. main is the protected line: it takes only a signed merge commit (--no-ff) made on a
+# ci/ branch and CI-green there. No rebase, squash, cherry-pick landing or force push.
 # Work goes to ci/<topic> branches. Open work is capped, and at the cap no new branch is made, so
 # existing branches are finished, parked or deleted first. A merged branch is deleted.
 branches:
