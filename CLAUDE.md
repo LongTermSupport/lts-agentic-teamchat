@@ -76,8 +76,11 @@ against terms kept outside the repository, its gitleaks job for secrets.
   `release/**` branch (or a pull request from one), a manual run or the weekly schedule gets the
   full suite. The leak scans, gitleaks and the public-safety denylist, run on every push of any
   branch or tag (`.github/workflows/public-safety.yml`).
-- `main` is protected: it moves only by fast-forward to a commit CI passed (required checks,
-  signed commits, no force push, no deletion).
+- `main` is protected (required checks, signed commits, no force push, no deletion). Work lands
+  on it only as a signed merge commit (`git merge --no-ff`) made on a `ci/` branch, so CI tests
+  the merge commit itself; `main` then moves to that merge commit. No rebase, squash,
+  cherry-pick landing or force push, and no linear-history rule: the branch's commits stay in
+  the history.
 - Every commit is signed. Never amend, never force-push, never rewrite history.
 - Push after every commit: GitHub is the backup.
 

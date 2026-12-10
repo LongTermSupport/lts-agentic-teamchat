@@ -1,7 +1,8 @@
 name: CI
 
-# The gate main moves on. Work is pushed to ci/<topic>; main moves only by fast-forward to a commit
-# every check below passed, which branch protection requires by name (keep the names in step with
+# The gate main moves on. Work is pushed to ci/<topic>; main lands only a signed merge commit
+# (--no-ff) made on a ci/ branch, so every check below passes on the merge commit itself; branch
+# protection requires the checks by name (keep the names in step with
 # .github/actions-qa-ci.yml's requiredChecks). go-qa and cross-build are go-qa-ci's reusable
 # workflows, pinned to one go-qa-ci commit, the same one in every `uses:`, in public-safety.yml and
 # in the tool directive of qa/go.mod (go-qa-ci docs/consumer-starter.md). A called job reports its
