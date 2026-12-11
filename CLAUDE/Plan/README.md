@@ -30,8 +30,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00011-lxc-seats-of-a-team-served-on-another-machine](00011-lxc-seats-of-a-team-served-on-another-machine/PLAN.md) — In Progress: restore LXC seats of a team served elsewhere after a boot (issue 70)
 
-- [00012-start-up-steps-are-retried-or-surfaced](00012-start-up-steps-are-retried-or-surfaced/PLAN.md) — In Progress: a start-up step that fails is retried or surfaced (issue 112)
-
 - [00013-coordinator-asks-for-a-stopped-seat-of-its-team-to-be-restarted](00013-coordinator-asks-for-a-stopped-seat-of-its-team-to-be-restarted/PLAN.md) — In Progress: a coordinator asks for a stopped seat of its team to be restarted (issue 113)
 
 - [00014-skill-repository-with-signed-stable-tags](00014-skill-repository-with-signed-stable-tags/PLAN.md) — Not Started: the skills move to their own repository with signed stable tags that teamchat verifies, fetches and rolls out (issue 116)
@@ -46,8 +44,10 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
 
+- [00012-start-up-steps-are-retried-or-surfaced](Completed/00012-start-up-steps-are-retried-or-surfaced/PLAN.md) — Complete: a start-up step that fails is shown as a seat hold or ends the link, never only logged (issue 112)
+
 ## Statistics
 
 - **Total**: 17
-- **Active**: 15
-- **Completed**: 1
+- **Active**: 14
+- **Completed**: 2

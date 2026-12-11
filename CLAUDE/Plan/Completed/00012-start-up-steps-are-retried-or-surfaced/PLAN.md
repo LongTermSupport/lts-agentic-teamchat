@@ -1,6 +1,6 @@
 # Plan 00012: start up steps are retried or surfaced
 
-**Status**: In Progress
+**Status**: Complete (merge 58405f9 with fix bca3681; released in v0.1.21; the coordinator notice is not built, it is a keeper report; holds of a persisted bad signal are in memory by design)
 **Created**: 2026-12-09
 **Owner**: dev
 **Priority**: High
@@ -62,13 +62,13 @@ still log and continue.
 
 ### Phase 3: review and release
 
-- [ ] ⬜ **Task 3.1**: Independent review (first round done, Task 2.5); a second review of Task 2.5; the release carries the fix.
+- [x] ✅ **Task 3.1**: Three independent reviews (Tasks 2.5 and 2.6 answer their findings); the release v0.1.21 carries the fix.
 
 ## Success Criteria
 
-- [ ] The detector was seen red, then green once every instance was fixed, and is blocking in QA.
-- [ ] A seat whose registration fails at start recovers by itself or says plainly that it cannot receive.
-- [ ] The go-qa gate and CI are green.
+- [x] The detector was seen red, then green once every instance was fixed, and is blocking in QA.
+- [x] A seat whose registration fails at start recovers by itself or says plainly that it cannot receive.
+- [x] The go-qa gate and CI are green.
 
 ## Delivery & Milestones
 

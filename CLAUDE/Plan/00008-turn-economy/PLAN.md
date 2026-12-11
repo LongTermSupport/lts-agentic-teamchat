@@ -79,7 +79,7 @@ and 2, apart from edit folding, Task 2.3):
 - [x] ✅ **Task 1.4**: `teamsync` hands each room update's typing list to the engine, which keeps for each team the
   humans typing now; a room's typing the link was told of longer ago than `typing_cap` is over (the event's own
   timeout is not read: the hold is capped by `typing_cap` whatever it says).
-- [ ] ⬜ **Task 1.5**: release when green and report the version.
+- [x] ✅ **Task 1.5**: release when green and report the version (v0.1.21 carries Phases 1 to 3 built so far).
 
 ### Phase 2: the windows are team limits, edits fold (issues 42 and 33)
 
