@@ -13,6 +13,12 @@ import (
 // tokenBoardTree is the module's tree of the token board's packages (Plan 00017).
 const tokenBoardTree = "internal/tokenboard"
 
+// tokenBoardLibrary is the one package of the tree the rule does not judge: leakcheck, the
+// detector's own library, whose pattern data (the credential stores' names) is what the rule
+// would flag. It reads nothing and holds no credential. A package below it, or one whose name
+// only starts with it, is judged.
+const tokenBoardLibrary = "internal/tokenboard/leakcheck"
+
 // envFilePrefix begins the names of an environment file's variants, and pathSeparators are the
 // characters a path is cut at: its own, white space, and the quotes, signs and brackets a name
 // sits between in a line of text. Both are leakcheck's, which a test there pins equal to these.
@@ -120,6 +126,10 @@ by leakcheck on every string the board emits.
 Not caught: a read through a reader the board is handed (bufio over os.Stdin, an io.Reader
 parameter), a Stdin of a process, and a read by reflection or cgo.
 
+The one package not judged is internal/tokenboard/leakcheck, the detector's own library: its
+pattern data names the credential stores the rule looks for, and judging it would flag the
+detector's definition. A package below it or beside it with a similar name is judged.
+
 Test files are not judged: a test plants credential-shaped values and reads fakes to prove none
 arrives. A package outside the board is not judged.
 
@@ -130,7 +140,7 @@ variable really is a name's source, the owner records it as an exception.`,
 }
 
 func runTokenBoardLeak(pass *analysis.Pass) {
-	if !inTree(pass.Pkg.Path(), tokenBoardTree) {
+	if !inTree(pass.Pkg.Path(), tokenBoardTree) || ownedBy(pass.Pkg.Path(), tokenBoardLibrary) {
 		return
 	}
 	for _, f := range pass.Files {

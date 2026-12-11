@@ -29,9 +29,9 @@ import (
 )
 
 const (
-	shapeSecretPath  = "secret-path"
-	shapeOpaqueToken = "opaque-token"
-	envPrefix        = ".env."
+	shapeStore  = "secret-path"
+	shapeOpaque = "opaque-token"
+	envPrefix   = ".env."
 
 	// separators are the characters a path is cut at: its own, white space, and the quotes, signs
 	// and brackets a name sits between in a line of text. The analyzer's cut set is the same.
@@ -65,10 +65,10 @@ func Leak(text string) (string, bool) {
 		return shape, true
 	}
 	if secretPath(text) {
-		return shapeSecretPath, true
+		return shapeStore, true
 	}
 	if opaqueToken(text) {
-		return shapeOpaqueToken, true
+		return shapeOpaque, true
 	}
 	return "", false
 }

@@ -19,7 +19,8 @@ import (
 func TestTokenBoardLeak(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), TokenBoardLeak,
 		"fix/internal/tokenboard/bad", "fix/internal/tokenboard/good", "fix/internal/tokenboard/report",
-		"fix/internal/elsewhere")
+		"fix/internal/tokenboard/leakcheck", "fix/internal/tokenboard/leakcheck/sub",
+		"fix/internal/tokenboard/leakchecker", "fix/internal/elsewhere")
 }
 
 func TestCredentialVariable(t *testing.T) {
