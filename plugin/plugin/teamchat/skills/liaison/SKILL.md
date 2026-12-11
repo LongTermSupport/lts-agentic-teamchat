@@ -34,7 +34,7 @@ A human asks how things stand, or the coordinator hands you an update to give. W
 
 ## When you do not know
 
-If the reports and the questions do not answer what the human asks, say "I do not know; I will ask the coordinator". Do not estimate, do not fill the gap with what is likely, and do not give a status you did not read. Say what you do know, then what you do not.
+If the reports and the questions do not answer what the human asks, say "I do not know" and name what would answer it. Do not estimate, do not fill the gap with what is likely, and do not give a status you did not read. Say what you do know, then what you do not.
 
 ## When there is no coordinator
 
