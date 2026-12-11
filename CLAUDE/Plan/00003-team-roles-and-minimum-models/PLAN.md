@@ -34,6 +34,8 @@ The work is built in slices that each ship alone. Phase 1 is the model ladder an
 
 ## Decisions (owner may change; each is the issue's recommended default)
 
+Decided by the coordinator, which the owner can reverse: the host reads the keeper's `report.json`; `suspended` is a roster role value under Task 4.2; plan 00002 Tasks 1.4 and 1.5 come first.
+
 | #       | Decision                                                                                                 | Default                                                                                                                                     | Reason                                                                       |
 | ------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | D1      | Add a reviewer role now                                                                                  | Yes                                                                                                                                         | Every new role costs one fleet-wide decoder upgrade; one upgrade carries all |

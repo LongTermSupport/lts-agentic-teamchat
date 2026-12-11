@@ -198,7 +198,12 @@ feature is written.
   stable enough to project (named fields for the two windows, percent and reset). Blocks the
   `known` path of Task 2.2 in a real run; everything up to Task 3.4 is built against fakes, and
   until ccy ships a seat reports `unreadable: no-source`, which is itself a correct board.
-- **Owner:** D1, D2 and D6 (default threshold) before Phase 2; the go-ahead for Task 4.3.
+- **Decided** by the coordinator, which the owner can reverse: D1 (a), the typed `tokens` verb and
+  event; D2 (a) with (c) as fallback; D3 (a), the allow-list; D6 15 minutes. The two ccy requests
+  are filed: lts-agentic-ccy issues 181 (`--session-token-name`) and 182 (`--token-usage --json`
+  in a seat, stable fields).
+- **Owner:** whether a token name may travel on the bus (the name is held back until the owner
+  rules); the go-ahead for Task 4.3.
 - **Plan 00014:** only the placement of Task 4.1's skill text. Plan 00014 is in progress and
   has not settled the skill text's final home (today `internal/member/kit/*.txt`, mirrored in
   `plugin/plugin/teamchat/skills/`); Task 4.1 re-checks it when reached.

@@ -3,6 +3,8 @@ package link
 import (
 	"maps"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/engine"
@@ -19,11 +21,13 @@ const (
 // The holds' keys, one for each kind of thing the link cannot do, and the next step a record
 // that cannot be kept names.
 const (
-	holdSignal     = "signal"
-	holdMembership = "membership"
-	holdTold       = "told"
-	holdRender     = "render"
-	fixRecord      = "free the disk or repair the run directory; the link writes it again by itself"
+	holdTold     = "told"
+	holdRender   = "render"
+	fixRecord    = "free the disk or repair the run directory; the link writes it again by itself"
+	fixMoreHolds = "see holds.json in the run directory for each; they clear as the earlier ones do"
+
+	// maxShownHolds bounds the holds status shows one by one.
+	maxShownHolds = 8
 )
 
 // holds is what the link cannot do for the seat and cannot mend by trying again: a signal or
@@ -63,12 +67,29 @@ func (h *holds) release(key string) {
 	}
 }
 
+// releasePrefix lets go of every hold whose key starts with prefix.
+func (h *holds) releasePrefix(prefix string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for key := range h.by {
+		if strings.HasPrefix(key, prefix) {
+			delete(h.by, key)
+			h.dirty = true
+		}
+	}
+}
+
 // list is the holds in key order.
 func (h *holds) list() []engine.SeatHold {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	out := make([]engine.SeatHold, 0, len(h.by))
-	for _, key := range slices.Sorted(maps.Keys(h.by)) {
+	keys := slices.Sorted(maps.Keys(h.by))
+	out := make([]engine.SeatHold, 0, min(len(keys), maxShownHolds+1))
+	for i, key := range keys {
+		if i == maxShownHolds {
+			out = append(out, engine.SeatHold{Cause: strconv.Itoa(len(keys)-maxShownHolds) + " more holds are held", Fix: fixMoreHolds})
+			break
+		}
 		out = append(out, h.by[key])
 	}
 	return out
@@ -100,8 +121,9 @@ func (l *link) release(key string) {
 }
 
 // seatHolds is what holds the seat now, for the engine's status: the registration owed, then the
-// holds.
+// holds, those whose own time has passed let go first.
 func (l *link) seatHolds() []engine.SeatHold {
+	l.expireHolds()
 	var out []engine.SeatHold
 	if l.debt.pending() {
 		out = append(out, engine.SeatHold{Cause: msgRegistrationOwed, Fix: fixRegistrationOwed})
