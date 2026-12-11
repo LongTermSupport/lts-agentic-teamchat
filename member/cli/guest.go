@@ -119,7 +119,9 @@ func runGuestCheck(e Env, inv Invocation) term.ExitCode {
 	if err != nil || inv.Team == nil {
 		return guest.Finish(e.Stderr, guest.OpCheck, usage(msgGuestFlags))
 	}
-	return guest.Finish(e.Stderr, guest.OpCheck, guest.NewChecker().Check(context.Background(), u, *inv.Team, input(e)))
+	checker := guest.NewChecker()
+	checker.Notice = e.Stderr
+	return guest.Finish(e.Stderr, guest.OpCheck, checker.Check(context.Background(), u, *inv.Team, input(e)))
 }
 
 // runFindClaude is `guest find-claude --user U` (R77): the identified user's login shell asked

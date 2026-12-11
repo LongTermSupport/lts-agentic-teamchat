@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -47,6 +48,9 @@ type Checker struct {
 	SystemDirs []string
 	// Shell finds claude as a session start does: through the user's login shell (R77).
 	Shell Shell
+	// Notice is where a fact that is not a failure is reported: a homeserver that does not
+	// answer. It is written once, as a line; a write that fails fails the check.
+	Notice io.Writer
 }
 
 // NewChecker is the checker of the real guest.
@@ -84,6 +88,9 @@ const (
 	msgURL           exits.Template = "team {}'s base_url is not a member URL its tls_ca allows"
 	msgReach         exits.Template = "the homeserver of team {} did not answer /_matrix/client/versions within 3 s from the guest"
 )
+
+// noticeDisconnected is the line guest check writes for a homeserver that did not answer.
+const noticeDisconnected = "teamchat: the homeserver of team %s did not answer within 3 s; the seat starts disconnected and joins when it is up\n"
 
 // The causes msgGh gives, none quoting gh's output (it names the account).
 const (
@@ -147,7 +154,7 @@ func (c Checker) check(ctx context.Context, id *Identity, team paths.TeamID, in 
 	if err := c.Kernel.Inotify(id.Root.Path()); err != nil {
 		return exits.New(exits.CodeKernel, &team, msgKernel, name, exits.Words("inotify"))
 	}
-	return reach(ctx, f, team)
+	return c.reach(ctx, f, team)
 }
 
 // lookPath is the first executable regular file called name on unitPath, as exec would find
@@ -212,7 +219,12 @@ func ghCause(err error) exits.Fill {
 	return exits.Format(causeGhNotRun)
 }
 
-func reach(ctx context.Context, f facts, team paths.TeamID) error {
+// reach asks the homeserver for its versions. A server that does not answer (the connection
+// lost, or the time out) is a fact about an already-placed seat, not a launch failure: the seat
+// starts in team mode, disconnected, and its link joins when the server is up (issue 122), so it
+// is reported on Notice. An answer that no retry mends (a handshake the pinned CA does not
+// sign, a refusal, a malformed answer) and a URL the member client refuses stay failures.
+func (c Checker) reach(ctx context.Context, f facts, team paths.TeamID) error {
 	client, err := matrix.NewMember(matrix.Config{BaseURL: f.baseURL, CAPEM: f.caPEM, Token: reachToken})
 	if err != nil {
 		return exits.New(exits.CodeReach, &team, msgURL, exits.Team(team))
@@ -220,10 +232,23 @@ func reach(ctx context.Context, f facts, team paths.TeamID) error {
 	defer client.Close()
 	ctx, cancel := context.WithTimeout(ctx, reachTimeout)
 	defer cancel()
-	if _, err := client.Versions(ctx); err != nil {
-		return exits.New(exits.CodeReach, &team, msgReach, exits.Team(team))
+	_, err = client.Versions(ctx)
+	switch {
+	case err == nil:
+		return nil
+	case notAnswering(err):
+		if _, werr := fmt.Fprintf(c.Notice, noticeDisconnected, team); werr != nil {
+			return fmt.Errorf("guest check: report that team %s starts disconnected: %w", team, werr)
+		}
+		return nil
 	}
-	return nil
+	return exits.New(exits.CodeReach, &team, msgReach, exits.Team(team))
+}
+
+// notAnswering is whether err is a homeserver that gave no answer for now: one a retry may get.
+func notAnswering(err error) bool {
+	me, ok := errors.AsType[*matrix.Error](err)
+	return ok && errors.Is(me, matrix.ErrUnreachable) && me.Transient()
 }
 
 // readFacts decodes stdin strictly: exactly the four keys, v 2, team equal to --team, a string
