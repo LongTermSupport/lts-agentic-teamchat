@@ -39,6 +39,10 @@ type Item struct {
 	Verdict  *proto.Verdict
 	Timeout  *Timeout
 	Question *proto.EntryQuestion
+	// Quote gives the text of an event this team holds, by its id, so an entry can quote the
+	// first line of the message it replies to and of its thread root; "" for one not held. Nil
+	// quotes nothing.
+	Quote func(event string) string
 }
 
 // Timeout is a TIMEOUT's account: the ping it is about (none for a question's reminder), and
@@ -351,7 +355,8 @@ func entry(t paths.TeamID, self string, it Item, from Namer) (proto.Entry, bool)
 	switch p.Item {
 	case itemHuman:
 		h := it.Verdict.Human
-		e.Kind, e.From, e.Body, e.Re, e.Revises = proto.KindHuman, s.name, h.Body, h.ReplyTo, h.Revises
+		e.Kind, e.From, e.Body, e.Revises = proto.KindHuman, s.name, h.Body, h.Revises
+		link(&e, proto.HumanLink(h), it.Quote)
 		r := it.Verdict.Relayed
 		if r == nil {
 			// Restored, the post is fetched again by ID; the store kept the relay's account.
@@ -367,7 +372,8 @@ func entry(t paths.TeamID, self string, it Item, from Namer) (proto.Entry, bool)
 	case itemPeer:
 		c := it.Verdict.Content
 		e.Kind, e.From, e.Role = proto.KindPeer, s.name, s.role
-		e.Body, e.Re, e.Copy = c.Text.Text, re(*it.Verdict), copied(c.Text.To, from)
+		e.Body, e.Copy = c.Text.Text, copied(c.Text.To, from)
+		link(&e, agentLink(*it.Verdict), it.Quote)
 		if e.Body == "" {
 			e.Body = c.Body
 		}
@@ -375,7 +381,8 @@ func entry(t paths.TeamID, self string, it Item, from Namer) (proto.Entry, bool)
 		ping := it.Verdict.Content.Ping
 		e.Kind, e.From, e.Role = proto.KindPing, s.name, s.role
 		e.Verb, e.Ref, e.Branch = ping.Verb, ping.Ref, ping.Branch
-		e.Re, e.Copy = re(*it.Verdict), copied(ping.To, from)
+		e.Copy = copied(ping.To, from)
+		link(&e, agentLink(*it.Verdict), it.Quote)
 		if ping.Ref != "" && it.Verdict.Forge != nil {
 			e.Trust = it.Verdict.Forge.Trust()
 		}
@@ -424,16 +431,27 @@ func noticeFields(e *proto.Entry, v proto.Verdict, from Namer) {
 	}
 }
 
-// re is the event an agent's item replies to, or the ping an answer answers (A 13.2); a
-// thread's fallback reply is not a reply.
-func re(v proto.Verdict) string {
+// agentLink is where an agent's item sits (A 13.2): an answer sits in its ping's thread and
+// answers the ping; any other item by the relation its content carries.
+func agentLink(v proto.Verdict) proto.Link {
 	if v.Answer != nil {
-		return v.Answer.Ping
+		return proto.Link{Root: v.Answer.Ping, Re: v.Answer.Ping}
 	}
-	if v.Content.Relation.FallingBack {
-		return ""
+	return v.Content.Relation.Link()
+}
+
+// link sets e's `re:` and `thread:` from l, quoting the first line of each event quote knows.
+func link(e *proto.Entry, l proto.Link, quote func(string) string) {
+	e.Re, e.Thread, e.Fallback = l.Re, l.Root, l.Fallback
+	if quote == nil {
+		return
 	}
-	return v.Content.Relation.InReplyTo
+	if l.Re != "" {
+		e.ReQuote = proto.Quote(quote(l.Re))
+	}
+	if l.Root != "" {
+		e.ThreadQuote = proto.Quote(quote(l.Root))
+	}
 }
 
 // copied are the humans an agent's item is addressed to, beside this session: shown on its

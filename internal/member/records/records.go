@@ -440,6 +440,16 @@ type Verified struct {
 	Human    bool    `json:"human"`
 	Question *string `json:"question"`
 	Headline *string `json:"headline"`
+	// Link says plainly where the event sits ("top-level, no reply link" for none, never a bare
+	// empty value); Re is the event it answers and Thread the thread root it is in, each null for
+	// none, with the first line of each where this member could read it; Fallback is whether Re
+	// is only the fallback the client named for a thread reply.
+	Link        string  `json:"link"`
+	Re          *string `json:"re"`
+	ReQuote     *string `json:"re_quote"`
+	Thread      *string `json:"thread"`
+	ThreadQuote *string `json:"thread_quote"`
+	Fallback    bool    `json:"fallback"`
 }
 
 // More ends a recv or wait that stopped at the caps; its team is null, as it counts all teams.

@@ -265,12 +265,13 @@ func takePending(s *state.Store, ids []string) []state.Pending {
 // team's index places it (R34).
 func deliveryItems(h *held, wall int64) []deliver.Item {
 	var out []deliver.Item
+	quote := quoterOf(h)
 	for _, p := range h.store.Pending {
 		if p.Handed != nil || p.Held || p.NotBefore > wall {
 			continue
 		}
 		v, known := h.content[p.ID]
-		it := deliver.Item{Pending: p, Question: itemQuestion(h, p, v).Entry()}
+		it := deliver.Item{Pending: p, Question: itemQuestion(h, p, v).Entry(), Quote: quote}
 		if p.Item == records.KindTimeout {
 			it.Timeout = timeoutOf(p, h.store.Outbox.Pings)
 		} else if known {
@@ -279,6 +280,27 @@ func deliveryItems(h *held, wall int64) []deliver.Item {
 		out = append(out, it)
 	}
 	return out
+}
+
+// quoterOf gives the text an entry may quote of the event it replies to or its thread root: the
+// content this link holds of it, else the headline of the question it roots; "" for neither.
+func quoterOf(h *held) func(string) string {
+	return func(id string) string {
+		if v, ok := h.content[id]; ok {
+			switch {
+			case v.Human.Body != "":
+				return v.Human.Body
+			case v.Content.Text.Text != "":
+				return v.Content.Text.Text
+			default:
+				return v.Content.Body
+			}
+		}
+		if h.team == nil {
+			return ""
+		}
+		return h.team.QuestionRoot(id)
+	}
 }
 
 // itemQuestion is the question a pending item of the questions room is in, from the team's

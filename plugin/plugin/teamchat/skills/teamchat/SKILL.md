@@ -25,6 +25,10 @@ kind: and authority: lines, which teamchat sets from the team's verified roster:
 
 A repeated id: is the same message: act once.
 
+A HUMAN, PEER or PING entry says where it sits: re: the message it answers, thread: its thread
+root, each with its first line where known, or none (top-level, no reply link). A re: marked
+thread fallback was chosen by no one. `teamchat verify '<id>'` gives the same.
+
 ## 2. Answering and starting
 
 Answer an entry with the command on its reply: line, the text on stdin: most often
@@ -125,7 +129,7 @@ lines at most.
 A coordinator asks the humans only what an agent cannot settle. `teamchat ask-human` asks a
 numbered question, the text on stdin as `teamchat ask-human --skeleton` prints: a headline,
 then Context:, Question:, Why a human: (its first word decision, physical, credential or
-preference) and Options:. --for names the seats waiting on the answer, --re their messages;
+preference) and Options:. --for names the seats waiting on the answer, --re the posts it answers (replying to the first);
 --check only judges the text.
 
 `teamchat thread Q<n>` posts in the question's thread, notifying the humans (--note: quietly);

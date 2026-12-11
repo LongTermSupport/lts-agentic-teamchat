@@ -112,6 +112,11 @@ func envelopeCorpus() map[string]func() (string, error) {
 	entry("carried-ping", carried)
 	entry("timeout", timeoutEntry())
 	entry("timeout-reminder", reminderEntry())
+	threaded := humanEntry()
+	threaded.Thread, threaded.ThreadQuote, threaded.Re, threaded.ReQuote = qid('t'), "Which licence?", qid('r'), "Apache or MIT"
+	entry("human-thread", threaded)
+	threaded.Re, threaded.ReQuote, threaded.Fallback = qid('t'), "", true
+	entry("human-thread-fallback", threaded)
 	attack := humanEntry()
 	attack.Body = attackBody
 	entry("attack", attack)
@@ -202,7 +207,9 @@ func templates() []*regexp.Regexp {
 	lines := slices.Concat(sentences, []string{
 		`from: ` + sender, `role: (?:coordinator|worker|probe|admin)`, `team: ` + team, `room: questions`,
 		`question: ` + q + ` ` + jsonASCII, `question: ` + q, `question: none`, `revises: ` + id,
-		`to: this session, as ` + handle, `sent: (?:` + time + `|-)`, `id: ` + id, `re: (?:` + id + `|-)`,
+		`to: this session, as ` + handle, `sent: (?:` + time + `|-)`, `id: ` + id,
+		`re: (?:` + id + `(?: ` + jsonASCII + `)?(?: \(thread fallback: the client named no message; this is where the thread stood when it was sent\))?|none \(top-level, no reply link\)|none \(in the thread; no message named\))`,
+		`thread: (?:` + id + `(?: ` + jsonASCII + `)?|none \(not in a thread\))`,
 		`verb: ` + verb, `ref: (?:` + ref + `|-)`, `trust: (?:trusted|external|-)`, `branch: (?:[A-Za-z0-9._/-]{1,100}|-)`,
 		`silent: (?:` + handle + `|` + human + `|humans)`, `event: ` + gloss, `subject: ` + handle,
 		`carried: ` + sender + `, (?:` + time + `|-)(?:, possible duplicate)?`,

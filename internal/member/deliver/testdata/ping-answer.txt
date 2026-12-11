@@ -9,6 +9,7 @@ to: this session, as myrepo.3+desk.lxc
 sent: 2026-10-21T13:02:11Z
 id: $aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 re: $qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+thread: $qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
 verb: done
 ref: -
 trust: -

@@ -412,6 +412,10 @@ type Team interface {
 	// the live index (InQuestionOf); nothing when this member holds none (R34). It must not
 	// block: the engine's state goroutine calls it.
 	QuestionIn(id string, h proto.Human) InQuestion
+	// QuestionRoot is the headline of the question whose root event is id, "" when id is no
+	// question's root held here: what a delivery quotes of a thread rooted on a numbered
+	// question. It must not block.
+	QuestionRoot(id string) string
 }
 
 // ErrQuestionsNotReady is a questions post the sender holds: the index is not at the head.

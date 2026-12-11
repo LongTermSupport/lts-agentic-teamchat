@@ -615,7 +615,7 @@ func TestADeliveryIsLimitedByItsBytesOnly(t *testing.T) {
 	if first := dw.next(); !strings.Contains(first.text, "9 messages on alpha") || !strings.Contains(first.text, evID(9)) || strings.Contains(first.text, "more pending") {
 		t.Fatalf("the first delivery: %q", first.text)
 	}
-	big := strings.Repeat("x", 1900)
+	big := strings.Repeat("x", 1750)
 	items = items[:0]
 	for n := 10; n <= 16; n++ {
 		items = append(items, humanItem(a, n, startWall+int64(n), big))

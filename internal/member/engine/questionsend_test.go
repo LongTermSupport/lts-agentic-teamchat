@@ -81,6 +81,13 @@ func (f *fakeTeam) QuestionIn(id string, h proto.Human) team.InQuestion {
 	return team.InQuestionOf(f.q.idx, id, h)
 }
 
+// QuestionRoot is the headline of the question rooted at id, over the fake's index.
+func (f *fakeTeam) QuestionRoot(id string) string {
+	f.q.mu.Lock()
+	defer f.q.mu.Unlock()
+	return f.q.idx.RootHeadline(id)
+}
+
 func (f *fakeTeam) postedQuestions() []string {
 	f.q.mu.Lock()
 	defer f.q.mu.Unlock()
