@@ -1,6 +1,7 @@
 package guest
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -46,7 +47,16 @@ type guestWorld struct {
 	// passwd and shell are the guest's passwd database and the user's login shell, which
 	// answers claude at ~/.local/bin/claude.
 	passwd, shell string
+	// notice is where guest check reports a fact that is not a failure.
+	notice bytes.Buffer
 }
+
+// failingWriter is a notice stream that cannot be written.
+type failingWriter struct{}
+
+var errNoticeStream = errors.New("notice stream closed")
+
+func (failingWriter) Write([]byte) (int, error) { return 0, errNoticeStream }
 
 func fixedNow() time.Time { return time.Date(2026, 10, 22, 12, 0, 0, 0, time.UTC) }
 
@@ -128,7 +138,7 @@ func executable(t *testing.T, path string) {
 }
 
 func (w *guestWorld) checker() Checker {
-	return Checker{Sys: w.sys, Run: w.run, Kernel: w.kernel, SystemDirs: w.system, Shell: Shell{Run: w.run, Passwd: w.passwd, SystemDirs: w.system}}
+	return Checker{Sys: w.sys, Run: w.run, Kernel: w.kernel, SystemDirs: w.system, Notice: &w.notice, Shell: Shell{Run: w.run, Passwd: w.passwd, SystemDirs: w.system}}
 }
 
 func (w *guestWorld) stdin() string {
@@ -408,14 +418,60 @@ func TestCheckReachesTheHomeserver(t *testing.T) {
 			t.Errorf("requests %+v", reqs)
 		}
 	})
-	t.Run("down", func(t *testing.T) {
-		w := newGuestWorld(t)
-		stdin := w.stdin()
-		if err := w.srv.Stop(); err != nil {
-			t.Fatal(err)
-		}
-		wantCode(t, w.check(t, stdin), 78, exits.CodeReach)
-	})
+}
+
+// A homeserver that does not answer is a fact about an already-placed seat (issue 122): the
+// check passes, says the seat starts disconnected, and the link joins when the server is up.
+func TestCheckPassesWhileTheHomeserverIsDown(t *testing.T) {
+	w := newGuestWorld(t)
+	stdin := w.stdin()
+	if err := w.srv.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.check(t, stdin); err != nil {
+		t.Fatalf("a homeserver that is down failed the check: %v", err)
+	}
+	got := w.notice.String()
+	if !strings.Contains(got, "team alpha") || !strings.Contains(got, "disconnected") || !strings.HasSuffix(got, "\n") {
+		t.Errorf("notice %q: want one line naming team alpha and disconnected", got)
+	}
+}
+
+func TestCheckStaysSilentWhileTheHomeserverAnswers(t *testing.T) {
+	w := newGuestWorld(t)
+	if err := w.check(t, w.stdin()); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.notice.String(); got != "" {
+		t.Errorf("notice %q, want none", got)
+	}
+}
+
+// The notice that could not be written is a failure, not a pass: the fact would be lost.
+func TestCheckFailsWhenTheDisconnectedNoticeCannotBeWritten(t *testing.T) {
+	w := newGuestWorld(t)
+	stdin := w.stdin()
+	if err := w.srv.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	c := w.checker()
+	c.Notice = failingWriter{}
+	err := c.Check(t.Context(), agentUser(t), alpha(t), Input{Stdin: strings.NewReader(stdin)})
+	if !errors.Is(err, errNoticeStream) {
+		t.Errorf("err = %v, want the notice stream's error", err)
+	}
+}
+
+// The other checks stay fatal while the homeserver is down: a miss is reported, not hidden
+// behind the disconnected pass.
+func TestCheckStillFailsOtherMissesWhileTheHomeserverIsDown(t *testing.T) {
+	w := newGuestWorld(t)
+	stdin := w.stdin()
+	if err := w.srv.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	w.kernel.pidfd = errKernel
+	wantCode(t, w.check(t, stdin), 78, exits.CodeKernel)
 }
 
 func TestLinuxKernel(t *testing.T) {
