@@ -130,13 +130,15 @@ feature is written.
   of planted credential-shaped strings is refused, a table of real labels (`token-A`) passes.
   Acceptance: the table includes near misses so the check is neither silent nor trigger-happy.
 - [x] ✅ **Task 1.3**: A repository-wide detector that makes the class blocking: a
-  `go/analysis` analyzer in `qa/rules` that refuses, in the token-board packages, a field or
-  string conversion that takes a raw ccy output, an `os.Getenv` of a credential variable, or a
-  read of a credential path; plus an ast-grep rule if the analyzer cannot express the path case.
+  `go/analysis` analyzer in `qa/rules` that refuses, in the token-board packages, a raw read
+  (a file, a process's output), an environment read of a credential variable, or a named
+  credential store. Built, with its fixtures and the pinned lists shared with Task 1.2.
   Acceptance: proven red on a planted violation in a fixture, then run over the whole repository
   (every existing instance fixed, as the Defence Before Fix rule requires), then blocking in the
-  QA gate. If a part cannot be expressed as a detector, the plan says so here and the golden test
-  of Task 3.3 carries it.
+  QA gate. Not expressible as a detector, so not built here: a field or string conversion that
+  copies a raw ccy output into the report (any read value is a string); Task 3.3's leak test
+  carries it, with the credential-shape check over everything the board emits. The one file the
+  raw-read rule exempts, the ccy seam, is added with the seam in Task 2.2.
 
 ### Phase 2: the report and its schema
 
@@ -150,7 +152,9 @@ feature is written.
   interface (D3), build the answer from the allow-list projection. All through fakes. Tests
   first: a fake ccy that returns extra fields including a credential-shaped value yields an
   answer with none of them; a fake that fails yields `unreadable` with a closed reason, never a
-  guess; a fake name failing the shape check is `unreadable`, not sent.
+  guess; a fake name failing the shape check is `unreadable`, not sent. The ccy seam is the one
+  file that reads raw output: add its exemption to `project_token_board_leak` (`qa/rules`) with
+  the seam and its fixture, and declare the seam path in the scope test.
 - [ ] ⬜ **Task 2.3**: The seat answers a `tokens` request from the coordinator only; a request
   from another sender is refused by name: the request through the verb row's senders
   (coordinator-only, `SentBy`), which exists. The answer event has no sender check today

@@ -17,7 +17,7 @@ func Env(name string) []string {
 	if !found {
 		return nil
 	}
-	return append(os.Environ(), a, b, c) // want `os.Environ reads every variable`
+	return append(os.Environ(), a, b, c) // want `os.Environ reads variables the rule cannot name`
 }
 
 // Paths names credential stores.

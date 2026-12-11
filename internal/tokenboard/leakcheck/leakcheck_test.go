@@ -27,6 +27,12 @@ func planted() map[string]string {
 		"netrc":             path.Join("/home/u", dot+"net"+"rc"),
 		"dotenv":            path.Join("/srv/app", dot+"env"),
 		"secret-file":       "secrets" + dot + "yaml",
+		"secret-singular":   "secret" + dot + "json",
+		"env-long-suffix":   path.Join("/srv/app", dot+"env"+dot+"production"+dot+"local"),
+		"claude-dir":        path.Join("/home/u", dot+"claude", "projects"),
+		"npm-config":        path.Join("/home/u", dot+"npm"+"rc"),
+		"pem-file":          "server" + dot + "pem",
+		"git-sha":           strings.Repeat("9f8e7d6c5b", 4),
 		"embedded-in-prose": "the seat said sk-" + strings.Repeat("Qq1", 10) + " and stopped",
 	}
 }
@@ -56,6 +62,10 @@ func TestLeakPassesLabelsAndNearMisses(t *testing.T) {
 		"bearer",
 		"Bearer of news",
 		strings.Repeat("a", 40),
+		strings.Repeat("a1", 10) + "-" + strings.Repeat("b2", 10),
+		"dev.env.example",
+		"token=abc",
+		"Bearer abc",
 		strings.Repeat("1", 40),
 		"3f2b8c1e-9a4d-4e7b-8c21-0a9d3e5f6b71",
 		"2026-12-11T10:00:00Z",
