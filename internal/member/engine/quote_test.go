@@ -20,35 +20,51 @@ import (
 var contentWriters = map[string]bool{"remember": true, "rememberAll": true, "dropContent": true, "forgetItem": true}
 
 func TestNoCodeWritesHeldContentButTheQuoteMethods(t *testing.T) {
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, ".", func(fi os.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, 0)
+	entries, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)
 	}
+	fset := token.NewFileSet()
 	sites := 0
-	for _, pkg := range pkgs {
-		for _, file := range pkg.Files {
-			for _, decl := range file.Decls {
-				fn, ok := decl.(*ast.FuncDecl)
-				if !ok || fn.Body == nil {
-					continue
-				}
-				ast.Inspect(fn.Body, func(n ast.Node) bool {
-					if isContentWrite(n) {
-						sites++
-						if !contentWriters[fn.Name.Name] {
-							t.Errorf("%s: %s writes held.content itself; use remember, rememberAll, dropContent or forgetItem",
-								fset.Position(n.Pos()), fn.Name.Name)
-						}
-					}
-					return true
-				})
-			}
+	for _, e := range entries {
+		name := e.Name()
+		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
 		}
+		file, perr := parser.ParseFile(fset, name, nil, 0)
+		if perr != nil {
+			t.Fatal(perr)
+		}
+		sites += checkContentWrites(t, fset, file)
 	}
 	if sites == 0 {
 		t.Fatal("the guard found no write of held.content at all: it looks at nothing")
 	}
+}
+
+// checkContentWrites reports each write of a .content map in file made outside the quote methods,
+// and returns how many writes it saw in all.
+func checkContentWrites(t *testing.T, fset *token.FileSet, file *ast.File) int {
+	t.Helper()
+	sites := 0
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Body == nil {
+			continue
+		}
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			if !isContentWrite(n) {
+				return true
+			}
+			sites++
+			if !contentWriters[fn.Name.Name] {
+				t.Errorf("%s: %s writes held.content itself; use remember, rememberAll, dropContent or forgetItem",
+					fset.Position(n.Pos()), fn.Name.Name)
+			}
+			return true
+		})
+	}
+	return sites
 }
 
 func isContentSel(e ast.Expr) bool {
