@@ -226,10 +226,10 @@ func (t *Team) sendOwed(ctx context.Context, c *matrix.Client, o state.Owed) err
 	case t.MetaRoom().State != team.ReportsJoined:
 		return errMetaNotJoined
 	}
-	content, err := proto.ReceiptContent(proto.Receipt{Of: o.Of, To: []string{o.To}, State: o.State, Reason: o.Reason, At: o.AtMS})
+	content, err := proto.ReceiptContent(proto.Receipt{Of: o.Of, To: []string{o.To}, State: o.State, Reason: o.Reason, Cause: o.Cause, At: o.AtMS})
 	if err != nil {
 		return err
 	}
-	_, err = c.Send(ctx, roster.Rooms.Meta, proto.MessageType, proto.ReceiptTxn(o.Of, o.To, o.State, o.Reason), content.Compact())
+	_, err = c.Send(ctx, roster.Rooms.Meta, proto.MessageType, proto.ReceiptTxnCause(o.Of, o.To, o.State, o.Reason, o.Cause), content.Compact())
 	return err
 }

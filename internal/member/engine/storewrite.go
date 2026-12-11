@@ -553,7 +553,7 @@ func applyRedacts(s *state.Store, b team.Batch, now int64) error {
 func oweHeld(s *state.Store, p state.Pending, why string, now int64, absent bool) error {
 	switch {
 	case why != "":
-		return owe(s, p, proto.ReceiptHeld, why, now)
+		return oweCause(s, p, proto.ReceiptHeld, why, p.ForgeCause, now)
 	case absent:
 		return owe(s, p, proto.ReceiptHeld, proto.ReasonAbsent, now)
 	}
@@ -581,11 +581,14 @@ func applyBounces(s *state.Store, b team.Batch, now int64) error {
 // copy) does not list a drop whose bounce was never owed, which a retry would then skip.
 func bounce(s *state.Store, x team.Bounce, now int64) error {
 	s.PruneDropped(now - state.DroppedKeepMS)
-	added, err := s.AddDropped(state.Dropped{ID: x.ID, Room: x.Room, From: x.From, SentMS: x.SentMS, AtMS: now, Reason: x.Reason})
+	if !proto.CauseFits(x.Reason, x.Cause) {
+		x.Cause = ""
+	}
+	added, err := s.AddDropped(state.Dropped{ID: x.ID, Room: x.Room, From: x.From, SentMS: x.SentMS, AtMS: now, Reason: x.Reason, Cause: x.Cause})
 	if err != nil || !added {
 		return err
 	}
-	if err := oweTo(s, x.ID, x.From, proto.ReceiptBounced, x.Reason, now); err != nil {
+	if err := oweToCause(s, x.ID, x.From, proto.ReceiptBounced, x.Reason, x.Cause, now); err != nil {
 		s.Dropped = slices.DeleteFunc(s.Dropped, func(d state.Dropped) bool { return d.ID == x.ID })
 		return err
 	}

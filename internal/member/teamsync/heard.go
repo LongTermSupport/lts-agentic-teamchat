@@ -239,7 +239,7 @@ func (t *Team) heardOf(judge proto.Judge, v proto.Value) (state.Heard, bool) {
 	if !slices.Contains(r.To, judge.Self) {
 		return state.Heard{}, false
 	}
-	return state.Heard{Of: r.Of, From: verdict.Event.Sender, State: r.State, Reason: r.Reason, AtMS: r.At}, true
+	return state.Heard{Of: r.Of, From: verdict.Event.Sender, State: r.State, Reason: r.Reason, Cause: r.Cause, AtMS: r.At}, true
 }
 
 // restartHeardOf is event v of the meta room as a host's restart receipt (Plan 00013): its

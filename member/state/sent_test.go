@@ -269,3 +269,38 @@ func TestAMissedEntryFitsAsTheStoreRules(t *testing.T) {
 		t.Errorf("400 items: Fits = %v, want ErrMissedTooLarge", err)
 	}
 }
+
+// Issue 128: a held or bounced unresolved receipt keeps its cause on the sender's row, a cause
+// beside any other reason is refused, and the row survives an encode.
+func TestAHeardReceiptKeepsItsCause(t *testing.T) {
+	s := sampleStore(t)
+	s.AddSent(eventID(30), []string{otherID}, 40)
+	bad := []Heard{
+		{Of: eventID(30), From: otherID, State: proto.ReceiptHeld, Reason: proto.ReasonRate, Cause: proto.CauseNotFound, AtMS: 50},
+		{Of: eventID(30), From: otherID, State: proto.ReceiptHeld, Reason: proto.ReasonUnresolved, Cause: "nope", AtMS: 50},
+		{Of: eventID(30), From: otherID, State: proto.ReceiptDelivered, Cause: proto.CauseNotFound, AtMS: 50},
+	}
+	for _, h := range bad {
+		if s.Hear(h) {
+			t.Errorf("Hear(%+v) took a cause that does not fit", h)
+		}
+	}
+	held := Heard{Of: eventID(30), From: otherID, State: proto.ReceiptHeld, Reason: proto.ReasonUnresolved, Cause: proto.CauseForgeDown, AtMS: 50}
+	if !s.Hear(held) || s.SentOf(eventID(30))[0].Cause != proto.CauseForgeDown {
+		t.Fatalf("row = %+v", s.SentOf(eventID(30)))
+	}
+	if s.Hear(held) {
+		t.Error("the same receipt moved the row twice")
+	}
+	// A later receipt of the same state and reason with another cause moves it.
+	held.Cause, held.AtMS = proto.CauseNotFound, 60
+	if !s.Hear(held) || s.SentOf(eventID(30))[0].Cause != proto.CauseNotFound {
+		t.Fatalf("row = %+v", s.SentOf(eventID(30)))
+	}
+	if _, err := s.encode(); err != nil {
+		t.Fatalf("a store with a caused receipt does not encode: %v", err)
+	}
+	if !s.Hear(Heard{Of: eventID(30), From: otherID, State: proto.ReceiptDelivered, AtMS: 70}) || s.SentOf(eventID(30))[0].Cause != "" {
+		t.Errorf("a delivered receipt keeps a cause: %+v", s.SentOf(eventID(30)))
+	}
+}

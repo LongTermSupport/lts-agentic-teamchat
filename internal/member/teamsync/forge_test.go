@@ -19,6 +19,9 @@ import (
 type forgeAnswer struct {
 	outcome string
 	err     error
+	// cause and final are the checker's own words for an unresolved outcome.
+	cause string
+	final bool
 }
 
 // fakeForge answers each reference as scripted, or hangs until its check's context ends; it
@@ -76,7 +79,7 @@ func (f *fakeForge) Check(ctx context.Context, need proto.ForgeCheck, _ proto.Fo
 	case a.outcome == "":
 		return team.ForgeResult{Outcome: team.ForgeProven}, nil
 	}
-	return team.ForgeResult{Outcome: a.outcome}, nil
+	return team.ForgeResult{Outcome: a.outcome, Cause: a.cause, Final: a.final}, nil
 }
 
 func (f *fakeForge) answerAll(a forgeAnswer) {
@@ -202,8 +205,8 @@ func TestSD5r1FailedChecksAreDropped(t *testing.T) {
 	}
 }
 
-// SD5-r2 (n3d-D10): no gh login holds the ping unresolved and says forge-login once, until a
-// check next succeeds.
+// SD5-r2 (n3d-D10): no gh login bounces the ping unresolved (no-login) at once, since a retry
+// cannot change it, and says forge-login once, until a check next succeeds.
 func TestSD5r2NoLoginIsSaidOnce(t *testing.T) {
 	w := newWorld(t)
 	f := newFakeForge(nil)
@@ -215,14 +218,14 @@ func TestSD5r2NoLoginIsSaidOnce(t *testing.T) {
 		id := w.done(peer, ref(n))
 		b := w.batch()
 		r.settled(t, b)
-		if !unprovenIn(b, id) {
+		if len(b.Items) != 0 || len(b.Bounces) != 1 || b.Bounces[0].ID != id || b.Bounces[0].Cause != proto.CauseNoLogin {
 			t.Errorf("batch %+v", b)
 		}
 	}
 	for n := range 2 {
 		held(n)
 	}
-	if n := w.log.count("forge-login"); n != 1 || w.log.count("dropped ") != 0 {
+	if n := w.log.count("forge-login"); n != 1 || w.log.count("dropped ") != 2 {
 		t.Errorf("forge-login said %d times; log %q", n, w.log.String())
 	}
 	f.answerAll(forgeAnswer{})

@@ -309,6 +309,11 @@ func (e *Engine) rejudgeAll(got map[key]fetched, c *copies) {
 // refusal of the bounce is the error, and the item stays pending for the next re-fetch, so it is
 // never lost unbounced.
 func (c *copies) drop(h *held, id, reason string) (bool, error) {
+	return c.dropCause(h, id, reason, "")
+}
+
+// dropCause is drop for an unresolved reason that names its cause.
+func (c *copies) dropCause(h *held, id, reason, cause string) (bool, error) {
 	s := c.of(h)
 	if s == nil {
 		return false, nil
@@ -319,7 +324,7 @@ func (c *copies) drop(h *held, id, reason string) (bool, error) {
 	}
 	left := s.Pending[i]
 	if reason != "" {
-		if err := bounceItem(s, left, reason, c.e.cfg.Clock.WallMS()); err != nil {
+		if err := bounceItemCause(s, left, reason, cause, c.e.cfg.Clock.WallMS()); err != nil {
 			return false, err
 		}
 	}
@@ -533,23 +538,32 @@ func (e *Engine) forgeHeld(h *held, id string, v proto.Verdict, c *copies) bool 
 	if until == 0 {
 		until = wall + proto.ForgeRetryLimitMs
 	}
-	if proto.ForgeTransient(v.Reason) && wall < until {
-		p.ForgeUntil, p.NotBefore = until, wall+proto.ForgeRetryEveryMs
-		// Its held receipt, owed once per reason; a refused one is owed again at the next check.
-		if err := owe(s, *p, proto.ReceiptHeld, v.Reason, wall); err != nil {
+	cause := ""
+	if proto.CauseFits(v.Reason, v.Cause) {
+		cause = v.Cause
+	}
+	because := ""
+	if cause != "" {
+		because = ", cause " + cause
+	}
+	if proto.ForgeHeld(v) && wall < until {
+		p.ForgeUntil, p.NotBefore, p.ForgeCause = until, wall+proto.ForgeRetryEveryMs, cause
+		// Its held receipt, owed once per reason and cause; a refused one is owed again at the
+		// next check.
+		if err := oweCause(s, *p, proto.ReceiptHeld, v.Reason, cause, wall); err != nil {
 			e.logf("team %s: item %s: its held receipt was refused, the next check owes it: %v", h.id, id, err)
 		}
-		e.logf("team %s: item %s: its forge check gave %s; it is checked again until %s",
-			h.id, id, v.Reason, time.UnixMilli(until).UTC().Format(time.RFC3339))
+		e.logf("team %s: item %s: its forge check gave %s; it is checked again until %s%s",
+			h.id, id, v.Reason, time.UnixMilli(until).UTC().Format(time.RFC3339), because)
 		return true
 	}
-	if _, err := c.drop(h, id, v.Reason); err != nil {
+	if _, err := c.dropCause(h, id, v.Reason, cause); err != nil {
 		// Kept to its next check, so a refused bounce spends one forge check per interval.
 		p.NotBefore = wall + proto.ForgeRetryEveryMs
 		e.logf("team %s: item %s is kept: its forge check gave %s, and its bounce was refused: %v", h.id, id, v.Reason, err)
 		return true
 	}
-	e.logf("team %s: item %s dropped and bounced: its forge check gave %s", h.id, id, v.Reason)
+	e.logf("team %s: item %s dropped and bounced: its forge check gave %s%s", h.id, id, v.Reason, because)
 	return true
 }
 

@@ -69,6 +69,8 @@ func (n NoReceipt) line() (string, bool) {
 // ("" for delivered and recorded).
 type ReceiptLine struct {
 	ID, To, State, Reason string
+	// Cause is an unresolved reason's cause (ForgeCauses), "" for none.
+	Cause string
 	// Restart is a row for a restart request (Plan 00013): To is the seat, State the host's
 	// outcome (RestartOutcomes) and Reason the refusal's, "" for the others.
 	Restart bool
@@ -91,12 +93,17 @@ func (r ReceiptLine) line() (string, bool) {
 	}
 	reasons := reasonsFor(r.State)
 	if !ValidEventID(r.ID) || !handle || !slices.Contains(ReceiptStates, r.State) ||
-		(reasons == nil) != (r.Reason == "") || reasons != nil && !slices.Contains(reasons, r.Reason) {
+		(reasons == nil) != (r.Reason == "") || reasons != nil && !slices.Contains(reasons, r.Reason) ||
+		r.Cause != "" && !CauseFits(r.Reason, r.Cause) {
 		return "", false
 	}
 	line := "receipt: '" + r.ID + "' to " + r.To + ": " + r.State
 	if r.Reason != "" {
-		line += " (" + r.Reason + ")"
+		line += " (" + r.Reason
+		if r.Cause != "" {
+			line += ", " + r.Cause
+		}
+		line += ")"
 	}
 	return line, true
 }

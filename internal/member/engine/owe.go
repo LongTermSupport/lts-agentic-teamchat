@@ -29,31 +29,49 @@ func receiptTo(s *state.Store, p state.Pending, st string) (string, bool) {
 // sender at now, when one is owed; the queue's refusal is the error, so the write that owes it
 // is refused whole and nothing moves ahead of the store.
 func owe(s *state.Store, p state.Pending, st, reason string, now int64) error {
+	return oweCause(s, p, st, reason, "", now)
+}
+
+// oweCause is owe for a receipt that names the cause of an unresolved reason; a cause beside
+// any other reason is not carried.
+func oweCause(s *state.Store, p state.Pending, st, reason, cause string, now int64) error {
 	to, owed := receiptTo(s, p, st)
 	if !owed {
 		return nil
 	}
-	return oweTo(s, p.ID, to, st, reason, now)
+	return oweToCause(s, p.ID, to, st, reason, cause, now)
 }
 
 // oweTo queues the receipt of item of to the sender to: a terminal state (delivered, bounced,
 // recorded) replaces a held one still queued for the item and sender, which it supersedes.
 func oweTo(s *state.Store, of, to, st, reason string, now int64) error {
+	return oweToCause(s, of, to, st, reason, "", now)
+}
+
+func oweToCause(s *state.Store, of, to, st, reason, cause string, now int64) error {
+	if !proto.CauseFits(reason, cause) {
+		cause = ""
+	}
 	if st != proto.ReceiptHeld {
 		s.Owed = slices.DeleteFunc(s.Owed, func(o state.Owed) bool {
 			return o.Of == of && o.To == to && o.State == proto.ReceiptHeld
 		})
 	}
-	return s.AddOwed(state.Owed{Of: of, To: to, State: st, Reason: reason, AtMS: now})
+	return s.AddOwed(state.Owed{Of: of, To: to, State: st, Reason: reason, Cause: cause, AtMS: now})
 }
 
 // bounceItem is item p, lost after its verdict delivered it, bounced with reason at now: listed
 // in the drop ledger and a bounced receipt owed its sender, when one is owed (receiptTo).
 func bounceItem(s *state.Store, p state.Pending, reason string, now int64) error {
+	return bounceItemCause(s, p, reason, "", now)
+}
+
+// bounceItemCause is bounceItem for an unresolved reason that names its cause.
+func bounceItemCause(s *state.Store, p state.Pending, reason, cause string, now int64) error {
 	if _, owed := receiptTo(s, p, proto.ReceiptBounced); !owed {
 		return nil
 	}
-	return bounce(s, team.Bounce{ID: p.ID, Room: p.Room, From: p.From, SentMS: p.SentMS, Reason: reason}, now)
+	return bounce(s, team.Bounce{ID: p.ID, Room: p.Room, From: p.From, SentMS: p.SentMS, Reason: reason, Cause: cause}, now)
 }
 
 // bounceItems is bounceItem for each of ps.

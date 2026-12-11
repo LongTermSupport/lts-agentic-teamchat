@@ -93,7 +93,9 @@ type Answer struct {
 // its sender and origin time, and the reason.
 type Bounce struct {
 	ID, Room, From, Reason string
-	SentMS                 int64
+	// Cause is an unresolved reason's cause (proto.ForgeCauses), "" for any other bounce.
+	Cause  string
+	SentMS int64
 }
 
 // Echo is an own ping come back in sync, with the origin_server_ts its deadline is counted from
@@ -110,6 +112,10 @@ const ForgeProven = "proven"
 // ForgeResult is one forge check's outcome. A proven check's trust is ForgeCheck.Trust().
 type ForgeResult struct {
 	Outcome string
+	// Cause is why an unresolved check ended so (proto.ForgeCauses), "" for any other outcome;
+	// Final marks a cause a retry does not change, which is bounced at once and never held.
+	Cause string
+	Final bool
 }
 
 var (

@@ -77,7 +77,7 @@ func droppedRecords(t paths.TeamID, s *state.Store, sinceMS int64) []records.Rec
 		if slices.ContainsFunc(s.Owed, func(o state.Owed) bool { return o.Of == d.ID && o.State == proto.ReceiptBounced }) {
 			b = bounceOwed
 		}
-		out = append(out, records.Dropped{Team: t, ID: d.ID, Room: d.Room, From: n.from(d.From), SentMS: d.SentMS, AtMS: d.AtMS, Reason: d.Reason, Bounce: b})
+		out = append(out, records.Dropped{Team: t, ID: d.ID, Room: d.Room, From: n.from(d.From), SentMS: d.SentMS, AtMS: d.AtMS, Reason: d.Reason, Cause: d.Cause, Bounce: b})
 	}
 	return out
 }

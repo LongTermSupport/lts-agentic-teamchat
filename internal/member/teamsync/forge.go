@@ -34,7 +34,20 @@ type forgeChecked struct {
 	reason  string
 	err     error
 	charged bool
+	// cause and final are an unresolved reason's cause (proto.ForgeCauses) and whether a retry
+	// could change it.
+	cause string
+	final bool
 }
+
+// forgeOutcome is a check's reason as the group's verdicts take it: "" for proven.
+type forgeOutcome struct {
+	reason, cause string
+	final         bool
+}
+
+// unresolvedDown is the outcome of a check that could not be made in time.
+var unresolvedDown = forgeOutcome{reason: proto.ReasonUnresolved, cause: proto.CauseForgeDown}
 
 // checkKey is a check's identity within a batch: the same reference, class and branches ask
 // the forge the same questions, whatever the reference's text.
@@ -113,12 +126,13 @@ func (t *Team) forgeCheck(ctx context.Context, f proto.Forge, vs []proto.Verdict
 		checks = append(checks, groupCheck{first: first, need: *vs[first].Forge, senders: senders})
 	}
 	reasons, news := collect(t.startChecks(ctx, f, checks, &running), budget, need)
-	for first, reason := range reasons {
-		if reason == "" {
+	for first, o := range reasons {
+		if o.reason == "" {
 			continue
 		}
 		for _, i := range groups[keyOf(*vs[first].Forge)] {
-			vs[i].Outcome, vs[i].Reason, vs[i].Answer = proto.Drop, reason, nil
+			vs[i].Outcome, vs[i].Reason, vs[i].Answer = proto.Drop, o.reason, nil
+			vs[i].Cause, vs[i].Final = o.cause, o.final
 		}
 	}
 	return news
@@ -143,7 +157,7 @@ func (t *Team) startChecks(ctx context.Context, f proto.Forge, checks []groupChe
 			select {
 			case slots <- struct{}{}:
 			case <-ctx.Done():
-				results <- forgeChecked{i: c.first, reason: proto.ReasonUnresolved, err: ctx.Err()}
+				results <- forgeChecked{i: c.first, reason: proto.ReasonUnresolved, cause: proto.CauseForgeDown, err: ctx.Err()}
 				return
 			}
 			defer func() { <-slots }()
@@ -153,27 +167,27 @@ func (t *Team) startChecks(ctx context.Context, f proto.Forge, checks []groupChe
 				charged.Store(ok)
 				return ok
 			}
-			reason, err := t.checkOne(team.WithReceive(ctx, spend), c.need, f)
-			results <- forgeChecked{i: c.first, reason: reason, err: err, charged: charged.Load()}
+			o, err := t.checkOne(team.WithReceive(ctx, spend), c.need, f)
+			results <- forgeChecked{i: c.first, reason: o.reason, cause: o.cause, final: o.final, err: err, charged: charged.Load()}
 		})
 	}
 	return results
 }
 
 // collect is each check's reason as it comes, until the budget ends the rest unresolved.
-func collect(results <-chan forgeChecked, budget <-chan time.Time, need []int) (map[int]string, forgeNews) {
+func collect(results <-chan forgeChecked, budget <-chan time.Time, need []int) (map[int]forgeOutcome, forgeNews) {
 	var news forgeNews
-	reasons := make(map[int]string, len(need))
+	reasons := make(map[int]forgeOutcome, len(need))
 	for len(reasons) < len(need) {
 		select {
 		case r := <-results:
-			reasons[r.i] = r.reason
+			reasons[r.i] = forgeOutcome{reason: r.reason, cause: r.cause, final: r.final}
 			news.answered = news.answered || (r.err == nil && r.charged)
 			news.noLogin = news.noLogin || errors.Is(r.err, team.ErrForgeLogin)
 		case <-budget:
 			for _, i := range need {
 				if _, done := reasons[i]; !done {
-					reasons[i] = proto.ReasonUnresolved
+					reasons[i] = unresolvedDown
 				}
 			}
 		}
@@ -181,23 +195,42 @@ func collect(results <-chan forgeChecked, budget <-chan time.Time, need []int) (
 	return reasons, news
 }
 
-// checkOne is one reference's check: "" for proven, else the drop reason; an outcome with no
-// name here, and every error, is unresolved.
-func (t *Team) checkOne(ctx context.Context, need proto.ForgeCheck, f proto.Forge) (string, error) {
+// checkOne is one reference's check: reason "" for proven, else the drop reason with, for an
+// unresolved one, its cause and whether a retry could change it; an outcome with no name here,
+// and every error, is unresolved. No forge login is a cause no retry changes.
+func (t *Team) checkOne(ctx context.Context, need proto.ForgeCheck, f proto.Forge) (forgeOutcome, error) {
 	if t.cfg.Forge == nil {
-		return proto.ReasonUnresolved, errors.New("teamsync: no forge checker")
+		return unresolvedDown, errors.New("teamsync: no forge checker")
 	}
 	res, err := t.cfg.Forge.Check(ctx, need, f)
+	if errors.Is(err, team.ErrForgeLogin) {
+		return forgeOutcome{reason: proto.ReasonUnresolved, cause: proto.CauseNoLogin, final: true}, err
+	}
 	if err != nil {
-		return proto.ReasonUnresolved, err
+		return unresolvedDown, err
 	}
 	switch res.Outcome {
 	case team.ForgeProven:
-		return "", nil
-	case proto.ReasonProvenance, proto.ReasonUnresolved, proto.ReasonForgeRate:
-		return res.Outcome, nil
+		return forgeOutcome{}, nil
+	case proto.ReasonProvenance, proto.ReasonForgeRate:
+		return forgeOutcome{reason: res.Outcome}, nil
+	case proto.ReasonUnresolved:
+		cause := res.Cause
+		if !proto.CauseFits(proto.ReasonUnresolved, cause) {
+			cause = proto.CauseForgeDown
+		}
+		return forgeOutcome{reason: proto.ReasonUnresolved, cause: cause, final: res.Final}, nil
 	}
-	return proto.ReasonUnresolved, nil
+	return unresolvedDown, nil
+}
+
+// bounceCause is the cause a bounce for reason carries: the verdict's, for an unresolved drop
+// that has one, and none for any other reason.
+func bounceCause(reason, cause string) string {
+	if proto.CauseFits(reason, cause) {
+		return cause
+	}
+	return ""
 }
 
 // noteForge says forge-login once per team until a check is next answered (n3d-D10).
@@ -210,6 +243,6 @@ func (t *Team) noteForge(news forgeNews) {
 	t.setHealthIf(func(h team.Health) bool { return h.ForgeLogin != noLogin },
 		func(h *team.Health) { h.ForgeLogin = noLogin })
 	if say {
-		t.log.Printf("the forge checks have no gh login (forge-login): referenced pings are held unresolved and checked again")
+		t.log.Printf("the forge checks have no gh login (forge-login): referenced pings are bounced unresolved (no-login) at once")
 	}
 }
