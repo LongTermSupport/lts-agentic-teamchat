@@ -200,6 +200,15 @@ func (e *Engine) handOut(p plan, got map[key]fetched, names map[paths.TeamID]nam
 	if len(rows) > 0 {
 		e.recvRows[ack] = rows
 	}
+	// The held fetches ride only beside something handed: alone they would repeat on every wait
+	// loop.
+	if len(out.recs) > 0 {
+		held, ids := e.forgeRecords(p, names)
+		out.recs = append(out.recs, held...)
+		if len(ids) > 0 {
+			e.recvForge[ack] = ids
+		}
+	}
 	for id := range p.teams {
 		if h := e.teams[id]; h != nil && eligible(h, nil) {
 			out.remaining += unhanded(h.store)
@@ -548,6 +557,7 @@ func (e *Engine) forgeHeld(h *held, id string, v proto.Verdict, c *copies) bool 
 	}
 	if proto.ForgeHeld(v) && wall < until {
 		p.ForgeUntil, p.NotBefore, p.ForgeCause = until, wall+proto.ForgeRetryEveryMs, cause
+		h.delivery.noteForge(id, v.Forge)
 		// Its held receipt, owed once per reason and cause; a refused one is owed again at the
 		// next check.
 		if err := oweCause(s, *p, proto.ReceiptHeld, v.Reason, cause, wall); err != nil {
@@ -684,8 +694,12 @@ func (e *Engine) inbox(ctx context.Context, only *paths.TeamID, out RecordWriter
 			if _, ok := p.teams[id]; !ok || !eligible(h, nil) {
 				continue
 			}
+			wall := e.cfg.Clock.WallMS()
 			for _, it := range h.store.Pending {
 				recs = append(recs, records.Pending{Team: id, ID: it.ID, From: names[id].name(it.From), Item: it.Item, SentMS: it.SentMS})
+				if hold, ok := h.heldFetch(it, wall); ok {
+					recs = append(recs, forgeHeldRecord(id, hold, names[id]))
+				}
 			}
 		}
 	}); err != nil {
@@ -723,11 +737,13 @@ func (e *Engine) Return(ctx context.Context, ack string) error {
 func (e *Engine) printed(ctx context.Context, ack string, arrived bool) error {
 	var errs []error
 	if err := e.do(ctx, func() {
-		rows := e.recvRows[ack]
+		rows, forge := e.recvRows[ack], e.recvForge[ack]
 		delete(e.recvRows, ack)
+		delete(e.recvForge, ack)
 		if !arrived {
 			return
 		}
+		e.toldByRecv(forge)
 		for _, id := range slices.SortedFunc(maps.Keys(rows), compareTeams) {
 			if h := e.teams[id]; h == nil || !eligible(h, nil) {
 				continue

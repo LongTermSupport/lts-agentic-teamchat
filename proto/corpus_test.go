@@ -135,6 +135,13 @@ func envelopeCorpus() map[string]func() (string, error) {
 		}
 		return Delivery{Nonce: envNonce, Team: envTeam, Entries: []Entry{peerEntry()}, Receipts: rows}.Render()
 	}
+	cases["forge-held"] = func() (string, error) {
+		holds := []ForgeHold{
+			{From: envCoord, ID: qid('f'), Ref: "issue:acme/widgets#7", Cause: CauseNotFound, UntilMS: envSent},
+			{From: envWorker, ID: qid('g'), Ref: "-", UntilMS: envSent},
+		}
+		return Delivery{Nonce: envNonce, Team: envTeam, ForgeHolds: holds}.Render()
+	}
 	cases["trailing"] = func() (string, error) {
 		d := Delivery{Nonce: envNonce, Team: envTeam}
 		fullTrailing(&d)
@@ -235,6 +242,8 @@ func templates() []*regexp.Regexp {
 		`answered: ` + k + ` more; see teamchat status --team ` + team,
 		`held back: ` + k + ` from ` + sender + ` \(flood limit\), not delivered; read them with` + history,
 		`held back: ` + k + ` more from other senders; see` + history,
+		`forge held: '` + id + `' from ` + sender + ` \(ref (?:` + ref + `|-)\): (?:` + causeText + `|the forge has not answered); checked again until ` + time + `, then bounced to its sender`,
+		`forge held: ` + k + ` more; see teamchat inbox --team ` + team,
 		`not shown: a message from a team human could not be shown; read it with (?:teamchat verify '` + id + `'|` + history[1:] + `)`,
 		`not shown: ` + k + ` more; see` + history,
 		`gap: (?:some messages could not be fetched; the coordinator reads them by a time window \(--since\) of` + history + `|messages sent from ` + k + ` to ` + k + ` \(Unix ms\) could not be fetched; the coordinator reads them with` + history + ` --since ` + k + ` --until ` + k + `); a worker asks the coordinator for them`,

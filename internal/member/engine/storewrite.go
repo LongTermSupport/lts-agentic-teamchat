@@ -261,12 +261,8 @@ func (e *Engine) Persist(ctx context.Context, b team.Batch) (state.Floor, error)
 		// Memory follows the disk: only a written batch's content, counts and answers are kept.
 		h := e.teams[b.Team]
 		maps.Copy(h.content, added)
-		seen := seenIDs(h.store)
-		for _, id := range b.Redacts {
-			if !seen[id] {
-				delete(h.content, id)
-			}
-		}
+		h.noteForges(b)
+		h.dropRedacted(b)
 		e.afterQuestions(h, b.Team, dropped)
 		h.keepUncounted(b)
 		h.counts = h.counts.Add(b.Counts)
@@ -280,6 +276,25 @@ func (e *Engine) Persist(ctx context.Context, b team.Batch) (state.Floor, error)
 		return state.Floor{}, err
 	}
 	return floor, out
+}
+
+// noteForges keeps in memory the reference of each held fetch b wrote.
+func (h *held) noteForges(b team.Batch) {
+	for _, it := range b.Items {
+		if it.Pending.ForgeUntil != 0 {
+			h.delivery.noteForge(it.Pending.ID, it.Verdict.Forge)
+		}
+	}
+}
+
+// dropRedacted forgets the content of each item b redacted that the store no longer holds.
+func (h *held) dropRedacted(b team.Batch) {
+	seen := seenIDs(h.store)
+	for _, id := range b.Redacts {
+		if !seen[id] {
+			delete(h.content, id)
+		}
+	}
 }
 
 // afterRefusal is what a refused write of b leaves (err, its refusal): the held(full) receipts a

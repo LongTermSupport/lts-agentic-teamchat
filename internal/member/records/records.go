@@ -48,6 +48,7 @@ const (
 	KindVersion    = "version"
 	KindReceipt    = "receipt"
 	KindDropped    = "dropped"
+	KindForgeHeld  = "forge-held"
 	KindPermalink  = "permalink"
 	KindWork       = "work"
 	KindMedia      = "media"
@@ -57,7 +58,7 @@ const (
 var Kinds = []string{
 	KindHuman, KindPeer, KindPing, KindTimeout, KindNotice, KindFact, KindOutbox, KindSent,
 	KindQueued, KindPending, KindQuestion, KindBump, KindUnattached, KindHistory, KindShape, KindWindow, KindVerified, KindMore, KindTeam,
-	KindMember, KindRoom, KindRuntime, KindTeamFailed, KindVersion, KindReceipt, KindDropped,
+	KindMember, KindRoom, KindRuntime, KindTeamFailed, KindVersion, KindReceipt, KindDropped, KindForgeHeld,
 	KindPermalink, KindWork, KindMedia,
 }
 
@@ -651,6 +652,21 @@ type Dropped struct {
 	Bounce    string `json:"bounce"`
 }
 
+// ForgeHeld is a ping addressed to this member whose forge check did not pass: it is held, not
+// delivered, and checked again until UntilMS, then bounced to its sender (issue 128, ask 2).
+// Ref is the reference it carries, `-` when this link no longer knows it. Cause is the check's
+// cause (proto.ForgeCauses) and CauseText as a person reads it, both absent when the forge gave
+// none.
+type ForgeHeld struct {
+	Team      paths.TeamID `json:"team"`
+	ID        string       `json:"id"`
+	From      string       `json:"from"`
+	Ref       string       `json:"ref"`
+	Cause     string       `json:"cause,omitempty"`
+	CauseText string       `json:"cause_text,omitempty"`
+	UntilMS   int64        `json:"until_ms"`
+}
+
 // Permalink is `teamchat permalink`'s record (Plan 00271 Task 2.6): message ID's matrix.to link,
 // URL, in the team's Room (main, questions or reports) named by this member's record of it.
 type Permalink struct {
@@ -776,6 +792,9 @@ func (Receipt) Kind() string { return KindReceipt }
 func (Dropped) Kind() string { return KindDropped }
 
 // Kind is the record kind.
+func (ForgeHeld) Kind() string { return KindForgeHeld }
+
+// Kind is the record kind.
 func (Permalink) Kind() string { return KindPermalink }
 
 // Kind is the record kind.
@@ -810,6 +829,7 @@ func (TeamFailed) record() {}
 func (Version) record()    {}
 func (Receipt) record()    {}
 func (Dropped) record()    {}
+func (ForgeHeld) record()  {}
 func (Permalink) record()  {}
 func (Work) record()       {}
 func (Media) record()      {}

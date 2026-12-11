@@ -268,16 +268,16 @@ func TestWarnLimitIsTheRosters(t *testing.T) {
 // only the ones it carried are taken out when it is written.
 func TestWarnFactsAreTaken(t *testing.T) {
 	var d deliveryState
-	if _, has := d.factsAt(""); has {
+	if _, has := d.factsAt("", false); has {
 		t.Fatal("facts due with none held")
 	}
 	first := proto.NoReceipt{ID: evID(1), To: "repo.2+site.podman", Minutes: 10}
 	second := proto.NoReceipt{ID: evID(2), To: "repo.3+site.podman", Minutes: 11}
 	d.noReceipt = []proto.NoReceipt{first}
-	if at, has := d.factsAt(""); !has || at != 0 {
+	if at, has := d.factsAt("", false); !has || at != 0 {
 		t.Fatalf("factsAt = %v, %t; want due now", at, has)
 	}
-	taken := d.take("", namer{})
+	taken := d.take("", namer{}, nil)
 	if !slices.Equal(taken.facts.NoReceipt, []proto.NoReceipt{first}) {
 		t.Fatalf("take = %+v", taken.facts.NoReceipt)
 	}
