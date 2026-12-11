@@ -113,8 +113,19 @@ means and what to do next.
   sender is a declared human, even when the delivery shows no question.
 
 - **Answer a human's message with `teamchat reply '<id>'`.** The answer lands in that message's
-  thread and tells only that human, so you never ask which thread they meant. A human's top-level post is answered the same way, in the thread that post
-  started, never in another question's thread.
+  thread and tells only that human, so you never ask which thread they meant. Never answer in
+  another question's thread.
+
+- **Numbered question threads are the rule, and every delivery names its thread.** Each HUMAN,
+  PEER and PING entry carries `re:` (the message it answers, with its first line) and `thread:`
+  (the thread root, with its first line), or says `top-level, no reply link`; `teamchat verify '<id>'`
+  gives the same. A `re:` marked thread fallback means the human's client named no message of its
+  own choosing. Read both before you answer, whatever started the thread.
+
+- **Never answer inside a thread rooted on a human's own top-level post.** Such a thread has no
+  number, so it is not tracked. Open a numbered question for that subject with
+  `teamchat ask-human --re '<id>'`, which posts it as a room-level reply to the post so the
+  human sees the link, and answer in that question's thread.
 
 - **A top-level post has no number.** `teamchat questions` lists it as an `unattached` record
   (the last 14 days, at most 64, oldest dropped) until an agent replies in its

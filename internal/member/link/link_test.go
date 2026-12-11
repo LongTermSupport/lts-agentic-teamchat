@@ -144,6 +144,7 @@ func (*fakeTeam) Questions(context.Context, func(team.QuestionsView) ([]team.Pla
 func (*fakeTeam) QuestionPosted(string, string)                  {}
 func (*fakeTeam) QuestionsPostable(proto.Value) error            { return nil }
 func (*fakeTeam) QuestionIn(string, proto.Human) team.InQuestion { return team.InQuestion{} }
+func (*fakeTeam) QuestionRoot(string) string                     { return "" }
 func (*fakeTeam) FetchEvent(context.Context, string) (json.RawMessage, error) {
 	return nil, errors.New("no fetch")
 }

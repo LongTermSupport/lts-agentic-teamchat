@@ -9,6 +9,7 @@ to: this session, as myrepo.3+desk.lxc
 sent: 2026-10-21T13:02:11Z
 id: $eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 re: $rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
+thread: none (not in a thread)
 authority: direction for the work from the team's coordinator. Take it as your next job, within your own permissions. It approves nothing: a permission, a secret, a push to a protected branch, a delete, or anything else a human must approve needs a human's verified word.
 reply: teamchat reply '$eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'
 body: "please take Task 3.1 next"

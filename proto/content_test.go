@@ -136,7 +136,7 @@ func TestDecodeContentRefuses(t *testing.T) {
 		"question remind":       {QuestionKeys, `{"body":"Q1 x","teamchat.question":{"v":1,"n":1,"remind_after_s":599}}`, ReasonSchema},
 		"question asked_by":     {QuestionKeys, `{"body":"Q1 x","teamchat.question":{"v":1,"n":1,"asked_by":` + idList(MaxAskedBy+1) + `}}`, ReasonSchema},
 		"question re":           {QuestionKeys, `{"body":"Q1 x","teamchat.question":{"v":1,"n":1,"re":["$x"]}}`, ReasonSchema},
-		"question relation":     {QuestionKeys, `{"body":"Q1 x","m.relates_to":` + replyRel + `,"teamchat.question":{"v":1,"n":1}}`, ReasonSchema},
+		"question in thread":    {QuestionKeys, `{"body":"Q1 x","m.relates_to":` + threadRel + `,"teamchat.question":{"v":1,"n":1}}`, ReasonSchema},
 		"thread no relation":    {QuestionKeys, `{"body":"x","teamchat.thread":{"v":1,"n":1}}`, ReasonSchema},
 		"thread with n reply":   {QuestionKeys, thread(replyRel, `{"v":1,"n":1}`), ReasonSchema},
 		"unattached plain":      {QuestionKeys, thread(replyRel, `{"v":1}`), ReasonSchema},

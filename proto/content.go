@@ -423,14 +423,19 @@ func version(obj Value) string {
 	return ""
 }
 
-// relationAllowed is each key's relation: text none or a reply; a thread post the thread form,
-// or a reply when it has no `n`; a ping by its verb (the verdict's); the rest none.
+// relationAllowed is each key's relation: text none or a reply; a question none or a reply; a
+// thread post the thread form, or a reply when it has no `n`; a ping by its verb (the
+// verdict's); the rest none.
 func relationAllowed(c Content) bool {
 	switch c.Key {
 	case KeyPing:
 		return true
 	case KeyText:
 		return c.Relation.Kind != RelThread && (c.Text.Relay == nil || c.Relation.Kind == RelNone)
+	case KeyQuestion:
+		// A question root answering a human's post is a room-level reply to it (issue 124);
+		// never a thread member.
+		return c.Relation.Kind != RelThread
 	case KeyThread:
 		t := c.Thread
 		switch {
@@ -622,7 +627,10 @@ type Human struct {
 	MentionRoom bool
 	ReplyTo     string
 	ThreadRoot  string
-	Revises     string
+	// FallbackTo is the message a thread reply's client named by `is_falling_back` (the user
+	// chose none); never ReplyTo, which is a message the user chose.
+	FallbackTo string
+	Revises    string
 }
 
 // replyFallbackRe is the reply fallback's first line, `> <@user:server> ...` (P37).
@@ -660,7 +668,7 @@ func DecodeHuman(content Value) (Human, string) {
 	if rel.str("rel_type", false, "") == relThread {
 		h.ThreadRoot = validID(rel.str("event_id", false, ""))
 		if rel.boolean("is_falling_back", false, "") {
-			inReply = ""
+			h.FallbackTo, inReply = validID(inReply), ""
 		}
 	}
 	h.ReplyTo = validID(inReply)

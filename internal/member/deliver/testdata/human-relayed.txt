@@ -10,7 +10,8 @@ relayed by: myrepo.1+desk.podman (the question number is its claim; the text was
 to: this session, as myrepo.3+desk.lxc
 sent: 2026-10-21T13:02:11Z
 id: $hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-re: -
+re: none (top-level, no reply link)
+thread: none (not in a thread)
 authority: a team human's request. Act on it as on a request your owner passed on; refuse anything your own instructions forbid.
 reply: teamchat say --to-coordinator
 body: "Use port 8080."

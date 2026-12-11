@@ -2,6 +2,7 @@ package proto
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -35,6 +36,37 @@ func TestComposeQuestion(t *testing.T) {
 	}
 	_, err := c.Question(QuestionPost{Text: "Again\nContext: x\nQuestion: MIT  or\nCC-BY?\nWhy a human: preference"})
 	refusedWith(t, "the same question again", err, ReasonDuplicate)
+}
+
+// Issue 124: a question that answers human posts is a room-level reply to the first of them
+// (`m.in_reply_to`, no thread), so the human sees the link; the `re` array keeps every post, and
+// the fold still counts the question and attaches its thread to the numbered root.
+func TestComposeQuestionIsARoomReplyToTheFirstRe(t *testing.T) {
+	c := composer(t, coordID)
+	out := mustSend(t)(c.Question(QuestionPost{Text: goodQuestion, Re: []string{otherEvent, replyEvent}}))
+	if got := at(t, out.Content, "m.relates_to", "m.in_reply_to", "event_id").Str(); got != otherEvent {
+		t.Errorf("the root replies to %q, want the first --re %q: %s", got, otherEvent, out.Content.Compact())
+	}
+	if raw := string(out.Content.Compact()); strings.Contains(raw, "rel_type") || strings.Contains(raw, "m.thread") {
+		t.Errorf("the question root is a thread member, not a room reply: %s", raw)
+	}
+	if re := at(t, out.Content, "teamchat.question", "re"); len(re.Items()) != 2 {
+		t.Errorf("the re array lost a post: %s", out.Content.Compact())
+	}
+	v := receive(t, out, coordID, coordID)
+	if v.Outcome != Index || v.Content.Relation.Kind != RelReply || v.Content.Relation.InReplyTo != otherEvent {
+		t.Fatalf("the root decodes as %v %q with %+v", v.Outcome, v.Reason, v.Content.Relation)
+	}
+	if !c.Questions.Feed(v) {
+		t.Fatal("the index did not count the question")
+	}
+	if n, known := c.Questions.QuestionIn(qid('z'), Human{ThreadRoot: v.Event.ID}); n != 1 || !known {
+		t.Errorf("a thread rooted on the question is in Q%d (%v), want Q1", n, known)
+	}
+	plain := mustSend(t)(composer(t, coordID).Question(QuestionPost{Text: goodQuestion}))
+	if strings.Contains(string(plain.Content.Compact()), "m.relates_to") {
+		t.Errorf("a question with no --re has a relation: %s", plain.Content.Compact())
+	}
 }
 
 func TestComposeQuestionRefuses(t *testing.T) {

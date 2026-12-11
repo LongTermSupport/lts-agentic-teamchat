@@ -300,11 +300,12 @@ func (t *Team) verifiedRecord(ctx context.Context, c *matrix.Client, m message, 
 	if purpose == proto.PurposeQuestions {
 		in = t.questionOf(ctx, c, m, roomID, r, a)
 	}
-	return records.Verified{
+	v := records.Verified{
 		Team: t.cfg.Team, ID: m.id, Item: m.kind, From: m.sender, Room: purpose, Text: m.text,
 		BodySHA256: hex.EncodeToString(sum[:]), SentMS: m.ts, Human: m.kind == records.KindHuman,
 		Question: in.Name(), Headline: in.HeadlineName(),
 	}
+	return t.withLink(ctx, c, v, m, purpose, roomID, r, a)
 }
 
 // QuestionIn is which question the questions-room event id, of human content h, is in, by the
@@ -312,6 +313,10 @@ func (t *Team) verifiedRecord(ctx context.Context, c *matrix.Client, m message, 
 func (t *Team) QuestionIn(id string, h proto.Human) team.InQuestion {
 	return team.InQuestionOf(t.qget().idx, id, h)
 }
+
+// QuestionRoot is the headline of the question whose root event is id, by the live index; ""
+// while this member holds none or id is no question's root.
+func (t *Team) QuestionRoot(id string) string { return t.qget().idx.RootHeadline(id) }
 
 // questionOf is the question a questions-room message is in, and its headline: a question is
 // its own; this member's index answers whenever it can place the message (QuestionIn, the one

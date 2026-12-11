@@ -289,7 +289,7 @@ func (c Composer) Question(q QuestionPost) (Outgoing, error) {
 		}
 		obj = append(obj, M("handoff", Str(liaison)))
 	}
-	content := c.pilled(agentContent(MsgText, body, c.Roster.Humans, Relation{}, KeyQuestion, kitted(obj)), c.Roster.Humans)
+	content := c.pilled(agentContent(MsgText, body, c.Roster.Humans, questionRelation(q.Re), KeyQuestion, kitted(obj)), c.Roster.Humans)
 	if _, err := decodeSent(content, QuestionKeys); err != nil {
 		return Outgoing{}, err
 	}
@@ -306,6 +306,16 @@ func (c Composer) Question(q QuestionPost) (Outgoing, error) {
 	}
 	key := DuplicateKey(KeyQuestion, "", "", nil, body)
 	return Outgoing{Purpose: PurposeQuestions, Content: content, dupKey: key, dedupe: true}, nil
+}
+
+// questionRelation is a question root's relation: a room-level reply to the first post it
+// answers (`--re`), so the human sees the link; no thread, which would make the root a member of
+// that post's thread. None when the question answers no post. The `re` array keeps every post.
+func questionRelation(re []string) Relation {
+	if len(re) == 0 {
+		return Relation{}
+	}
+	return ReplyTo(re[0])
 }
 
 // Thread composes the coordinator's post in questions (A 10.3): in a question's thread, its

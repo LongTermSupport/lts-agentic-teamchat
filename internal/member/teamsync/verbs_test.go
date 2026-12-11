@@ -45,6 +45,38 @@ func TestVerify(t *testing.T) {
 	}
 }
 
+// Issue 123: verify says where an event sits: top-level with no reply link, a room-level reply,
+// or in a thread (with the fallback marked), each naming the root and the message with its first
+// line where this member can read it.
+func TestVerifyCarriesTheLink(t *testing.T) {
+	w := newWorld(t)
+	w.asCoordinator()
+	w.inQuestions(coord, false)
+	w.inQuestions(alice, false)
+	tm := w.newTeam()
+	top := w.say(alice, human("not for me\nsecond line"))
+	got, err := tm.Verify(t.Context(), top, nil)
+	check(t, err)
+	if got.Link != "top-level, no reply link" || got.Re != nil || got.Thread != nil || got.Fallback {
+		t.Errorf("a top-level post verified %+v", got)
+	}
+	replied := w.say(alice, reply("yes", top))
+	got, err = tm.Verify(t.Context(), replied, nil)
+	check(t, err)
+	if got.Link != "a room-level reply" || got.Re == nil || *got.Re != top || got.ReQuote == nil || *got.ReQuote != "not for me" || got.Thread != nil {
+		t.Errorf("a room-level reply verified %+v", got)
+	}
+	q := w.adminQuestion(3)
+	answer := w.sayIn(w.qroom(), alice, inThread("port 8080", q))
+	got, err = tm.Verify(t.Context(), answer, new(proto.PurposeQuestions))
+	check(t, err)
+	if got.Link != "an in-thread reply, fallback: the client named no message" || !got.Fallback ||
+		got.Thread == nil || *got.Thread != q || got.Re == nil || *got.Re != q ||
+		got.ThreadQuote == nil || !strings.Contains(*got.ThreadQuote, "Which port does the deploy use?") {
+		t.Errorf("a thread reply verified %+v", got)
+	}
+}
+
 // R10 (#369, DESIGN-questions-v2 2.8): verify reads the questions room by --room, or after main
 // answers 404; the record says whether the sender is a team human and, from the event's own
 // relation, the question it names; a human post in main names none (null).
