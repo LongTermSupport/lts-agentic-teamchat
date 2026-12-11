@@ -147,13 +147,17 @@ func readMessage(raw json.RawMessage, r proto.Roster, server string) (message, b
 	return message{}, false
 }
 
-// roomOf is a room purpose's room id: main, or the questions room the roster names.
+// roomOf is a room purpose's room id: main, the questions room the roster names, or, for the
+// liaison alone, the reports room.
 func (t *Team) roomOf(room string, a proto.Anchors, r proto.Roster) (string, error) {
+	liaison, isLiaison := r.Liaison()
 	switch {
 	case room == proto.PurposeMain:
 		return a.MainRoom, nil
 	case room == proto.PurposeQuestions && r.Rooms.Questions != "":
 		return r.Rooms.Questions, nil
+	case room == proto.PurposeReports && r.Rooms.Reports != "" && isLiaison && liaison == a.Self:
+		return r.Rooms.Reports, nil
 	}
 	return "", exits.New(exits.CodeUsage, &t.cfg.Team, notARoom, exits.Name(room))
 }

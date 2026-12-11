@@ -89,6 +89,9 @@ const (
 	Index
 	Redact
 	Fault
+	// Fact is an agent's report in the reports room as the liaison, alone, takes it (Plan 00004
+	// Task 3.1): its decoded body is in Content. Every other seat judges it a Fault.
+	Fact
 )
 
 // Event is the part of a timeline event the verdict reads.
@@ -249,14 +252,36 @@ func (j Judge) Judge(raw Value) Verdict {
 	case v.Class == SenderNone:
 		return drop(v, ReasonSender)
 	case j.Purpose == PurposeReports:
-		v.Outcome = Fault
-		return v
+		return j.reports(v)
 	case j.Purpose == PurposeMeta:
 		return j.meta(v)
 	case j.Purpose == PurposeQuestions:
 		return j.questions(v)
 	}
 	return j.main(v)
+}
+
+// reports is rule 05 in the reports room: every event is a fault, except an agent's report to the
+// liaison, which is a fact decoded onto Content; a report that does not decode is dropped with its
+// reason.
+func (j Judge) reports(v Verdict) Verdict {
+	v.Outcome = Fault
+	agent := v.Class == SenderCoordinator || v.Class == SenderWorker || v.Class == SenderProbe
+	if !agent || j.Roster.Sender(j.Self, j.Server) != SenderLiaison {
+		return v
+	}
+	c, reason := DecodeContent(v.Event.Content, ReportKeys)
+	if reason != "" {
+		return drop(v, reason)
+	}
+	v.Outcome, v.Content = Fact, c
+	return v
+}
+
+// ReportFact is a Fact verdict as the summary reads it: the sender's id, the report's text and
+// the event's own origin_server_ts.
+func (v Verdict) ReportFact() ReportFact {
+	return ReportFact{Sender: v.Event.Sender, Body: v.Content.Body, Ms: v.Event.OriginTs}
 }
 
 // meta is rule 05 in the meta room, which no member syncs, as in the reports room: every event

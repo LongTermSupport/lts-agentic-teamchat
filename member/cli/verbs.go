@@ -159,6 +159,7 @@ var (
 	checkList      = &checker{validList, "--{} takes a comma-separated list with no empty item"}
 	checkKind      = &checker{func(s string) bool { return slices.Contains(Kinds, Kind(s)) }, "--{} is one of ccy, lxc, host, other"}
 	checkRoom      = &checker{oneOf(historyRooms...), "--{} is main or questions"}
+	checkHistRoom  = &checker{oneOf(append([]string{"reports"}, historyRooms...)...), "--{} is main, questions or reports"}
 	checkAnswer    = &checker{proto.IsAnswerVerb, "--{} is one of ack, nack, done, blocked"}
 	checkBranch    = &checker{proto.ValidBranch, "--{} takes a branch name"}
 	checkRole      = &checker{oneOf(proto.RoleCoordinator, proto.RoleWorker), "--{} is coordinator or worker"}
@@ -336,7 +337,7 @@ var table = []Verb{
 	{
 		Name: "history", Team: TeamMulti, Agent: true,
 		Flags: []Flag{
-			{Name: "room", Value: "main|questions", check: checkRoom},
+			{Name: "room", Value: "main|questions|reports", check: checkHistRoom},
 			{Name: "limit", Value: "N", check: checkCount},
 			{Name: "since", Value: "TIME", check: checkTime},
 			{Name: "until", Value: "TIME", check: checkTime},

@@ -19,7 +19,7 @@ import (
 const maxWindowPages = 200
 
 const (
-	msgWindowRole exits.Template = "history --since reads team {}'s room by time window, which only the coordinator does; a worker reads the latest items with history --limit"
+	msgWindowRole exits.Template = "history --since reads team {}'s room by time window, which only the coordinator and the liaison do; a worker reads the latest items with history --limit"
 	msgWindowFar  exits.Template = "the window's start lies more than {} events back in team {}'s room, past what one history read takes; an admin read of the homeserver reaches it"
 )
 
@@ -42,7 +42,7 @@ type item struct {
 // backwards until an event older than the window, the oldest q.Limit given, closed by a window
 // record. A window whose start lies past windowPages is refused, never given as if whole.
 func (t *Team) window(ctx context.Context, c *matrix.Client, roomID string, q team.HistoryQuery, a proto.Anchors, r proto.Roster, types []string) ([]records.Record, error) {
-	if co, ok := r.Coordinator(); !ok || co != a.Self {
+	if !readsWindow(r, a.Self) {
 		return nil, exits.New(exits.CodeRole, &t.cfg.Team, msgWindowRole, exits.Team(t.cfg.Team))
 	}
 	raws, err := t.windowRead(ctx, c, roomID, q, types)
@@ -64,6 +64,16 @@ func (t *Team) window(ctx context.Context, c *matrix.Client, roomID string, q te
 		w.More, w.NextSinceMS = true, &next
 	}
 	return append(out, w), nil
+}
+
+// readsWindow is whether self reads a room by time window: the coordinator, and the liaison, whose
+// progress update needs the reports of a span (Plan 00004 Task 3.1).
+func readsWindow(r proto.Roster, self string) bool {
+	if co, ok := r.Coordinator(); ok && co == self {
+		return true
+	}
+	li, ok := r.Liaison()
+	return ok && li == self
 }
 
 // pageEnd is how many of items a page of at most limit gives: never ending inside a
@@ -132,11 +142,34 @@ func (t *Team) itemsOf(raws []json.RawMessage, q team.HistoryQuery, a proto.Anch
 			out = append(out, item{s, s.SentMS})
 			continue
 		}
-		if m, ok := readMessage(raw, r, a.Server); ok {
+		if m, ok := t.readHistoryMessage(raw, q.Room, r, a); ok {
 			out = append(out, item{t.historyOf(m, q.Room, a), m.ts})
 		}
 	}
 	return out, nil
+}
+
+// readHistoryMessage is an event of room as a history read gives it: main's and the questions
+// room's by readMessage, the reports room's, which only the liaison reads, as the fact the judge
+// takes it for, given as a peer's text.
+func (t *Team) readHistoryMessage(raw json.RawMessage, room string, r proto.Roster, a proto.Anchors) (message, bool) {
+	if room != proto.PurposeReports {
+		return readMessage(raw, r, a.Server)
+	}
+	v, err := proto.Parse(raw)
+	if err != nil {
+		return message{}, false
+	}
+	judge := proto.Judge{
+		Server: a.Server, Self: a.Self, RoomID: r.Rooms.Reports, Purpose: proto.PurposeReports,
+		Roster: r, NowMs: t.cfg.Clock.WallMS(), Lookup: &memLookup{judged: map[string]bool{}}, Flood: &proto.Window{},
+	}
+	verdict := t.judge(judge, v)
+	if verdict.Outcome != proto.Fact {
+		return message{}, false
+	}
+	f := verdict.ReportFact()
+	return message{id: verdict.Event.ID, sender: f.Sender, ts: f.Ms, kind: records.KindPeer, text: f.Body}, true
 }
 
 // event is the part of a room event a shape reads; its content is kept raw, only measured and
