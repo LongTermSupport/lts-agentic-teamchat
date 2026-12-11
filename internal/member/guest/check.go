@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -51,6 +52,8 @@ type Checker struct {
 	// Notice is where a fact that is not a failure is reported: a homeserver that does not
 	// answer. It is written once, as a line; a write that fails fails the check.
 	Notice io.Writer
+	// ReachTimeout bounds the homeserver's versions answer; zero is reachTimeout.
+	ReachTimeout time.Duration
 }
 
 // NewChecker is the checker of the real guest.
@@ -90,7 +93,7 @@ const (
 )
 
 // noticeDisconnected is the line guest check writes for a homeserver that did not answer.
-const noticeDisconnected = "teamchat: the homeserver of team %s did not answer within 3 s; the seat starts disconnected and joins when it is up\n"
+const noticeDisconnected = "teamchat: the homeserver of team %s (%s) did not answer; the seat starts disconnected, and a send it cannot make is queued and tried again\n"
 
 // The causes msgGh gives, none quoting gh's output (it names the account).
 const (
@@ -220,29 +223,54 @@ func ghCause(err error) exits.Fill {
 }
 
 // reach asks the homeserver for its versions. A server that does not answer (the connection
-// lost, or the time out) is a fact about an already-placed seat, not a launch failure: the seat
-// starts in team mode, disconnected, and its link joins when the server is up (issue 122), so it
-// is reported on Notice. An answer that no retry mends (a handshake the pinned CA does not
-// sign, a refusal, a malformed answer) and a URL the member client refuses stay failures.
+// lost, or this check's own time bound run out) is a fact about an already-placed seat, not a
+// launch failure (issue 122): the check passes and says so on Notice, naming the host it tried.
+// This builds no more than that pass; a send the link cannot make stays queued and is tried
+// again (engine retryHold). An answer that no retry mends (a handshake the pinned CA does not
+// sign, a refusal, a malformed answer) and a URL the member client refuses stay failures. So
+// does a caller that ends the check.
+//
+// Fail Fast trade: a host name that does not resolve and a port that refuses the connection are
+// transient to the client, so a mistyped host or port in the team URL passes here too, with the
+// notice as its only signal.
 func (c Checker) reach(ctx context.Context, f facts, team paths.TeamID) error {
 	client, err := matrix.NewMember(matrix.Config{BaseURL: f.baseURL, CAPEM: f.caPEM, Token: reachToken})
 	if err != nil {
 		return exits.New(exits.CodeReach, &team, msgURL, exits.Team(team))
 	}
 	defer client.Close()
-	ctx, cancel := context.WithTimeout(ctx, reachTimeout)
+	bound := c.ReachTimeout
+	if bound == 0 {
+		bound = reachTimeout
+	}
+	bounded, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
-	_, err = client.Versions(ctx)
+	_, err = client.Versions(bounded)
 	switch {
 	case err == nil:
 		return nil
-	case notAnswering(err):
-		if _, werr := fmt.Fprintf(c.Notice, noticeDisconnected, team); werr != nil {
+	case notAnswering(err) || ownDeadline(ctx, err):
+		if _, werr := fmt.Fprintf(c.Notice, noticeDisconnected, team, noticeHost(f.baseURL)); werr != nil {
 			return fmt.Errorf("guest check: report that team %s starts disconnected: %w", team, werr)
 		}
 		return nil
 	}
 	return exits.New(exits.CodeReach, &team, msgReach, exits.Team(team))
+}
+
+// noticeHost is the host and port of base for the notice: never the user info, path or query.
+func noticeHost(base string) string {
+	u, err := url.Parse(base)
+	if err != nil || u.Host == "" {
+		return "(unreadable URL)"
+	}
+	return u.Host
+}
+
+// ownDeadline is whether err is the check's own time bound running out on a homeserver that
+// said nothing: the client reports that as cancelled, but the caller (ctx) did not end the call.
+func ownDeadline(ctx context.Context, err error) bool {
+	return ctx.Err() == nil && errors.Is(err, matrix.ErrUnreachable) && errors.Is(err, context.DeadlineExceeded)
 }
 
 // notAnswering is whether err is a homeserver that gave no answer for now: one a retry may get.

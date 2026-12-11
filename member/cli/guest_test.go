@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -266,6 +267,18 @@ func TestGuestCheckIsBuilt(t *testing.T) {
 	}
 	if e := w.lastError(t); e.Code != exits.CodeIdentity {
 		t.Errorf("%+v", e)
+	}
+}
+
+// guest check's notice goes to the run's stderr and never to its stdout.
+func TestGuestCheckNoticeGoesToStderr(t *testing.T) {
+	var w world
+	checker := guestChecker(Env{Stdout: &w.out, Stderr: &w.err})
+	if _, err := io.WriteString(checker.Notice, "teamchat: a notice\n"); err != nil {
+		t.Fatal(err)
+	}
+	if w.err.String() != "teamchat: a notice\n" || w.out.Len() != 0 {
+		t.Errorf("stdout %q stderr %q", w.out.String(), w.err.String())
 	}
 }
 
