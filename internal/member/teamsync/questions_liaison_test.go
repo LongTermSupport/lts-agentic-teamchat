@@ -1,11 +1,13 @@
 package teamsync
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
@@ -84,6 +86,12 @@ func TestALiaisonJoinsTheQuestionsRoomAndBuildsItReadOnly(t *testing.T) {
 	}
 	if st := tm.QuestionsStatus(); st.State != team.QuestionsReady {
 		t.Errorf("status %+v, want ready", st)
+	}
+	if got := w.questionsWrites(); len(got) > 0 {
+		t.Errorf("%d writes of the questions room, first %+v", len(got), got[0])
+	}
+	if st := w.storeNow(); holdsQuestions(st) {
+		t.Errorf("the store holds questions state %+v: a liaison reads and never writes", st)
 	}
 }
 
@@ -185,6 +193,68 @@ func TestALiaisonDemotedLeavesTheRoomWithNoWrite(t *testing.T) {
 	}
 	if got := w.questionsWrites(); len(got) > 0 {
 		t.Errorf("a demoted liaison wrote %+v", got[0])
+	}
+}
+
+// A seat that becomes the liaison across a restart owns no questions store: what an earlier
+// coordinator tenure left is dropped in the first write, as a worker's would be, and its pending
+// items are never delivered to the liaison.
+func TestALiaisonStartedOverACoordinatorsStoreDropsIt(t *testing.T) {
+	w := newWorld(t)
+	idx := proto.NewQuestionIndex(server, 0).State()
+	_, err := w.eng.Load(w.team, user(me))
+	check(t, err)
+	w.eng.withStore(func(s *state.Store) {
+		s.Questions = &proto.QuestionsState{Index: &idx}
+		s.Pending = append(s.Pending, state.Pending{ID: "$stale", Room: proto.PurposeQuestions})
+	})
+	w.asLiaison()
+	w.startTeam(w.newTeam(withBuilder(&fakeBuilder{})))
+	if b := w.batch(); !b.DropQuestions {
+		t.Fatalf("first write %+v: the coordinator's store is not dropped", b)
+	}
+	if st := w.storeNow(); st.Questions != nil || slices.ContainsFunc(st.Pending, state.Pending.OfQuestionsSync) {
+		t.Errorf("the store still holds the earlier tenure's questions state: %+v", st)
+	}
+}
+
+// A redaction the liaison's backward read meets after the build began builds again in memory, so
+// the redacted post is in no attachment of the index it hands over and nothing is written.
+func TestALiaisonsBuildRebuildsAfterARedactionInTheHistoryRead(t *testing.T) {
+	w := newWorld(t)
+	w.inQuestions(alice, false)
+	w.inQuestions(coord, false)
+	posts := w.seed(w.qroom(), 3)
+	w.clk.StepWall(1000)
+	w.asLiaison()
+	g := w.gateQuestions()
+	tm := w.newTeam(withIndexBuilder())
+	b := watchBuilds(tm)
+	r := w.startTeam(tm)
+	r.poll(t)
+	for page := range 2 {
+		w.heldWithin(t, g, fmt.Sprintf("the backward read's request %d", page+1))
+		g.Pass()
+	}
+	w.heldWithin(t, g, "the backward read's request held for the redaction")
+	if _, err := w.admin().Redact(t.Context(), w.qroom(), posts[1], "", "secret"); err != nil {
+		t.Fatal(err)
+	}
+	g.Open()
+	w.endedWithin(t, b, "the build's end after the redaction")
+	waitIndex(t, tm, func(idx *proto.QuestionIndex) bool {
+		_, last := idx.Attachment(posts[2])
+		return last
+	})
+	idx := tm.qget().idx
+	if _, ok := idx.Attachment(posts[1]); ok {
+		t.Error("the redacted post is still in the liaison's index")
+	}
+	if n := w.log.count("built again"); n < 1 {
+		t.Errorf("%d rebuilds for one redaction, want one", n)
+	}
+	if got := w.questionsWrites(); len(got) > 0 {
+		t.Errorf("%d writes of the questions room, first %+v", len(got), got[0])
 	}
 }
 

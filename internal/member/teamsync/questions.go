@@ -229,8 +229,13 @@ func (s *sess) qstart(ctx context.Context, store state.Store) error {
 		return err
 	}
 	defer t.qhealth()
-	if wantedRoom(s.roster, s.a.Self).room == "" {
+	want := wantedRoom(s.roster, s.a.Self)
+	if want.room == "" || want.reader {
+		// A liaison owns no questions store either: what an earlier tenure as coordinator left is
+		// dropped, never read.
 		s.dropOwed = s.dropOwed || holdsQuestions(store)
+	}
+	if want.room == "" {
 		return nil
 	}
 	return s.qenter(ctx, true)

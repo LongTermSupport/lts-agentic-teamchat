@@ -384,12 +384,11 @@ func (s *sess) buildPage(ctx context.Context, r *buildRun, events []json.RawMess
 		if err != nil {
 			return err
 		}
-		owes, passed := r.owed(events)
 		if r.readOnly {
-			s.qtake(&j, jr, idx, r.floor, func(string) bool { return false })
-			s.pagedReadOnly(r, idx, r.key(idx, events, token, passed, head), head)
+			s.readOnlyPage(r, idx, &j, jr, events, token, head)
 			return nil
 		}
+		owes, passed := r.owed(events)
 		s.qtake(&j, jr, idx, r.floor, owes)
 		fresh, past := r.redactions(events, jr)
 		key := r.key(idx, events, token, passed, head)
@@ -493,6 +492,29 @@ func (s *sess) paged(r *buildRun, b team.Batch, idx *proto.QuestionIndex, passed
 		r.done = true
 		s.t.IndexAtHead(idx, r.last)
 	}
+}
+
+// readOnlyPage is a liaison's page: folded into the index, no item taken; a redaction new to the run
+// (QX7) begins it again from the room's start in memory, so a body redacted since an earlier page was
+// folded is in no attachment; else the page is made the run's.
+func (s *sess) readOnlyPage(r *buildRun, idx *proto.QuestionIndex, j *judged, jr roomJudged, events []json.RawMessage, token string, head bool) {
+	s.qtake(j, jr, idx, r.floor, func(string) bool { return false })
+	fresh, past := r.redactions(events, jr)
+	if len(fresh) > 0 {
+		met := r.met
+		if met == nil {
+			met = map[string]bool{}
+		}
+		for _, id := range fresh {
+			met[id] = true
+		}
+		s.t.log.Printf("an admin redaction in the questions room %s: its index is built again", r.room)
+		*r = *newRun(IndexJob{RoomID: r.room, Floor: r.floor})
+		r.readOnly, r.met = true, met
+		return
+	}
+	r.past = past
+	s.pagedReadOnly(r, idx, r.key(idx, events, token, false, head), head)
 }
 
 // pagedReadOnly is a liaison's page made the run's with nothing written: its index, token and last
