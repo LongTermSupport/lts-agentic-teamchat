@@ -69,7 +69,19 @@ type Config struct {
 	OnTeams func([]TeamRole)
 	// Forge checks a send's reference at the forge (n3d-D11); required (n3d-D33).
 	Forge team.Forge
+	// SeatHolds is what holds the seat the link keeps from being healthy (the session's facts it
+	// owes the engine, a signal or notice it cannot tell): each is shown as the seat down and one
+	// problem, until the link lets it go and calls Refresh. Read on the state goroutine, so it
+	// must not block. Nil: nothing is held.
+	SeatHolds func() []SeatHold
+	// SessionTaken is told the number of the session's facts the engine took, on the state
+	// goroutine, before the status that shows them taken; it must not block. Nil allowed.
+	SessionTaken func(seq int64)
 }
+
+// SeatHold is one thing holding a seat from being healthy, as status shows it: the cause, and
+// the next step.
+type SeatHold struct{ Cause, Fix string }
 
 // EndsConfig is what the session's ends are made from: the engine they record into (EN1), and
 // this link's run, whose end is the only one they post.

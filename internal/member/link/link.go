@@ -35,6 +35,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 const (
@@ -119,6 +120,11 @@ type link struct {
 	first     chan struct{}
 	firstOnce sync.Once
 
+	// failed is closed by fail, once, with failure the first cause; the run loop ends the link on it.
+	failed      chan struct{}
+	failOnce    sync.Once
+	failureText string
+
 	mu sync.Mutex
 	// renderDirty belongs with the render fields below; it sits here to fill the padding after
 	// firstOnce and mu.
@@ -138,6 +144,8 @@ type link struct {
 	mem   membership
 	// debt is what the link owes the engine (owed.go).
 	debt owed
+	// holds is what the link cannot do for the seat and shows instead (holds.go).
+	holds holds
 	// signals is the operator's signals waiting to be told, in the keeper's order, and
 	// draining whether a goroutine is telling them (R87); owedSignal is the latest one the
 	// socket did not take, for the next prompt, which a later signal told replaces.
@@ -145,6 +153,9 @@ type link struct {
 	signals    []state.OperatorSignal
 	draining   bool
 	owedSignal atomic.Pointer[state.OperatorSignal]
+	// noticeHook replaces notice where set: the seam a test uses to reach the slot errors that no
+	// signal the file's rules accept can make.
+	noticeHook func(state.OperatorSignal) (proto.OperatorSignal, bool, error)
 }
 
 // Run is the link (LN1): link.lock (78 if another link holds it), the keeper's pidfd, the
@@ -155,17 +166,49 @@ func Run(ctx context.Context, cfg Config) term.ExitCode {
 	if err != nil {
 		return refuse(cfg.Log, "take link.lock", err)
 	}
-	quit := make(chan struct{})
-	l := &link{
-		cfg: cfg, msgs: make(chan received), quit: quit, closeQuit: sync.OnceFunc(func() { close(quit) }), first: make(chan struct{}),
-		states: map[paths.TeamID]wire.State{}, stateWake: make(chan struct{}, 1), renderWake: make(chan struct{}, 1),
-		mem: membership{wake: make(chan struct{}, 1)}, debt: owed{wake: make(chan struct{}, 1)},
-	}
+	l := newLink(cfg)
 	code := l.run(ctx)
 	if err := ll.Release(); err != nil {
 		l.logf("link: release link.lock: %v", err)
 	}
 	return code
+}
+
+// newLink is a link for cfg, not yet running.
+func newLink(cfg Config) *link {
+	quit := make(chan struct{})
+	return &link{
+		cfg: cfg, msgs: make(chan received), quit: quit, closeQuit: sync.OnceFunc(func() { close(quit) }), first: make(chan struct{}),
+		failed: make(chan struct{}),
+		states: map[paths.TeamID]wire.State{}, stateWake: make(chan struct{}, 1), renderWake: make(chan struct{}, 1),
+		mem: membership{wake: make(chan struct{}, 1)}, debt: owed{wake: make(chan struct{}, 1)},
+	}
+}
+
+// errLinkFailed is the cause of a link that failed: fail named it, the log says why.
+var errLinkFailed = errors.New("link: the link failed")
+
+// fail is a failure nothing can mend, which ends the link: it is logged, the first one is the
+// link's cause, and the run loop ends the session's teams and exits non-zero. A seat that cannot
+// register, a record that cannot be kept or a message that cannot be told is never left to look
+// healthy (issue 112).
+func (l *link) fail(what string, err error) {
+	l.logf("link: %s: %v", what, err)
+	l.failOnce.Do(func() {
+		l.failureText = what
+		close(l.failed)
+	})
+}
+
+// exitCode is the link's exit: 0 for the end the keeper asked for or died into, the internal failure
+// once fail ended it.
+func (l *link) exitCode() term.ExitCode {
+	select {
+	case <-l.failed:
+		return exits.ExitInternal
+	default:
+		return term.ExitOK
+	}
 }
 
 // refuse logs why the link cannot run and is 78.
@@ -219,7 +262,7 @@ func (l *link) run(parentCtx context.Context) term.ExitCode {
 		l.cfg.started(l)
 	}
 	if pending != nil && l.dispatch(ctx, *pending) {
-		return term.ExitOK
+		return l.exitCode()
 	}
 	for {
 		var r received
@@ -227,9 +270,11 @@ func (l *link) run(parentCtx context.Context) term.ExitCode {
 		case r = <-l.msgs:
 		case <-parent.Exited():
 			r = received{err: errKeeperExited}
+		case <-l.failed:
+			r = received{err: errLinkFailed}
 		}
 		if l.dispatch(ctx, r) {
-			return term.ExitOK
+			return l.exitCode()
 		}
 	}
 }
@@ -246,7 +291,7 @@ func (l *link) read() {
 			}
 			return
 		}
-		if err != nil && !errors.Is(err, wire.ErrProtocol) {
+		if err != nil {
 			return
 		}
 	}
@@ -260,8 +305,7 @@ func (l *link) awaitLaunch(hold <-chan time.Time) (wire.Launch, term.ExitCode, b
 		case r := <-l.msgs:
 			switch {
 			case errors.Is(r.err, wire.ErrProtocol):
-				l.logf("link: %v", r.err)
-				continue
+				return wire.Launch{}, refuse(l.cfg.Log, "start", r.err), false
 			case r.err != nil:
 				l.logf("link: the keeper went before the launch: %v", r.err)
 				return wire.Launch{}, term.ExitOK, false
@@ -272,6 +316,8 @@ func (l *link) awaitLaunch(hold <-chan time.Time) (wire.Launch, term.ExitCode, b
 			return *r.m.Launch, term.ExitOK, true
 		case <-hold:
 			return wire.Launch{}, refuse(l.cfg.Log, "start", errors.New("no launch in 10 s")), false
+		case <-l.failed:
+			return wire.Launch{}, l.exitCode(), false
 		case <-l.parent.Exited():
 			l.logf("link: the keeper went before the launch")
 			return wire.Launch{}, term.ExitOK, false
@@ -316,7 +362,7 @@ func (l *link) build(launch wire.Launch) term.ExitCode {
 		Delivery: l.delivery, Plain: !l.caps.SessionStart, FirstSessionStart: l.first,
 		OnState: l.onState, Runtime: l.runtime, Forge: l.cfg.Forge,
 		Inbox: dialer, Unusable: l.session.Unusable(), OnUnusable: l.onUnusable,
-		OnTeams: l.onTeams,
+		OnTeams: l.onTeams, SeatHolds: l.seatHolds, SessionTaken: l.debt.taken,
 	})
 	l.setGeneration(launch.Generation)
 	if err != nil {
@@ -332,10 +378,6 @@ func (l *link) awaitAdds(ctx context.Context, hold <-chan time.Time, seats int) 
 	for n := 0; n < seats; {
 		select {
 		case r := <-l.msgs:
-			if errors.Is(r.err, wire.ErrProtocol) {
-				l.logf("link: %v", r.err)
-				continue
-			}
 			if r.err == nil && r.m.Kind == wire.KindOwed {
 				l.owed(ctx, r.m.Owed)
 				continue
@@ -353,6 +395,8 @@ func (l *link) awaitAdds(ctx context.Context, hold <-chan time.Time, seats int) 
 			return nil
 		case <-l.parent.Exited():
 			return &received{err: errKeeperExited}
+		case <-l.failed:
+			return &received{err: errLinkFailed}
 		}
 	}
 	return nil
@@ -361,9 +405,13 @@ func (l *link) awaitAdds(ctx context.Context, hold <-chan time.Time, seats int) 
 // dispatch handles one keeper message; true when the link is to exit.
 func (l *link) dispatch(ctx context.Context, r received) bool {
 	switch {
+	case errors.Is(r.err, errLinkFailed):
+		l.finish(ctx, howKeeperDied)
+		return true
 	case errors.Is(r.err, wire.ErrProtocol):
-		l.logf("link: %v", r.err)
-		return false
+		l.fail("the keeper sent a message the protocol refuses", r.err)
+		l.finish(ctx, howKeeperDied)
+		return true
 	case r.err != nil:
 		l.logf("link: the keeper is gone (%v); the session ends", r.err)
 		l.finish(ctx, howKeeperDied)
@@ -626,9 +674,17 @@ func (l *link) writeRender() {
 	n, dirty := l.render, l.renderDirty
 	l.renderDirty = false
 	l.renderMu.Unlock()
-	if dirty {
-		l.logErr("record the render count", l.session.RecordRender(n))
+	if !dirty {
+		return
 	}
+	if err := l.session.RecordRender(n); err != nil {
+		l.renderMu.Lock()
+		l.renderDirty = true
+		l.renderMu.Unlock()
+		l.hold(holdRender, "the render count cannot be recorded in session.json", err, fixRecord)
+		return
+	}
+	l.release(holdRender)
 }
 
 // runtime is the keeper's and the link's resident cost, for status (B40).
@@ -650,6 +706,14 @@ func (l *link) runtime() (records.Runtime, error) {
 			Conns: conns, UptimeS: up(self.StartTicks),
 		},
 	}, nil
+}
+
+// wrapErr is err naming what failed, nil for no error.
+func wrapErr(what string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%s: %w", what, err)
 }
 
 func (l *link) logErr(what string, err error) {

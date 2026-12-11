@@ -95,6 +95,29 @@ func (h *held) pending() int64 {
 	return n
 }
 
+// seatHolds is what the link holds the seat by, on the state goroutine (issue 112).
+func (e *Engine) seatHolds() []SeatHold {
+	if e.cfg.SeatHolds == nil {
+		return nil
+	}
+	return e.cfg.SeatHolds()
+}
+
+// holdCause is the holds' causes as one down cause, "" for none.
+func holdCause(holds []SeatHold) string {
+	causes := make([]string, 0, len(holds))
+	for _, h := range holds {
+		causes = append(causes, h.Cause)
+	}
+	return strings.Join(causes, "; ")
+}
+
+// Refresh shows the seat's holds as they are now: a hold the link made or let go has no engine
+// change of its own to publish it.
+func (e *Engine) Refresh(ctx context.Context) error {
+	return e.do(ctx, e.publish)
+}
+
 // publish tells the keeper each held team's report that changed and offers status.json the
 // newest status; on the state goroutine, after every change.
 func (e *Engine) publish() {
@@ -107,12 +130,13 @@ func (e *Engine) publish() {
 // tells the keeper each held team's report that changed.
 func (e *Engine) buildStatus() state.Status {
 	rows := []state.StatusTeam{}
+	holds := e.seatHolds()
 	for _, id := range e.order() {
 		h := e.teams[id]
 		if h.removed {
 			continue
 		}
-		rows = append(rows, e.statusRow(h))
+		rows = append(rows, e.statusRow(h, len(holds) > 0))
 		handle := h.handle()
 		if handle == "" {
 			continue
@@ -123,6 +147,10 @@ func (e *Engine) buildStatus() state.Status {
 			report.LastSyncOKMS = &ms
 		}
 		report.Down = downCause(h.shown())
+		if report.Down == nil && len(holds) > 0 {
+			cause := state.ClipDown(holdCause(holds))
+			report.Down = &cause
+		}
 		if h.refused {
 			report.Store = state.StoreRefused
 		}
@@ -161,8 +189,8 @@ func sameState(a, b wire.State) bool {
 	return sync && down && a == b
 }
 
-func (e *Engine) statusRow(h *held) state.StatusTeam {
-	row := state.StatusTeam{Team: h.id, Down: h.health.Down, Delivery: e.cfg.Delivery, Live: e.liveLocked(), Pending: h.pending()}
+func (e *Engine) statusRow(h *held, owed bool) state.StatusTeam {
+	row := state.StatusTeam{Team: h.id, Down: h.health.Down || owed, Delivery: e.cfg.Delivery, Live: e.liveLocked(), Pending: h.pending()}
 	row.Stalled = e.stall.stalled && row.Pending > 0
 	row.Member, row.Colour = h.member(), teamColour(h.id, h.health.Colour)
 	if handle := h.handle(); handle != "" {
@@ -251,6 +279,10 @@ type teamView struct {
 	mainRoom string
 
 	seenTwice int64
+	// holds is what the link holds the seat by; bundleErr is why seat.json did not read, "" when
+	// it did.
+	holds     []SeatHold
+	bundleErr string
 	pings     []state.Ping
 	answers   map[string][]answerNote
 	sending   []state.Sending
@@ -366,6 +398,7 @@ func (e *Engine) snapshot(only *paths.TeamID) ([]teamView, []paths.TeamID) {
 		}
 		pings, answers := shownPings(h, now)
 		v := teamView{
+			holds: e.seatHolds(), bundleErr: h.bundleErr,
 			id: id, tm: h.team, userID: h.userID, handle: h.handle(), mainRoom: h.anchors.MainRoom, health: h.shown(),
 			counts: h.counts, pending: h.pending(), pings: pings, answers: answers, unsent: h.unsent,
 			seenTwice: h.seenTwice, deliveries: h.deliveries, deliveredItems: h.deliveredItems,
@@ -402,7 +435,7 @@ func teamRecords(v teamView, delivery string, live bool) []records.Record {
 	}
 	tr := records.Team{
 		Team: v.id, Name: v.id.String(), Handle: v.handle, Role: v.health.Role, Trust: trustUnverified,
-		Delivery: delivery, Live: live, Pending: v.pending, Down: v.health.Down || v.health.Stopped != "",
+		Delivery: delivery, Live: live, Pending: v.pending, Down: v.health.Down || v.health.Stopped != "" || len(v.holds) > 0,
 		Counts: records.TeamCounts{
 			Ignored: v.counts.Ignored, Dropped: v.counts.Dropped, DroppedBy: droppedBy(v.counts), Unheard: v.counts.Unheard,
 			Gaps: v.counts.Gaps, Redacted: v.counts.Redacted, Unsent: v.unsent,
@@ -438,13 +471,16 @@ func teamRecords(v teamView, delivery string, live bool) []records.Record {
 // for the forge checks. Each carries the next step.
 func teamProblems(v teamView) []records.TeamProblem {
 	var out []records.TeamProblem
+	for _, h := range v.holds {
+		out = append(out, records.TeamProblem{What: h.Cause, Fix: h.Fix})
+	}
 	if v.health.Stopped == exits.CodeBundle {
 		fix := "ccy-teams apply " + v.id.String()
 		if v.handle != "" {
 			fix = reissue.Fix(v.id, v.handle)
 		}
 		out = append(out, records.TeamProblem{
-			What: "the seat bundle (seat.json and its token) of team " + v.id.String() + " is missing, unreadable or malformed: the team is stopped",
+			What: "the seat bundle (seat.json and its token) of team " + v.id.String() + " is missing, unreadable or malformed" + bundleCause(v.bundleErr) + ": the team is stopped",
 			Fix:  fix + ", then restart the member",
 		})
 	}
@@ -455,6 +491,14 @@ func teamProblems(v teamView) []records.TeamProblem {
 		})
 	}
 	return out
+}
+
+// bundleCause is the reason seat.json did not read, as the problem's text says it, "" for none.
+func bundleCause(cause string) string {
+	if cause == "" {
+		return ""
+	}
+	return " (" + cause + ")"
 }
 
 // droppedBy is the team's drops by reason as status shows them: a copy, empty for none.

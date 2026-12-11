@@ -2,6 +2,7 @@ package link
 
 import (
 	"context"
+	"errors"
 	"sync"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/engine"
@@ -15,6 +16,7 @@ import (
 type owed struct {
 	mu       sync.Mutex
 	seq      int64
+	given    int64
 	facts    *engine.SessionFacts
 	unusable *state.Unusable
 	wake     chan struct{}
@@ -35,6 +37,34 @@ func (o *owed) session(f engine.SessionFacts) engine.SessionFacts {
 	o.mu.Unlock()
 	o.poke()
 	return f
+}
+
+// taken is the engine's word that it took the facts numbered seq (and every one before it), on its
+// state goroutine: what is owed is then no longer owed, whatever is still to be given again.
+func (o *owed) taken(seq int64) {
+	o.mu.Lock()
+	o.given = max(o.given, seq)
+	o.mu.Unlock()
+}
+
+// pending is whether facts numbered are not yet taken by the engine: a seat that cannot receive
+// until they are.
+func (o *owed) pending() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.seq > o.given
+}
+
+// restore owes again what a failed give took, unless something newer was owed meanwhile.
+func (o *owed) restore(f *engine.SessionFacts, u *state.Unusable) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if f != nil && o.facts == nil {
+		o.facts = f
+	}
+	if u != nil && o.unusable == nil {
+		o.unusable = u
+	}
 }
 
 func cmpOr(s, fallback string) string {
@@ -76,9 +106,10 @@ func (l *link) oweSession(f engine.SessionFacts) engine.SessionFacts { return l.
 func (l *link) oweUnusable(u state.Unusable) { l.debt.unusableCounts(u) }
 
 // applyOwed gives the engine what is owed each time something is, until the link ends: on the
-// run context, so a call waits for a busy state goroutine and fails only when the link is
-// ending. Facts a hook's view already gave are given again; the engine keeps the newest by
-// number.
+// run context, so a call waits for a busy state goroutine and fails only when the engine has ended
+// or the link is ending. No retry mends either, so a failure ends the link (a seat that cannot
+// register is not left looking healthy); one on a context that has ended is the link ending
+// already. Facts a hook's view already gave are given again; the engine keeps the newest by number.
 func (l *link) applyOwed(ctx context.Context) {
 	for {
 		select {
@@ -88,18 +119,47 @@ func (l *link) applyOwed(ctx context.Context) {
 			return
 		case <-l.debt.wake:
 		}
-		facts, unusable := l.debt.take()
-		if facts != nil {
-			if err := l.eng.SetSession(ctx, *facts); err != nil {
-				l.logf("link: the session's facts are not given the engine, the link is ending: %v", err)
-				return
-			}
-		}
-		if unusable != nil {
-			if err := l.eng.SetUnusable(ctx, *unusable); err != nil {
-				l.logf("link: the unusable counts are not given the engine, the link is ending: %v", err)
-				return
-			}
+		if !l.giveAndRefresh(ctx) {
+			return
 		}
 	}
+}
+
+// giveAndRefresh gives the engine what is owed and then shows the holds that changed, and is
+// whether the loop goes on. A failure to give ends the link; a refresh that finds the engine
+// stopped does not, for a hold made as the link ends has no status left to show in and the link is
+// ending already (ErrStopped is that and nothing else: any other error of a refresh fails).
+func (l *link) giveAndRefresh(ctx context.Context) bool {
+	err := l.giveOwed(ctx)
+	if err == nil && l.holds.refreshDue() {
+		err = l.eng.Refresh(ctx)
+		if errors.Is(err, engine.ErrStopped) {
+			return false
+		}
+	}
+	if err != nil {
+		if ctx.Err() == nil {
+			l.fail("the session's facts are not given the engine", err)
+		}
+		return false
+	}
+	return true
+}
+
+// giveOwed gives the engine the facts and counts owed; a failure owes them again.
+func (l *link) giveOwed(ctx context.Context) error {
+	facts, unusable := l.debt.take()
+	if facts != nil {
+		if err := l.eng.SetSession(ctx, *facts); err != nil {
+			l.debt.restore(facts, unusable)
+			return err
+		}
+	}
+	if unusable != nil {
+		if err := l.eng.SetUnusable(ctx, *unusable); err != nil {
+			l.debt.restore(nil, unusable)
+			return err
+		}
+	}
+	return nil
 }

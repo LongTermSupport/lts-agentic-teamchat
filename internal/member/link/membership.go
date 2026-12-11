@@ -111,8 +111,9 @@ func (l *link) changeNow() change {
 }
 
 // announce is one DV6 send: the change told on the socket and recorded once written; a notice
-// the socket did not take is owed to the next prompt; one that cannot render never can, so it
-// is logged and recorded as told.
+// the socket did not take is owed to the next prompt; one that cannot render never can, so it is
+// shown with the seat held, and recorded as told so a restart does not meet it again (a later
+// notice told lets the hold go).
 func (l *link) announce(ctx context.Context) {
 	l.mem.sending.Lock()
 	defer l.mem.sending.Unlock()
@@ -125,8 +126,7 @@ func (l *link) announce(ctx context.Context) {
 	}
 	written, err := l.eng.SendMembership(ctx, c.notice)
 	if se, ok := errors.AsType[*proto.SlotError](err); ok {
-		l.logf("link: a membership notice cannot be told (%v); recorded as told", se)
-		l.recordTold(c)
+		l.holdNotice(c, se)
 		return
 	}
 	if err != nil || !written {
@@ -134,6 +134,16 @@ func (l *link) announce(ctx context.Context) {
 		l.mem.owed.Store(true)
 		return
 	}
+	l.recordTold(c)
+	l.release(holdMembership)
+}
+
+// fixNotice is the next step for a membership notice the session cannot be told.
+const fixNotice = "the change is recorded as told and not shown to the session; correct the handle, role or reason it names, which clears this when a later notice is told"
+
+// holdNotice shows a membership notice that can never render, and records it as told.
+func (l *link) holdNotice(c change, err error) {
+	l.hold(holdMembership, "a membership notice cannot be told", err, fixNotice)
 	l.recordTold(c)
 }
 
@@ -151,30 +161,33 @@ func (l *link) owedMembership() []string {
 	}
 	nonce, err := newNonce()
 	if err != nil {
-		l.logErr("render the owed membership notice", err)
+		l.fail("render the owed membership notice", err)
 		return nil
 	}
 	text, err := c.notice.Render(nonce)
 	if err != nil {
-		l.logf("link: a membership notice cannot be told (%v); recorded as told", err)
-		l.recordTold(c)
+		l.holdNotice(c, err)
 		return nil
 	}
 	l.recordTold(c)
+	l.release(holdMembership)
 	return []string{hooktext.Membership(strings.Split(text, "\n"))}
 }
 
 // recordTold writes c's told into session.json; once written nothing is owed, and the
-// farewells told are forgotten.
+// farewells told are forgotten. A write that fails is shown with the seat held and owed again
+// (the next prompt gives the notice and writes it): the seat's record is behind, not ended.
 func (l *link) recordTold(c change) {
 	err := l.session.Update(func(n *state.Session) bool {
 		n.Told = c.told
 		return true
 	})
 	if err != nil {
-		l.logErr("record the membership told", err)
+		l.mem.owed.Store(true)
+		l.hold(holdTold, "the membership told cannot be recorded in session.json", err, fixRecord)
 		return
 	}
+	l.release(holdTold)
 	l.mem.owed.Store(false)
 	l.mem.mu.Lock()
 	for _, left := range c.notice.Left {

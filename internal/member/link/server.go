@@ -250,6 +250,9 @@ func (s *server) handle(base context.Context, c *net.UnixConn) {
 		reply := s.hook(ctx, req, int(cred.Pid))
 		stopDeadline()
 		cancel(nil)
+		if reply.err != nil {
+			s.logf("link: %s: %v", req.Op, reply.err)
+		}
 		if reply.answered {
 			s.answerHook(w, reply)
 		}

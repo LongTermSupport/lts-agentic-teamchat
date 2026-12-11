@@ -485,6 +485,9 @@ func (e *Engine) takeSession(f SessionFacts) {
 		return
 	}
 	e.sess.seq = max(e.sess.seq, f.Seq)
+	if f.Seq != 0 && e.cfg.SessionTaken != nil {
+		e.cfg.SessionTaken(f.Seq)
+	}
 	if f.Socket != "" {
 		e.sess.socket, e.sess.gone = f.Socket, false
 	}
