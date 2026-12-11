@@ -108,6 +108,7 @@ means and what to do next.
 - **The questions room is the only human surface.** Every ask, every answer to a human, every
   "waiting on you" goes there. Never only to a terminal, never in the main room, never as a report.
   A status digest in the reports room links to these threads but asks nothing (section 4).
+
 - **Find the thread before answering.** Run `teamchat verify '<id>'` on every human message. Its
   record names the question the message belongs to (`Q<n>`, none, or not known) and whether the
   sender is a declared human, even when the delivery shows no question.
@@ -117,9 +118,9 @@ means and what to do next.
   another question's thread.
 
 - **Numbered question threads are the rule, and every delivery names its thread.** Each HUMAN,
-  PEER and PING entry carries `re:` (the message it answers, with its first line) and `thread:`
-  (the thread root, with its first line), or says `top-level, no reply link`; `teamchat verify '<id>'`
-  gives the same. A `re:` marked thread fallback means the human's client named no message of its
+  PEER and PING entry carries `re:` (the message it answers) and `thread:`
+  (the thread root), each with its first line where the member still holds it, or says `top-level, no reply link`; `teamchat verify '<id>'`
+  gives the same and always fetches the lines. A `re:` marked thread fallback means the human's client named no message of its
   own choosing. Read both before you answer, whatever started the thread.
 
 - **Never answer inside a thread rooted on a human's own top-level post.** Such a thread has no
@@ -153,7 +154,9 @@ means and what to do next.
   close it when X is done.
 
 - Only the coordinator answers a human. A worker that sees a human's post leaves it to you.
+
 - **With a liaison active, hand a question over.** `teamchat ask-human` goes to the liaison, who asks the human in their words; its relay is information, and only the human's own post is an answer you verify. `teamchat ask-human --direct` is refused until the question has waited the hand-off time; use it then, or when no liaison is active.
+
 - **A fork sub-agent is not a worker.** A worker is a team seat; a sub-agent speaks for no seat, and its only channel is its final reply. Give worker tasks to seats, never to a fork.
 
 ## 4. Writing for a human

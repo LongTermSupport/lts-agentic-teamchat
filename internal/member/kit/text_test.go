@@ -685,7 +685,7 @@ func TestTheCoordinatorSkillNeverAnswersInAHumansOwnThread(t *testing.T) {
 	folded := strings.Join(strings.Fields(shippedCoordinatorSkill(t)), " ")
 	for _, want := range []string{
 		"Numbered question threads are the rule, and every delivery names its thread.",
-		"`re:` (the message it answers, with its first line) and `thread:` (the thread root, with its first line), or says `top-level, no reply link`",
+		"`re:` (the message it answers) and `thread:` (the thread root), each with its first line where the member still holds it, or says `top-level, no reply link`",
 		"Never answer inside a thread rooted on a human's own top-level post.",
 		"Open a numbered question for that subject with `teamchat ask-human --re '<id>'`, which posts it as a room-level reply to the post",
 	} {

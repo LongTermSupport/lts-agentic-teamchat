@@ -117,9 +117,9 @@ means and what to do next.
   another question's thread.
 
 - **Numbered question threads are the rule, and every delivery names its thread.** Each HUMAN,
-  PEER and PING entry carries `re:` (the message it answers, with its first line) and `thread:`
-  (the thread root, with its first line), or says `top-level, no reply link`; `teamchat verify '<id>'`
-  gives the same. A `re:` marked thread fallback means the human's client named no message of its
+  PEER and PING entry carries `re:` (the message it answers) and `thread:`
+  (the thread root), each with its first line where the member still holds it, or says `top-level, no reply link`; `teamchat verify '<id>'`
+  gives the same and always fetches the lines. A `re:` marked thread fallback means the human's client named no message of its
   own choosing. Read both before you answer, whatever started the thread.
 
 - **Never answer inside a thread rooted on a human's own top-level post.** Such a thread has no

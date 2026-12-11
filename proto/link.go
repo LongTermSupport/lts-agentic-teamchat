@@ -29,6 +29,8 @@ func (r Relation) Link() Link {
 		return Link{Re: r.InReplyTo}
 	case RelThread:
 		return Link{Root: r.Root, Re: r.InReplyTo, Fallback: r.FallingBack}
+	case RelNone:
+		return Link{}
 	}
 	return Link{}
 }
