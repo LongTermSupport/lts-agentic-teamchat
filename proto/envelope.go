@@ -63,7 +63,8 @@ type Entry struct {
 	Thread, ReQuote, ThreadQuote string
 	Fallback                     bool
 	// ReUnknown and ThreadUnknown say the member holds no first line of Re or of Thread: told as
-	// `(quote not known)`, never left blank (issue 129).
+	// ` (not known)` after the id, never left blank (issue 129). A target held with no first line
+	// to quote (an empty or blank body) is told the same way.
 	ReUnknown, ThreadUnknown bool
 	Question                 *EntryQuestion
 	// RelayedBy is the coordinator's handle on a relayed HUMAN entry (A 10.6), "" for none.

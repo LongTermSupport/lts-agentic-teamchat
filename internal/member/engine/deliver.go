@@ -332,6 +332,29 @@ func (h *held) remember(id string, v proto.Verdict) {
 	}
 }
 
+// rememberAll is remember for each item of a written batch.
+func (h *held) rememberAll(added map[string]proto.Verdict) {
+	for id, v := range added {
+		h.remember(id, v)
+	}
+}
+
+// dropContent forgets the content of an item that was delivered; its first line stays quotable.
+func (h *held) dropContent(id string) {
+	delete(h.content, id)
+}
+
+// forgetItem drops an item that is never to be shown, its content and its quote both: a redacted
+// or dropped item is not quotable.
+func (h *held) forgetItem(id string) {
+	delete(h.content, id)
+	if _, ok := h.quotes.text[id]; !ok {
+		return
+	}
+	delete(h.quotes.text, id)
+	h.quotes.order = slices.DeleteFunc(h.quotes.order, func(o string) bool { return o == id })
+}
+
 // contentText is the text of v an entry quotes: a human post's body, else an agent item's text,
 // else its body.
 func contentText(v proto.Verdict) string {
@@ -517,7 +540,7 @@ func (e *Engine) countRender(h *held, ids []string) {
 		return
 	}
 	for _, id := range ids {
-		delete(h.content, id)
+		h.forgetItem(id)
 		e.logf("team %s: item %s is dropped: a slot of its entry does not render (unusable.render)", h.id, id)
 	}
 	e.unusable.Render += int64(len(ids))
