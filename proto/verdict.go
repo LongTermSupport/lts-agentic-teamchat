@@ -333,6 +333,12 @@ func decodeEvent(raw Value) (Event, bool) {
 func (j Judge) questionIndex(v Verdict) (Verdict, bool) {
 	keys := QuestionKeys
 	class := ClassifyUserID(v.Event.Sender, j.Server)
+	if j.Roster.Sender(v.Event.Sender, j.Server) == SenderLiaison || liaisonMarked(v.Event.Content) {
+		// The liaison's post is information only (Plan 00004 D4): it feeds no index, so it answers,
+		// closes and renumbers nothing; the judge then drops or ignores it by its class. The mark
+		// on a note holds under any roster, a replay's included.
+		return v, false
+	}
 	if class == IDAdmin {
 		keys = []string{KeyQuestion}
 	}
@@ -353,6 +359,17 @@ func (j Judge) questionIndex(v Verdict) (Verdict, bool) {
 	}
 	v.Outcome, v.Content = Index, c
 	return v, true
+}
+
+// liaisonMarked is whether content carries the liaison's mark on its thread object, whatever the
+// mark's value or the rest of the content: a post that names itself a liaison's feeds no index.
+func liaisonMarked(content Value) bool {
+	thread, ok := content.Get(KeyThread)
+	if !ok {
+		return false
+	}
+	_, marked := thread.Get("liaison")
+	return marked
 }
 
 // isRetitle is an edit whose new content is a question: the one agent edit rule 03 reads.

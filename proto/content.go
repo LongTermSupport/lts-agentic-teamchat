@@ -303,6 +303,9 @@ type Thread struct {
 	Reopen bool
 	Wait   bool
 	Link   string
+	// Liaison marks the liaison's quiet note (Plan 00004 Task 1.5): a plain post that no index folds,
+	// whoever the sender is now. It is on a note alone: no close, wait, reopen or link.
+	Liaison bool
 }
 
 // Carried is `teamchat.carried` (A 7.7); Verb and Ref only for kind `ping`.
@@ -579,8 +582,9 @@ func decodeThreadObject(c *Content, obj Value) string {
 		Wait:   f.boolean("wait", false, ReasonSchema),
 		Link:   f.str("link", false, ReasonSchema),
 	}
+	c.Thread.Liaison = f.boolean("liaison", false, ReasonSchema)
 	switch {
-	case f.rule != "" || f.has("n") && (c.Thread.N < 1 || c.Thread.N > MaxQuestionN):
+	case f.rule != "" || c.Thread.Liaison && (c.Thread.N < 1 || c.Thread.Close || c.Thread.Reopen || c.Thread.Wait || c.Thread.Link != "") || f.has("n") && (c.Thread.N < 1 || c.Thread.N > MaxQuestionN):
 		return ReasonSchema
 	case f.has("link") && !ValidEventID(c.Thread.Link):
 		return ReasonSchema

@@ -22,6 +22,7 @@ const (
 	msgAskNoText        exits.Template = "ask-human reads the question on stdin; teamchat ask-human --skeleton prints its form"
 	msgThreadNoText     exits.Template = "thread reads its post on stdin"
 
+	msgThreadLiaisonNote  exits.Template = "a liaison posts a quiet --note in a question's thread and nothing else: it waits on no one, notifies no one and carries no authority"
 	msgThreadQuietNotify  exits.Template = "--quiet contradicts --notify: one posts without the mention, the other with it"
 	msgThreadNotifyNoNote exits.Template = "--notify contradicts a thread post that is not a --note: only a note is quiet by default, and any other post already notifies"
 	msgThreadQuietWaits   exits.Template = "--quiet contradicts a thread post that waits on the humans; use --note to post without notifying them"
@@ -61,6 +62,27 @@ func (e *Engine) questionsTeam(ctx context.Context, flag *paths.TeamID) (sendTea
 		return sendTeam{}, exits.New(exits.CodeRole, &st.id, msgQNotCoordinator, exits.Team(st.id))
 	}
 	return st, nil
+}
+
+// threadTeam is questionsTeam for the thread verb, which the team's liaison also posts (Plan 00004
+// Task 1.5): the coordinator holds the room whole, the liaison only reads it and posts a quiet note.
+func (e *Engine) threadTeam(ctx context.Context, flag *paths.TeamID) (sendTeam, bool, error) {
+	st, err := e.reportingTeam(ctx, flag)
+	if err != nil {
+		return sendTeam{}, false, err
+	}
+	if l, ok := st.roster.Liaison(); ok && l == st.self {
+		return st, true, nil
+	}
+	if c, ok := st.roster.Coordinator(); !ok || c != st.self {
+		return sendTeam{}, false, exits.New(exits.CodeRole, &st.id, msgQNotCoordinator, exits.Team(st.id))
+	}
+	return st, false, nil
+}
+
+// readsOnly is whether the sender only reads the questions room: its post is placed on no index.
+func (st sendTeam) readsOnly() bool {
+	return st.roster.Sender(st.self, st.anchors.Server) == proto.SenderLiaison
 }
 
 // qcompose builds one questions post from the composer and the index's view.
@@ -118,7 +140,7 @@ func (e *Engine) qpost(ctx context.Context, st sendTeam, kind string, check bool
 			return nil, e.chargeFailure(st.id, chargeErr)
 		}
 		entry = ent
-		if p, ok := team.PlacementOf(ent.Txn, ent.Content); ok {
+		if p, ok := team.PlacementOf(ent.Txn, ent.Content); ok && !st.readsOnly() {
 			return []team.Placement{p}, nil
 		}
 		return nil, nil
@@ -411,9 +433,12 @@ func (e *Engine) thread(ctx context.Context, a wire.ThreadArgs, stdin *string, w
 	if err = threadChoice(a); err != nil {
 		return doneOf(err)
 	}
-	st, err := e.questionsTeam(ctx, a.Team)
+	st, liaison, err := e.threadTeam(ctx, a.Team)
 	if err != nil {
 		return doneOf(err)
+	}
+	if liaison && (!a.Note || a.Notify) {
+		return doneOf(exits.New(exits.CodeRole, &st.id, msgThreadLiaisonNote))
 	}
 	if stdin == nil {
 		return doneOf(exits.New(exits.CodeUsage, &st.id, msgThreadNoText))

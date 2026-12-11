@@ -224,7 +224,7 @@ func (e *Engine) post(ctx context.Context, h *held, p nextPost) *sendHold {
 	failpoint.Hit(failpoint.LinkAfterSendBeforeRecord)
 	recordOwn(n, p, id, r)
 	var recErr error
-	if err := e.do(ctx, func() { recErr = e.recordPosted(p.id, p.entry, id, e.cfg.Clock.WallMS()) }); err != nil {
+	if err := e.do(ctx, func() { recErr = e.recordPosted(p.id, p.entry, id, e.cfg.Clock.WallMS(), liaisonOf(r, p.self)) }); err != nil {
 		return nil
 	}
 	if recErr != nil {
@@ -258,12 +258,25 @@ func (e *Engine) recheck(p nextPost, token string, r proto.Roster) error {
 	case proto.PurposeMeta:
 		return e.recheckRestart(p, token, r, v)
 	case proto.PurposeQuestions:
-		if c, ok := r.Coordinator(); !ok || c != p.self {
-			return &proto.RefusalError{Reason: proto.ReasonRole, Detail: "only the coordinator posts in questions"}
-		}
-		return nil
+		return recheckQuestions(p.self, r, v)
 	}
 	return unknownRoom(p.id, p.entry.Room)
+}
+
+// recheckQuestions is recheck for a send to questions: the coordinator's, or the liaison's quiet
+// note, which waits on no one and closes, reopens and links nothing.
+func recheckQuestions(self string, r proto.Roster, v proto.Value) error {
+	if c, ok := r.Coordinator(); ok && c == self {
+		return nil
+	}
+	if l, ok := r.Liaison(); ok && l == self {
+		dc, reason := proto.DecodeContent(v, proto.QuestionKeys)
+		if t := dc.Thread; reason == "" && dc.Key == proto.KeyThread && t.Liaison && t.N > 0 && dc.Relation.Kind == proto.RelThread {
+			return nil
+		}
+		return &proto.RefusalError{Reason: proto.ReasonRole, Detail: "a liaison posts a quiet note in a question's thread only"}
+	}
+	return &proto.RefusalError{Reason: proto.ReasonRole, Detail: "only the coordinator posts in questions"}
 }
 
 // unknownRoom refuses a queued send to a room this link does not post to.
@@ -422,11 +435,17 @@ func (e *Engine) refuseWaiting(h *held, refused error) {
 	}
 }
 
+// liaisonOf is whether self is the team's liaison by roster r.
+func liaisonOf(r proto.Roster, self string) bool {
+	l, ok := r.Liaison()
+	return ok && l == self
+}
+
 // recordPosted is a posted send in one store write: its entry removed, id kept as the last
 // send posted, an answer-expecting ping added to the outbox (sent at sentMS, due its timeout
 // later), expired pings pruned; then
 // the TIMEOUT timer re-armed and the waiting op answered with id. On the state goroutine.
-func (e *Engine) recordPosted(t paths.TeamID, entry state.Sending, id string, sentMS int64) error {
+func (e *Engine) recordPosted(t paths.TeamID, entry state.Sending, id string, sentMS int64, liaison bool) error {
 	var pruned, pushed []string
 	now := e.cfg.Clock.WallMS()
 	if err := e.changeLocked(t, func(_ *held, s *state.Store) (bool, error) {
@@ -444,8 +463,11 @@ func (e *Engine) recordPosted(t paths.TeamID, entry state.Sending, id string, se
 			// A restart request is tracked beside the sends, for its host's receipt (Plan 00013).
 			pushed = trackSent(s, entry, id, sentMS)
 		case proto.PurposeQuestions:
-			// Posted and not yet echoed until the write that folds it (QX3).
-			s.Outbox.QuestionsUnechoed = &id
+			// Posted and not yet echoed until the write that folds it (QX3). The liaison's note is
+			// folded by no one, so it owes no echo: a mark it left would never be cleared.
+			if !liaison {
+				s.Outbox.QuestionsUnechoed = &id
+			}
 		}
 		if p := entry.Ping; p != nil {
 			if err := s.AddPing(state.Ping{
@@ -666,7 +688,7 @@ func recoverReports(ctx context.Context, n team.Notices, room string, tried []st
 func (e *Engine) recordFound(ctx context.Context, n team.Notices, p nextPost, r proto.Roster, found []recovered) error {
 	for _, f := range found {
 		var recErr error
-		if err := e.do(ctx, func() { recErr = e.recordPosted(p.id, f.entry, f.id, f.origin) }); err != nil {
+		if err := e.do(ctx, func() { recErr = e.recordPosted(p.id, f.entry, f.id, f.origin, liaisonOf(r, p.self)) }); err != nil {
 			return err
 		}
 		if recErr != nil {
