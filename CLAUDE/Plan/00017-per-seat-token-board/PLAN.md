@@ -1,6 +1,6 @@
 # Plan 00017: per seat token board
 
-**Status**: Not Started
+**Status**: In Progress
 **Created**: 2026-12-11
 **Owner**: dev
 **Priority**: Medium
@@ -123,13 +123,13 @@ feature is written.
   coordinator posts a request and collects answers, and what log sites a new verb would touch.
   Acceptance: each fact is recorded in the plan journal with the file it came from; any fact that
   contradicts a Decision is raised to the owner before Phase 2.
-- [ ] ⬜ **Task 1.2**: A shared credential-shape check (`internal/tokenboard/leakcheck`, or the
+- [x] ✅ **Task 1.2**: A shared credential-shape check (`internal/tokenboard/leakcheck`, or the
   existing secret shapes reused if Task 1.1 finds them fit) that refuses a string shaped like a
   token value, an API key, a bearer header or a secret-file path (the credential directory
   names ccy and Claude Code use, as patterns, no machine-specific path). Test first, red: a table
   of planted credential-shaped strings is refused, a table of real labels (`token-A`) passes.
   Acceptance: the table includes near misses so the check is neither silent nor trigger-happy.
-- [ ] ⬜ **Task 1.3**: A repository-wide detector that makes the class blocking: a
+- [x] ✅ **Task 1.3**: A repository-wide detector that makes the class blocking: a
   `go/analysis` analyzer in `qa/rules` that refuses, in the token-board packages, a field or
   string conversion that takes a raw ccy output, an `os.Getenv` of a credential variable, or a
   read of a credential path; plus an ast-grep rule if the analyzer cannot express the path case.
