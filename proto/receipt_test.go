@@ -56,6 +56,7 @@ func TestDecodeReceipt(t *testing.T) {
 		"bounced stale": `,"state":"bounced","reason":"stale","at":1`,
 		"expired":       `,"state":"bounced","reason":"expired","at":1`,
 		"unknown field": `,"state":"delivered","at":1,"later":true`,
+		"held cause":    `,"state":"held","reason":"unresolved","cause":"no-login","at":1`,
 		"no kit":        `,"state":"delivered","at":1`,
 	}
 	for _, reason := range BounceReasons {

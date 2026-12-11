@@ -607,15 +607,17 @@ const ReceiptNone = "none"
 // is false only for no receipt from an older kit: the item was accepted, and its delivery
 // cannot be confirmed.
 type Receipt struct {
-	Team        paths.TeamID `json:"team"`
-	ID          string       `json:"id"`
-	To          string       `json:"to"`
-	SentMS      int64        `json:"sent_ms"`
-	State       string       `json:"state"`
-	Reason      *string      `json:"reason"`
-	AtMS        *int64       `json:"at_ms"`
-	Kit         *int64       `json:"kit"`
-	Confirmable bool         `json:"confirmable"`
+	Team   paths.TeamID `json:"team"`
+	ID     string       `json:"id"`
+	To     string       `json:"to"`
+	SentMS int64        `json:"sent_ms"`
+	State  string       `json:"state"`
+	Reason *string      `json:"reason"`
+	// Cause is an unresolved reason's cause (proto.ForgeCauses), absent for any other receipt.
+	Cause       *string `json:"cause,omitempty"`
+	AtMS        *int64  `json:"at_ms"`
+	Kit         *int64  `json:"kit"`
+	Confirmable bool    `json:"confirmable"`
 }
 
 // Dropped is one entry of this member's drop ledger, as `teamchat dropped` lists it (Plan 00267
@@ -630,7 +632,9 @@ type Dropped struct {
 	SentMS int64        `json:"sent_ms"`
 	AtMS   int64        `json:"at_ms"`
 	Reason string       `json:"reason"`
-	Bounce string       `json:"bounce"`
+	// Cause is an unresolved reason's cause (proto.ForgeCauses), absent for any other drop.
+	Cause  string `json:"cause,omitempty"`
+	Bounce string `json:"bounce"`
 }
 
 // Permalink is `teamchat permalink`'s record (Plan 00271 Task 2.6): message ID's matrix.to link,

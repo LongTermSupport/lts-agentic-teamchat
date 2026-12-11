@@ -20,11 +20,13 @@ const (
 // is when the sender was warned that no receipt came, 0 until it was; a row is warned once, and a
 // later receipt leaves the stamp as it was.
 type Sent struct {
-	ID       string `json:"id"`
-	To       string `json:"to"`
-	AtMS     int64  `json:"at_ms"`
-	State    string `json:"state"`
-	Reason   string `json:"reason"`
+	ID     string `json:"id"`
+	To     string `json:"to"`
+	AtMS   int64  `json:"at_ms"`
+	State  string `json:"state"`
+	Reason string `json:"reason"`
+	// Cause is the receipt's cause for an unresolved reason (proto.ForgeCauses), "" for none.
+	Cause    string `json:"cause,omitempty"`
 	StateMS  int64  `json:"state_ms"`
 	Fetched  bool   `json:"fetched"`
 	WarnedMS int64  `json:"warned_ms,omitempty"`
@@ -38,10 +40,12 @@ type Sent struct {
 // State (with Reason) at AtMS. Restart is a host's receipt for a restart request Of: From is the
 // host's sender, State the outcome; the engine has judged the sender (D5) before it is heard.
 type Heard struct {
-	Of      string
-	From    string
-	State   string
-	Reason  string
+	Of     string
+	From   string
+	State  string
+	Reason string
+	// Cause is an unresolved reason's cause (proto.ForgeCauses), "" for none.
+	Cause   string
 	AtMS    int64
 	Restart bool
 }
@@ -155,7 +159,8 @@ func (s *Store) OpenSent() []Sent {
 // (on the same time, a terminal state over held); the row is then not yet fetched. A receipt of
 // an item or addressee not tracked, or one malformed, changes nothing. It is whether it did.
 func (s *Store) Hear(h Heard) bool {
-	if !proto.ValidEventID(h.Of) || !validMS(h.AtMS) || !rowOwed(h.Restart, h.State, h.Reason) {
+	if !proto.ValidEventID(h.Of) || !validMS(h.AtMS) || !rowOwed(h.Restart, h.State, h.Reason) ||
+		h.Cause != "" && (h.Restart || !proto.CauseFits(h.Reason, h.Cause)) {
 		return false
 	}
 	i := slices.IndexFunc(s.Sent, func(r Sent) bool {
@@ -166,10 +171,10 @@ func (s *Store) Hear(h Heard) bool {
 	}
 	r := &s.Sent[i]
 	later := r.State == "" || h.AtMS > r.StateMS || h.AtMS == r.StateMS && Terminal(h.State) && !Terminal(r.State)
-	if !later || r.State == h.State && r.Reason == h.Reason {
+	if !later || r.State == h.State && r.Reason == h.Reason && r.Cause == h.Cause {
 		return false
 	}
-	r.State, r.Reason, r.StateMS, r.Fetched = h.State, h.Reason, h.AtMS, false
+	r.State, r.Reason, r.Cause, r.StateMS, r.Fetched = h.State, h.Reason, h.Cause, h.AtMS, false
 	return true
 }
 
@@ -245,8 +250,9 @@ func checkRows(c *rules, rows []SentKey, server string) {
 // (no reason, time or fetch) or a receipt with the reason its state takes, each pair once.
 func (s *Store) checkSent(c *rules, server string) {
 	for i, r := range s.Sent {
-		none := r.State == "" && r.Reason == "" && r.StateMS == 0 && !r.Fetched
-		heard := r.State != "" && rowOwed(r.Restart, r.State, r.Reason) && validMS(r.StateMS)
+		none := r.State == "" && r.Reason == "" && r.Cause == "" && r.StateMS == 0 && !r.Fetched
+		heard := r.State != "" && rowOwed(r.Restart, r.State, r.Reason) && validMS(r.StateMS) &&
+			(r.Cause == "" || !r.Restart && proto.CauseFits(r.Reason, r.Cause))
 		warned := r.WarnedMS == 0 || validMS(r.WarnedMS) && r.WarnedMS >= r.AtMS
 		c.need(proto.ValidEventID(r.ID) && validUser(r.To, server) && validMS(r.AtMS) && (none || heard) && warned, "a sent entry is not well formed")
 		c.need(!slices.ContainsFunc(s.Sent[:i], func(x Sent) bool { return x.ID == r.ID && x.To == r.To }), "the sent list holds an addressee of an item twice")

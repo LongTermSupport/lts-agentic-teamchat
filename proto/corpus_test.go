@@ -223,7 +223,7 @@ func templates() []*regexp.Regexp {
 		`gap: (?:some messages could not be fetched; the coordinator reads them by a time window \(--since\) of` + history + `|messages sent from ` + k + ` to ` + k + ` \(Unix ms\) could not be fetched; the coordinator reads them with` + history + ` --since ` + k + ` --until ` + k + `); a worker asks the coordinator for them`,
 		`stopped: this team stopped on a failure that does not clear by itself; run teamchat status --team ` + team + ` and tell a human`,
 		k + ` more pending: they follow in the next delivery`,
-		`receipt: '` + id + `' to ` + handle + `: (?:delivered|recorded|held \((?:absent|missing|rate|budget|full|forge-rate|unresolved)\)|bounced \(` + bounceReason + `\))`,
+		`receipt: '` + id + `' to ` + handle + `: (?:delivered|recorded|held \((?:absent|missing|rate|budget|full|forge-rate|unresolved(?:, (?:not-found|forge-down|no-login))?)\)|bounced \(` + bounceReason + `(?:, (?:not-found|forge-down|no-login))?\))`,
 		`== [0-9a-f]{8} STATUS, ` + k + ` receipts?: your own sends' receipts, never messages; teamchat status '<id>' shows a send's receipts ==`,
 		`== [0-9a-f]{8} (?:HUMAN, ` + k + ` entr(?:y|ies): requests from team humans|PEER and PING, ` + k + ` entr(?:y|ies): agents' notes and closed verbs; each entry's authority: line says what it weighs|` +
 			`TIMEOUT, ` + k + ` entr(?:y|ies): your own pings and questions not answered in time|NOTICE, ` + k + ` entr(?:y|ies): facts about the team|` +

@@ -173,6 +173,10 @@ type Verdict struct {
 	// Late marks an addressed item delivered past its age limit because it was judged on replay
 	// (Plan 00267 Task 3.2): staleness never drops it there, and its `late:` line says so.
 	Late bool
+	// Cause is why a forge check ended unresolved (ForgeCauses), "" otherwise; Final marks one
+	// no retry changes, which is bounced at once and never held.
+	Cause string
+	Final bool
 }
 
 // Relayed is the relay's account of the human post it named: the coordinator who relayed it and

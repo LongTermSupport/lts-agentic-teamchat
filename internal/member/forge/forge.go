@@ -88,6 +88,25 @@ type outcome string
 
 func (o outcome) Error() string { return "forge: " + string(o) }
 
+// fault ends a check unresolved with the cause a retry may or may not change (final), and no
+// error for the caller.
+type fault struct {
+	cause string
+	final bool
+}
+
+func (f fault) Error() string { return "forge: " + proto.ReasonUnresolved + " (" + f.cause + ")" }
+
+// faultDown is a forge that answered nothing usable, or a 5xx: a retry may pass.
+var faultDown = fault{cause: proto.CauseForgeDown}
+
+// faultGone is a 403 or a 404 of the repository: the forge answers a private repository the
+// account cannot read as it answers one that does not exist, and neither changes on a retry.
+var faultGone = fault{cause: proto.CauseNotFound, final: true}
+
+// faultNoLogin is a credential the forge refused after it was read again.
+var faultNoLogin = fault{cause: proto.CauseNoLogin, final: true}
+
 // Config is what New needs: the login (required) and the clock (nil is the machine's).
 type Config struct {
 	Login *Login
@@ -152,7 +171,7 @@ func newHTTPClient() *http.Client {
 // (the forge did not answer, now or within the last 60 s), ErrLogin, the context's error, or
 // an unknown forge kind; each comes with outcome unresolved.
 func (c *Checker) Check(ctx context.Context, need proto.ForgeCheck, f proto.Forge) (Result, error) {
-	unresolved := Result{Outcome: proto.ReasonUnresolved}
+	unresolved := Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseForgeDown}
 	if c.isDown() {
 		return unresolved, fmt.Errorf("%w: it did not answer within the last %s", ErrDown, downFor)
 	}
@@ -166,14 +185,24 @@ func (c *Checker) Check(ctx context.Context, need proto.ForgeCheck, f proto.Forg
 	r := &run{c: c, origin: origin, need: need, f: f, base: "/repos/" + need.Ref.OwnerRepo()}
 	r.spend, r.receive = team.ReceiveSpend(ctx)
 	got, err := r.prove(ctx)
-	var o outcome
+	var (
+		o  outcome
+		ft fault
+	)
 	switch {
+	case err == nil && got == proto.ReasonUnresolved:
+		// The forge answered, and the reference is not there (yet): a retry may find it.
+		return Result{Outcome: got, Cause: proto.CauseNotFound}, nil
 	case err == nil:
 		return Result{Outcome: got}, nil
+	case errors.As(err, &ft):
+		return Result{Outcome: proto.ReasonUnresolved, Cause: ft.cause, Final: ft.final}, nil
 	case errors.As(err, &o):
 		return Result{Outcome: string(o)}, nil
 	case errors.Is(err, ErrDown):
 		c.markDown()
+	case errors.Is(err, ErrLogin):
+		return Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseNoLogin, Final: true}, err
 	}
 	return unresolved, err
 }
@@ -292,7 +321,7 @@ func (r *run) repo(ctx context.Context) (repoFacts, error) {
 	case err != nil:
 		return v, err
 	case !found:
-		return v, outcome(proto.ReasonUnresolved)
+		return v, faultGone
 	}
 	if r.repoProves(v) {
 		keep(r.c, r.c.repos, r.base, v)
@@ -498,13 +527,13 @@ func (r *run) fetch(ctx context.Context, path string, into any) (bool, error) {
 	switch a.status {
 	case http.StatusOK:
 		if err := json.Unmarshal(a.body, into); err != nil {
-			return false, outcome(proto.ReasonUnresolved)
+			return false, faultDown
 		}
 		return true, nil
 	case http.StatusNotFound, http.StatusGone, http.StatusUnprocessableEntity:
 		return false, nil
 	}
-	return false, outcome(proto.ReasonUnresolved)
+	return false, faultDown
 }
 
 type answer struct {
@@ -534,7 +563,7 @@ func (r *run) get(ctx context.Context, path string) (answer, error) {
 		case a.status == http.StatusUnauthorized:
 			r.c.login.Drop()
 			if retried {
-				return answer{}, outcome(proto.ReasonUnresolved)
+				return answer{}, faultNoLogin
 			}
 			retried = true
 		case rateLimited(a):
@@ -543,11 +572,11 @@ func (r *run) get(ctx context.Context, path string) (answer, error) {
 				return answer{}, err
 			}
 		case a.status == http.StatusForbidden:
-			return answer{}, outcome(proto.ReasonUnresolved)
+			return answer{}, faultGone
 		case a.status >= http.StatusInternalServerError && path == r.base:
 			return answer{}, fmt.Errorf("%w: status %d", ErrDown, a.status)
 		case a.status >= http.StatusInternalServerError:
-			return answer{}, outcome(proto.ReasonUnresolved)
+			return answer{}, faultDown
 		default:
 			return a, nil
 		}
@@ -623,7 +652,7 @@ func (r *run) once(ctx context.Context, path string, tok Token) (answer, error) 
 	defer stop()
 	req, err := http.NewRequestWithContext(tryCtx, http.MethodGet, r.origin+path, nil)
 	if err != nil {
-		return answer{}, outcome(proto.ReasonUnresolved)
+		return answer{}, faultDown
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-Github-Api-Version", "2022-11-28")
@@ -645,7 +674,7 @@ func (r *run) once(ctx context.Context, path string, tok Token) (answer, error) 
 	case readErr != nil:
 		return answer{}, lost(ctx, readErr, health)
 	case len(body) > maxBody:
-		return answer{}, outcome(proto.ReasonUnresolved)
+		return answer{}, faultDown
 	case closeErr != nil:
 		return answer{}, lost(ctx, closeErr, health)
 	}
@@ -661,7 +690,7 @@ func lost(ctx context.Context, err error, down bool) error {
 	case ctx.Err() != nil:
 		return fmt.Errorf("forge: the check ended: %w", ctx.Err())
 	case errors.Is(err, errOffOrigin) || errors.Is(err, errRedirects) || !down:
-		return outcome(proto.ReasonUnresolved)
+		return faultDown
 	}
 	return fmt.Errorf("%w: %w", ErrDown, err)
 }

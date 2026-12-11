@@ -181,6 +181,9 @@ func receiptRecords(t paths.TeamID, rows []state.Sent, kits map[string]int64) []
 			if r.Reason != "" {
 				rec.Reason = &r.Reason
 			}
+			if r.Cause != "" {
+				rec.Cause = &r.Cause
+			}
 		} else if rec.Kit != nil && *rec.Kit == 0 {
 			rec.Confirmable = false
 		}

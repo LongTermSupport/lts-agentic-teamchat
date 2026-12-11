@@ -857,6 +857,7 @@ type took struct {
 type unproven struct {
 	until  int64
 	reason string
+	cause  string
 }
 
 // heldWhy is the held reason of a delivered item at now: its forge check still to run, else
@@ -892,11 +893,13 @@ func (s *sess) judgeAll(ctx context.Context, events []json.RawMessage, restored 
 	counted := map[string]bool{}
 	for i, e := range jr.evs {
 		v := jr.vs[i]
-		if v.Outcome == proto.Drop && proto.ForgeTransient(v.Reason) && e.id != "" &&
+		if proto.ForgeHeld(v) && e.id != "" &&
 			itemKind(unchecked[i].Kind) == records.KindPing && !isRelay(unchecked[i]) {
 			// A transient failure is no drop (Plan 00267 DESIGN A row 42): the ping is taken
-			// unproven, held to its next check, and checked again before it is delivered.
-			j.holdUnproven(e.id, v.Reason)
+			// unproven, held to its next check, and checked again before it is delivered. A final
+			// one (no forge login, a repository the forge will not show) stays a drop, bounced
+			// at once with its cause.
+			j.holdUnproven(e.id, v.Reason, v.Cause)
 			v = unchecked[i]
 		}
 		if err := s.takeMain(ctx, &j, v, e.id, restored, jr, counted); err != nil {
@@ -1033,7 +1036,7 @@ func (s *sess) take(j *judged, v proto.Verdict, id string, restored func(int64) 
 	var budgetAt int64
 	j.reserving(id, func() { v, budgetAt = s.admitted(j, v) })
 	if reason, owed := jr.judge.Bounce(v); owed && id != "" {
-		j.batch.Bounces = append(j.batch.Bounces, team.Bounce{ID: id, Room: room, From: v.Event.Sender, Reason: reason, SentMS: v.Event.OriginTs})
+		j.batch.Bounces = append(j.batch.Bounces, team.Bounce{ID: id, Room: room, From: v.Event.Sender, Reason: reason, Cause: bounceCause(reason, v.Cause), SentMS: v.Event.OriginTs})
 	}
 	s.t.noteVerdictKit(v)
 	switch v.Outcome {
@@ -1051,6 +1054,7 @@ func (s *sess) take(j *judged, v proto.Verdict, id string, restored func(int64) 
 		forge := ""
 		if u, held := j.unproven[id]; held && p.Item == records.KindPing {
 			p.ForgeUntil, p.NotBefore = u.until, max(p.NotBefore, j.now+proto.ForgeRetryEveryMs)
+			p.ForgeCause = u.cause
 			forge = u.reason
 		}
 		if r := v.Relayed; r != nil {
@@ -1098,14 +1102,18 @@ func (s *sess) ignored(j *judged, v proto.Verdict, id string, lk proto.Lookup, c
 
 // holdUnproven takes the event id, whose forge check failed transiently with reason, as a ping
 // checked again until its deadline, with one log line.
-func (j *judged) holdUnproven(id, reason string) {
+func (j *judged) holdUnproven(id, reason, cause string) {
 	until := j.now + proto.ForgeRetryLimitMs
 	if j.unproven == nil {
 		j.unproven = map[string]unproven{}
 	}
-	j.unproven[id] = unproven{until: until, reason: reason}
-	j.lines = append(j.lines, fmt.Sprintf("held %s: its forge check gave %s; it is checked again until %s",
-		id, reason, time.UnixMilli(until).UTC().Format(time.RFC3339)))
+	j.unproven[id] = unproven{until: until, reason: reason, cause: cause}
+	because := ""
+	if cause != "" {
+		because = ", cause " + cause
+	}
+	j.lines = append(j.lines, fmt.Sprintf("held %s: its forge check gave %s; it is checked again until %s%s",
+		id, reason, time.UnixMilli(until).UTC().Format(time.RFC3339), because))
 }
 
 // drop is the one way an event is counted dropped: under its reason (status's `dropped_by`)

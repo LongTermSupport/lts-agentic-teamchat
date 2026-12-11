@@ -450,7 +450,7 @@ func teamProblems(v teamView) []records.TeamProblem {
 	}
 	if v.health.ForgeLogin {
 		out = append(out, records.TeamProblem{
-			What: "gh has no login for the forge checks: referenced pings are held unresolved",
+			What: "gh has no login for the forge checks: referenced pings are bounced unresolved (no-login) at once",
 			Fix:  "log gh in as this seat's user (gh auth login --hostname github.com); this clears when the next forge check succeeds",
 		})
 	}

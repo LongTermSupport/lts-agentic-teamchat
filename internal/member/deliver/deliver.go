@@ -204,7 +204,7 @@ func receiptLines(t paths.TeamID, rows []state.Sent) ([]proto.ReceiptLine, []sta
 		if !ok {
 			continue
 		}
-		lines = append(lines, proto.ReceiptLine{ID: r.ID, To: h.String(), State: r.State, Reason: r.Reason, Restart: r.Restart})
+		lines = append(lines, proto.ReceiptLine{ID: r.ID, To: h.String(), State: r.State, Reason: r.Reason, Cause: r.Cause, Restart: r.Restart})
 		keys = append(keys, state.KeyOf(r))
 	}
 	return lines, keys
