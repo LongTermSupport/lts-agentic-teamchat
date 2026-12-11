@@ -35,6 +35,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 const (
@@ -152,6 +153,9 @@ type link struct {
 	signals    []state.OperatorSignal
 	draining   bool
 	owedSignal atomic.Pointer[state.OperatorSignal]
+	// noticeHook replaces notice where set: the seam a test uses to reach the slot errors that no
+	// signal the file's rules accept can make.
+	noticeHook func(state.OperatorSignal) (proto.OperatorSignal, bool, error)
 }
 
 // Run is the link (LN1): link.lock (78 if another link holds it), the keeper's pidfd, the

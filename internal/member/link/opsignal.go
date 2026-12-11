@@ -61,14 +61,22 @@ func (l *link) notice(s state.OperatorSignal) (proto.OperatorSignal, bool, error
 	return proto.OperatorSignal{Kind: s.Kind, Minutes: min(left, s.Minutes)}, true, nil
 }
 
+// noticeOf is notice, or the test's noticeHook.
+func (l *link) noticeOf(s state.OperatorSignal) (proto.OperatorSignal, bool, error) {
+	if l.noticeHook != nil {
+		return l.noticeHook(s)
+	}
+	return l.notice(s)
+}
+
 // fixSignal is the next step for a signal the session cannot be told.
 const fixSignal = "the signal is not told and is taken; send a valid one (its kind and time), which clears this"
 
-// holdSignalErr shows a signal that can never be told, and is taken so no restart meets it again.
+// holdSignalErr shows a signal that can never be told, with the seat held. The caller tells the
+// keeper it is taken, once, so no restart meets it again.
 func (l *link) holdSignalErr(s state.OperatorSignal, what string, err error) {
 	l.owedSignal.Store(nil)
 	l.hold(holdSignal, "the operator signal "+s.ID+" "+what, err, fixSignal)
-	l.taken(s.ID)
 }
 
 // signal tells one signal on the inbox socket in the delivery loop's turn, as MEMBERSHIP is: a
@@ -80,13 +88,13 @@ func (l *link) holdSignalErr(s state.OperatorSignal, what string, err error) {
 // told the signal is taken only once the session has it or it can never be told, so one owed when
 // this link ends reaches the next.
 func (l *link) signal(ctx context.Context, s state.OperatorSignal) {
-	sig, current, err := l.notice(s)
+	sig, current, err := l.noticeOf(s)
 	if err != nil {
 		l.holdSignalErr(s, "cannot be timed", err)
+		l.taken(s.ID)
 		return
 	}
 	if !current {
-		l.release(holdSignal)
 		l.logf("link: the operator signal %s (%s) is past its time; not told", s.ID, s.Kind)
 		l.owedSignal.Store(nil)
 		l.taken(s.ID)
@@ -95,6 +103,7 @@ func (l *link) signal(ctx context.Context, s state.OperatorSignal) {
 	written, err := l.eng.SendSignal(ctx, sig)
 	if se, ok := errors.AsType[*proto.SlotError](err); ok {
 		l.holdSignalErr(s, "cannot be told", se)
+		l.taken(s.ID)
 		return
 	}
 	if err != nil || !written {
@@ -116,7 +125,7 @@ func (l *link) owedSignalLines() []string {
 		return nil
 	}
 	defer l.taken(s.ID)
-	sig, current, err := l.notice(*s)
+	sig, current, err := l.noticeOf(*s)
 	if err != nil {
 		l.holdSignalErr(*s, "cannot be timed", err)
 		return nil

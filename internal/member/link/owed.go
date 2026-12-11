@@ -2,6 +2,7 @@ package link
 
 import (
 	"context"
+	"errors"
 	"sync"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/engine"
@@ -118,17 +119,31 @@ func (l *link) applyOwed(ctx context.Context) {
 			return
 		case <-l.debt.wake:
 		}
-		err := l.giveOwed(ctx)
-		if err == nil && l.holds.refreshDue() {
-			err = l.eng.Refresh(ctx)
-		}
-		if err != nil {
-			if ctx.Err() == nil {
-				l.fail("the session's facts are not given the engine", err)
-			}
+		if !l.giveAndRefresh(ctx) {
 			return
 		}
 	}
+}
+
+// giveAndRefresh gives the engine what is owed and then shows the holds that changed, and is
+// whether the loop goes on. A failure to give ends the link; a refresh that finds the engine
+// stopped does not, for a hold made as the link ends has no status left to show in and the link is
+// ending already (ErrStopped is that and nothing else: any other error of a refresh fails).
+func (l *link) giveAndRefresh(ctx context.Context) bool {
+	err := l.giveOwed(ctx)
+	if err == nil && l.holds.refreshDue() {
+		err = l.eng.Refresh(ctx)
+		if errors.Is(err, engine.ErrStopped) {
+			return false
+		}
+	}
+	if err != nil {
+		if ctx.Err() == nil {
+			l.fail("the session's facts are not given the engine", err)
+		}
+		return false
+	}
+	return true
 }
 
 // giveOwed gives the engine the facts and counts owed; a failure owes them again.

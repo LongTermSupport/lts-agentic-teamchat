@@ -10,6 +10,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // signalMsg is the keeper's signal, given ago before now.
@@ -88,7 +89,7 @@ func TestNoTimeSignalHeld(t *testing.T) {
 	until(t, func() bool { return !strings.Contains(w.status(), `"down":true`) })
 }
 
-// A signal whose slots cannot render (a kind the session is never told) is the same: shown,
+// A signal of a kind that cannot be timed (one the session is never told) is the same: shown,
 // taken, the link goes on.
 func TestBadSignalHeld(t *testing.T) {
 	w, _ := toldWorld(t, tid(t, "alpha"))
@@ -103,6 +104,63 @@ func TestBadSignalHeld(t *testing.T) {
 	}
 	if l.exitCode() != 0 {
 		t.Fatalf("exit %d", l.exitCode())
+	}
+}
+
+// unrenderable is a notice the session can never be told, which the clock's timing cannot make:
+// the slot refuses its kind.
+func unrenderable(state.OperatorSignal) (proto.OperatorSignal, bool, error) {
+	return proto.OperatorSignal{Kind: "bogus", Minutes: 5}, true, nil
+}
+
+// A signal the session is sent that its slot refuses never can be told: held and taken, the link
+// goes on.
+func TestSignalSlotErrorHeld(t *testing.T) {
+	w, in := toldWorld(t, tid(t, "alpha"))
+	l := w.link()
+	l.noticeHook = unrenderable
+	l.signal(t.Context(), state.OperatorSignal{V: state.Version, Kind: state.SignalRebootWarning, Minutes: 5, AtMS: w.clk.WallMS(), ID: "0000000000000013"})
+	w.statusHolding("cannot be told")
+	if id := w.taken(); id != "0000000000000013" || l.exitCode() != 0 || l.owedSignal.Load() != nil || len(in.Frames()) != 0 {
+		t.Fatalf("taken %s exit %d owed %v frames %+v", id, l.exitCode(), l.owedSignal.Load(), in.Frames())
+	}
+}
+
+// The owed signal that cannot render at the prompt is the same, and the keeper is told it is
+// taken once.
+func TestOwedSignalTakenOnce(t *testing.T) {
+	w, in := toldWorld(t, tid(t, "alpha"))
+	l := w.link()
+	l.noticeHook = unrenderable
+	l.owedSignal.Store(&state.OperatorSignal{V: state.Version, Kind: state.SignalRebootWarning, Minutes: 5, AtMS: w.clk.WallMS(), ID: "0000000000000014"})
+	if lines := l.owedSignalLines(); len(lines) != 0 || l.exitCode() != 0 || len(l.holds.list()) != 1 || len(in.Frames()) != 0 {
+		t.Fatalf("lines %v exit %d holds %+v", lines, l.exitCode(), l.holds.list())
+	}
+	l.taken("0000000000000015")
+	if first := w.taken(); first != "0000000000000014" {
+		t.Fatalf("taken %s", first)
+	}
+	if second := w.taken(); second != "0000000000000015" {
+		t.Fatalf("the signal was taken twice: next taken %s", second)
+	}
+}
+
+// A signal past its time tells the session nothing, so it does not let go of the hold of a signal
+// never told.
+func TestAStaleSignalKeepsTheHold(t *testing.T) {
+	w, in := toldWorld(t, tid(t, "alpha"))
+	l := w.link()
+	l.signal(t.Context(), state.OperatorSignal{V: state.Version, Kind: state.SignalRebootWarning, Minutes: 7*24*60 + 1, AtMS: w.clk.WallMS(), ID: "0000000000000016"})
+	if id := w.taken(); id != "0000000000000016" {
+		t.Fatalf("taken %s", id)
+	}
+	stale := w.signalMsg(state.SignalRebootWarning, 5, "0000000000000017", 6*time.Minute).Signal
+	l.signal(t.Context(), *stale)
+	if id := w.taken(); id != "0000000000000017" {
+		t.Fatalf("taken %s", id)
+	}
+	if len(l.holds.list()) != 1 || len(in.Frames()) != 0 {
+		t.Fatalf("the hold was released by a signal that told nothing: %+v", l.holds.list())
 	}
 }
 

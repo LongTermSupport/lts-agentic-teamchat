@@ -164,6 +164,36 @@ func TestAGiveThatCannotEndsTheLink(t *testing.T) {
 	}
 }
 
+// A hold made once the engine has stopped cannot be shown in status, and the engine ending is the
+// link ending, not a failure of its own: the exit stays clean.
+func TestAHoldAtShutdownIsClean(t *testing.T) {
+	_, l := bareLink(t)
+	run, cancel := context.WithCancel(t.Context())
+	cancel()
+	check(t, l.eng.Run(run))
+	l.hold(holdRender, "the render count cannot be recorded in session.json", errors.New("disk full"), fixRecord)
+	l.applyOwed(t.Context())
+	if l.exitCode() != 0 {
+		t.Fatalf("a hold during shutdown ended the link with %d", l.exitCode())
+	}
+}
+
+// The same hold, made again, is logged once: a record that cannot be written is met on every
+// prompt and must not fill stderr.
+func TestAnIdenticalHoldIsLoggedOnce(t *testing.T) {
+	w, l := bareLink(t)
+	for range 3 {
+		l.hold(holdTold, "the membership told cannot be recorded in session.json", errors.New("disk full"), fixRecord)
+	}
+	if n := strings.Count(w.log.String(), "cannot be recorded in session.json"); n != 1 {
+		t.Fatalf("logged %d times: %q", n, w.log.String())
+	}
+	l.hold(holdTold, "the membership told cannot be recorded in session.json", errors.New("read-only"), fixRecord)
+	if n := strings.Count(w.log.String(), "cannot be recorded in session.json"); n != 2 {
+		t.Fatalf("a changed hold is not logged: %d: %q", n, w.log.String())
+	}
+}
+
 // The first failure is the link's cause; later ones are logged and do not replace it.
 func TestTheFirstFailureIsTheLinksExit(t *testing.T) {
 	w, l := bareLink(t)

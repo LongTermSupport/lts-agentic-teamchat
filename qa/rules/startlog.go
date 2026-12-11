@@ -21,7 +21,7 @@ var startPathFunctions = startPath(
 	"link.awaitLaunch", "link.awaitAdds", "link.dispatch", "link.add", "link.build", "link.writeRender", "link.recordRender", "link.reportStates",
 ).and(
 	linkPkg, "owed.go: what the link owes the engine, the session's registration among it",
-	"link.applyOwed", "link.giveOwed",
+	"link.applyOwed", "link.giveAndRefresh", "link.giveOwed",
 ).and(
 	linkPkg, "hooks.go: the hooks' answers, the first of which registers the session: a failure here is a seat that cannot receive",
 	"link.preToolUse", "link.serveHook", "link.countUnusable", "link.answerHook", "link.tellSession", "link.sessionStart",
@@ -31,7 +31,7 @@ var startPathFunctions = startPath(
 	"link.announceTeams", "link.announce", "link.holdNotice", "link.owedMembership", "link.recordTold", "link.tellFrame",
 ).and(
 	linkPkg, "opsignal.go: the operator's signal, told in the delivery loop's turn",
-	"link.queueSignal", "link.drainSignals", "link.notice", "link.holdSignalErr", "link.signal", "link.owedSignalLines",
+	"link.queueSignal", "link.drainSignals", "link.notice", "link.noticeOf", "link.holdSignalErr", "link.signal", "link.owedSignalLines",
 ).and(
 	teamchatEnginePkg, "teams.go: the engine's add of a team: a seat whose team could not start must show it",
 	"Engine.Add", "Engine.load", "Engine.readBundle", "Engine.start",
@@ -40,8 +40,35 @@ var startPathFunctions = startPath(
 // startPathFile is the files of one package that make up the start path, whose every function is
 // in startPathFunctions or in startPathOutOfScope.
 type startPathFile struct {
-	pkg   string
-	names []string
+	pkg    string
+	names  []string
+	reason string
+}
+
+// startPathOutOfScopeFiles are the files of the start-path packages that are deliberately outside
+// the detector, each with why. A test fails for a file of those packages that is in neither table.
+var startPathOutOfScopeFiles = []startPathFile{
+	{
+		pkg:    linkPkg,
+		names:  []string{"holds.go"},
+		reason: "the holds table and its one log: hold is the surfacing of a failure, which is told once for each distinct hold, and the rest is in memory",
+	},
+	{
+		pkg:    linkPkg,
+		names:  []string{"facts.go", "server.go", "proc.go", "parent.go", "stamp.go", "main.go"},
+		reason: "after the start: a hook's peer chain and its request server, the /proc reading, the keeper's pidfd, the log stamp and the command's wiring, which answer a request or return an error to their caller",
+	},
+	{
+		pkg: teamchatEnginePkg,
+		names: []string{
+			"batch.go", "coalesce.go", "deliver.go", "deliverloop.go", "digest.go", "dropped.go", "engine.go", "firstcontact.go",
+			"forgeholdfact.go", "hookview.go", "outbox.go", "owe.go", "permalink.go", "points.go", "points_armed.go", "points_inert.go",
+			"proof.go", "questionsend.go", "questionsverbs.go", "questionswrite.go", "receipts.go", "receiptwarn.go", "recv.go",
+			"refusal.go", "relay.go", "render.go", "reply.go", "report.go", "restart.go", "roster.go", "send.go", "sender.go",
+			"sentstatus.go", "serve.go", "status.go", "statuspace.go", "storewrite.go", "timeout.go",
+		},
+		reason: "the engine's work once a team is held (delivery, sends, status, questions, reports, the state goroutine): not the add of a team, whose errors are returned to the verb that asked",
+	},
 }
 
 // startPathFiles are the files the scope is read from.

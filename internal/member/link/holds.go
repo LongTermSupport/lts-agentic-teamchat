@@ -37,18 +37,20 @@ type holds struct {
 	dirty bool
 }
 
-// set holds h under key; a hold already held with the same text changes nothing.
-func (h *holds) set(key string, hold engine.SeatHold) {
+// set holds h under key and is whether it is new; a hold already held with the same text changes
+// nothing.
+func (h *holds) set(key string, hold engine.SeatHold) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if old, ok := h.by[key]; ok && old == hold {
-		return
+		return false
 	}
 	if h.by == nil {
 		h.by = map[string]engine.SeatHold{}
 	}
 	h.by[key] = hold
 	h.dirty = true
+	return true
 }
 
 // release lets go of key's hold, if held.
@@ -82,10 +84,12 @@ func (h *holds) refreshDue() bool {
 }
 
 // hold keeps a seat from looking healthy for cause: it is told on stderr, held under key and
-// shown in status with fix, until release(key). It never ends the link.
+// shown in status with fix, until release(key). It never ends the link. It is told once for each
+// distinct hold, not on every meeting of it, so a record that stays unwritable does not fill stderr.
 func (l *link) hold(key, cause string, err error, fix string) {
-	l.logf("link: %s: %v", cause, err)
-	l.holds.set(key, engine.SeatHold{Cause: cause + ": " + err.Error(), Fix: fix})
+	if l.holds.set(key, engine.SeatHold{Cause: cause + ": " + err.Error(), Fix: fix}) {
+		l.logf("link: %s: %v", cause, err)
+	}
 	l.debt.poke()
 }
 
