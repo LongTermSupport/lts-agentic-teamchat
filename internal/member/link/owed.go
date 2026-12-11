@@ -118,7 +118,11 @@ func (l *link) applyOwed(ctx context.Context) {
 			return
 		case <-l.debt.wake:
 		}
-		if err := l.giveOwed(ctx); err != nil {
+		err := l.giveOwed(ctx)
+		if err == nil && l.holds.refreshDue() {
+			err = l.eng.Refresh(ctx)
+		}
+		if err != nil {
 			if ctx.Err() == nil {
 				l.fail("the session's facts are not given the engine", err)
 			}

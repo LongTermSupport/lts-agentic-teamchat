@@ -14,28 +14,70 @@ const linkPkg = "internal/member/link"
 
 // startPathFunctions are the functions an error of the member's start path surfaces in: the
 // non-ending functions of link.go, hooks.go, membership.go, opsignal.go and owed.go, and the engine's
-// add of a team. Left out are the functions that end the link or a team (Run, run, finish, leave,
-// remove, owed's leave, teardown, stopReading, closeFile, send), where an error has nothing left to
-// reach; Plan 00012's journal gives the reading.
+// add of a team. Every other function of those files is in startPathOutOfScope with its reason, and
+// a test fails for one that is in neither.
 var startPathFunctions = startPath(
 	linkPkg, "link.go: the link's start, its keeper dispatch and its recordings: a failure here leaves the seat looking healthy",
 	"link.awaitLaunch", "link.awaitAdds", "link.dispatch", "link.add", "link.build", "link.writeRender", "link.recordRender", "link.reportStates",
 ).and(
 	linkPkg, "owed.go: what the link owes the engine, the session's registration among it",
-	"link.applyOwed",
+	"link.applyOwed", "link.giveOwed",
 ).and(
 	linkPkg, "hooks.go: the hooks' answers, the first of which registers the session: a failure here is a seat that cannot receive",
 	"link.preToolUse", "link.serveHook", "link.countUnusable", "link.answerHook", "link.tellSession", "link.sessionStart",
 	"link.bareFrame", "link.prompt", "link.uncounted", "link.handover", "link.stop", "link.workLines", "link.floorLines",
 ).and(
 	linkPkg, "membership.go: the membership notice, told from the frame on",
-	"link.announceTeams", "link.announce", "link.owedMembership", "link.recordTold", "link.tellFrame",
+	"link.announceTeams", "link.announce", "link.holdNotice", "link.owedMembership", "link.recordTold", "link.tellFrame",
 ).and(
 	linkPkg, "opsignal.go: the operator's signal, told in the delivery loop's turn",
-	"link.queueSignal", "link.drainSignals", "link.notice", "link.signal", "link.owedSignalLines",
+	"link.queueSignal", "link.drainSignals", "link.notice", "link.holdSignalErr", "link.signal", "link.owedSignalLines",
 ).and(
 	teamchatEnginePkg, "teams.go: the engine's add of a team: a seat whose team could not start must show it",
-	"Engine.Add", "Engine.load", "Engine.start",
+	"Engine.Add", "Engine.load", "Engine.readBundle", "Engine.start",
+)
+
+// startPathFile is the files of one package that make up the start path, whose every function is
+// in startPathFunctions or in startPathOutOfScope.
+type startPathFile struct {
+	pkg   string
+	names []string
+}
+
+// startPathFiles are the files the scope is read from.
+var startPathFiles = []startPathFile{
+	{pkg: linkPkg, names: []string{"link.go", "hooks.go", "membership.go", "opsignal.go", "owed.go"}},
+	{pkg: teamchatEnginePkg, names: []string{"teams.go"}},
+}
+
+// startPathOutOfScope are the functions of those files that are deliberately outside the detector,
+// each with why.
+var startPathOutOfScope = startPath(
+	linkPkg, "link.go: the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)",
+	"Run", "link.run", "link.finish", "link.teardown", "link.stopReading", "link.closeFile", "link.send", "link.leave", "link.remove", "link.owed",
+	"link.fail", "link.exitCode", "refuse", "link.logErr", "link.logf",
+).and(
+	linkPkg, "link.go: a function with no error to log, or the keeper's reader, whose error is the message dispatch handles",
+	"newLink", "link.read", "link.tellClaude", "link.tellStarted", "link.heldToken", "link.onState", "link.onUnusable", "link.runtime", "wrapErr",
+).and(
+	linkPkg, "hooks.go: a pure function of a hook's view or text, or the hook that ends the session, with no error to log",
+	"isHookOp", "answered", "hookEvent", "factsOf", "link.takeToken", "deref", "frameTeams", "stopDecision", "due", "totals", "pendingLine",
+	"failureLines", "digestOf", "link.refusals", "link.sessionEnd", "endReason",
+).and(
+	linkPkg, "membership.go: the held teams' diff and its memory, pure or in memory, with no error to log",
+	"link.onTeams", "link.noteFarewell", "link.setGeneration", "membership.snapshot", "link.changeNow", "framedCurrent", "newTold", "keepTold",
+	"diffMembership", "tellTeam", "diffGone", "newNonce",
+).and(
+	linkPkg, "opsignal.go: the keeper's word that a signal is taken, a message sent with nothing to log",
+	"link.taken",
+).and(
+	linkPkg, "owed.go: the debt's own bookkeeping, in memory, with no error to log",
+	"owed.session", "owed.taken", "owed.pending", "owed.restore", "cmpOr", "owed.unusableCounts", "owed.poke", "owed.take", "link.oweSession",
+	"link.oweUnusable",
+).and(
+	teamchatEnginePkg, "teams.go: a team's removal and the engine's shutdown, where an error has nothing left to reach, or a pure view of a held team",
+	"held.shown", "held.pokeSender", "restoreHanded", "Engine.teamEnded", "Engine.Remove", "Engine.stop", "Engine.stopAndFlush", "Engine.drop", "droppedErr",
+	"Engine.Shutdown", "Engine.EndTeams",
 )
 
 // startPathTable builds the table of startPathFunctions.
@@ -185,12 +227,36 @@ func namesLog(e ast.Expr) bool {
 	return false
 }
 
-// errorArgument is the first argument of call that is an error value.
+// errorArgument is the error the log call is given: an argument that is an error value, or one
+// that is made from an error (its Error() string, or a fmt call formatting it).
 func errorArgument(pass *analysis.Pass, call *ast.CallExpr) (ast.Expr, bool) {
 	for _, a := range call.Args {
-		if isErrorValue(pass.TypesInfo.TypeOf(a)) {
-			return a, true
+		if e, ok := errorIn(pass, a); ok {
+			return e, true
 		}
+	}
+	return nil, false
+}
+
+// errorIn is the error value e is or is made from: e itself, the receiver of its Error() call, or
+// an error among the arguments of a fmt call that formats it.
+func errorIn(pass *analysis.Pass, e ast.Expr) (ast.Expr, bool) {
+	if isErrorValue(pass.TypesInfo.TypeOf(e)) {
+		return e, true
+	}
+	call, ok := e.(*ast.CallExpr)
+	if !ok {
+		return nil, false
+	}
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok {
+		return nil, false
+	}
+	if sel.Sel.Name == "Error" && len(call.Args) == 0 && isErrorValue(pass.TypesInfo.TypeOf(sel.X)) {
+		return sel.X, true
+	}
+	if isIdentNamed(sel.X, "fmt") {
+		return errorArgument(pass, call)
 	}
 	return nil, false
 }
@@ -208,8 +274,10 @@ func isErrorValue(t types.Type) bool {
 }
 
 // actsOnError is whether a statement of list other than the log call at index skip does something
-// with the error errArg: uses it beyond a nil test or a log call, returns an error, or changes state
-// that owes it (a field set or counted, an atomic Store, Add or Swap).
+// with the error errArg: uses it beyond a nil test or a log call (assigning it to the blank
+// identifier is not a use), returns an error made from it, or changes state that owes it (a flag
+// set, a count, an atomic Store, Add or Swap). A field set to something else, or another error
+// returned, says nothing of this one.
 func actsOnError(pass *analysis.Pass, list []ast.Stmt, skip int, errArg ast.Expr) bool {
 	var obj types.Object
 	if id, ok := errArg.(*ast.Ident); ok {
@@ -227,19 +295,19 @@ func actsOnError(pass *analysis.Pass, list []ast.Stmt, skip int, errArg ast.Expr
 }
 
 // stmtActs is whether st acts on the error held in obj (nil when the error is not a variable): st
-// itself returns an error, sets state or records an atomic, or anything inside it uses obj beyond a
-// nil test or a log call.
+// itself returns an error made from it, sets a flag or records an atomic, or anything inside it
+// uses obj beyond a nil test or a log call.
 func stmtActs(pass *analysis.Pass, st ast.Stmt, obj types.Object) bool {
 	switch x := st.(type) {
 	case *ast.ReturnStmt:
-		if returnsError(pass, x) || returnsExitCode(pass, x) {
+		if returnsError(pass, x, obj) || returnsExitCode(pass, x) {
 			return true
 		}
 	case *ast.AssignStmt:
 		if redefines(pass, x, obj) {
 			return false
 		}
-		if changesState(x.Lhs) {
+		if changesState(x.Lhs) && setsFlag(x.Rhs) {
 			return true
 		}
 	case *ast.IncDecStmt:
@@ -318,6 +386,8 @@ func usesError(pass *analysis.Pass, st ast.Stmt, obj types.Object) bool {
 	used := false
 	ast.Inspect(st, func(n ast.Node) bool {
 		switch x := n.(type) {
+		case *ast.AssignStmt:
+			return !allBlank(x.Lhs)
 		case *ast.CallExpr:
 			return !isLogCall(x)
 		case *ast.BinaryExpr:
@@ -328,6 +398,33 @@ func usesError(pass *analysis.Pass, st ast.Stmt, obj types.Object) bool {
 		return !used
 	})
 	return used
+}
+
+// allBlank is whether every one of lhs is the blank identifier.
+func allBlank(lhs []ast.Expr) bool {
+	for _, l := range lhs {
+		if !isIdentNamed(l, "_") {
+			return false
+		}
+	}
+	return true
+}
+
+// setsFlag is whether an assignment of rhs sets a flag: true, or an empty struct as a set's element.
+func setsFlag(rhs []ast.Expr) bool {
+	for _, r := range rhs {
+		switch x := r.(type) {
+		case *ast.Ident:
+			if x.Name == "true" {
+				return true
+			}
+		case *ast.CompositeLit:
+			if st, ok := x.Type.(*ast.StructType); ok && len(st.Fields.List) == 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // redefines is whether a assigns obj itself, as `err := f()` or `x, err = f()` do.
@@ -373,14 +470,27 @@ func isNilTest(b *ast.BinaryExpr) bool {
 	return (b.Op == token.NEQ || b.Op == token.EQL) && (isNil(b.X) || isNil(b.Y))
 }
 
-// returnsError is whether r returns an error value.
-func returnsError(pass *analysis.Pass, r *ast.ReturnStmt) bool {
+// returnsError is whether r returns an error value made from obj, or any error value when the
+// logged error is not a variable (obj nil).
+func returnsError(pass *analysis.Pass, r *ast.ReturnStmt, obj types.Object) bool {
 	for _, e := range r.Results {
-		if isErrorValue(pass.TypesInfo.TypeOf(e)) {
+		if isErrorValue(pass.TypesInfo.TypeOf(e)) && (obj == nil || mentions(pass, e, obj)) {
 			return true
 		}
 	}
 	return false
+}
+
+// mentions is whether e uses obj.
+func mentions(pass *analysis.Pass, e ast.Expr, obj types.Object) bool {
+	found := false
+	ast.Inspect(e, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok && pass.TypesInfo.Uses[id] == obj {
+			found = true
+		}
+		return !found
+	})
+	return found
 }
 
 func isNil(e ast.Expr) bool {

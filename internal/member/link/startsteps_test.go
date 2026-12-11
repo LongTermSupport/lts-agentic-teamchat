@@ -23,7 +23,12 @@ import (
 // the keeper's end are closed with the test.
 func bareLink(t *testing.T) (*linkWorld, *link) {
 	t.Helper()
-	w := newLinkWorld(t)
+	return bareLinkIn(t, newLinkWorld(t))
+}
+
+// bareLinkIn is bareLink in the world w, which the caller may have set up.
+func bareLinkIn(t *testing.T, w *linkWorld) (*linkWorld, *link) {
+	t.Helper()
 	t.Cleanup(func() {
 		check(t, w.cfg.Control.Close())
 		if err := w.conn.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
@@ -317,5 +322,94 @@ func TestLaunchWaitProtocol(t *testing.T) {
 	}
 	if !strings.Contains(w.log.String(), wire.ErrProtocol.Error()) {
 		t.Fatalf("link.log = %q", w.log.String())
+	}
+}
+
+// breakSession makes session.json unwritable (a directory stands where the file is) and returns
+// the repair.
+func breakSession(t *testing.T, w *linkWorld) (repair func()) {
+	t.Helper()
+	session := w.layout.Run(w.run).Session()
+	exists, err := w.root.Exists(session)
+	check(t, err)
+	if exists {
+		check(t, w.root.Unlink(session))
+	}
+	check(t, w.root.Mkdir(session))
+	return func() { check(t, w.root.RemoveTree(session)) }
+}
+
+// build wires the engine's holds and its taken notice to the link's debt: a registration owed is a
+// hold the engine shows, and the engine's taking the facts lets it go.
+func TestBuildWiresDebt(t *testing.T) {
+	w := newLinkWorld(t)
+	made := w.engineConfig()
+	_, l := bareLinkIn(t, w)
+	cfg := <-made
+	if cfg.SeatHolds == nil || cfg.SessionTaken == nil {
+		t.Fatalf("the engine is made without the debt: holds %t taken %t", cfg.SeatHolds != nil, cfg.SessionTaken != nil)
+	}
+	if len(cfg.SeatHolds()) != 0 {
+		t.Fatalf("held with nothing owed: %+v", cfg.SeatHolds())
+	}
+	owed := l.oweSession(engine.SessionFacts{Socket: "/a.sock"})
+	if got := cfg.SeatHolds(); len(got) != 1 || !strings.Contains(got[0].Cause, "cannot receive") {
+		t.Fatalf("holds %+v with the registration owed", got)
+	}
+	cfg.SessionTaken(owed.Seq)
+	if got := cfg.SeatHolds(); len(got) != 0 {
+		t.Fatalf("holds %+v once the engine took the facts", got)
+	}
+}
+
+// A session.json that cannot be written for the told membership is shown with the seat held and
+// owed again, never the link's end: the next write that works lets it go.
+func TestToldWriteHeld(t *testing.T) {
+	w, l := bareLink(t)
+	repair := breakSession(t, w)
+	l.recordTold(change{told: newTold(1)})
+	if l.exitCode() != 0 || !l.mem.owed.Load() || len(l.holds.list()) != 1 {
+		t.Fatalf("exit %d owed %t holds %+v", l.exitCode(), l.mem.owed.Load(), l.holds.list())
+	}
+	repair()
+	l.recordTold(change{told: newTold(1)})
+	if l.mem.owed.Load() || len(l.holds.list()) != 0 {
+		t.Fatalf("owed %t holds %+v after the write worked", l.mem.owed.Load(), l.holds.list())
+	}
+}
+
+// The render count that cannot be written is shown with the seat held and written again at the
+// next try; the link goes on.
+func TestRenderWriteHeld(t *testing.T) {
+	w, l := bareLink(t)
+	l.onUnusable(state.Unusable{Render: 3})
+	repair := breakSession(t, w)
+	l.writeRender()
+	if l.exitCode() != 0 || len(l.holds.list()) != 1 || !l.renderDirty {
+		t.Fatalf("exit %d holds %+v dirty %t", l.exitCode(), l.holds.list(), l.renderDirty)
+	}
+	repair()
+	l.writeRender()
+	if len(l.holds.list()) != 0 || w.sessionFile().Unusable.Render != 3 {
+		t.Fatalf("holds %+v render %d after the write worked", l.holds.list(), w.sessionFile().Unusable.Render)
+	}
+}
+
+// A link that failed before the keeper's launch came ends the wait at once, with the internal
+// failure, rather than waiting out the launch's time.
+func TestTheLaunchWaitEndsOnAFailedLink(t *testing.T) {
+	w := newLinkWorld(t)
+	l := newLink(w.cfg)
+	l.parent = w.parent
+	t.Cleanup(func() {
+		check(t, w.cfg.Control.Close())
+		if err := w.conn.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
+			t.Error(err)
+		}
+	})
+	l.fail("a test", errors.New("boom"))
+	_, code, ok := l.awaitLaunch(make(chan time.Time))
+	if ok || code != exits.ExitInternal {
+		t.Fatalf("awaitLaunch = %d, %v", code, ok)
 	}
 }

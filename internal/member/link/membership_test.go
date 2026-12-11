@@ -559,9 +559,9 @@ func TestDiffMembershipQuiet(t *testing.T) {
 	}
 }
 
-// A notice that cannot render never can: it fails the link, which says so, rather than being
-// dropped with the session left untold of the change (Plan 00012).
-func TestAnUnrenderableNoticeFailsTheLink(t *testing.T) {
+// A notice that cannot render never can: it is shown with the seat held and recorded as told, so
+// no restart meets it again, and the link goes on (Plan 00012). A notice told later lets it go.
+func TestBadNoticeHeld(t *testing.T) {
 	a, b := tid(t, "alpha"), tid(t, "bravo")
 	w, in := toldWorld(t, a)
 	l := w.link()
@@ -570,13 +570,31 @@ func TestAnUnrenderableNoticeFailsTheLink(t *testing.T) {
 	l.mem.known = true
 	l.mem.mu.Unlock()
 	l.announce(t.Context())
-	if !strings.Contains(w.log.String(), "membership notice cannot be told") || l.exitCode() != exits.ExitInternal {
+	if !strings.Contains(w.log.String(), "membership notice cannot be told") || l.exitCode() != 0 {
 		t.Fatalf("log %q exit %d", w.log.String(), l.exitCode())
 	}
-	if _, told := toldRoles(w)[b]; told {
-		t.Fatalf("the notice that cannot render is recorded as told: %v", toldRoles(w))
+	if toldRoles(w)[b] != proto.RoleWorker {
+		t.Fatalf("the notice that cannot render is not recorded as told: %v", toldRoles(w))
+	}
+	if s := w.statusHolding("membership notice cannot be told"); !strings.Contains(s, `"down":true`) {
+		t.Fatalf("the seat is not shown down: %s", s)
 	}
 	if len(in.Frames()) != 0 {
 		t.Fatalf("frames %+v", in.Frames())
+	}
+}
+
+// The owed notice that cannot render at the prompt is the same: held, recorded, the link goes on.
+func TestBadOwedNoticeHeld(t *testing.T) {
+	a, b := tid(t, "alpha"), tid(t, "bravo")
+	w, _ := toldWorld(t, a)
+	l := w.link()
+	l.mem.mu.Lock()
+	l.mem.teams = []engine.TeamRole{{Team: a, Role: proto.RoleWorker, Coordinator: coordA, Current: true}, {Team: b, Role: proto.RoleWorker, Handle: "not a handle", Current: true}}
+	l.mem.known = true
+	l.mem.mu.Unlock()
+	l.mem.owed.Store(true)
+	if lines := l.owedMembership(); len(lines) != 0 || l.exitCode() != 0 || len(l.holds.list()) != 1 {
+		t.Fatalf("lines %v exit %d holds %+v", lines, l.exitCode(), l.holds.list())
 	}
 }

@@ -105,6 +105,45 @@ func (l *link) add() error {
 	return errors.Join(err, l.settle())
 }
 
+// acts is a start-path function whose logged errors are acted on through the string they are
+// logged as: the error is still the one returned or kept.
+func (l *link) acts() error {
+	if err := l.adopt(); err != nil {
+		l.logf("link: adopt: %s", err.Error())
+		return err
+	}
+	if err := l.adopt(); err != nil {
+		l.logf("link: adopt: %s", fmt.Sprintf("adopt %v", err))
+		l.owed.Store(true)
+	}
+	return nil
+}
+
+// unrelated is a start-path function whose logged errors are not acted on: a field set to
+// something that has nothing to do with the error, another error returned, the error assigned to
+// nothing, or the error logged as a string, clears nothing.
+func (l *link) unrelated() error {
+	if err := l.adopt(); err != nil {
+		l.logf("link: adopt: %v", err) // want `an error of the start path is only logged`
+		l.n = 1
+	}
+	if err := l.adopt(); err != nil {
+		l.logf("link: adopt: %v", err) // want `an error of the start path is only logged`
+		return errors.New("another")
+	}
+	if err := l.adopt(); err != nil {
+		l.logf("link: adopt: %v", err) // want `an error of the start path is only logged`
+		_ = err
+	}
+	if err := l.adopt(); err != nil {
+		l.logf("link: adopt: %s", err.Error()) // want `an error of the start path is only logged`
+	}
+	if err := l.adopt(); err != nil {
+		l.logf("link: adopt: %s", fmt.Sprintf("adopt %v", err)) // want `an error of the start path is only logged`
+	}
+	return nil
+}
+
 // end is the link ending: its end of the session's teams and its failure end the link, so an error
 // logged beside them is acted on; the exit code returned does too.
 func (l *link) end() (ExitCode, bool) {

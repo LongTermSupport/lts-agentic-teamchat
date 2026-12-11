@@ -250,6 +250,9 @@ func (e *Engine) start(ctx context.Context, h *held, tm team.Team, newErr error)
 	h.team = tm
 	if tm == nil {
 		h.health.Stopped = "bundle"
+		if h.bundleErr == "" && newErr != nil {
+			h.bundleErr = "no team goroutine: " + newErr.Error()
+		}
 		e.logf("team %s: no team goroutine, the team is stopped: %v", h.id, newErr)
 	}
 	h.noteContact()

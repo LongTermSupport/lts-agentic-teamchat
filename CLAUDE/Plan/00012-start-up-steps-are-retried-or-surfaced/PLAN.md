@@ -52,10 +52,11 @@ still log and continue.
 - [x] ✅ **Task 2.2**: The failure is owed (`applyOwed` re-gives it on the run context: that is the retry; no bounded loop is added, since only an ended engine or link can fail it, see the journal) and visible: the seat is down in status while the registration is owed, and a registration that cannot be given fails the link.
 - [x] ✅ **Task 2.3** (half built): A registration that stays owed is in `teamchat status` (a problem saying the seat cannot receive) and status.json. The coordinator notice is not built: it is a keeper report, a change to the keeper's report which this plan does not make.
 - [x] ✅ **Task 2.4**: Every other instance of the widened detector (24 sites) is fixed: ends the link, is returned, or is shown; the detector blocking in QA.
+- [x] ✅ **Task 2.5**: The independent review's findings: a content-dependent, persisted input (a signal, a membership notice) or a record that cannot be written is shown as a seat hold (status, status.json, stderr) and never ends the link; the detector's scope is guarded by a test against the start-path files and its clearing rules are tightened; the debt wiring in `build` is tested.
 
 ### Phase 3: review and release
 
-- [ ] ⬜ **Task 3.1**: Independent review; the release carries the fix.
+- [ ] ⬜ **Task 3.1**: Independent review (first round done, Task 2.5); a second review of Task 2.5; the release carries the fix.
 
 ## Success Criteria
 

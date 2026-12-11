@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
-	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
@@ -61,15 +60,58 @@ func TestASignalPastItsBoundIsNotCurrent(t *testing.T) {
 	l := newLink(Config{Clock: clock.NewFake(time.Hour, startWall), Log: log})
 	for _, minutes := range []int{7*24*60 + 1, math.MaxInt} {
 		s := state.OperatorSignal{V: state.Version, Kind: state.SignalRebootWarning, Minutes: minutes, AtMS: startWall, ID: "000000000000000d"}
-		if sig, current := l.notice(s); current {
-			t.Fatalf("notice of %d minutes = %+v, current", minutes, sig)
+		if sig, current, err := l.notice(s); current || err == nil {
+			t.Fatalf("notice of %d minutes = %+v, current %t, err %v", minutes, sig, current, err)
 		}
 	}
-	if n := strings.Count(log.String(), "has no time"); n != 2 {
-		t.Fatalf("%d refusals logged: %s", n, log.String())
+}
+
+// A signal with no time, which the keeper never sends, is shown with the seat down and taken, and
+// the link goes on: it is persisted input, so ending the link would end every restart. A signal
+// told after it lets the hold go.
+func TestNoTimeSignalHeld(t *testing.T) {
+	w, in := toldWorld(t, tid(t, "alpha"))
+	l := w.link()
+	l.signal(t.Context(), state.OperatorSignal{V: state.Version, Kind: state.SignalRebootWarning, Minutes: 7*24*60 + 1, AtMS: w.clk.WallMS(), ID: "000000000000000d"})
+	s := w.statusHolding("has no time")
+	if !strings.Contains(s, `"down":true`) {
+		t.Fatalf("the seat is not shown down while the signal is held: %s", s)
 	}
-	if l.exitCode() != exits.ExitInternal {
-		t.Fatal("a signal with no time, which the keeper never sends, did not fail the link")
+	if id := w.taken(); id != "000000000000000d" {
+		t.Fatalf("taken %s", id)
+	}
+	if l.exitCode() != 0 || !strings.Contains(w.log.String(), "has no time") {
+		t.Fatalf("exit %d log %q", l.exitCode(), w.log.String())
+	}
+	w.send(w.signalMsg(state.SignalRebootWarning, 5, "000000000000000e", 0), nil)
+	w.notice(in)
+	until(t, func() bool { return !strings.Contains(w.status(), `"down":true`) })
+}
+
+// A signal whose slots cannot render (a kind the session is never told) is the same: shown,
+// taken, the link goes on.
+func TestBadSignalHeld(t *testing.T) {
+	w, _ := toldWorld(t, tid(t, "alpha"))
+	l := w.link()
+	l.signal(t.Context(), state.OperatorSignal{V: state.Version, Kind: "bogus", Minutes: 5, AtMS: w.clk.WallMS(), ID: "000000000000000f"})
+	s := w.statusHolding("cannot be timed")
+	if !strings.Contains(s, `"down":true`) {
+		t.Fatalf("the seat is not shown down: %s", s)
+	}
+	if id := w.taken(); id != "000000000000000f" {
+		t.Fatalf("taken %s", id)
+	}
+	if l.exitCode() != 0 {
+		t.Fatalf("exit %d", l.exitCode())
+	}
+}
+
+// An owed signal that cannot be timed at the prompt is held and taken, not fatal.
+func TestOwedNoTimeSignalHeld(t *testing.T) {
+	_, l := bareLink(t)
+	l.owedSignal.Store(&state.OperatorSignal{V: state.Version, Kind: state.SignalRebootWarning, Minutes: math.MaxInt, AtMS: startWall, ID: "0000000000000010"})
+	if lines := l.owedSignalLines(); len(lines) != 0 || l.exitCode() != 0 || len(l.holds.list()) != 1 {
+		t.Fatalf("lines %v exit %d holds %+v", lines, l.exitCode(), l.holds.list())
 	}
 }
 

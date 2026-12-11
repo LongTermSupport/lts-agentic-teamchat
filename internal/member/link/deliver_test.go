@@ -148,5 +148,8 @@ func TestAnUnwrittenRenderIsLogged(t *testing.T) {
 	// A directory in session.json's place: the replace cannot land.
 	check(t, w.root.MkdirAll(w.layout.Run(w.run).Session()+"/x"))
 	c.OnUnusable(state.Unusable{Render: 1})
-	until(t, func() bool { return strings.Contains(w.log.String(), "link: record the render count:") })
+	until(t, func() bool {
+		return strings.Contains(w.log.String(), "link: the render count cannot be recorded in session.json:")
+	})
+	until(t, func() bool { return len(w.link().holds.list()) == 1 })
 }

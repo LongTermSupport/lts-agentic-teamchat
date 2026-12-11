@@ -143,6 +143,8 @@ type link struct {
 	mem   membership
 	// debt is what the link owes the engine (owed.go).
 	debt owed
+	// holds is what the link cannot do for the seat and shows instead (holds.go).
+	holds holds
 	// signals is the operator's signals waiting to be told, in the keeper's order, and
 	// draining whether a goroutine is telling them (R87); owedSignal is the latest one the
 	// socket did not take, for the next prompt, which a later signal told replaces.
@@ -310,6 +312,8 @@ func (l *link) awaitLaunch(hold <-chan time.Time) (wire.Launch, term.ExitCode, b
 			return *r.m.Launch, term.ExitOK, true
 		case <-hold:
 			return wire.Launch{}, refuse(l.cfg.Log, "start", errors.New("no launch in 10 s")), false
+		case <-l.failed:
+			return wire.Launch{}, l.exitCode(), false
 		case <-l.parent.Exited():
 			l.logf("link: the keeper went before the launch")
 			return wire.Launch{}, term.ExitOK, false
@@ -354,7 +358,7 @@ func (l *link) build(launch wire.Launch) term.ExitCode {
 		Delivery: l.delivery, Plain: !l.caps.SessionStart, FirstSessionStart: l.first,
 		OnState: l.onState, Runtime: l.runtime, Forge: l.cfg.Forge,
 		Inbox: dialer, Unusable: l.session.Unusable(), OnUnusable: l.onUnusable,
-		OnTeams: l.onTeams, SessionOwed: l.debt.pending, SessionTaken: l.debt.taken,
+		OnTeams: l.onTeams, SeatHolds: l.seatHolds, SessionTaken: l.debt.taken,
 	})
 	l.setGeneration(launch.Generation)
 	if err != nil {
@@ -666,11 +670,17 @@ func (l *link) writeRender() {
 	n, dirty := l.render, l.renderDirty
 	l.renderDirty = false
 	l.renderMu.Unlock()
-	if dirty {
-		if err := l.session.RecordRender(n); err != nil {
-			l.fail("record the render count", err)
-		}
+	if !dirty {
+		return
 	}
+	if err := l.session.RecordRender(n); err != nil {
+		l.renderMu.Lock()
+		l.renderDirty = true
+		l.renderMu.Unlock()
+		l.hold(holdRender, "the render count cannot be recorded in session.json", err, fixRecord)
+		return
+	}
+	l.release(holdRender)
 }
 
 // runtime is the keeper's and the link's resident cost, for status (B40).
