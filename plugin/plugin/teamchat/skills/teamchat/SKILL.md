@@ -26,7 +26,7 @@ kind: and authority: lines, which teamchat sets from the team's verified roster:
 A repeated id: is the same message: act once.
 
 A HUMAN, PEER or PING entry says where it sits: re: the message it answers, thread: its thread
-root, each with its first line where known, or none (top-level, no reply link). A re: marked
+root, each with its first line or (not known), or none (top-level, no reply link). A re: marked
 thread fallback was chosen by no one. `teamchat verify '<id>'` gives the same.
 
 ## 2. Answering and starting

@@ -62,7 +62,10 @@ type Entry struct {
 	// client named for a thread reply (A 13.2's `re:` and `thread:` lines).
 	Thread, ReQuote, ThreadQuote string
 	Fallback                     bool
-	Question                     *EntryQuestion
+	// ReUnknown and ThreadUnknown say the member holds no first line of Re or of Thread: told as
+	// `(quote not known)`, never left blank (issue 129).
+	ReUnknown, ThreadUnknown bool
+	Question                 *EntryQuestion
 	// RelayedBy is the coordinator's handle on a relayed HUMAN entry (A 10.6), "" for none.
 	RelayedBy                        string
 	Verb, Ref, Trust, Branch, Silent string
@@ -272,13 +275,14 @@ func (e Entry) questionLines(l *lines) {
 // The fixed words of the `re:` and `thread:` lines: a post with no link says so, never a bare
 // empty value.
 const (
-	reTopLevel   = "none (top-level, no reply link)"
-	reNoMessage  = "none (in the thread; no message named)"
-	reFallback   = " (thread fallback: the client named no message; this is where the thread stood when it was sent)"
-	threadNone   = "none (not in a thread)"
-	slotReQuote  = "re quote"
-	slotThread   = "thread"
-	slotThreadQt = "thread quote"
+	reTopLevel    = "none (top-level, no reply link)"
+	reNoMessage   = "none (in the thread; no message named)"
+	quoteNotKnown = " (not known)"
+	reFallback    = " (thread fallback: the client named no message; this is where the thread stood when it was sent)"
+	threadNone    = "none (not in a thread)"
+	slotReQuote   = "re quote"
+	slotThread    = "thread"
+	slotThreadQt  = "thread quote"
 )
 
 // quoted is a first line as an ASCII-escaped, quoted JSON string, and whether it fits.
@@ -310,6 +314,8 @@ func (e Entry) reText(l *lines) string {
 		q, ok := quoted(e.ReQuote)
 		l.check(slotReQuote, ok)
 		text += " " + q
+	} else if e.ReUnknown {
+		text += quoteNotKnown
 	}
 	if e.Fallback {
 		text += reFallback
@@ -322,6 +328,9 @@ func (e Entry) threadText(l *lines) string {
 		return threadNone
 	}
 	if e.ThreadQuote == "" {
+		if e.ThreadUnknown {
+			return e.Thread + quoteNotKnown
+		}
 		return e.Thread
 	}
 	q, ok := quoted(e.ThreadQuote)

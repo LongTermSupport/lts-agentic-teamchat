@@ -451,9 +451,11 @@ func link(e *proto.Entry, l proto.Link, quote func(string) string) {
 	}
 	if l.Re != "" {
 		e.ReQuote = proto.Quote(quote(l.Re))
+		e.ReUnknown = e.ReQuote == ""
 	}
 	if l.Root != "" {
 		e.ThreadQuote = proto.Quote(quote(l.Root))
+		e.ThreadUnknown = e.ThreadQuote == ""
 	}
 }
 
