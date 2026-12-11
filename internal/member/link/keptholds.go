@@ -22,7 +22,7 @@ const holdKept = "kept"
 // dropped a hold for want of room. Each names the one deliberate action that clears it.
 const (
 	fixKeptUnreadable = "remove holds.json from the run directory, then restart the member; the link writes it again when a hold is next kept, and until then no hold is kept across a restart"
-	fixKeptWrite      = "free the disk or repair the run directory; the link writes holds.json again by itself, and a hold is let go only once it is written"
+	fixKeptWrite      = "free the disk or repair the run directory; the link writes holds.json again, with every hold it carries, when a hold is next kept or ends, and lets a hold go only once it is written; to clear it without that, remove holds.json and restart the member"
 	fixKeptOverflow   = "deal with the held signals and notices shown, then remove holds.json from the run directory and restart the member; the holds dropped for want of room are not recorded"
 )
 
@@ -111,7 +111,32 @@ func (l *link) keep(x state.Hold) {
 	if err := next.Keep(x); err != nil {
 		l.logf("link: the hold of %s %s is not recorded: %v", x.Kind, x.ID, err)
 	}
+	l.kept.file = next // memory is the source: a write that fails is carried by the next one
 	l.writeKeptLocked(next)
+}
+
+// forgetKind lets go of every hold of kind in holds.json, and is whether the file holds none.
+func (l *link) forgetKind(kind string) bool {
+	l.kept.mu.Lock()
+	defer l.kept.mu.Unlock()
+	if l.kept.unreadable {
+		return true
+	}
+	next := l.kept.file.Clone()
+	next.Held = slices.DeleteFunc(next.Held, func(x state.Hold) bool { return x.Kind == kind })
+	if len(next.Held) == len(l.kept.file.Held) {
+		return true
+	}
+	return l.writeKeptLocked(next)
+}
+
+// releaseKind lets go of every hold of kind, file first: the input of that kind is fixed, whatever
+// its identity, as a notice told is for any earlier one that could not be.
+func (l *link) releaseKind(kind string) {
+	if l.forgetKind(kind) {
+		l.holds.releasePrefix(kind + " ")
+	}
+	l.debt.poke()
 }
 
 // forget lets go of the hold of kind and id in holds.json, and is whether the file does not hold
@@ -162,6 +187,7 @@ func (l *link) expireHolds() {
 	for _, x := range gone {
 		l.holds.release(holdKey(x.Kind, x.ID))
 	}
+	l.debt.poke()
 }
 
 // writeKeptLocked writes next as holds.json and is whether it was written. A record that has

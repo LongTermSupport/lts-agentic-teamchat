@@ -70,7 +70,7 @@ func (l *link) noticeOf(s state.OperatorSignal) (proto.OperatorSignal, bool, err
 }
 
 // fixSignal is the next step for a signal the session cannot be told.
-const fixSignal = "none needed: the signal is not told and is taken, and this clears by itself when the signal's own time has passed; to clear it sooner remove holds.json from the run directory and restart the member"
+const fixSignal = "the signal is not told and is taken; once holds.json records it, this clears by itself when the signal's own time has passed; if a hold on holds.json is shown too, or to clear this sooner, remove holds.json from the run directory and restart the member"
 
 // holdSignalErr shows a signal that can never be told, with the seat held. The caller tells the
 // keeper it is taken, once, so no restart meets it again.

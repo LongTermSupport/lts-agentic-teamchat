@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/engine"
@@ -63,6 +64,18 @@ func (h *holds) release(key string) {
 	if _, ok := h.by[key]; ok {
 		delete(h.by, key)
 		h.dirty = true
+	}
+}
+
+// releasePrefix lets go of every hold whose key starts with prefix.
+func (h *holds) releasePrefix(prefix string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for key := range h.by {
+		if strings.HasPrefix(key, prefix) {
+			delete(h.by, key)
+			h.dirty = true
+		}
 	}
 }
 

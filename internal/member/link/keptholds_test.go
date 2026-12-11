@@ -278,6 +278,64 @@ func TestAHoldIsLetGoOnlyOnceTheFileSaysSo(t *testing.T) {
 	}
 }
 
+// A hold whose write failed is still carried: the next write that succeeds records it too, and
+// only then is the record's own hold let go.
+func TestFailedWriteIsCarried(t *testing.T) {
+	w := quietWorld(t)
+	l := w.link()
+	w.held(l, "00000000000000a1", 5)
+	path := w.layout.Run(w.run).Holds()
+	check(t, os.Remove(path))
+	check(t, os.Mkdir(path, 0o700))
+	w.held(l, "00000000000000a2", 5)
+	if got := holdCauses(l); !strings.Contains(got, "cannot be recorded") {
+		t.Fatalf("a failed write is not shown: %q", got)
+	}
+	check(t, os.Remove(path))
+	w.held(l, "00000000000000a3", 5)
+	if h := readHolds(t, w); len(h.Held) != 3 {
+		t.Fatalf("the file carries %+v", h)
+	}
+	if got := holdCauses(restarted(t, w)); !strings.Contains(got, "a2") || strings.Contains(got, "cannot be recorded") {
+		t.Fatalf("the restart shows %q", got)
+	}
+}
+
+// A notice hold is let go by any later notice told: its input is fixed, whatever teams it names.
+func TestLaterNoticeLetsNoticeHoldGo(t *testing.T) {
+	a, b := tid(t, "alpha"), tid(t, "bravo")
+	w, in := toldWorld(t, a)
+	l := w.link()
+	l.mem.mu.Lock()
+	l.mem.teams = []engine.TeamRole{{Team: a, Role: proto.RoleWorker, Coordinator: coordA, Current: true}, {Team: b, Role: proto.RoleWorker, Handle: "not a handle", Current: true}}
+	l.mem.known = true
+	l.mem.mu.Unlock()
+	l.announce(t.Context())
+	if got := holdCauses(restarted(t, w)); !strings.Contains(got, "membership notice") {
+		t.Fatalf("not held: %q", got)
+	}
+	l.mem.mu.Lock()
+	l.mem.teams = []engine.TeamRole{{Team: a, Role: proto.RoleWorker, Coordinator: coordB, Current: true}, {Team: b, Role: proto.RoleWorker, Coordinator: coordB, Current: true}}
+	l.mem.mu.Unlock()
+	l.announce(t.Context())
+	check(t, in.Await(t.Context(), 2))
+	if got := holdCauses(l); strings.Contains(got, "membership notice") {
+		t.Fatalf("a later notice told left the hold: %q", got)
+	}
+	if got := holdCauses(restarted(t, w)); got != "" {
+		t.Fatalf("the restart shows %q", got)
+	}
+}
+
+// What clears a hold that only memory has is said by its next step.
+func TestNextStepsNameWhatClears(t *testing.T) {
+	for _, fix := range []string{fixSignal, fixNotice, fixKeptUnreadable, fixKeptOverflow} {
+		if !strings.Contains(fix, "remove holds.json") && !strings.Contains(fix, "notice told") {
+			t.Errorf("a next step names no clearing action: %q", fix)
+		}
+	}
+}
+
 func TestRestoredHoldsAreToldOnStderr(t *testing.T) {
 	w := quietWorld(t)
 	w.held(w.link(), "00000000000000a1", 5)
