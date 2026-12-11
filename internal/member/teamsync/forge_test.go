@@ -75,7 +75,7 @@ func (f *fakeForge) Check(ctx context.Context, need proto.ForgeCheck, _ proto.Fo
 		<-ctx.Done()
 		return team.ForgeResult{}, team.ErrForgeDown
 	case a.err != nil:
-		return team.ForgeResult{}, a.err
+		return team.ForgeResult{Outcome: a.outcome, Cause: a.cause, Final: a.final}, a.err
 	case a.outcome == "":
 		return team.ForgeResult{Outcome: team.ForgeProven}, nil
 	}

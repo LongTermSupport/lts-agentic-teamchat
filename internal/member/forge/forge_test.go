@@ -685,7 +685,10 @@ func TestSD5_5ClassesThatNeverProve(t *testing.T) {
 	r.acme()
 	n := need(t, commitRef("acme/tool", sha), orgForge(), "")
 	n.Class = proto.RefExcluded
-	r.expect(t, n, orgForge(), proto.ReasonUnresolved)
+	got, err := r.check(t, n, orgForge())
+	if err != nil || got.Outcome != proto.ReasonProvenance || got.Cause != "" {
+		t.Fatalf("an excluded class = %+v, %v; want provenance, no cause (never labelled not-found)", got, err)
+	}
 	unset := forge.New(forge.Config{Login: forge.NewLogin(r.run, r.clk), Clock: r.clk})
 	res, err := unset.Check(context.Background(), need(t, commitRef("acme/tool", sha), orgForge(), ""), proto.Forge{Kind: "gitlab", Org: "acme"})
 	if err == nil || res.Outcome != proto.ReasonUnresolved {

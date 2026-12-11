@@ -25,8 +25,16 @@ func TestUnresolvedNamesItsCause(t *testing.T) {
 			forge.Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseNotFound, Final: true},
 		},
 		{
-			"repository plain 403 is final too", func(r *rig) { r.gh.json(tool, http.StatusForbidden, `{}`) }, nil,
-			forge.Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseNotFound, Final: true},
+			"repository plain 403 may pass: held, not final", func(r *rig) { r.gh.json(tool, http.StatusForbidden, `{}`) }, nil,
+			forge.Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseForgeDown},
+		},
+		{"a 403 whose body says secondary rate limit is forge-rate", func(r *rig) {
+			r.gh.json(tool, http.StatusForbidden, `{"message":"You have exceeded a secondary rate limit."}`)
+		}, nil, forge.Result{Outcome: proto.ReasonForgeRate}},
+		{
+			"gh auth token failing for another reason is transient",
+			func(r *rig) { r.run.On(ghArgv, execx.Result{ExitCode: 1, Stderr: []byte("keyring is locked")}) }, forge.ErrLogin,
+			forge.Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseForgeDown},
 		},
 		{
 			"repository 502 is the forge down", func(r *rig) { r.gh.json(tool, http.StatusBadGateway, `{}`) }, forge.ErrDown,

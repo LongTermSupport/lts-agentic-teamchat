@@ -45,6 +45,7 @@ func TestATransientCauseIsHeldAndCarriedOnTheItem(t *testing.T) {
 		want string
 	}{
 		{"the forge down, as the checker's error", forgeAnswer{err: team.ErrForgeDown}, proto.CauseForgeDown},
+		{"a gh login read that failed this time, not final", forgeAnswer{err: team.ErrForgeLogin, outcome: proto.ReasonUnresolved, cause: proto.CauseForgeDown}, proto.CauseForgeDown},
 		{"the forge down, as its result", forgeAnswer{outcome: proto.ReasonUnresolved, cause: proto.CauseForgeDown}, proto.CauseForgeDown},
 		{"a reference not found yet", forgeAnswer{outcome: proto.ReasonUnresolved, cause: proto.CauseNotFound}, proto.CauseNotFound},
 		{"an outcome the forge has no name for", forgeAnswer{outcome: "something new"}, proto.CauseForgeDown},

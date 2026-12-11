@@ -20,6 +20,7 @@
 package forge
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -77,6 +78,9 @@ var (
 
 	errOffOrigin = errors.New("forge: a redirect off the forge's origin")
 	errRedirects = errors.New("forge: too many redirects")
+	// errLoginLater marks an ErrLogin a retry may change: gh timed out, or failed without
+	// saying "not logged in". Only a definite answer from gh is final.
+	errLoginLater = errors.New("forge: the gh login could not be read this time")
 
 	shaRe = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
@@ -100,8 +104,8 @@ func (f fault) Error() string { return "forge: " + proto.ReasonUnresolved + " ("
 // faultDown is a forge that answered nothing usable, or a 5xx: a retry may pass.
 var faultDown = fault{cause: proto.CauseForgeDown}
 
-// faultGone is a 403 or a 404 of the repository: the forge answers a private repository the
-// account cannot read as it answers one that does not exist, and neither changes on a retry.
+// faultGone is a 404 of the repository: the forge answers a private repository the account
+// cannot read as it answers one that does not exist, and neither changes on a retry.
 var faultGone = fault{cause: proto.CauseNotFound, final: true}
 
 // faultNoLogin is a credential the forge refused after it was read again.
@@ -201,6 +205,9 @@ func (c *Checker) Check(ctx context.Context, need proto.ForgeCheck, f proto.Forg
 		return Result{Outcome: string(o)}, nil
 	case errors.Is(err, ErrDown):
 		c.markDown()
+	case errors.Is(err, errLoginLater):
+		// gh did not answer, or failed for a reason that is not "not logged in": a retry may read it.
+		return unresolved, err
 	case errors.Is(err, ErrLogin):
 		return Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseNoLogin, Final: true}, err
 	}
@@ -285,7 +292,7 @@ func (r *run) prove(ctx context.Context) (string, error) {
 	switch r.need.Class {
 	case proto.RefListed, proto.RefOrg, proto.RefExternal:
 	case proto.RefExcluded:
-		return proto.ReasonUnresolved, nil
+		return proto.ReasonProvenance, nil
 	}
 	repo, err := r.repo(ctx)
 	if err != nil {
@@ -572,7 +579,9 @@ func (r *run) get(ctx context.Context, path string) (answer, error) {
 				return answer{}, err
 			}
 		case a.status == http.StatusForbidden:
-			return answer{}, faultGone
+			// A refusal that says nothing of a rate limit may be a limit the forge did not label,
+			// so it is held and retried rather than called not-found; only a 404 is final.
+			return answer{}, faultDown
 		case a.status >= http.StatusInternalServerError && path == r.base:
 			return answer{}, fmt.Errorf("%w: status %d", ErrDown, a.status)
 		case a.status >= http.StatusInternalServerError:
@@ -698,7 +707,8 @@ func lost(ctx context.Context, err error, down bool) error {
 // rateLimited is A 11.3's rate answer: a 429, or a 403 that says it is a rate limit.
 func rateLimited(a answer) bool {
 	return a.status == http.StatusTooManyRequests ||
-		a.status == http.StatusForbidden && (a.header.Get("Retry-After") != "" || a.header.Get("X-Ratelimit-Remaining") == "0")
+		a.status == http.StatusForbidden && (a.header.Get("Retry-After") != "" || a.header.Get("X-Ratelimit-Remaining") == "0" ||
+			bytes.Contains(bytes.ToLower(a.body), []byte("rate limit")))
 }
 
 // rateWait is Retry-After in seconds, else the reset time on the wall clock, else 5 s.

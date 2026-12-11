@@ -624,7 +624,9 @@ type Receipt struct {
 	State  string       `json:"state"`
 	Reason *string      `json:"reason"`
 	// Cause is an unresolved reason's cause (proto.ForgeCauses), absent for any other receipt.
-	Cause       *string `json:"cause,omitempty"`
+	Cause *string `json:"cause,omitempty"`
+	// CauseText is Cause as a person reads it (proto.ForgeCauseText), absent with it.
+	CauseText   *string `json:"cause_text,omitempty"`
 	AtMS        *int64  `json:"at_ms"`
 	Kit         *int64  `json:"kit"`
 	Confirmable bool    `json:"confirmable"`
@@ -643,8 +645,10 @@ type Dropped struct {
 	AtMS   int64        `json:"at_ms"`
 	Reason string       `json:"reason"`
 	// Cause is an unresolved reason's cause (proto.ForgeCauses), absent for any other drop.
-	Cause  string `json:"cause,omitempty"`
-	Bounce string `json:"bounce"`
+	Cause string `json:"cause,omitempty"`
+	// CauseText is Cause as a person reads it (proto.ForgeCauseText), absent with it.
+	CauseText string `json:"cause_text,omitempty"`
+	Bounce    string `json:"bounce"`
 }
 
 // Permalink is `teamchat permalink`'s record (Plan 00271 Task 2.6): message ID's matrix.to link,

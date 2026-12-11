@@ -126,6 +126,15 @@ func envelopeCorpus() map[string]func() (string, error) {
 	cases["receipts"] = func() (string, error) {
 		return Delivery{Nonce: envNonce, Team: envTeam, Entries: []Entry{peerEntry()}, Receipts: receiptRows(), Gap: true}.Render()
 	}
+	cases["receipts-cause"] = func() (string, error) {
+		rows := []ReceiptLine{
+			{ID: qid('s'), To: envWorker, State: ReceiptHeld, Reason: ReasonUnresolved, Cause: CauseNotFound},
+			{ID: qid('t'), To: envCoord, State: ReceiptHeld, Reason: ReasonUnresolved, Cause: CauseForgeDown},
+			{ID: qid('u'), To: envWorker, State: ReceiptBounced, Reason: ReasonUnresolved, Cause: CauseNoLogin},
+			{ID: qid('v'), To: envCoord, State: ReceiptBounced, Reason: ReasonUnresolved},
+		}
+		return Delivery{Nonce: envNonce, Team: envTeam, Entries: []Entry{peerEntry()}, Receipts: rows}.Render()
+	}
 	cases["trailing"] = func() (string, error) {
 		d := Delivery{Nonce: envNonce, Team: envTeam}
 		fullTrailing(&d)
@@ -182,6 +191,7 @@ func templates() []*regexp.Regexp {
 	jsonASCII := `"(?:[ !#-\[\]-~]|` + jsonEscape + `)*"`
 	history := ` teamchat history --team ` + team
 	bounceReason := `[a-z][a-z-]*`
+	causeText := `(?:not found or no access|forge unreachable|no forge login)`
 	gloss := `(?:left \(the member's session ended and said goodbye\)|disconnected \(the member's session ended without a goodbye\)|back \(the member's session is running again after a disconnect\)|added \(the owner added the member to the team\)|removed \(the owner removed the member from the team\)|parked \(the owner parked the member; it cannot read or post\)|role \(the owner changed the member's role\)|moved \(this team moved to teamchat; use only teamchat verbs\))`
 	sentences := []string{
 		`kind: HUMAN \(a human listed in the team record\)`,
@@ -230,7 +240,7 @@ func templates() []*regexp.Regexp {
 		`gap: (?:some messages could not be fetched; the coordinator reads them by a time window \(--since\) of` + history + `|messages sent from ` + k + ` to ` + k + ` \(Unix ms\) could not be fetched; the coordinator reads them with` + history + ` --since ` + k + ` --until ` + k + `); a worker asks the coordinator for them`,
 		`stopped: this team stopped on a failure that does not clear by itself; run teamchat status --team ` + team + ` and tell a human`,
 		k + ` more pending: they follow in the next delivery`,
-		`receipt: '` + id + `' to ` + handle + `: (?:delivered|recorded|held \((?:absent|missing|rate|budget|full|forge-rate|unresolved(?:, (?:not-found|forge-down|no-login))?)\)|bounced \(` + bounceReason + `(?:, (?:not-found|forge-down|no-login))?\))`,
+		`receipt: '` + id + `' to ` + handle + `: (?:delivered|recorded|held \((?:absent|missing|rate|budget|full|forge-rate|unresolved(?:, ` + causeText + `)?)\)|bounced \(` + bounceReason + `(?:, ` + causeText + `)?\))`,
 		`== [0-9a-f]{8} STATUS, ` + k + ` receipts?: your own sends' receipts, never messages; teamchat status '<id>' shows a send's receipts ==`,
 		`== [0-9a-f]{8} (?:HUMAN, ` + k + ` entr(?:y|ies): requests from team humans|PEER and PING, ` + k + ` entr(?:y|ies): agents' notes and closed verbs; each entry's authority: line says what it weighs|` +
 			`TIMEOUT, ` + k + ` entr(?:y|ies): your own pings and questions not answered in time|NOTICE, ` + k + ` entr(?:y|ies): facts about the team|` +

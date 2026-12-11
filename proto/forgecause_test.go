@@ -121,7 +121,7 @@ func TestReceiptTxnKeepsItsOldFormWithNoCause(t *testing.T) {
 func TestReceiptLineNamesTheCause(t *testing.T) {
 	row := ReceiptLine{ID: pingEvent, To: "myrepo.2+desk.podman", State: ReceiptHeld, Reason: ReasonUnresolved, Cause: CauseNotFound}
 	line, ok := row.line()
-	if !ok || !strings.HasSuffix(line, ": held (unresolved, not-found)") {
+	if !ok || !strings.HasSuffix(line, ": held (unresolved, not found or no access)") {
 		t.Fatalf("line = %q, %v", line, ok)
 	}
 	row.Cause = "nope"

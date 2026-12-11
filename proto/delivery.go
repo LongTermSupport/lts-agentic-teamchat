@@ -101,7 +101,7 @@ func (r ReceiptLine) line() (string, bool) {
 	if r.Reason != "" {
 		line += " (" + r.Reason
 		if r.Cause != "" {
-			line += ", " + r.Cause
+			line += ", " + ForgeCauseText(r.Cause)
 		}
 		line += ")"
 	}

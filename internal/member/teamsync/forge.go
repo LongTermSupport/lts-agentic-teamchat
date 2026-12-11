@@ -204,6 +204,10 @@ func (t *Team) checkOne(ctx context.Context, need proto.ForgeCheck, f proto.Forg
 	}
 	res, err := t.cfg.Forge.Check(ctx, need, f)
 	if errors.Is(err, team.ErrForgeLogin) {
+		if res.Outcome == proto.ReasonUnresolved && !res.Final && proto.CauseFits(proto.ReasonUnresolved, res.Cause) {
+			// The checker could not read the login this time and says a retry may.
+			return forgeOutcome{reason: proto.ReasonUnresolved, cause: res.Cause}, err
+		}
 		return forgeOutcome{reason: proto.ReasonUnresolved, cause: proto.CauseNoLogin, final: true}, err
 	}
 	if err != nil {

@@ -183,6 +183,9 @@ func receiptRecords(t paths.TeamID, rows []state.Sent, kits map[string]int64) []
 			}
 			if r.Cause != "" {
 				rec.Cause = &r.Cause
+				if text := proto.ForgeCauseText(r.Cause); text != "" {
+					rec.CauseText = &text
+				}
 			}
 		} else if rec.Kit != nil && *rec.Kit == 0 {
 			rec.Confirmable = false

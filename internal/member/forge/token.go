@@ -145,17 +145,25 @@ func (l *Login) runGh(ctx context.Context) (Token, error) {
 	res, err := l.run.Run(ctx, ghToken)
 	switch {
 	case ctx.Err() != nil:
-		return Token{}, fmt.Errorf("%w: gh auth token did not answer within %s", ErrLogin, ghLimit)
+		return Token{}, fmt.Errorf("%w: %w: gh auth token did not answer within %s", ErrLogin, errLoginLater, ghLimit)
 	case execx.IsNotInstalled(err):
 		return Token{}, fmt.Errorf("%w: gh is not installed", ErrLogin)
+	case res.ExitCode != 0 && notLoggedIn(res.Stderr):
+		return Token{}, fmt.Errorf("%w: gh auth token failed (exit %d): not logged in", ErrLogin, res.ExitCode)
 	case err != nil || res.ExitCode != 0:
-		return Token{}, fmt.Errorf("%w: gh auth token failed (exit %d)", ErrLogin, res.ExitCode)
+		return Token{}, fmt.Errorf("%w: %w: gh auth token failed (exit %d)", ErrLogin, errLoginLater, res.ExitCode)
 	}
 	value := strings.TrimSuffix(string(res.Stdout), "\n")
 	if !tokenShaped(value) {
 		return Token{}, fmt.Errorf("%w: gh printed no token", ErrLogin)
 	}
 	return Token{credential: value}, nil
+}
+
+// notLoggedIn is gh's definite answer that no login exists, as against a gh that failed.
+func notLoggedIn(stderr []byte) bool {
+	s := strings.ToLower(string(stderr))
+	return strings.Contains(s, "not logged in") || strings.Contains(s, "no oauth token")
 }
 
 func (l *Login) forget() { l.held, l.token = false, Token{} }
