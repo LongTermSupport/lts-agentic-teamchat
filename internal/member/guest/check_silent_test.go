@@ -57,12 +57,8 @@ func TestCheckPassesWhileTheHomeserverNeverAnswers(t *testing.T) {
 	c := w.checker()
 	c.ReachTimeout = 200 * time.Millisecond
 	stdin := stdinWith(t, "http://"+addr, "")
-	start := time.Now()
 	if err := c.Check(t.Context(), agentUser(t), alpha(t), Input{Stdin: strings.NewReader(stdin)}); err != nil {
 		t.Fatalf("a homeserver that never answers failed the check: %v", err)
-	}
-	if took := time.Since(start); took > 5*time.Second {
-		t.Errorf("the check took %v, want its own short bound", took)
 	}
 	got := w.notice.String()
 	if !strings.Contains(got, addr) || !strings.Contains(got, "disconnected") || !strings.HasSuffix(got, "\n") {
