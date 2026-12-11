@@ -41,6 +41,8 @@ type held struct {
 	userID  string
 	anchors proto.Anchors
 	content map[string]proto.Verdict
+	// quotes are the first lines of messages held before, kept after delivery (issue 129).
+	quotes  quoteCache
 	team    team.Team
 	cancel  context.CancelFunc
 	stopped chan struct{}

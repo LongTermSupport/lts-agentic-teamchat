@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
@@ -32,5 +33,36 @@ func TestQuoterReadsHeldContentThenQuestionRoots(t *testing.T) {
 	}
 	if got := quoterOf(&held{})("q"); got != "" {
 		t.Errorf("a team-less held quoted %q", got)
+	}
+}
+
+func TestQuoteOutlivesDeliveredContent(t *testing.T) {
+	h := &held{content: map[string]proto.Verdict{}}
+	post := proto.Verdict{Human: proto.Human{Body: "\n  Ship it today  \nsecond line"}}
+	h.remember("p", post)
+	delete(h.content, "p")
+	if got := quoterOf(h)("p"); got != "Ship it today" {
+		t.Errorf("a delivered post's quote = %q, want its first line only", got)
+	}
+	if got := quoterOf(h)("other"); got != "" {
+		t.Errorf("an unseen event quoted %q", got)
+	}
+}
+
+func TestQuoteCacheIsBounded(t *testing.T) {
+	h := &held{content: map[string]proto.Verdict{}}
+	for i := range maxQuotes + 10 {
+		id := "e" + strconv.Itoa(i)
+		h.remember(id, proto.Verdict{Human: proto.Human{Body: "line " + id}})
+		delete(h.content, id)
+	}
+	if len(h.quotes.text) != maxQuotes || len(h.quotes.order) != maxQuotes {
+		t.Fatalf("cache holds %d/%d, want %d", len(h.quotes.text), len(h.quotes.order), maxQuotes)
+	}
+	if got := quoterOf(h)("e0"); got != "" {
+		t.Errorf("the oldest quote survived: %q", got)
+	}
+	if got := quoterOf(h)("e" + strconv.Itoa(maxQuotes+9)); got == "" {
+		t.Error("the newest quote was lost")
 	}
 }

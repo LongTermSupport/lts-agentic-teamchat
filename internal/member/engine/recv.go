@@ -299,7 +299,7 @@ func (e *Engine) rejudgeAll(got map[key]fetched, c *copies) {
 			why, reason = e.rejudge(h, k.id, f.v)
 		}
 		if why == "" {
-			h.content[k.id] = f.v
+			h.remember(k.id, f.v)
 			continue
 		}
 		dropped, err := c.drop(h, k.id, reason)

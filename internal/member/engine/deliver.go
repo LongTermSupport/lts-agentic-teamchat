@@ -302,19 +302,59 @@ func deliveryItems(h *held, wall int64) []deliver.Item {
 	return out
 }
 
+// maxQuotes bounds the quote cache: the oldest first line goes when a newer one would pass it.
+const maxQuotes = 512
+
+// quoteCache is the first line of each message this link has held, by event id, kept after the
+// message is delivered and its content dropped (issue 129). Memory only, bounded by maxQuotes.
+type quoteCache struct {
+	text  map[string]string
+	order []string
+}
+
+// remember keeps v's content in memory for delivery and its first line in the quote cache.
+func (h *held) remember(id string, v proto.Verdict) {
+	h.content[id] = v
+	q := proto.Quote(contentText(v))
+	if q == "" {
+		return
+	}
+	if h.quotes.text == nil {
+		h.quotes.text = map[string]string{}
+	}
+	if _, ok := h.quotes.text[id]; !ok {
+		h.quotes.order = append(h.quotes.order, id)
+	}
+	h.quotes.text[id] = q
+	for len(h.quotes.order) > maxQuotes {
+		delete(h.quotes.text, h.quotes.order[0])
+		h.quotes.order = h.quotes.order[1:]
+	}
+}
+
+// contentText is the text of v an entry quotes: a human post's body, else an agent item's text,
+// else its body.
+func contentText(v proto.Verdict) string {
+	switch {
+	case v.Human.Body != "":
+		return v.Human.Body
+	case v.Content.Text.Text != "":
+		return v.Content.Text.Text
+	default:
+		return v.Content.Body
+	}
+}
+
 // quoterOf gives the text an entry may quote of the event it replies to or its thread root: the
-// content this link holds of it, else the headline of the question it roots; "" for neither.
+// content this link holds of it, else the first line it kept of it once delivered, else the
+// headline of the question it roots; "" for none.
 func quoterOf(h *held) func(string) string {
 	return func(id string) string {
 		if v, ok := h.content[id]; ok {
-			switch {
-			case v.Human.Body != "":
-				return v.Human.Body
-			case v.Content.Text.Text != "":
-				return v.Content.Text.Text
-			default:
-				return v.Content.Body
-			}
+			return contentText(v)
+		}
+		if q, ok := h.quotes.text[id]; ok {
+			return q
 		}
 		if h.team == nil {
 			return ""
