@@ -13,6 +13,9 @@ func TestStartErrorOnlyLogged(t *testing.T) {
 	fns := []allowance{
 		{pkg: "internal/member/link", fn: "link.dispatch", reason: "the keeper's messages"},
 		{pkg: "internal/member/link", fn: "link.add", reason: "a seat's team added"},
+		{pkg: "internal/member/link", fn: "link.end", reason: "the link's end"},
+		{pkg: "internal/member/link", fn: "link.lines", reason: "the lines the session is told"},
+		{pkg: "internal/member/link", fn: "link.note", reason: "a log with no error"},
 	}
 	analysistest.Run(t, analysistest.TestData(), newStartErrorOnlyLogged(fns), "startlog/internal/member/link")
 }
