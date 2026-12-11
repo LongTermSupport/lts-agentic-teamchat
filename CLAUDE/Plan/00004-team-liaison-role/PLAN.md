@@ -161,12 +161,12 @@ through its `ci/<topic>` branch.
 
 ### Phase 3: progress updates
 
-- [ ] ⬜ **Task 3.1** (the liaison's sync filter now takes the reports room, proto/filter.go, once the side rooms are ready; the fold and the summary function are open): A liaison read of the reports room and the open thread index
+- [ ] ⬜ **Task 3.1** (partly done: the liaison's sync filter takes the reports room, proto/filter.go, once the side rooms are ready, and `proto.BuildSummary`, `Summary.Text` and `QuestionIndex.Questions` (`proto/liaison_summary.go`) build the skeleton from a question list and `ReportFact`s, tested on fixtures. Open for the owner: how a report event reaches the liaison (a verdict and fold rule for the reports room, which is judged only for faults today), how many reports are kept and across a restart, and which verb or status field shows the facts to the liaison): A liaison read of the reports room and the open thread index
   (`internal/member/teamsync`, `internal/member/team`) giving the facts for an update; a pure
   function builds the summary skeleton, tested on fixtures.
-- [ ] ⬜ **Task 3.2**: Update on a human's request in the questions room, and at a hand-over
+- [ ] ⬜ **Task 3.2** (not started, blocked on owner decisions: the wire form of an update hand-off, whether `--update` is a field beside `handoff` or a kind, what a human's request in the questions room looks like to the liaison and who wakes it, and whether the liaison's reply is a post or terminal text only, since it sends no agent verb): Update on a human's request in the questions room, and at a hand-over
   (a coordinator `ask-human --update` is a hand-off of kind update); no timed digest exists (D6).
-- [ ] ⬜ **Task 3.3**: Liaison skill: how to write an update for a human and how to say "I do not know,
+- [x] ✅ **Task 3.3** (sections "Writing an update" and "When you do not know" in the liaison skill, both copies; the quoted "I will ask the coordinator" is the plan's wording, but a liaison sends no agent verb, so the route by which it asks is open with Task 3.2): Liaison skill: how to write an update for a human and how to say "I do not know,
   I will ask the coordinator".
 
 ### Phase 4: the tool guard and the read-only mount
