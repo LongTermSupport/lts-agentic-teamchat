@@ -64,6 +64,8 @@ func declaredScopes() []scopeRow {
 	}
 	allow("project_agent_branch", agentBranches)
 	add("project_hostname_read", scopeFile, hostnameFile)
+	add("project_token_board_leak", scopeTree, tokenBoardTree)
+	add("project_token_board_leak", scopePackage, tokenBoardLibrary)
 	add("project_memory_ahead_of_store", scopePackage, teamchatEnginePkg)
 	for _, a := range absenceTexts {
 		add("project_coordinator_absence", scopePackage, a.pkg)

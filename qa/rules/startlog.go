@@ -50,8 +50,8 @@ type startPathFile struct {
 var startPathOutOfScopeFiles = []startPathFile{
 	{
 		pkg:    linkPkg,
-		names:  []string{"holds.go"},
-		reason: "the holds table and its one log: hold is the surfacing of a failure, which is told once for each distinct hold, and the rest is in memory",
+		names:  []string{"holds.go", "keptholds.go"},
+		reason: "the holds table and its one log, and holds.json, the record of holds kept across a restart: hold is the surfacing of a failure, which is told once for each distinct hold, and a record that cannot be read or written is itself shown as a hold (never logged and passed over), the rest being in memory",
 	},
 	{
 		pkg:    linkPkg,
