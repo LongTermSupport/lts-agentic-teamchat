@@ -374,15 +374,30 @@ func hasAnyKey(content Value, keys []string) bool {
 	return false
 }
 
-// questions is rule 05 in the questions room: the coordinator reads humans only.
+// questions is rule 05 in the questions room: the coordinator reads humans only, and the liaison
+// reads them without taking them.
 func (j Judge) questions(v Verdict) Verdict {
-	switch {
-	case j.Roster.Sender(j.Self, j.Server) != SenderCoordinator:
+	switch self := j.Roster.Sender(j.Self, j.Server); {
+	case self == SenderLiaison && v.Class == SenderHuman:
+		return j.readOnly(v)
+	case self != SenderCoordinator:
 		return ignore(v, IgnoreNotCoordinator)
 	case v.Class == SenderHuman:
 		return j.human(v, false)
 	}
 	return drop(v, ReasonSender)
+}
+
+// readOnly is a human post in the questions room as the liaison reads it: judged as the
+// coordinator judges it, and kept with its decoded body so the fold attaches it to its question,
+// but never delivered. A post the coordinator would not take is a bare ignore, with no body kept.
+func (j Judge) readOnly(v Verdict) Verdict {
+	read := j.human(v, false)
+	if read.Outcome != Deliver {
+		return ignore(v, IgnoreNotCoordinator)
+	}
+	read.Outcome, read.Reason, read.Kind = Ignore, IgnoreNotCoordinator, ""
+	return read
 }
 
 // main is rules 06-08 in the main room.
