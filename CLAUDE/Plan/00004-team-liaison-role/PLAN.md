@@ -222,10 +222,12 @@ is by phase, so these tasks run before 1.5, 3.1 and 3.2 though numbered after th
   `qfold.reader`): The liaison's build and sync fold are in memory: the builder reads the room back to its
   start and forward to the head with no stored key and no `Persist`, the sync fold takes no item, writes
   no key and no relay, and an admin redaction (met in the history read or by the sync) or a gap rebuilds in memory. A test proves the store holds
-  no questions key, folded id, ready line or item.
+  no questions key and that nothing is written to the questions room (the folded id, ready line and
+  item are not asserted separately).
 - [ ] ⬜ **Task 6.4**: What the liaison's other readers need and this phase leaves: the history window
-  (`history_window.go`) and the questions event fetch (`getQuestionsEvent`) still refuse a
-  non-coordinator, `status` shows the room's health only as the engine already gives it, and the
+  (`history_window.go`) still refuses a non-coordinator (the questions event fetch,
+  `getQuestionsEvent` in `verbs.go`, joins the room and re-reads for any seat, so it needs no change),
+  `status` shows the room's health only as the engine already gives it, and the
   reports room, which the filter now names for the liaison, logs each event as "no filter names" until
   Task 3.1 takes it. Each is taken by the task that needs it (1.5, 2.3, 3.1), not here.
 
