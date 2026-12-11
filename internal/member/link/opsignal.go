@@ -70,13 +70,18 @@ func (l *link) noticeOf(s state.OperatorSignal) (proto.OperatorSignal, bool, err
 }
 
 // fixSignal is the next step for a signal the session cannot be told.
-const fixSignal = "the signal is not told and is taken; send a valid one (its kind and time), which clears this"
+const fixSignal = "the signal is not told and is taken; once holds.json records it, this clears by itself when the signal's own time has passed; if a hold on holds.json is shown too, or to clear this sooner, remove holds.json from the run directory and restart the member"
 
 // holdSignalErr shows a signal that can never be told, with the seat held. The caller tells the
 // keeper it is taken, once, so no restart meets it again.
 func (l *link) holdSignalErr(s state.OperatorSignal, what string, err error) {
 	l.owedSignal.Store(nil)
-	l.hold(holdSignal, "the operator signal "+s.ID+" "+what, err, fixSignal)
+	l.hold(holdKey(state.HoldSignal, s.ID), "the operator signal "+s.ID+" "+what, err, fixSignal)
+	why := state.WhyUntold
+	if what == whatUntimed {
+		why = state.WhyUntimed
+	}
+	l.keep(state.Hold{Kind: state.HoldSignal, ID: s.ID, Why: why, Until: l.signalHoldEnd(s)})
 }
 
 // signal tells one signal on the inbox socket in the delivery loop's turn, as MEMBERSHIP is: a
@@ -112,7 +117,7 @@ func (l *link) signal(ctx context.Context, s state.OperatorSignal) {
 		return
 	}
 	l.owedSignal.Store(nil)
-	l.release(holdSignal)
+	l.releaseSignal(s.ID)
 	l.logf("link: the operator signal %s (%s) delivered", s.ID, s.Kind)
 	l.taken(s.ID)
 }
@@ -138,7 +143,7 @@ func (l *link) owedSignalLines() []string {
 		var text string
 		text, err = sig.Render(nonce)
 		if err == nil {
-			l.release(holdSignal)
+			l.releaseSignal(s.ID)
 			return []string{hooktext.Membership(strings.Split(text, "\n"))}
 		}
 	}

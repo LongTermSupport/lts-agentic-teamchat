@@ -1,0 +1,3 @@
+## 16:17 · decision · T3.1 — Phase 3 decisions
+
+Phase 3 decisions by the coordinator (peer message id $pcQWdlQiAYoVPE-avvApnnmDqL0K2B1ierqG81i7Mdc; the owner can reverse any): (1) report events get a fact-for-the-liaison verdict folded into ReportFact, and only the liaison takes them; (2) a bounded ring (last 50 or last 24 h) rebuilt from room history on start, no new persisted file; (3) a liaison-only read on an existing verb (a status section or a digest-style questions read), no new wire surface; (4) a field on the existing hand-off, kind update; (5) provisional: a plain human post with no Q number wakes the liaison, with no keyword; (6) the liaison answers with a quiet post in the questions room. PLAN.md Tasks 3.1 and 3.2 updated.

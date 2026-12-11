@@ -1,6 +1,6 @@
 # Plan 00012: start up steps are retried or surfaced
 
-**Status**: Complete (merge 58405f9 with fix bca3681; released in v0.1.21; the coordinator notice is not built, it is a keeper report; holds of a persisted bad signal are in memory by design)
+**Status**: Complete (merge 58405f9 with fix bca3681; released in v0.1.21; the coordinator notice is not built, it is a keeper report; Task 2.7, added after v0.1.21, keeps the holds of a bad signal or notice across a restart)
 **Created**: 2026-12-09
 **Owner**: dev
 **Priority**: High
@@ -58,7 +58,9 @@ still log and continue.
 
 - [x] ✅ **Task 2.5**: The independent review's findings: a content-dependent, persisted input (a signal, a membership notice) or a record that cannot be written is shown as a seat hold (status, status.json, stderr) and never ends the link; the detector's scope is guarded by a test against the start-path files and its clearing rules are tightened; the debt wiring in `build` is tested.
 
-- [x] ✅ **Task 2.6**: The third review's findings: an `ErrStopped` refresh at shutdown is not a failure; a stale signal no longer releases a hold; a signal is taken once; an identical hold is logged once; the scope guard enumerates every non-test file of the start-path packages; the SlotError and Render-error paths are tested through a `noticeHook` seam (no signal the file's rules accept can reach them). Holds stay in memory by design, for the signal and the membership notice (journal).
+- [x] ✅ **Task 2.6**: The third review's findings: an `ErrStopped` refresh at shutdown is not a failure; a stale signal no longer releases a hold; a signal is taken once; an identical hold is logged once; the scope guard enumerates every non-test file of the start-path packages; the SlotError and Render-error paths are tested through a `noticeHook` seam (no signal the file's rules accept can reach them). Holds stayed in memory by design (journal); Task 2.7 reverses that.
+
+- [x] ✅ **Task 2.7** (added after v0.1.21, the coordinator's decision, which the owner can reverse): a hold for a signal or a membership notice is kept in `holds.json` in the run directory (`paths.Run.Holds`), keyed by the signal's id or a digest of the teams a notice names (never its text), bounded at 16 with the closed `ErrHoldsFull` and an `overflow` marker for a hold dropped for want of room, written through the member state codec. A restart of the link shows each hold again (one per kind and identity, bounded display, told on stderr) without meeting the input again. A hold is let go file first, then memory: a signal hold when that signal is told, a notice hold when any later notice is told, and a hold whose write failed is carried by the next write. Otherwise, when a signal's own end time has passed (a signal that cannot be timed: after a week), or when `holds.json` is deliberately removed and the member restarted. A record that cannot be read, or that has overflowed, stays a hold and is never written over; the fourth review's findings (reviewer 4) are fixed in this task.
 
 ### Phase 3: review and release
 
