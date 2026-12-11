@@ -75,7 +75,7 @@ func TestEntryLinkByWhatStartedTheThread(t *testing.T) {
 		"unknown quotes": {func() deliver.Item {
 			it := peerWith(proto.InThread(id('x'), id('y'), false))
 			return it
-		}(), []string{"re: " + id('y'), "thread: " + id('x')}},
+		}(), []string{"re: " + id('y') + " (not known)", "thread: " + id('x') + " (not known)"}},
 	}
 	for name, tc := range cases {
 		if got := linkOf(t, tc.item); !slices.Equal(got, tc.want) {

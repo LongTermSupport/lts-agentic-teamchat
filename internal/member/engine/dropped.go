@@ -159,7 +159,7 @@ func (e *Engine) addRedelivered(ctx context.Context, t paths.TeamID, p state.Pen
 		})
 		// The verdict is kept in memory only once the store holds the item.
 		if h := e.teams[t]; out == nil && h != nil {
-			h.content[p.ID] = v
+			h.remember(p.ID, v)
 			e.wake()
 		}
 	})

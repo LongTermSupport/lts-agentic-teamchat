@@ -117,6 +117,9 @@ func envelopeCorpus() map[string]func() (string, error) {
 	entry("human-thread", threaded)
 	threaded.Re, threaded.ReQuote, threaded.Fallback = qid('t'), "", true
 	entry("human-thread-fallback", threaded)
+	unknown := humanEntry()
+	unknown.Thread, unknown.ThreadUnknown, unknown.Re, unknown.ReUnknown, unknown.Fallback = qid('t'), true, qid('r'), true, true
+	entry("human-thread-unknown", unknown)
 	attack := humanEntry()
 	attack.Body = attackBody
 	entry("attack", attack)
@@ -225,8 +228,8 @@ func templates() []*regexp.Regexp {
 		`from: ` + sender, `role: (?:coordinator|worker|probe|admin)`, `team: ` + team, `room: questions`,
 		`question: ` + q + ` ` + jsonASCII, `question: ` + q, `question: none`, `revises: ` + id,
 		`to: this session, as ` + handle, `sent: (?:` + time + `|-)`, `id: ` + id,
-		`re: (?:` + id + `(?: ` + jsonASCII + `)?(?: \(thread fallback: the client named no message; this is where the thread stood when it was sent\))?|none \(top-level, no reply link\)|none \(in the thread; no message named\))`,
-		`thread: (?:` + id + `(?: ` + jsonASCII + `)?|none \(not in a thread\))`,
+		`re: (?:` + id + `(?: ` + jsonASCII + `| \(not known\))?(?: \(thread fallback: the client named no message; this is where the thread stood when it was sent\))?|none \(top-level, no reply link\)|none \(in the thread; no message named\))`,
+		`thread: (?:` + id + `(?: ` + jsonASCII + `| \(not known\))?|none \(not in a thread\))`,
 		`verb: ` + verb, `ref: (?:` + ref + `|-)`, `trust: (?:trusted|external|-)`, `branch: (?:[A-Za-z0-9._/-]{1,100}|-)`,
 		`silent: (?:` + handle + `|` + human + `|humans)`, `event: ` + gloss, `subject: ` + handle,
 		`carried: ` + sender + `, (?:` + time + `|-)(?:, possible duplicate)?`,
