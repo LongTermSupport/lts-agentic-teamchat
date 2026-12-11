@@ -44,12 +44,21 @@ what is needed there is listed under Dependencies and filed as ccy issues, not a
 
 Each is a default the owner may change. Options are lettered; the default is marked.
 
-- **D1. How a seat reports.** (a) DEFAULT: a closed verb `tokens` carrying the report, so a
-  gather is one verb the coordinator posts and each seat answers, and the report has its own
-  strict schema. (b) A field added to the seat's existing status report: no new verb, but the
-  status schema widens for a different purpose and the gather has no request of its own. (c) A
-  seat posts unprompted on a schedule: noisy, and a stale post looks current. Default (a): a
-  request and an answer, both in the verb table with its need rules, nothing free-form.
+- **D1. How a seat reports.** Checked in the tree: a verb is a `teamchat.ping`
+  (`proto.Ping` is Verb, To, Ref, Branch; `proto/content.go`) with a row in the `Verbs` table
+  (`proto/verbs.go`: ref, forms, relation, senders, expects-answer), so a verb carries no
+  payload and cannot hold the report. A status report (`proto.KeyReport`, built in
+  `proto/send.go`) is a notice whose `teamchat.report` object holds only `v`; its content is the
+  free-text body. The keeper's `report.json` (`member/state/report.go`) is a host file, not bus
+  traffic. A `teamchat.text` carries free text. So the report needs one of: (a) DEFAULT: the
+  request is a new closed verb `tokens` (a ping, coordinator-only, expects an answer) and the
+  answer is a new typed event `teamchat.tokens` with its own strict object schema (D7), added
+  beside the existing typed keys. Reason: only a typed object can be decoded strictly and
+  refused by field name; the verb gives the gather its own request. (b) The answer as JSON in
+  the text of a `teamchat.text` or report body: no new event type, but the body is free-form,
+  so no strict schema holds at the bus and every receiver would parse text. (c) A seat posts
+  unprompted on a schedule: noisy, and a stale post looks current. The sender rule of the
+  request is the verb row's senders column; the answer's sender rule is new code (Task 2.3).
 - **D2. How a seat learns its token name.** The name is in ccy's session record; a seat must
   never read a credential file to find it. (a) DEFAULT: a read-only ccy flag (working name
   `ccy --session-token-name`) that prints the name only, filed on the ccy side (Dependencies);
@@ -71,10 +80,15 @@ Each is a default the owner may change. Options are lettered; the default is mar
   that reads every team's seats directly: it needs authority across teams this repository does
   not give a coordinator. A team whose room cannot be reached is a row group marked `team unreachable`, never silence.
 - **D5. Absent and silent seats.** The roster, not the answers, decides the rows. Each rostered
-  seat of each team gets a row: `reported`, `absent` (the roster or presence says it is not
-  running), `no-answer` (present but silent when the wait ended), or `unreadable` (it answered that
+  seat of each team gets a row: `reported`, `absent` (not running), `no-answer` (present but silent when the wait ended), or `unreadable` (it answered that
   it cannot read its token, with a reason from a closed set). A seat that answers but is not on
-  the roster is shown `unexpected`, not merged in silently.
+  the roster is shown `unexpected`, not merged in silently. The roster (`proto.Roster`) has a
+  seat's `parked` flag but no running state, and the sync filter's presence is not a model of
+  it. Running state comes from the host's view of the seat: the keeper's `report.json` (link,
+  down, last sync; `member/state/report.go`) or what `teamchat status` prints
+  (`member/cli/verbs.go`: teams, members, delivery state). Task 1.1 pins which of the two a
+  coordinator can read for another seat; if neither is readable cross-seat, `absent` is
+  dropped and the board says `no-answer` only, as a decision for the owner.
 - **D6. Staleness.** Each answer carries the instant the seat read ccy. The board shows the age
   and marks an answer older than a threshold (default 15 minutes, configurable within a closed
   range) as `stale`; stale rows stay visible and are excluded from totals, with the exclusion
@@ -84,7 +98,11 @@ Each is a default the owner may change. Options are lettered; the default is mar
   (closed enum, only when the name is absent), `windows` (at most the two named windows, no
   repeats), `read_at`. A whole answer has a byte cap well under a bus message limit. Output
   columns: seat, team, machine, token, 5h percent and reset, weekly percent and reset, age, state.
-  The machine is the seat's machine label already known to the roster, not a new fact.
+  The roster holds no machine label (`proto.Roster` members carry role, human text, parked,
+  receipt sender), so the machine column is a new fact. DEFAULT source: the `site` part of the
+  seat's handle (`proto.Handle`, `<repo>.<seat>+<site>.<type>`, `proto/ids.go`), which needs no
+  new field; Task 1.1 confirms a site names a machine. Otherwise the column is dropped and the
+  owner decides.
 - **D8. Output form.** Human table by default, `--json` for the same rows, both from one
   builder so they cannot differ. Diagnostics to stderr, payload to stdout. Exit non-zero when any
   rostered seat has state other than `reported`, so a caller cannot read an incomplete board as
@@ -122,9 +140,9 @@ feature is written.
 
 ### Phase 2: the report and its schema
 
-- [ ] ⬜ **Task 2.1**: The `tokens` verb and its answer schema in `proto` (D1, D7): request and
-  answer forms, need rules for each field, strict decode, bounds, the closed `reason` enum, the
-  name's closed shape. Test first: unknown field, over-long name, a third window, a repeated
+- [ ] ⬜ **Task 2.1**: The `tokens` request verb (a `Verbs` row) and the `teamchat.tokens`
+  answer event with its schema in `proto` (D1, D7): the typed key and its parse, strict decode,
+  bounds, the closed `reason` enum, the name's closed shape. Test first: unknown field, over-long name, a third window, a repeated
   window, percent out of range, a credential-shaped name (Task 1.2's check) are each refused by
   name; the verb-table agreement tests stay green.
 - [ ] ⬜ **Task 2.2**: The seat side (`internal/tokenboard/report`): obtain the name through an
@@ -134,7 +152,10 @@ feature is written.
   answer with none of them; a fake that fails yields `unreadable` with a closed reason, never a
   guess; a fake name failing the shape check is `unreadable`, not sent.
 - [ ] ⬜ **Task 2.3**: The seat answers a `tokens` request from the coordinator only; a request
-  from another sender is refused by name. Test first with the existing sender checks.
+  from another sender is refused by name: the request through the verb row's senders
+  (coordinator-only, `SentBy`), which exists. The answer event has no sender check today
+  (the verb table covers pings only), so the coordinator accepts a `teamchat.tokens` only from a
+  rostered seat's own handle and refuses another by name; that check is new. Test first.
 
 ### Phase 3: the gather and the command
 
@@ -167,7 +188,10 @@ feature is written.
 
 ## Dependencies and blockers
 
-- **ccy (not buildable here):** file an issue on the ccy side for a read-only flag that prints
+- **ccy (not buildable here; unverifiable here, already filed as requests):** three items live
+  only in ccy and were not checked against it: the name flag and the session record that names
+  the token (D2), `--token-usage --json` and its JSON shape (D3), and that a seat may call it
+  without a credential. File an issue on the ccy side for a read-only flag that prints
   the running session's token NAME only, exit non-zero and a closed message when it cannot tell,
   never a value, path or credential; and confirm that `--token-usage --json` is callable from
   inside a seat without reading a credential the seat should not hold, and that its JSON is
@@ -175,7 +199,9 @@ feature is written.
   `known` path of Task 2.2 in a real run; everything up to Task 3.4 is built against fakes, and
   until ccy ships a seat reports `unreadable: no-source`, which is itself a correct board.
 - **Owner:** D1, D2 and D6 (default threshold) before Phase 2; the go-ahead for Task 4.3.
-- **Plan 00014:** only the placement of Task 4.1's skill text.
+- **Plan 00014:** only the placement of Task 4.1's skill text. Plan 00014 is in progress and
+  has not settled the skill text's final home (today `internal/member/kit/*.txt`, mirrored in
+  `plugin/plugin/teamchat/skills/`); Task 4.1 re-checks it when reached.
 
 ## Risks
 
