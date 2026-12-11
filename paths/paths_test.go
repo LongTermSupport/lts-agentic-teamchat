@@ -335,6 +335,7 @@ func TestSessionRuntimeFiles(t *testing.T) {
 		{r.Floor(), "floor"},
 		{r.Observed(), "observed.json"},
 		{r.Verdict(), "verdict.json"},
+		{r.Holds(), "holds.json"},
 	} {
 		if want := r.Dir() + "/" + c.want; c.got != want {
 			t.Errorf("got %q, want %q", c.got, want)

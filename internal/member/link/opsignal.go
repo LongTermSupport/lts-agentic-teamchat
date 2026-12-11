@@ -77,6 +77,11 @@ const fixSignal = "the signal is not told and is taken; send a valid one (its ki
 func (l *link) holdSignalErr(s state.OperatorSignal, what string, err error) {
 	l.owedSignal.Store(nil)
 	l.hold(holdSignal, "the operator signal "+s.ID+" "+what, err, fixSignal)
+	why := state.WhyUntold
+	if what == whatUntimed {
+		why = state.WhyUntimed
+	}
+	l.keep(state.HoldSignal, s.ID, why)
 }
 
 // signal tells one signal on the inbox socket in the delivery loop's turn, as MEMBERSHIP is: a
