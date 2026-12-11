@@ -1,6 +1,6 @@
 module github.com/LongTermSupport/lts-agentic-teamchat/qa
 
-go 1.26.11
+go 1.26.12
 
 tool (
 	github.com/LongTermSupport/go-qa-ci/cmd/go-qa
