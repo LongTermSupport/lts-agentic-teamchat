@@ -1,6 +1,8 @@
 package statusline
 
 import (
+	"errors"
+	"io/fs"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -69,6 +71,9 @@ func segment(getenv func(string) string, clk clock.Clock, recorded string) strin
 		}
 		ws.note(text)
 	}
+	if facts.verdict != "" {
+		ws.note(facts.verdict)
+	}
 	if recorded != "" {
 		ws.note(recorded)
 	}
@@ -97,9 +102,10 @@ func (ws *words) note(text string) {
 // runFacts are what one probe of link.lock and one read of status.json give: the file, whether
 // the link holds its lock, and whether the file was this run's and read whole.
 type runFacts struct {
-	status state.Status
-	held   bool
-	ok     bool
+	status  state.Status
+	held    bool
+	ok      bool
+	verdict string
 }
 
 // readRun is the run's facts. A run directory that cannot be opened is a link not held; a
@@ -117,10 +123,27 @@ func readRun(run paths.Run) runFacts {
 	held, probeErr := lock.Probe(root, run.LinkLock())
 	st, readErr := state.Read(root, run.Status(), state.MaxStatus, state.DecodeStatus)
 	return runFacts{
-		status: st,
-		held:   held && probeErr == nil,
-		ok:     readErr == nil && st.Run.String() == filepath.Base(run.Dir()),
+		status:  st,
+		held:    held && probeErr == nil,
+		ok:      readErr == nil && st.Run.String() == filepath.Base(run.Dir()),
+		verdict: verdictNote(root, run),
 	}
+}
+
+// verdictNote is the red note the keeper's verdict gives: below its floor, or a verdict that
+// is there and does not read (a check that reached no verdict is not a pass). No verdict file is
+// no note: the launch had no floor, or the keeper has not judged yet.
+func verdictNote(root *homefs.Root, run paths.Run) string {
+	v, err := state.Read(root, run.Verdict(), state.MaxVerdict, state.DecodeVerdict)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return ""
+	case err != nil:
+		return "teamchat model verdict unreadable"
+	case v.State == state.VerdictBelow:
+		return "model below the floor of this role"
+	}
+	return ""
 }
 
 // piece is one team's text: `<team>: <member> (<r>)` and its marks.
