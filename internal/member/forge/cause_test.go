@@ -20,12 +20,18 @@ func TestUnresolvedNamesItsCause(t *testing.T) {
 		wantErr error
 		want    forge.Result
 	}{
-		{"repository 404 is not found or no access, final", func(r *rig) { r.gh.json(tool, 404, `{}`) }, nil,
-			forge.Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseNotFound, Final: true}},
-		{"repository plain 403 is final too", func(r *rig) { r.gh.json(tool, http.StatusForbidden, `{}`) }, nil,
-			forge.Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseNotFound, Final: true}},
-		{"repository 502 is the forge down", func(r *rig) { r.gh.json(tool, http.StatusBadGateway, `{}`) }, forge.ErrDown,
-			forge.Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseForgeDown}},
+		{
+			"repository 404 is not found or no access, final", func(r *rig) { r.gh.json(tool, 404, `{}`) }, nil,
+			forge.Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseNotFound, Final: true},
+		},
+		{
+			"repository plain 403 is final too", func(r *rig) { r.gh.json(tool, http.StatusForbidden, `{}`) }, nil,
+			forge.Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseNotFound, Final: true},
+		},
+		{
+			"repository 502 is the forge down", func(r *rig) { r.gh.json(tool, http.StatusBadGateway, `{}`) }, forge.ErrDown,
+			forge.Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseForgeDown},
+		},
 		{"a compare that 404s may be a push still arriving: not final", func(r *rig) {
 			r.acme()
 			r.gh.json(compare(tool, "main", sha), 404, `{}`)
@@ -34,10 +40,14 @@ func TestUnresolvedNamesItsCause(t *testing.T) {
 			r.acme()
 			r.gh.json(compare(tool, "main", sha), 500, `{}`)
 		}, nil, forge.Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseForgeDown}},
-		{"a refused credential twice is no login, final", func(r *rig) { r.gh.json(tool, http.StatusUnauthorized, `{}`) }, nil,
-			forge.Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseNoLogin, Final: true}},
-		{"no gh login is final", func(r *rig) { r.run.On(ghArgv, execx.Result{ExitCode: 1, Stderr: []byte("not logged in")}) }, forge.ErrLogin,
-			forge.Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseNoLogin, Final: true}},
+		{
+			"a refused credential twice is no login, final", func(r *rig) { r.gh.json(tool, http.StatusUnauthorized, `{}`) }, nil,
+			forge.Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseNoLogin, Final: true},
+		},
+		{
+			"no gh login is final", func(r *rig) { r.run.On(ghArgv, execx.Result{ExitCode: 1, Stderr: []byte("not logged in")}) }, forge.ErrLogin,
+			forge.Result{Outcome: proto.ReasonUnresolved, Cause: proto.CauseNoLogin, Final: true},
+		},
 		{"a rate answer is its own reason, with no cause", func(r *rig) {
 			r.gh.route(tool, func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Retry-After", "3600")
