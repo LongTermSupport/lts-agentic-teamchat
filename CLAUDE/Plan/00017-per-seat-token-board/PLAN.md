@@ -206,8 +206,29 @@ feature is written.
   event; D2 (a) with (c) as fallback; D3 (a), the allow-list; D6 15 minutes. The two ccy requests
   are filed: lts-agentic-ccy issues 181 (`--session-token-name`) and 182 (`--token-usage --json`
   in a seat, stable fields).
-- **Owner:** whether a token name may travel on the bus (the name is held back until the owner
-  rules); the go-ahead for Task 4.3.
+- **Decided (coordinator, message `$dpouies-bl9Q49Nu8O4h9Is2qtPX-LbESLfxPXR-WzU`, 2026-12-11; the
+  owner can reverse):** ccy#182 is decided: a seat reads its OWN row from inside the seat from a
+  read-only per-seat snapshot ccy places in the container; the seat does not run
+  `ccy --token-usage --json` and a host-side member does not answer for seats. D1 (a), D3 (a)
+  and D6 (15 minutes) stand. Task 2.2's seam therefore reads a snapshot file through an
+  interface; the path comes from an environment variable (a name with no credential word) or
+  the plugin's config, never a machine path. Assumption until ccy confirms the file: the
+  projection is windows `5h` and `weekly`, each percent used 0..100 and a reset UTC instant, plus
+  a captured-at instant; strict allow-list decode, an unknown field refused by name, stale by
+  captured-at age against D6.
+- **Owner (held, do not invent):** how the token NAME appears on the bus. The wire schema of
+  Task 2.1 is built with no name field (windows, read time, reason enum only); Task 1.2's
+  leakcheck stays ready and unused on the wire, and a closed name-shape function waits with it.
+  Also the go-ahead for Task 4.3.
+- **Phase 2 state (stopped on the owner's usage cut): nothing built.** Not done: Tasks 2.1, 2.2
+  and 2.3. Design settled for the next session: `proto/tokens.go` with `KeyTokens`, `VerbTokens`
+  row (coordinator-only ping, expects answer), `TokensKeys`, `TokensAnswer{Windows, ReadMs, Reason}` and a `TokensObjectProblem` that names each refusal; answer in the thread answer
+  form; `JudgeTokensAnswer(roster, sender)` accepting a coordinator or worker of the roster by
+  the event's sender and refusing a stranger or a non-agent by name; the seam
+  `internal/tokenboard/report/snapshot.go` as the one raw-read exemption (raw reads only; the
+  environment and store rules still judge it) with its fixture and a `scopeFile` row in
+  `qa/rules/scopes_test.go`. Open for Phase 3: the request ping's answer tracking must count a
+  `teamchat.tokens` answer, or the coordinator sees a TIMEOUT for each answered request.
 - **Plan 00014:** only the placement of Task 4.1's skill text. Plan 00014 is in progress and
   has not settled the skill text's final home (today `internal/member/kit/*.txt`, mirrored in
   `plugin/plugin/teamchat/skills/`); Task 4.1 re-checks it when reached.
