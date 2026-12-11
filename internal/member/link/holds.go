@@ -96,6 +96,9 @@ func (l *link) hold(key, cause string, err error, fix string) {
 // release lets go of key's hold.
 func (l *link) release(key string) {
 	l.holds.release(key)
+	if key == holdSignal || key == holdMembership {
+		l.forget(key)
+	}
 	l.debt.poke()
 }
 

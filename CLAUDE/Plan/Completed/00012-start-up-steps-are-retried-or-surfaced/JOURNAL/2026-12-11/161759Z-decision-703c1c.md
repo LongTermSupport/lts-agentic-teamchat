@@ -1,0 +1,3 @@
+## 16:17 · decision · T2.7 — Holds are persisted
+
+Task 2.7: the coordinator decided (peer message id $pcQWdlQiAYoVPE-avvApnnmDqL0K2B1ierqG81i7Mdc; an engineering call, the owner can reverse it) that the hold of a bad persisted signal or notice is persisted, keyed by the signal id or a digest of the teams a notice names, and cleared only when the session is warned or the input is fixed. This reverses the Task 2.6 note that holds stay in memory. Built as holds.json (paths.Run.Holds), member/state Holds codec (16 entries, closed ErrHoldsFull), link keptholds.go; an unreadable record is shown as a hold.

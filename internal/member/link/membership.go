@@ -144,6 +144,7 @@ const fixNotice = "the change is recorded as told and not shown to the session; 
 // holdNotice shows a membership notice that can never render, and records it as told.
 func (l *link) holdNotice(c change, err error) {
 	l.hold(holdMembership, "a membership notice cannot be told", err, fixNotice)
+	l.keep(state.HoldMembership, noticeID(c.notice), state.WhyUntold)
 	l.recordTold(c)
 }
 

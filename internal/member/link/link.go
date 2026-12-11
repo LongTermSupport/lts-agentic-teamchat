@@ -146,6 +146,8 @@ type link struct {
 	debt owed
 	// holds is what the link cannot do for the seat and shows instead (holds.go).
 	holds holds
+	// kept is holds.json, what the holds of a signal or notice are kept as across a restart.
+	kept keptHolds
 	// signals is the operator's signals waiting to be told, in the keeper's order, and
 	// draining whether a goroutine is telling them (R87); owedSignal is the latest one the
 	// socket did not take, for the next prompt, which a later signal told replaces.
@@ -368,6 +370,7 @@ func (l *link) build(launch wire.Launch) term.ExitCode {
 	if err != nil {
 		return refuse(l.cfg.Log, "make the engine", err)
 	}
+	l.restoreHolds()
 	return term.ExitOK
 }
 
