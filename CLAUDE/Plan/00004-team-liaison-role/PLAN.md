@@ -197,6 +197,38 @@ through its `ci/<topic>` branch.
   absent and `--direct` opens.
 - [ ] ⬜ **Task 5.4**: An independent review of the whole diff as the final step.
 
+### Phase 6: the liaison's questions-room runtime (built before Tasks 1.5, 3.1 and 3.2)
+
+The previous builder found the liaison has no questions-room runtime: `teamsync` holds and syncs the
+room for the coordinator alone, so the filter's liaison form (Task 1.4) is never reached. The
+coordinator ruled (message `$CejABun7E29ENNsTFauTRgOBd_x1ukWT8jXbDaTxwIU`, 2026-12-11) that it is
+built as its own phase, **read-only: the liaison joins, verifies and folds the room into an index in
+memory, and never writes the index** (no store key, no floor, no item, no ready line). The numbering
+is by phase, so these tasks run before 1.5, 3.1 and 3.2 though numbered after them.
+
+- [x] ✅ **Task 6.1** (`Judge.questions` and `Judge.readOnly` in `proto/verdict.go`, `proto/liaison_verdict_test.go`): The liaison's verdict for a human post in the questions room: judged as the
+  coordinator judges it, kept with its decoded body so the fold attaches it, never delivered (an ignore
+  `not-coordinator`); a post the coordinator would not take is a bare ignore. Every other verdict is as
+  before. Known and kept: the two indexes differ for a post the coordinator would drop (for example an
+  edit of an unknown original): the coordinator's fold attaches any decoded body whatever the verdict,
+  the liaison's only a body the coordinator would deliver, the safer side.
+- [x] ✅ **Task 6.2** (`wantedRoom` returns the room and whether it is read-only, `qstate.reader`;
+  `internal/member/teamsync/questions_liaison_test.go`): The liaison joins and verifies the room by the
+  coordinator's own steps, shows the same status, and enters the filter once its index is at the head. A
+  demotion of a liaison stops the build and owes no write; a store an earlier coordinator tenure left is
+  dropped at the start, never read. The coordinator's behaviour is byte for byte
+  as before (every existing test green).
+- [x] ✅ **Task 6.3** (`IndexJob.ReadOnly`, `buildRun.readOnly`, `pagedReadOnly`; the sync fold's
+  `qfold.reader`): The liaison's build and sync fold are in memory: the builder reads the room back to its
+  start and forward to the head with no stored key and no `Persist`, the sync fold takes no item, writes
+  no key and no relay, and an admin redaction (met in the history read or by the sync) or a gap rebuilds in memory. A test proves the store holds
+  no questions key, folded id, ready line or item.
+- [ ] ⬜ **Task 6.4**: What the liaison's other readers need and this phase leaves: the history window
+  (`history_window.go`) and the questions event fetch (`getQuestionsEvent`) still refuse a
+  non-coordinator, `status` shows the room's health only as the engine already gives it, and the
+  reports room, which the filter now names for the liaison, logs each event as "no filter names" until
+  Task 3.1 takes it. Each is taken by the task that needs it (1.5, 2.3, 3.1), not here.
+
 ## Success Criteria
 
 - [ ] A roster with no liaison produces identical envelopes, wakes, room state, frame text and verb

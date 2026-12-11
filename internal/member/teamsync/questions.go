@@ -43,6 +43,9 @@ type IndexJob struct {
 	Key    *proto.QuestionsState
 	RoomID string
 	Floor  state.Floor
+	// ReadOnly is the liaison's job: the index built in memory from the room's start, from no key,
+	// and handed to the team with nothing written to the store.
+	ReadOnly bool
 	// s is the session the job was begun in: its client reads the room, and its judging takes the
 	// room's items (Builder).
 	s *sess
@@ -78,6 +81,9 @@ type qstate struct {
 	tried    bool
 	begun    bool
 	noneSaid bool
+	// reader says the room is the liaison's: joined, verified and folded in memory, its index never
+	// written to the store.
+	reader bool
 	// own is this run's own questions posts (QX3).
 	own qown
 }
@@ -160,22 +166,35 @@ func (t *Team) qhealth() {
 	}
 }
 
-func wantedRoom(r proto.Roster, self string) string {
+// wantedRoom is the questions room this member holds from a verified roster, and whether it only
+// reads it: the non-parked coordinator holds it whole, the non-parked liaison reads it and never
+// writes its index (Plan 00004 Phase 6); every other member holds none.
+func wantedRoom(r proto.Roster, self string) heldRoom {
 	if c, ok := r.Coordinator(); ok && c == self {
-		return r.Rooms.Questions
+		return heldRoom{room: r.Rooms.Questions}
 	}
-	return ""
+	if l, ok := r.Liaison(); ok && l == self {
+		return heldRoom{room: r.Rooms.Questions, reader: true}
+	}
+	return heldRoom{}
 }
 
-// setQRole sets the room this member coordinates from a verified roster: a promotion starts
-// QS2's clock, and a demotion is a room that was this member's and is not now (QS9).
+// heldRoom is the questions room a member holds, "" for none, and whether it only reads it.
+type heldRoom struct {
+	room   string
+	reader bool
+}
+
+// setQRole sets the room this member holds from a verified roster: a promotion starts QS2's
+// clock, and a demotion is a room that was this member's and is not now (QS9). A change from the
+// coordinator's hold to the liaison's, or back, is both.
 func (t *Team) setQRole(r proto.Roster, self string) roleChange {
 	want := wantedRoom(r, self)
 	t.q.mu.Lock()
 	var c roleChange
-	if want != t.q.s.room {
-		c = roleChange{promoted: want != "", demoted: t.q.s.room != ""}
-		t.q.s = qstate{room: want, since: t.cfg.Clock.Boot()}
+	if want.room != t.q.s.room || want.room != "" && want.reader != t.q.s.reader {
+		c = roleChange{promoted: want.room != "", demoted: t.q.s.room != "", wasReader: t.q.s.reader}
+		t.q.s = qstate{room: want.room, reader: want.reader, since: t.cfg.Clock.Boot()}
 		t.q.qsignal()
 	}
 	t.q.mu.Unlock()
@@ -185,8 +204,9 @@ func (t *Team) setQRole(r proto.Roster, self string) roleChange {
 	return c
 }
 
-// roleChange is what a verified roster changed of this member's hold on the questions room.
-type roleChange struct{ promoted, demoted bool }
+// roleChange is what a verified roster changed of this member's hold on the questions room;
+// wasReader says the room it left was read only, so it held no store state to drop.
+type roleChange struct{ promoted, demoted, wasReader bool }
 
 // qsession is what a new session drops: the room's membership, trust and index are read again
 // (QS5); the clock and the failed check stay, the link's.
@@ -209,8 +229,13 @@ func (s *sess) qstart(ctx context.Context, store state.Store) error {
 		return err
 	}
 	defer t.qhealth()
-	if wantedRoom(s.roster, s.a.Self) == "" {
+	want := wantedRoom(s.roster, s.a.Self)
+	if want.room == "" || want.reader {
+		// A liaison owns no questions store either: what an earlier tenure as coordinator left is
+		// dropped, never read.
 		s.dropOwed = s.dropOwed || holdsQuestions(store)
+	}
+	if want.room == "" {
 		return nil
 	}
 	return s.qenter(ctx, true)
@@ -221,7 +246,7 @@ func (s *sess) qstart(ctx context.Context, store state.Store) error {
 func (s *sess) qrole() (bool, error) {
 	c := s.t.setQRole(s.roster, s.a.Self)
 	if c.demoted {
-		if err := s.qdemote(); err != nil {
+		if err := s.qdemote(c.wasReader); err != nil {
 			return false, err
 		}
 	}
@@ -272,10 +297,14 @@ func (t *Team) stopBuilder() {
 }
 
 // qdemote is QS9 before anything else of the answer: the build stopped and what the write drops
-// logged by id; the write itself is the answer's, with DropQuestions.
-func (s *sess) qdemote() error {
+// logged by id; the write itself is the answer's, with DropQuestions. A liaison's room held
+// nothing in the store, so its end stops the build and owes no write.
+func (s *sess) qdemote(wasReader bool) error {
 	t := s.t
 	t.stopBuilder()
+	if wasReader {
+		return nil
+	}
 	store, err := t.cfg.Engine.Load(t.cfg.Team, s.a.Self)
 	if err != nil {
 		return err
@@ -397,6 +426,12 @@ func (s *sess) quntrusted(room, check string) {
 // of the store's (with none, qresume's) and this member's own latest join.
 func (s *sess) qindex(ctx context.Context, room string, joinTS int64) error {
 	t := s.t
+	if t.qget().reader {
+		// The liaison holds no key and no floor: its index is built in memory, from the start, at
+		// each start of the session.
+		t.qbegin(ctx, IndexJob{RoomID: room, ReadOnly: true, s: s})
+		return nil
+	}
 	store, err := t.cfg.Engine.Load(t.cfg.Team, s.a.Self)
 	if err != nil {
 		return err
@@ -509,6 +544,8 @@ type qfold struct {
 	last   string
 	events bool
 	owed   *proto.BuildRecord
+	// reader says the fold is the liaison's: made live without a write.
+	reader bool
 }
 
 // qjudge is QS6: the questions room's events of an answer whose filter held it, judged as the
@@ -534,11 +571,19 @@ func (s *sess) qjudge(ctx context.Context, j *judged, since string, a answer) er
 	if err != nil {
 		return err
 	}
-	f := &qfold{room: q.room, idx: q.idx.Copy(), last: q.last, events: len(events) > 0}
-	if last := s.qtake(j, jr, f.idx, q.floor, func(string) bool { return true }); last != "" {
+	f := &qfold{room: q.room, idx: q.idx.Copy(), last: q.last, events: len(events) > 0, reader: q.reader}
+	sink, owes := j, func(string) bool { return true }
+	if q.reader {
+		// The liaison's fold is the index alone: what it would write or take goes to a sink that is
+		// never persisted.
+		sink, owes = &judged{}, func(string) bool { return false }
+	}
+	if last := s.qtake(sink, jr, f.idx, q.floor, owes); last != "" {
 		f.last = last
 	}
-	j.batch.Relays = append(j.batch.Relays, s.relays(jr, f.idx, q.floor)...)
+	if !q.reader {
+		j.batch.Relays = append(j.batch.Relays, s.relays(jr, f.idx, q.floor)...)
+	}
 	if len(redactions(jr)) > 0 {
 		after, next := f.last, f.idx.Next()
 		f.owed = &proto.BuildRecord{After: &after, LateFrom: &next}
@@ -640,6 +685,10 @@ func (s *sess) qcatchup(ctx context.Context, q qstate) error {
 	}
 	t.log.Printf("the questions room %s has a gap the sync cannot fill; it is caught up apart", q.room)
 	t.poke()
+	if q.reader {
+		t.qbegin(ctx, IndexJob{RoomID: q.room, ReadOnly: true, s: s})
+		return nil
+	}
 	store, err := t.cfg.Engine.Load(t.cfg.Team, s.a.Self)
 	if err != nil {
 		return err
@@ -666,7 +715,7 @@ func (t *Team) qbegin(ctx context.Context, job IndexJob) {
 // answer's position.
 func qkey(j *judged, first bool) {
 	f := j.q
-	if f == nil || !f.events && !first && empty(j.batch) {
+	if f == nil || f.reader || !f.events && !first && empty(j.batch) {
 		return
 	}
 	if f.owed != nil {
@@ -684,7 +733,8 @@ func (t *Team) qcommit(j judged) {
 	if f == nil {
 		return
 	}
-	written := j.batch.Questions != nil
+	// A liaison's fold is its whole state, so it is as good as written for the chain.
+	written := j.batch.Questions != nil || f.reader
 	t.qset(f.room, func(q *qstate) {
 		q.idx, q.last, q.chain = f.idx, f.last, q.chain || written
 		if f.owed != nil {
@@ -700,7 +750,7 @@ func (t *Team) qcommit(j judged) {
 // leaves the filter (QS4) and QX1's build is begun from the owed key the answer wrote.
 func (s *sess) qrebuild(ctx context.Context, j judged) {
 	f := j.q
-	if f == nil || f.owed == nil || j.batch.Questions == nil {
+	if f == nil || f.owed == nil || j.batch.Questions == nil && !f.reader {
 		return
 	}
 	t := s.t
@@ -710,6 +760,10 @@ func (s *sess) qrebuild(ctx context.Context, j judged) {
 	}
 	t.log.Printf("an admin redaction in the questions room %s: its index is built again", f.room)
 	t.poke()
+	if f.reader {
+		t.qbegin(ctx, IndexJob{RoomID: f.room, ReadOnly: true, s: s})
+		return
+	}
 	t.qbegin(ctx, IndexJob{Key: j.batch.Questions, RoomID: f.room, Floor: q.floor, s: s})
 }
 
