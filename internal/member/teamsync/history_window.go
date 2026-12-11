@@ -153,9 +153,20 @@ func (t *Team) itemsOf(raws []json.RawMessage, q team.HistoryQuery, a proto.Anch
 // room's by readMessage, the reports room's, which only the liaison reads, as the fact the judge
 // takes it for, given as a peer's text.
 func (t *Team) readHistoryMessage(raw json.RawMessage, room string, r proto.Roster, a proto.Anchors) (message, bool) {
-	if room != proto.PurposeReports {
+	switch room {
+	case proto.PurposeMain, proto.PurposeQuestions:
 		return readMessage(raw, r, a.Server)
+	case proto.PurposeReports:
+		return t.readReportMessage(raw, r, a)
 	}
+	return message{}, false
+}
+
+// readReportMessage is an event of the reports room as the liaison's judge takes it for a fact. A
+// report is judged by the roster as it stands, so one from a seat that is not an agent in it
+// (removed, or re-roled) is left out of the read, and the read names no gap for it (Plan 00004
+// Task 3.1).
+func (t *Team) readReportMessage(raw json.RawMessage, r proto.Roster, a proto.Anchors) (message, bool) {
 	v, err := proto.Parse(raw)
 	if err != nil {
 		return message{}, false

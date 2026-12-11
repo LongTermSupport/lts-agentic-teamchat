@@ -151,13 +151,19 @@ func readMessage(raw json.RawMessage, r proto.Roster, server string) (message, b
 // liaison alone, the reports room.
 func (t *Team) roomOf(room string, a proto.Anchors, r proto.Roster) (string, error) {
 	liaison, isLiaison := r.Liaison()
-	switch {
-	case room == proto.PurposeMain:
+	switch room {
+	case proto.PurposeMain:
 		return a.MainRoom, nil
-	case room == proto.PurposeQuestions && r.Rooms.Questions != "":
-		return r.Rooms.Questions, nil
-	case room == proto.PurposeReports && r.Rooms.Reports != "" && isLiaison && liaison == a.Self:
-		return r.Rooms.Reports, nil
+	case proto.PurposeQuestions:
+		if r.Rooms.Questions != "" {
+			return r.Rooms.Questions, nil
+		}
+	case proto.PurposeReports:
+		if r.Rooms.Reports != "" && isLiaison && liaison == a.Self {
+			return r.Rooms.Reports, nil
+		}
+	default:
+		// Any other room is refused below, as a room this member does not read.
 	}
 	return "", exits.New(exits.CodeUsage, &t.cfg.Team, notARoom, exits.Name(room))
 }

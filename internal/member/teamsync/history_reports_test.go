@@ -38,8 +38,9 @@ func TestTheLiaisonReadsTheReportsRoomAsFacts(t *testing.T) {
 	if !ok || first.Text != "first headline\nthe body" || first.From != peer {
 		t.Fatalf("first item %+v (%T), want the first report as peer text from %s", hs[0].Item, hs[0].Item, peer)
 	}
-	if second := hs[1].Item.(records.Peer); second.Text != "second headline" || second.SentMS <= first.SentMS {
-		t.Fatalf("second item %+v: not the later report", second)
+	second, ok := hs[1].Item.(records.Peer)
+	if !ok || second.Text != "second headline" || second.SentMS <= first.SentMS {
+		t.Fatalf("second item %+v: not the later report", hs[1].Item)
 	}
 }
 
@@ -55,8 +56,53 @@ func TestTheLiaisonReadsTheReportsRoomByWindow(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("%d records, want the new report and the window", len(got))
 	}
-	if h, ok := got[0].(records.History); !ok || h.Item.(records.Peer).Text != "new report" {
-		t.Fatalf("first record %+v, want the new report", got[0])
+	h, ok := got[0].(records.History)
+	if !ok {
+		t.Fatalf("first record %T, want history", got[0])
+	}
+	if p, ok := h.Item.(records.Peer); !ok || p.Text != "new report" {
+		t.Fatalf("first record %+v, want the new report", h.Item)
+	}
+}
+
+// A liaison that is parked reads nothing of the reports room, by history or by window.
+func TestAParkedLiaisonReadsNoReports(t *testing.T) {
+	w := newWorld(t)
+	w.reportEvent(peer, "a report")
+	w.asLiaison()
+	r := w.readRoster()
+	m := r.Members[user(me)]
+	m.Parked = true
+	r.Members[user(me)] = m
+	w.writeRoster(r)
+	for _, q := range []team.HistoryQuery{{Room: proto.PurposeReports, Limit: 10}, {Room: proto.PurposeReports, Limit: 10, SinceMS: 1, UntilMS: w.clk.WallMS()}} {
+		got, err := w.newTeam().History(t.Context(), q)
+		if err == nil || len(got) != 0 {
+			t.Errorf("query %+v: %d records and error %v, want a refusal and no record", q, len(got), err)
+		}
+	}
+}
+
+// Known limit, pinned: a report is judged by the roster as it stands, so a report from a seat the
+// roster has since dropped is left out of the read, with no line for it.
+func TestAReportFromAMemberSinceRemovedIsLeftOut(t *testing.T) {
+	w := newWorld(t)
+	w.reportEvent(peer, "a report of a member now gone")
+	w.reportEvent(coord, "a report of the coordinator")
+	w.asLiaison()
+	r := w.readRoster()
+	delete(r.Members, user(peer))
+	w.writeRoster(r)
+	if _, err := w.client(me).Join(t.Context(), w.ids.Reports); err != nil {
+		t.Fatalf("the liaison joins the reports room: %v", err)
+	}
+	hs, err := latest(t.Context(), w.newTeam(), proto.PurposeReports, 10)
+	check(t, err)
+	if len(hs) != 1 {
+		t.Fatalf("%d items read, want only the coordinator's report", len(hs))
+	}
+	if p, ok := hs[0].Item.(records.Peer); !ok || p.Text != "a report of the coordinator" {
+		t.Fatalf("item %+v, want the coordinator's report", hs[0].Item)
 	}
 }
 
