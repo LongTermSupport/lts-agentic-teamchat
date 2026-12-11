@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // The delivery cap (A 13.1, E9) is by volume only: its bytes as the session's socket carries
@@ -36,6 +37,29 @@ type Answered struct {
 type HeldBack struct {
 	From  string
 	Count int
+}
+
+// ForgeHold is a `forge held:` line (issue 128, ask 2): the item ID from From, a ping whose
+// forge check did not pass, is held while the check is made again until UntilMS (Unix ms), then
+// bounced to its sender. Ref is the reference it carries, `-` when this link no longer knows it;
+// Cause is one of ForgeCauses, "" when the forge gave none.
+type ForgeHold struct {
+	From, ID, Ref, Cause string
+	UntilMS              int64
+}
+
+// line is the fact's line, or false when a slot fails its grammar.
+func (h ForgeHold) line() (string, bool) {
+	if !validSender(h.From) || !ValidEventID(h.ID) || h.Ref != "-" && !validRef(h.Ref) ||
+		h.Cause != "" && !slices.Contains(ForgeCauses, h.Cause) || h.UntilMS <= 0 || h.UntilMS > MaxSentMs {
+		return "", false
+	}
+	cause := ForgeCauseText(h.Cause)
+	if cause == "" {
+		cause = "the forge has not answered"
+	}
+	return "forge held: '" + h.ID + "' from " + h.From + " (ref " + h.Ref + "): " + cause + "; checked again until " +
+		time.UnixMilli(h.UntilMS).UTC().Format(time.RFC3339) + ", then bounced to its sender", true
 }
 
 // NoReceipt is a `no receipt:` line: this session's own send ID to the addressee To (a handle)
@@ -119,6 +143,7 @@ type Delivery struct {
 	Receipts     []ReceiptLine
 	Answered     []Answered
 	HeldBack     []HeldBack
+	ForgeHolds   []ForgeHold
 	NotShown     []string
 	NoReceipt    []NoReceipt
 	Pending      int
@@ -126,7 +151,7 @@ type Delivery struct {
 	// GapSinceMS and GapUntilMS are the times between which a gap's messages were sent, when
 	// known (both 0 when not): the gap line names the window read over them.
 	GapSinceMS, GapUntilMS int64
-	// Summarised gives each kind of answered, held back and not shown as its summary line
+	// Summarised gives each kind of answered, held back, forge held and not shown as its summary line
 	// alone. Fit sets it when the facts crowd out the first entry; it is part of the delivery,
 	// so a delivery stored by its fields renders the same text again.
 	Summarised bool
@@ -389,6 +414,11 @@ func (d Delivery) trailingLines() ([]string, error) {
 		return nil, err
 	}
 	out = append(out, held...)
+	forge, err := d.forgeHoldLines(shown)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, forge...)
 	for i, id := range d.NotShown {
 		if i == shown {
 			out = append(out, "not shown: "+strconv.Itoa(len(d.NotShown)-i)+" more; see "+history)
@@ -422,6 +452,24 @@ func (d Delivery) noReceiptLines(shown int) ([]string, error) {
 	}
 	if rest := len(d.NoReceipt) - shown; rest > 0 {
 		out = append(out, "no receipt: "+strconv.Itoa(rest)+" more; see teamchat status --all-open --team "+d.Team)
+	}
+	return out, nil
+}
+
+// forgeHoldLines are the `forge held:` lines, at most shown and then one line for the rest.
+func (d Delivery) forgeHoldLines(shown int) ([]string, error) {
+	var out []string
+	for i, h := range d.ForgeHolds {
+		line, ok := h.line()
+		if !ok {
+			return nil, &SlotError{Slot: "forge held"}
+		}
+		if i < shown {
+			out = append(out, line)
+		}
+	}
+	if rest := len(d.ForgeHolds) - shown; rest > 0 {
+		out = append(out, "forge held: "+strconv.Itoa(rest)+" more; see teamchat inbox --team "+d.Team)
 	}
 	return out, nil
 }

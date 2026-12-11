@@ -261,6 +261,11 @@ func (e *Engine) Persist(ctx context.Context, b team.Batch) (state.Floor, error)
 		// Memory follows the disk: only a written batch's content, counts and answers are kept.
 		h := e.teams[b.Team]
 		maps.Copy(h.content, added)
+		for _, it := range b.Items {
+			if it.Pending.ForgeUntil != 0 {
+				h.delivery.noteForge(it.Pending.ID, it.Verdict.Forge)
+			}
+		}
 		seen := seenIDs(h.store)
 		for _, id := range b.Redacts {
 			if !seen[id] {
