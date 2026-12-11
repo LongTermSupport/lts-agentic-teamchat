@@ -48,7 +48,7 @@ func (l *link) notice(s state.OperatorSignal) (proto.OperatorSignal, bool) {
 	now := l.cfg.Clock.WallMS()
 	end, err := s.UntilMS()
 	if err != nil {
-		l.logErr("time the operator signal", err)
+		l.fail("time the operator signal", err)
 		return proto.OperatorSignal{}, false
 	}
 	if now >= end {
@@ -66,7 +66,7 @@ func (l *link) notice(s state.OperatorSignal) (proto.OperatorSignal, bool) {
 // local fact from the owner on the host, never sent over the homeserver. One the socket did not
 // take is owed to the next prompt; one told, past its time or unrenderable replaces any owed
 // before it (a later signal supersedes an earlier one); one that cannot render never can, so it
-// is logged and dropped. The keeper is told the signal is taken only once the
+// fails the link (a signal never told is a session that was not warned). The keeper is told the signal is taken only once the
 // session has it or it can never be told, so one owed when this link ends reaches the next.
 func (l *link) signal(ctx context.Context, s state.OperatorSignal) {
 	sig, current := l.notice(s)
@@ -78,9 +78,7 @@ func (l *link) signal(ctx context.Context, s state.OperatorSignal) {
 	}
 	written, err := l.eng.SendSignal(ctx, sig)
 	if se, ok := errors.AsType[*proto.SlotError](err); ok {
-		l.logf("link: the operator signal %s cannot be told (%v); dropped", s.ID, se)
-		l.owedSignal.Store(nil)
-		l.taken(s.ID)
+		l.fail("the operator signal "+s.ID+" cannot be told", se)
 		return
 	}
 	if err != nil || !written {

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io/fs"
 	"slices"
 	"strings"
@@ -45,6 +46,9 @@ type hookReply struct {
 	line     []byte
 	done     wire.Done
 	answered bool
+	// err is the link's own failure in answering, which the answer given (or none) does not say: the
+	// server logs it with the op; it is never dropped.
+	err error
 }
 
 func isHookOp(op string) bool {
@@ -60,8 +64,7 @@ func isHookOp(op string) bool {
 func (l *link) preToolUse(ctx context.Context, a wire.HookArgs) hookReply {
 	v, err := l.eng.HookView(ctx)
 	if err != nil {
-		l.logf("link: pre-tool-use: the engine's view: %v", err)
-		return hookReply{}
+		return hookReply{err: fmt.Errorf("pre-tool-use: the engine's view: %w", err)}
 	}
 	tool, command := "", ""
 	if a.Tool != nil {
@@ -110,21 +113,23 @@ func (l *link) serveHook(ctx context.Context, req wire.Request, peer int) hookRe
 	l.hooks.mu.Lock()
 	defer l.hooks.mu.Unlock()
 	usable := a.Payload == wire.PayloadOK
+	var counted error
 	if !usable {
-		l.countUnusable(req.Op, *a.Unusable, *a.UnusableBytes)
+		counted = l.countUnusable(req.Op, *a.Unusable, *a.UnusableBytes)
 	}
-	return hookReply{line: l.answerHook(ctx, req.Op, a, usable, peer).Line, answered: true}
+	ans, err := l.answerHook(ctx, req.Op, a, usable, peer)
+	return hookReply{line: ans.Line, answered: true, err: errors.Join(counted, err)}
 }
 
 // countUnusable is B 2.8's count of a payload that was not usable, named by its hook's event,
 // reason and size (issue 394): session.json, one line, and the engine for status and
 // status.json.
-func (l *link) countUnusable(op, why string, n int64) {
+func (l *link) countUnusable(op, why string, n int64) error {
 	last := state.UnusableHook{Event: hookEvent(op), Reason: why, Bytes: n}
 	u, err := l.session.CountUnusable(last)
 	l.logf("link: a hook's input was unusable at %s (%s, %d bytes); %d so far", last.Event, why, n, u.HookStdin)
-	l.logErr("count an unusable hook input", err)
 	l.oweUnusable(u)
+	return wrapErr("count an unusable hook input", err)
 }
 
 // hookEvent is Claude Code's name for a hook op's event; "" for any other op, which
@@ -158,23 +163,23 @@ func factsOf(op string, a wire.HookArgs, peer int) Facts {
 // in the same turn. The facts are owed to applyOwed first, so a view that misses the hook's
 // deadline loses none of them (issue 73); SessionStart then still gives the frame, without
 // counts.
-func (l *link) answerHook(ctx context.Context, op string, a wire.HookArgs, usable bool, peer int) hooktext.Answer {
+func (l *link) answerHook(ctx context.Context, op string, a wire.HookArgs, usable bool, peer int) (hooktext.Answer, error) {
 	if op == wire.OpHookSessionEnd {
-		return l.sessionEnd(a, usable, peer)
+		return l.sessionEnd(a, usable, peer), nil
 	}
 	if usable {
 		if err := l.session.AcceptFacts(factsOf(op, a, peer)); err != nil {
-			l.logf("link: %s refused: %v", op, err)
-			return hooktext.Empty()
+			return hooktext.Empty(), fmt.Errorf("%s refused: %w", op, err)
 		}
 	}
 	v, err := l.eng.HookViewWith(ctx, l.tellSession(a, usable, op != wire.OpHookPrompt))
 	if err != nil {
-		l.logf("link: %s: the engine's view: %v; the session's facts are owed to the engine until it takes them", op, err)
+		missed := fmt.Errorf("%s: the engine's view: %w; the session's facts are owed to the engine until it takes them, and the seat is shown down until it does", op, err)
 		if op == wire.OpHookSessionStart {
-			return l.bareFrame()
+			frame, told := l.bareFrame()
+			return frame, errors.Join(missed, told)
 		}
-		return hooktext.Empty()
+		return hooktext.Empty(), missed
 	}
 	switch op {
 	case wire.OpHookSessionStart:
@@ -215,19 +220,21 @@ func (l *link) takeToken(token string) {
 
 // sessionStart is the frame, every team's block and the mode, then any pending, failure and
 // refusal line; told is set to the teams now, and frame_told, before the answer.
-func (l *link) sessionStart(ctx context.Context, v engine.HookView) hooktext.Answer {
+func (l *link) sessionStart(ctx context.Context, v engine.HookView) (hooktext.Answer, error) {
 	lines := []string{hooktext.Frame(frameTeams(v), v.Delivery)}
 	if p := pendingLine(v); p != "" {
 		lines = append(lines, p)
 	}
 	lines = append(lines, failureLines(v, true)...)
 	lines = append(lines, l.refusals(v, true)...)
-	lines = append(lines, l.uncounted(ctx, v)...)
-	lines = append(lines, l.handover(ctx, v)...)
+	said, uncErr := l.uncounted(ctx, v)
+	lines = append(lines, said...)
+	ready, readyErr := l.handover(ctx, v)
+	lines = append(lines, ready...)
 	lines = append(lines, l.workLines(v)...)
 	lines = append(lines, l.floorLines()...)
-	l.logErr("record the frame told", l.tellFrame(v))
-	return hooktext.Context(eventSessionStart, strings.Join(lines, "\n"))
+	told := wrapErr("record the frame told", l.tellFrame(v))
+	return hooktext.Context(eventSessionStart, strings.Join(lines, "\n")), errors.Join(uncErr, readyErr, told)
 }
 
 // maxFloorRecord bounds the launch's floor record: a role, a model and an effort.
@@ -309,7 +316,7 @@ func frameTeams(v engine.HookView) []hooktext.FrameTeam {
 // teams the engine last told the link and the delivery mode, without the pending, failure and
 // refusal lines only the view has (the next prompt gives them); frame_told is recorded as for
 // the full frame.
-func (l *link) bareFrame() hooktext.Answer {
+func (l *link) bareFrame() (hooktext.Answer, error) {
 	v := engine.HookView{Delivery: l.delivery}
 	l.mem.mu.Lock()
 	for _, r := range l.mem.teams {
@@ -319,15 +326,16 @@ func (l *link) bareFrame() hooktext.Answer {
 		})
 	}
 	l.mem.mu.Unlock()
-	l.logErr("record the frame told", l.tellFrame(v))
-	return hooktext.Context(eventSessionStart, hooktext.Frame(frameTeams(v), v.Delivery))
+	told := wrapErr("record the frame told", l.tellFrame(v))
+	return hooktext.Context(eventSessionStart, hooktext.Frame(frameTeams(v), v.Delivery)), told
 }
 
 // prompt is UserPromptSubmit's lines: the operator signal and the membership notice the socket
 // could not take, the
 // pending counts when the socket will not push them, a failure line once per 10 minutes and the
 // refusals not yet told.
-func (l *link) prompt(ctx context.Context, v engine.HookView) hooktext.Answer {
+func (l *link) prompt(ctx context.Context, v engine.HookView) (hooktext.Answer, error) {
+	var errs []error
 	lines := append(l.owedSignalLines(), l.owedMembership()...)
 	if p := pendingLine(v); p != "" {
 		lines = append(lines, p)
@@ -339,21 +347,24 @@ func (l *link) prompt(ctx context.Context, v engine.HookView) hooktext.Answer {
 				n.StopGuard.FailureMS = &now
 				return true
 			})
-			l.logErr("record the failure line", err)
+			errs = append(errs, wrapErr("record the failure line", err))
 			lines = append(lines, f...)
 		}
 	}
 	lines = append(lines, l.refusals(v, false)...)
-	lines = append(lines, l.uncounted(ctx, v)...)
-	lines = append(lines, l.handover(ctx, v)...)
-	return hooktext.Context(eventPrompt, strings.Join(lines, "\n"))
+	said, uncErr := l.uncounted(ctx, v)
+	ready, readyErr := l.handover(ctx, v)
+	lines = append(lines, said...)
+	lines = append(lines, ready...)
+	return hooktext.Context(eventPrompt, strings.Join(lines, "\n")), errors.Join(append(errs, uncErr, readyErr)...)
 }
 
 // uncounted are SPEC-n3f QX3's owed lines, one per own questions post not counted (those whose
 // numbers a restart lost, one line together), each team's told recorded in its store before
 // the answer, so a line is said once; a team whose record fails says nothing now and is owed.
-func (l *link) uncounted(ctx context.Context, v engine.HookView) []string {
+func (l *link) uncounted(ctx context.Context, v engine.HookView) ([]string, error) {
 	var lines []string
+	var errs []error
 	for _, t := range v.Teams {
 		var team []string
 		if t.UncountedUnknown > 0 {
@@ -366,50 +377,50 @@ func (l *link) uncounted(ctx context.Context, v engine.HookView) []string {
 			continue
 		}
 		if err := l.eng.UncountedSaid(ctx, t.Team, t.UncountedUnknown+int64(len(t.Uncounted))); err != nil {
-			l.logf("link: team %s: the uncounted lines are not said now, their record failed: %v", t.Team, err)
+			errs = append(errs, fmt.Errorf("team %s: the uncounted lines are not said now, their record failed: %w", t.Team, err))
 			continue
 		}
 		lines = append(lines, team...)
 	}
-	return lines
+	return lines, errors.Join(errs...)
 }
 
 // handover is SPEC-n3f QX1's ready line for each team whose promotion's questions index is now
 // ready, its told recorded in the team's store before the answer, so it is said once; a team
 // whose record fails says nothing now and is owed.
-func (l *link) handover(ctx context.Context, v engine.HookView) []string {
+func (l *link) handover(ctx context.Context, v engine.HookView) ([]string, error) {
 	var lines []string
+	var errs []error
 	for _, t := range v.Teams {
 		if !t.Handover {
 			continue
 		}
 		if err := l.eng.HandoverSaid(ctx, t.Team); err != nil {
-			l.logf("link: team %s: the questions ready line is not said now, its record failed: %v", t.Team, err)
+			errs = append(errs, fmt.Errorf("team %s: the questions ready line is not said now, its record failed: %w", t.Team, err))
 			continue
 		}
 		lines = append(lines, hooktext.QuestionsHandover(t.Team))
 	}
-	return lines
+	return lines, errors.Join(errs...)
 }
 
 // stop is HK2: nothing unless stop_hook_active was the literal false; a block only when its
 // guard is written to session.json.
-func (l *link) stop(v engine.HookView, stopFalse bool) hooktext.Answer {
+func (l *link) stop(v engine.HookView, stopFalse bool) (hooktext.Answer, error) {
 	if !stopFalse {
-		return hooktext.Empty()
+		return hooktext.Empty(), nil
 	}
 	reasons, next := stopDecision(v, l.session.File().StopGuard, l.cfg.Clock.WallMS())
 	if len(reasons) == 0 {
-		return hooktext.Empty()
+		return hooktext.Empty(), nil
 	}
 	if err := l.session.Update(func(n *state.Session) bool {
 		n.StopGuard = next
 		return true
 	}); err != nil {
-		l.logf("link: Stop does not block, its guard could not be written: %v", err)
-		return hooktext.Empty()
+		return hooktext.Empty(), fmt.Errorf("stop does not block, its guard could not be written: %w", err)
 	}
-	return hooktext.Block(strings.Join(reasons, " "))
+	return hooktext.Block(strings.Join(reasons, " ")), nil
 }
 
 // stopDecision is Stop's blocks (B 2.8, n3e-D12) and the guard that records them: once per

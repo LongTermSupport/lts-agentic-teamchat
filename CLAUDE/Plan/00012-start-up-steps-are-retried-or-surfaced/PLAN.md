@@ -48,10 +48,10 @@ still log and continue.
 
 ### Phase 2: retry and surface
 
-- [x] ✅ **Task 2.1** (not built: see the journal, no start-up call fails transiently): A test of a registration failing at start with a cancelled context, then succeeding: red first.
-- [x] ✅ **Task 2.2** (not built: see the journal): The bounded retry with backoff in the start path.
-- [x] ✅ **Task 2.3** (status half built; the notice is a keeper report, see the journal): A registration that stays failed is in `teamchat status` and a coordinator notice, with a test.
-- [x] ✅ **Task 2.4**: Fix every other instance the detector found; the detector blocking in QA.
+- [x] ✅ **Task 2.1**: A test of a registration failing at start with a cancelled context, then succeeding, and of one that keeps failing (`startsteps_test.go` in the link): red first.
+- [x] ✅ **Task 2.2**: The failure is owed (`applyOwed` re-gives it on the run context: that is the retry; no bounded loop is added, since only an ended engine or link can fail it, see the journal) and visible: the seat is down in status while the registration is owed, and a registration that cannot be given fails the link.
+- [x] ✅ **Task 2.3** (half built): A registration that stays owed is in `teamchat status` (a problem saying the seat cannot receive) and status.json. The coordinator notice is not built: it is a keeper report, a change to the keeper's report which this plan does not make.
+- [x] ✅ **Task 2.4**: Every other instance of the widened detector (24 sites) is fixed: ends the link, is returned, or is shown; the detector blocking in QA.
 
 ### Phase 3: review and release
 

@@ -99,6 +99,8 @@ type held struct {
 	// written holding it.
 	postMu         sync.Mutex
 	recoveredUnder [sha256.Size]byte
+	// bundleErr is why seat.json did not read at the add, "" when it did: status names it.
+	bundleErr string
 
 	// The flags sit together so the struct carries no padding; each is described above.
 	refused        bool
@@ -154,16 +156,13 @@ func (e *Engine) Add(ctx context.Context, t paths.TeamID, l *lock.SeatLock, remo
 	if addErr != nil {
 		return errors.Join(addErr, l.Close())
 	}
-	tm, err := e.cfg.NewTeam(TeamConfig{
+	tm, newErr := e.cfg.NewTeam(TeamConfig{
 		Team: t, Seat: l.Seat(), Run: e.cfg.Run, Lock: l, RemovedUserIDs: removedUserIDs, Engine: e, Ends: e.ends,
 		Root: e.cfg.Root, Plain: e.cfg.Plain, FirstSessionStart: e.cfg.FirstSessionStart,
 		Clock: e.cfg.Clock, Log: e.cfg.Log, Receipts: e, Forge: e.cfg.Forge,
 	})
-	if err != nil {
-		e.logf("team %s: no team goroutine: %v", t, err)
-	}
 	return e.do(ctx, func() {
-		e.start(ctx, h, tm)
+		e.start(ctx, h, tm, newErr)
 		e.arm()
 	})
 }
@@ -179,6 +178,7 @@ func (e *Engine) load(h *held) error {
 	}
 	h.writer = w
 	if b, bundleErr := e.readBundle(h); bundleErr != nil {
+		h.bundleErr = bundleErr.Error()
 		e.logf("team %s: seat.json: %v", h.id, bundleErr)
 	} else {
 		h.userID = b.UserID
@@ -246,10 +246,11 @@ func restoreHanded(s *state.Store) int {
 // start runs tm for h, and its sender beside it, unless the team was removed meanwhile or its
 // store is refused. Both outlive the add's request: their context keeps ctx's values, never its
 // end, and h.cancel ends both; h.stopped closes once both have ended.
-func (e *Engine) start(ctx context.Context, h *held, tm team.Team) {
+func (e *Engine) start(ctx context.Context, h *held, tm team.Team, newErr error) {
 	h.team = tm
 	if tm == nil {
 		h.health.Stopped = "bundle"
+		e.logf("team %s: no team goroutine, the team is stopped: %v", h.id, newErr)
 	}
 	h.noteContact()
 	if tm == nil || h.refused || h.removed {
@@ -262,7 +263,7 @@ func (e *Engine) start(ctx context.Context, h *held, tm team.Team) {
 	var both sync.WaitGroup
 	both.Go(func() {
 		if err := tm.Run(runCtx); err != nil && !errors.Is(err, context.Canceled) {
-			e.logf("team %s: the team goroutine ended: %v", h.id, err)
+			e.teamEnded(h, err)
 		}
 	})
 	both.Go(func() { e.sendLoop(runCtx, h) })
@@ -274,6 +275,20 @@ func (e *Engine) start(ctx context.Context, h *held, tm team.Team) {
 		both.Wait()
 	}()
 	e.publish()
+}
+
+// teamEnded shows a team whose goroutine ended in an error, not by its cancel, as a team that is
+// down with that cause: a seat whose team no longer runs must not look healthy (issue 112). Off the
+// state goroutine; an engine that has ended has nothing left to show.
+func (e *Engine) teamEnded(h *held, cause error) {
+	e.logf("team %s: the team goroutine ended: %v", h.id, cause)
+	if err := e.do(context.Background(), func() {
+		h.health.Down = true
+		h.health.DownCause = "the team goroutine ended: " + cause.Error()
+		e.publish()
+	}); err != nil {
+		e.logf("team %s: its end is not shown, the engine has ended: %v", h.id, err)
+	}
 }
 
 // Remove is LN8's link half: the team goroutine stopped (its request cancelled), the floor

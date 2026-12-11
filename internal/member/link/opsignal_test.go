@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
@@ -57,7 +58,7 @@ func TestAnOperatorSignalIsDelivered(t *testing.T) {
 // so many that minutes times a minute would wrap) is never current, so never told.
 func TestASignalPastItsBoundIsNotCurrent(t *testing.T) {
 	log := &logBuf{}
-	l := &link{cfg: Config{Clock: clock.NewFake(time.Hour, startWall), Log: log}}
+	l := newLink(Config{Clock: clock.NewFake(time.Hour, startWall), Log: log})
 	for _, minutes := range []int{7*24*60 + 1, math.MaxInt} {
 		s := state.OperatorSignal{V: state.Version, Kind: state.SignalRebootWarning, Minutes: minutes, AtMS: startWall, ID: "000000000000000d"}
 		if sig, current := l.notice(s); current {
@@ -66,6 +67,9 @@ func TestASignalPastItsBoundIsNotCurrent(t *testing.T) {
 	}
 	if n := strings.Count(log.String(), "has no time"); n != 2 {
 		t.Fatalf("%d refusals logged: %s", n, log.String())
+	}
+	if l.exitCode() != exits.ExitInternal {
+		t.Fatal("a signal with no time, which the keeper never sends, did not fail the link")
 	}
 }
 

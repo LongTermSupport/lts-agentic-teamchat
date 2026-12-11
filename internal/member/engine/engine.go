@@ -69,6 +69,12 @@ type Config struct {
 	OnTeams func([]TeamRole)
 	// Forge checks a send's reference at the forge (n3d-D11); required (n3d-D33).
 	Forge team.Forge
+	// SessionOwed is whether the link owes the engine the session's facts, which a seat cannot
+	// receive without: read on the state goroutine, so it must not block. Nil: nothing is owed.
+	SessionOwed func() bool
+	// SessionTaken is told the number of the session's facts the engine took, on the state
+	// goroutine, before the status that shows them taken; it must not block. Nil allowed.
+	SessionTaken func(seq int64)
 }
 
 // EndsConfig is what the session's ends are made from: the engine they record into (EN1), and

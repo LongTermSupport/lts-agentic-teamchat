@@ -559,8 +559,9 @@ func TestDiffMembershipQuiet(t *testing.T) {
 	}
 }
 
-// A notice that cannot render is logged and told anyway, so it is never retried.
-func TestAnUnrenderableNoticeIsToldAnyway(t *testing.T) {
+// A notice that cannot render never can: it fails the link, which says so, rather than being
+// dropped with the session left untold of the change (Plan 00012).
+func TestAnUnrenderableNoticeFailsTheLink(t *testing.T) {
 	a, b := tid(t, "alpha"), tid(t, "bravo")
 	w, in := toldWorld(t, a)
 	l := w.link()
@@ -569,8 +570,11 @@ func TestAnUnrenderableNoticeIsToldAnyway(t *testing.T) {
 	l.mem.known = true
 	l.mem.mu.Unlock()
 	l.announce(t.Context())
-	if !strings.Contains(w.log.String(), "membership notice cannot be told") || toldRoles(w)[b] != proto.RoleWorker {
-		t.Fatalf("log %q told %v", w.log.String(), toldRoles(w))
+	if !strings.Contains(w.log.String(), "membership notice cannot be told") || l.exitCode() != exits.ExitInternal {
+		t.Fatalf("log %q exit %d", w.log.String(), l.exitCode())
+	}
+	if _, told := toldRoles(w)[b]; told {
+		t.Fatalf("the notice that cannot render is recorded as told: %v", toldRoles(w))
 	}
 	if len(in.Frames()) != 0 {
 		t.Fatalf("frames %+v", in.Frames())

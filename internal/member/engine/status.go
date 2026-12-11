@@ -95,6 +95,15 @@ func (h *held) pending() int64 {
 	return n
 }
 
+// msgRegistrationOwed is why a seat is shown down while the link still owes the engine the session's
+// facts: the engine cannot deliver to a session it was not told of (issue 112).
+const msgRegistrationOwed = "the session's registration is owed to the engine, so this seat cannot receive"
+
+// registrationOwed is whether the link owes the engine the session's facts, on the state goroutine.
+func (e *Engine) registrationOwed() bool {
+	return e.cfg.SessionOwed != nil && e.cfg.SessionOwed()
+}
+
 // publish tells the keeper each held team's report that changed and offers status.json the
 // newest status; on the state goroutine, after every change.
 func (e *Engine) publish() {
@@ -107,12 +116,13 @@ func (e *Engine) publish() {
 // tells the keeper each held team's report that changed.
 func (e *Engine) buildStatus() state.Status {
 	rows := []state.StatusTeam{}
+	owed := e.registrationOwed()
 	for _, id := range e.order() {
 		h := e.teams[id]
 		if h.removed {
 			continue
 		}
-		rows = append(rows, e.statusRow(h))
+		rows = append(rows, e.statusRow(h, owed))
 		handle := h.handle()
 		if handle == "" {
 			continue
@@ -123,6 +133,10 @@ func (e *Engine) buildStatus() state.Status {
 			report.LastSyncOKMS = &ms
 		}
 		report.Down = downCause(h.shown())
+		if report.Down == nil && owed {
+			cause := state.ClipDown(msgRegistrationOwed)
+			report.Down = &cause
+		}
 		if h.refused {
 			report.Store = state.StoreRefused
 		}
@@ -161,8 +175,8 @@ func sameState(a, b wire.State) bool {
 	return sync && down && a == b
 }
 
-func (e *Engine) statusRow(h *held) state.StatusTeam {
-	row := state.StatusTeam{Team: h.id, Down: h.health.Down, Delivery: e.cfg.Delivery, Live: e.liveLocked(), Pending: h.pending()}
+func (e *Engine) statusRow(h *held, owed bool) state.StatusTeam {
+	row := state.StatusTeam{Team: h.id, Down: h.health.Down || owed, Delivery: e.cfg.Delivery, Live: e.liveLocked(), Pending: h.pending()}
 	row.Stalled = e.stall.stalled && row.Pending > 0
 	row.Member, row.Colour = h.member(), teamColour(h.id, h.health.Colour)
 	if handle := h.handle(); handle != "" {
@@ -251,10 +265,14 @@ type teamView struct {
 	mainRoom string
 
 	seenTwice int64
-	pings     []state.Ping
-	answers   map[string][]answerNote
-	sending   []state.Sending
-	unsent    int64
+	// registrationOwed is whether the link owes the engine the session's facts; bundleErr is why
+	// seat.json did not read, "" when it did.
+	registrationOwed bool
+	bundleErr        string
+	pings            []state.Ping
+	answers          map[string][]answerNote
+	sending          []state.Sending
+	unsent           int64
 	// deliveries and deliveredItems are the team's turn counters (Plan 00008 D5).
 	deliveries, deliveredItems int64
 	// presence is each roster agent's presence as the homeserver answered status (A 6.6).
@@ -366,6 +384,7 @@ func (e *Engine) snapshot(only *paths.TeamID) ([]teamView, []paths.TeamID) {
 		}
 		pings, answers := shownPings(h, now)
 		v := teamView{
+			registrationOwed: e.registrationOwed(), bundleErr: h.bundleErr,
 			id: id, tm: h.team, userID: h.userID, handle: h.handle(), mainRoom: h.anchors.MainRoom, health: h.shown(),
 			counts: h.counts, pending: h.pending(), pings: pings, answers: answers, unsent: h.unsent,
 			seenTwice: h.seenTwice, deliveries: h.deliveries, deliveredItems: h.deliveredItems,
@@ -402,7 +421,7 @@ func teamRecords(v teamView, delivery string, live bool) []records.Record {
 	}
 	tr := records.Team{
 		Team: v.id, Name: v.id.String(), Handle: v.handle, Role: v.health.Role, Trust: trustUnverified,
-		Delivery: delivery, Live: live, Pending: v.pending, Down: v.health.Down || v.health.Stopped != "",
+		Delivery: delivery, Live: live, Pending: v.pending, Down: v.health.Down || v.health.Stopped != "" || v.registrationOwed,
 		Counts: records.TeamCounts{
 			Ignored: v.counts.Ignored, Dropped: v.counts.Dropped, DroppedBy: droppedBy(v.counts), Unheard: v.counts.Unheard,
 			Gaps: v.counts.Gaps, Redacted: v.counts.Redacted, Unsent: v.unsent,
@@ -438,13 +457,19 @@ func teamRecords(v teamView, delivery string, live bool) []records.Record {
 // for the forge checks. Each carries the next step.
 func teamProblems(v teamView) []records.TeamProblem {
 	var out []records.TeamProblem
+	if v.registrationOwed {
+		out = append(out, records.TeamProblem{
+			What: "the session's registration with the engine is owed: this seat cannot receive",
+			Fix:  "none: the link gives it again by itself; restart the member if this stays",
+		})
+	}
 	if v.health.Stopped == exits.CodeBundle {
 		fix := "ccy-teams apply " + v.id.String()
 		if v.handle != "" {
 			fix = reissue.Fix(v.id, v.handle)
 		}
 		out = append(out, records.TeamProblem{
-			What: "the seat bundle (seat.json and its token) of team " + v.id.String() + " is missing, unreadable or malformed: the team is stopped",
+			What: "the seat bundle (seat.json and its token) of team " + v.id.String() + " is missing, unreadable or malformed" + bundleCause(v.bundleErr) + ": the team is stopped",
 			Fix:  fix + ", then restart the member",
 		})
 	}
@@ -455,6 +480,14 @@ func teamProblems(v teamView) []records.TeamProblem {
 		})
 	}
 	return out
+}
+
+// bundleCause is the reason seat.json did not read, as the problem's text says it, "" for none.
+func bundleCause(cause string) string {
+	if cause == "" {
+		return ""
+	}
+	return " (" + cause + ")"
 }
 
 // droppedBy is the team's drops by reason as status shows them: a copy, empty for none.

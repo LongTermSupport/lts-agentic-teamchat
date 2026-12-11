@@ -18,6 +18,7 @@ type ExitCode int
 type link struct {
 	n     int
 	owed  atomic.Bool
+	ptr   atomic.Pointer[int]
 	kept  error
 	Log   io.Writer
 	state struct{ failed bool }
@@ -86,6 +87,10 @@ func (l *link) add() error {
 	if err := l.adopt(); err != nil {
 		l.logErr("adopt", err)
 		l.kept = err
+	}
+	if err := l.adopt(); err != nil {
+		l.logErr("adopt", err) // want `an error of the start path is only logged`
+		l.ptr.Store(nil)
 	}
 	if err := l.adopt(); err != nil {
 		l.logf("link: adopt: %v", err)

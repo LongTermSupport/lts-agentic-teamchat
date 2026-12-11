@@ -343,7 +343,8 @@ func redefines(pass *analysis.Pass, a *ast.AssignStmt, obj types.Object) bool {
 	return false
 }
 
-// recordsState is whether call is an atomic Store, Add, Swap or CompareAndSwap: a flag or count set.
+// recordsState is whether call is an atomic Store, Add, Swap or CompareAndSwap: a flag or count set,
+// not one cleared to nil.
 func recordsState(call *ast.CallExpr) bool {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
@@ -351,7 +352,7 @@ func recordsState(call *ast.CallExpr) bool {
 	}
 	switch sel.Sel.Name {
 	case "Store", "Add", "Swap", "CompareAndSwap":
-		return true
+		return len(call.Args) != 1 || !isNil(call.Args[0])
 	}
 	return false
 }

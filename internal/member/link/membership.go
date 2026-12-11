@@ -125,8 +125,7 @@ func (l *link) announce(ctx context.Context) {
 	}
 	written, err := l.eng.SendMembership(ctx, c.notice)
 	if se, ok := errors.AsType[*proto.SlotError](err); ok {
-		l.logf("link: a membership notice cannot be told (%v); recorded as told", se)
-		l.recordTold(c)
+		l.fail("a membership notice cannot be told", se)
 		return
 	}
 	if err != nil || !written {
@@ -151,13 +150,12 @@ func (l *link) owedMembership() []string {
 	}
 	nonce, err := newNonce()
 	if err != nil {
-		l.logErr("render the owed membership notice", err)
+		l.fail("render the owed membership notice", err)
 		return nil
 	}
 	text, err := c.notice.Render(nonce)
 	if err != nil {
-		l.logf("link: a membership notice cannot be told (%v); recorded as told", err)
-		l.recordTold(c)
+		l.fail("a membership notice cannot be told", err)
 		return nil
 	}
 	l.recordTold(c)
@@ -172,7 +170,7 @@ func (l *link) recordTold(c change) {
 		return true
 	})
 	if err != nil {
-		l.logErr("record the membership told", err)
+		l.fail("record the membership told", err)
 		return
 	}
 	l.mem.owed.Store(false)
