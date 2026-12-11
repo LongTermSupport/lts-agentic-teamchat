@@ -135,16 +135,17 @@ func (l *link) announce(ctx context.Context) {
 		return
 	}
 	l.recordTold(c)
-	l.release(holdMembership)
+	l.releaseKept(state.HoldMembership, noticeID(c.notice))
 }
 
 // fixNotice is the next step for a membership notice the session cannot be told.
-const fixNotice = "the change is recorded as told and not shown to the session; correct the handle, role or reason it names, which clears this when a later notice is told"
+const fixNotice = "the change is recorded as told and not shown to the session; correct the handle, role or reason it names, and a notice told for the same teams clears this; or remove holds.json from the run directory and restart the member"
 
 // holdNotice shows a membership notice that can never render, and records it as told.
 func (l *link) holdNotice(c change, err error) {
-	l.hold(holdMembership, "a membership notice cannot be told", err, fixNotice)
-	l.keep(state.HoldMembership, noticeID(c.notice), state.WhyUntold)
+	id := noticeID(c.notice)
+	l.hold(holdKey(state.HoldMembership, id), "a membership notice cannot be told", err, fixNotice)
+	l.keep(state.Hold{Kind: state.HoldMembership, ID: id, Why: state.WhyUntold})
 	l.recordTold(c)
 }
 
@@ -171,7 +172,7 @@ func (l *link) owedMembership() []string {
 		return nil
 	}
 	l.recordTold(c)
-	l.release(holdMembership)
+	l.releaseKept(state.HoldMembership, noticeID(c.notice))
 	return []string{hooktext.Membership(strings.Split(text, "\n"))}
 }
 

@@ -69,7 +69,7 @@ func TestASignalPastItsBoundIsNotCurrent(t *testing.T) {
 
 // A signal with no time, which the keeper never sends, is shown with the seat down and taken, and
 // the link goes on: it is persisted input, so ending the link would end every restart. A signal
-// told after it lets the hold go.
+// told after it is another identity and leaves the hold; the longest a signal can run ends it.
 func TestNoTimeSignalHeld(t *testing.T) {
 	w, in := toldWorld(t, tid(t, "alpha"))
 	l := w.link()
@@ -86,6 +86,10 @@ func TestNoTimeSignalHeld(t *testing.T) {
 	}
 	w.send(w.signalMsg(state.SignalRebootWarning, 5, "000000000000000e", 0), nil)
 	w.notice(in)
+	if id := w.taken(); id != "000000000000000e" || !strings.Contains(w.status(), "has no time") {
+		t.Fatalf("taken %s: another signal's hold was let go", id)
+	}
+	w.clk.Advance(8 * 24 * time.Hour)
 	until(t, func() bool { return !strings.Contains(w.status(), `"down":true`) })
 }
 

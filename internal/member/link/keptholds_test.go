@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/engine"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
@@ -74,9 +75,11 @@ func TestASignalToldLetsTheKeptHoldGo(t *testing.T) {
 	if got := holdCauses(restarted(t, w)); !strings.Contains(got, "cannot be timed") {
 		t.Fatalf("not kept: %q", got)
 	}
-	w.send(w.signalMsg(state.SignalRebootWarning, 5, "00000000000000a3", 0), nil)
+	w.send(w.signalMsg(state.SignalRebootWarning, 5, "00000000000000a2", 0), nil)
 	w.notice(in)
-	until(t, func() bool { return len(l.holds.list()) == 0 })
+	if id := w.taken(); id != "00000000000000a2" || len(l.holds.list()) != 0 {
+		t.Fatalf("taken %s, holds %q", id, holdCauses(l))
+	}
 	if got := holdCauses(restarted(t, w)); got != "" {
 		t.Fatalf("a signal told left a hold after a restart: %q", got)
 	}
@@ -122,18 +125,164 @@ func TestAnUnreadableHoldRecordIsShown(t *testing.T) {
 	}
 }
 
-// The list is closed: a hold the file has no room for is shown with the closed reason, and the
-// link goes on.
-func TestAFullHoldRecordIsShown(t *testing.T) {
+// quietWorld is a told world whose session has been sent nothing.
+func quietWorld(t *testing.T) *linkWorld {
+	t.Helper()
 	w, in := toldWorld(t, tid(t, "alpha"))
+	if n := len(in.Frames()); n != 0 {
+		t.Fatalf("%d frames", n)
+	}
+	return w
+}
+
+// held is the signal id held as one the session cannot be told, ending after minutes.
+func (w *linkWorld) held(l *link, id string, minutes int) {
+	w.t.Helper()
+	l.holdSignalErr(state.OperatorSignal{V: state.Version, Kind: state.SignalRebootWarning, Minutes: minutes, AtMS: w.clk.WallMS(), ID: id}, "cannot be told", errors.New("x"))
+}
+
+func readHolds(t *testing.T, w *linkWorld) state.Holds {
+	t.Helper()
+	h, err := state.Read(w.root, w.layout.Run(w.run).Holds(), state.MaxHolds, state.DecodeHolds)
+	check(t, err)
+	return h
+}
+
+// A record that cannot be read stays a hold until the file is deliberately removed: a hold kept or
+// let go meanwhile never writes over it.
+func TestUnreadableRecordKept(t *testing.T) {
+	w := quietWorld(t)
+	const junk = "not json SECRETTEXT"
+	path := w.layout.Run(w.run).Holds()
+	check(t, os.WriteFile(path, []byte(junk), 0o600))
+	l := restarted(t, w)
+	w.held(l, "00000000000000a1", 5)
+	l.releaseKept(state.HoldSignal, "00000000000000a1")
+	w.held(l, "00000000000000a2", 5)
+	data, err := os.ReadFile(path)
+	check(t, err)
+	got := holdCauses(l)
+	if string(data) != junk || !strings.Contains(got, "cannot be read") || !strings.Contains(got, "remove holds.json from the run directory, then restart") {
+		t.Fatalf("file %q, shown %q", data, got)
+	}
+	check(t, os.Remove(path))
+	if got := holdCauses(restarted(t, w)); got != "" {
+		t.Fatalf("a removed record left %q", got)
+	}
+}
+
+// The 17th hold is recorded as an overflow, which a restart shows and a later release does not
+// clear; only the file removed does.
+func TestAFullHoldRecordKeepsItsOverflow(t *testing.T) {
+	w := quietWorld(t)
 	var h state.Holds
 	for i := range 16 {
-		check(t, h.Keep(state.HoldSignal, holdsID(i), state.WhyUntold))
+		check(t, h.Keep(state.Hold{Kind: state.HoldSignal, ID: holdsID(i), Why: state.WhyUntold}))
 	}
 	check(t, state.Write(w.root, w.layout.Run(w.run).Holds(), h))
 	l := restarted(t, w)
-	l.holdSignalErr(state.OperatorSignal{ID: "00000000000000ff"}, "cannot be told", errors.New("x"))
-	if got := holdCauses(l); !strings.Contains(got, "held list is full") || l.exitCode() != 0 || len(in.Frames()) != 0 {
+	w.held(l, "00000000000000ff", 5)
+	if got := holdCauses(l); !strings.Contains(got, "held list is full") || l.exitCode() != 0 {
 		t.Fatalf("shown %q exit %d", got, l.exitCode())
+	}
+	if back := readHolds(t, w); !back.Overflow || len(back.Held) != 16 {
+		t.Fatalf("the file %+v", back)
+	}
+	l.releaseKept(state.HoldSignal, holdsID(0))
+	if got := holdCauses(l); !strings.Contains(got, "held list is full") {
+		t.Fatalf("a release cleared the overflow: %q", got)
+	}
+	if got := holdCauses(restarted(t, w)); !strings.Contains(got, "held list is full") || strings.Contains(got, "00000000000000ff") {
+		t.Fatalf("the restart shows %q", got)
+	}
+	check(t, os.Remove(w.layout.Run(w.run).Holds()))
+	if got := holdCauses(restarted(t, w)); got != "" {
+		t.Fatalf("a removed record left %q", got)
+	}
+}
+
+// Two identities of one kind are two holds: each shown, after a restart too, and each let go alone.
+func TestHoldsOfOneKindAlone(t *testing.T) {
+	w := quietWorld(t)
+	l := w.link()
+	w.held(l, "00000000000000a1", 5)
+	w.held(l, "00000000000000a2", 5)
+	for _, x := range []*link{l, restarted(t, w)} {
+		if got := holdCauses(x); !strings.Contains(got, "00000000000000a1") || !strings.Contains(got, "00000000000000a2") {
+			t.Fatalf("shown %q", got)
+		}
+	}
+	l.releaseKept(state.HoldSignal, "00000000000000a1")
+	for _, x := range []*link{l, restarted(t, w)} {
+		if got := holdCauses(x); strings.Contains(got, "00000000000000a1") || !strings.Contains(got, "00000000000000a2") {
+			t.Fatalf("after one let go: %q", got)
+		}
+	}
+}
+
+// Many holds are shown within a bound, with a count of the rest.
+func TestManyHoldsAreShownWithinABound(t *testing.T) {
+	w := quietWorld(t)
+	l := w.link()
+	for i := range 12 {
+		w.held(l, holdsID(i), 5)
+	}
+	got := l.seatHolds()
+	if len(got) != maxShownHolds+1 || !strings.Contains(got[len(got)-1].Cause, "more") {
+		t.Fatalf("%d shown, last %+v", len(got), got[len(got)-1])
+	}
+}
+
+// A signal hold ends by itself when the signal's own time has passed, and one whose time cannot be
+// known when the longest a signal can run has.
+func TestASignalHoldEndsWithItsTime(t *testing.T) {
+	w := quietWorld(t)
+	l := w.link()
+	w.held(l, "00000000000000a1", 5)
+	l.signal(t.Context(), state.OperatorSignal{V: state.Version, Kind: state.SignalRebootWarning, Minutes: 7*24*60 + 1, AtMS: w.clk.WallMS(), ID: "00000000000000a2"})
+	if id := w.taken(); id != "00000000000000a2" {
+		t.Fatalf("taken %s", id)
+	}
+	if got := holdCauses(l); !strings.Contains(got, "a1") || !strings.Contains(got, "a2") {
+		t.Fatalf("shown %q", got)
+	}
+	w.clk.Advance(6 * time.Minute)
+	if got := holdCauses(l); strings.Contains(got, "a1") || !strings.Contains(got, "a2") {
+		t.Fatalf("after the timed signal's end: %q", got)
+	}
+	if got := holdCauses(restarted(t, w)); strings.Contains(got, "a1") || !strings.Contains(got, "a2") {
+		t.Fatalf("restart after the timed signal's end: %q", got)
+	}
+	w.clk.Advance(8 * 24 * time.Hour)
+	if got := holdCauses(l); got != "" {
+		t.Fatalf("after the longest a signal runs: %q", got)
+	}
+	if h := readHolds(t, w); len(h.Held) != 0 {
+		t.Fatalf("the file keeps %+v", h)
+	}
+}
+
+// The file is the truth: a hold is let go from memory only once the file says so, and a file that
+// cannot be written keeps the hold shown.
+func TestAHoldIsLetGoOnlyOnceTheFileSaysSo(t *testing.T) {
+	w := quietWorld(t)
+	l := w.link()
+	w.held(l, "00000000000000a1", 5)
+	path := w.layout.Run(w.run).Holds()
+	check(t, os.Remove(path))
+	check(t, os.Mkdir(path, 0o700))
+	l.releaseKept(state.HoldSignal, "00000000000000a1")
+	got := holdCauses(l)
+	if !strings.Contains(got, "00000000000000a1") || !strings.Contains(got, "holds.json") {
+		t.Fatalf("a failed write let the hold go: %q", got)
+	}
+}
+
+func TestRestoredHoldsAreToldOnStderr(t *testing.T) {
+	w := quietWorld(t)
+	w.held(w.link(), "00000000000000a1", 5)
+	restarted(t, w)
+	if !strings.Contains(w.log.String(), "restored") {
+		t.Fatalf("log %q", w.log.String())
 	}
 }
