@@ -311,7 +311,7 @@ var table = []Verb{
 	},
 	{
 		Name: "thread", Team: TeamOne, Agent: true, Args: []Arg{qArg}, Flags: []Flag{{Name: "note"}, {Name: "notify"}, quietFlag},
-		Does: "the coordinator posts in a question's thread, always notifying the humans, who it waits on; --note posts quietly, and --note --notify notifies them without waiting; --quiet is refused on a post that waits (use --note); text on stdin. " + unnumberedHumanPost,
+		Does: "the coordinator posts in a question's thread, always notifying the humans, who it waits on; --note posts quietly, and --note --notify notifies them without waiting; --quiet is refused on a post that waits (use --note); text on stdin. The team's liaison posts a quiet --note only. " + unnumberedHumanPost,
 	},
 	{
 		Name: "close", Team: TeamOne, Agent: true, Args: []Arg{qsArg},

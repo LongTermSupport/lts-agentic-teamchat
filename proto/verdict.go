@@ -333,6 +333,11 @@ func decodeEvent(raw Value) (Event, bool) {
 func (j Judge) questionIndex(v Verdict) (Verdict, bool) {
 	keys := QuestionKeys
 	class := ClassifyUserID(v.Event.Sender, j.Server)
+	if j.Roster.Sender(v.Event.Sender, j.Server) == SenderLiaison {
+		// The liaison's note is information only (Plan 00004 D4): it feeds no index, so it answers,
+		// closes and renumbers nothing; the judge then drops or ignores it by its class.
+		return v, false
+	}
 	if class == IDAdmin {
 		keys = []string{KeyQuestion}
 	}

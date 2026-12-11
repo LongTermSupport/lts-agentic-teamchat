@@ -220,8 +220,8 @@ func TestAnAgentVerbFromALiaisonIsRefusedOnSend(t *testing.T) {
 	refusedWith(t, "text", err, ReasonSender)
 	_, err = c.Report("a report")
 	refusedWith(t, "report", err, ReasonSender)
-	_, err = c.Thread(ThreadPost{Text: "an answer"})
-	refusedWith(t, "thread", err, ReasonSender)
+	_, err = c.Question(QuestionPost{Text: goodQuestion})
+	refusedWith(t, "question", err, ReasonSender)
 }
 
 // ...and dropped on receipt: a liaison's ping or text in the main room is dropped `sender`.

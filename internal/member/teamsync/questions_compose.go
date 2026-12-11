@@ -80,6 +80,9 @@ func (t *Team) Questions(ctx context.Context, compose func(team.QuestionsView) (
 func (t *Team) qcompose(ctx context.Context, compose func(team.QuestionsView) ([]team.Placement, error)) (team.QuestionsView, error) {
 	var out team.QuestionsView
 	err := t.judgingHold(ctx, func() error {
+		if q := t.qget(); q.reader {
+			return t.qreadCompose(q, compose, &out)
+		}
 		self, store, err := t.qstore()
 		if err != nil {
 			return err
@@ -104,6 +107,20 @@ func (t *Team) qcompose(ctx context.Context, compose func(team.QuestionsView) ([
 		return nil
 	})
 	return out, err
+}
+
+// qreadCompose is a liaison's compose (Plan 00004 Task 1.5), under the same hold: its post is a
+// note that no index folds, so it is placed nowhere, no earlier post's echo is waited for, and the
+// index it reads is left as the room's events made it. The placements compose returns are dropped.
+func (t *Team) qreadCompose(q qstate, compose func(team.QuestionsView) ([]team.Placement, error), out *team.QuestionsView) error {
+	if !q.ready() {
+		return errQMoved
+	}
+	if _, err := compose(team.QuestionsView{Room: q.room, Index: q.idx.Copy()}); err != nil {
+		return err
+	}
+	*out = team.QuestionsView{Room: q.room, Index: q.idx.Copy()}
+	return nil
 }
 
 // qstore is this member's user id and its team's store.
