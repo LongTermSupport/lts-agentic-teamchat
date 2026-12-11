@@ -629,7 +629,7 @@ func TestTheLiaisonSkillNamesWhatTheBinaryHas(t *testing.T) {
 		}
 	}
 	flat := strings.Join(strings.Fields(skill), " ")
-	for _, want := range []string{"You are read-only", "information only", "confirmed by the human in the questions room", "You send no agent verb"} {
+	for _, want := range []string{"You are read-only", "information only", "confirmed by the human in the questions room", "You send no agent verb", "## Writing an update", "I do not know", "I will ask the coordinator"} {
 		if !strings.Contains(flat, want) {
 			t.Errorf("the liaison skill does not say %q", want)
 		}
