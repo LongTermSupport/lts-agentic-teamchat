@@ -696,7 +696,7 @@ func TestTheCoordinatorSkillNeverAnswersInAHumansOwnThread(t *testing.T) {
 	if strings.Contains(folded, "A human's top-level post is answered the same way") {
 		t.Error("the coordinator skill still answers a human's top-level post in its own thread")
 	}
-	if !strings.Contains(strings.Join(strings.Fields(shippedSkill(t)), " "), "re: the message it answers, thread: its thread root, each with its first line where known, or none (top-level, no reply link)") {
+	if !strings.Contains(strings.Join(strings.Fields(shippedSkill(t)), " "), "re: the message it answers, thread: its thread root, each with its first line or (not known), or none (top-level, no reply link)") {
 		t.Error("the member skill does not explain the re: and thread: lines")
 	}
 }

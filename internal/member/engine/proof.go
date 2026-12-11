@@ -466,7 +466,7 @@ func (e *Engine) missedOffset() func(state.Awaiting) int64 {
 // provedNote is the memory and log.link lines of a team's settled round.
 func (e *Engine) provedNote(h *held, st roundSettled, left []state.Pending, twice []string) {
 	for _, p := range left {
-		delete(h.content, p.ID)
+		h.dropContent(p.ID)
 	}
 	if len(st.proven) > 0 {
 		h.shownMissing = map[string]bool{}

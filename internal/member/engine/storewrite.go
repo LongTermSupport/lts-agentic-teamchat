@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"sort"
 
@@ -260,7 +259,7 @@ func (e *Engine) Persist(ctx context.Context, b team.Batch) (state.Floor, error)
 		}
 		// Memory follows the disk: only a written batch's content, counts and answers are kept.
 		h := e.teams[b.Team]
-		maps.Copy(h.content, added)
+		h.rememberAll(added)
 		h.noteForges(b)
 		h.dropRedacted(b)
 		e.afterQuestions(h, b.Team, dropped)
@@ -292,7 +291,7 @@ func (h *held) dropRedacted(b team.Batch) {
 	seen := seenIDs(h.store)
 	for _, id := range b.Redacts {
 		if !seen[id] {
-			delete(h.content, id)
+			h.forgetItem(id)
 		}
 	}
 }
@@ -363,7 +362,7 @@ func (e *Engine) writeFitting(b team.Batch, refused error, now int64, absent boo
 	case err != nil:
 		e.logf("team %s: the part of a refused batch that fits was not written; its next fetch tries again: %v", b.Team, err)
 	case n > 0:
-		maps.Copy(e.teams[b.Team].content, added)
+		e.teams[b.Team].rememberAll(added)
 		e.logf("team %s: a batch owing more than its %s list holds: %d of its %d items and drops written, the rest once there is room", b.Team, full.List, n, len(es))
 		e.wake()
 		return takenIDs(e.teams[b.Team].store, b, es[:n])

@@ -299,7 +299,7 @@ func (e *Engine) rejudgeAll(got map[key]fetched, c *copies) {
 			why, reason = e.rejudge(h, k.id, f.v)
 		}
 		if why == "" {
-			h.content[k.id] = f.v
+			h.remember(k.id, f.v)
 			continue
 		}
 		dropped, err := c.drop(h, k.id, reason)
@@ -814,7 +814,7 @@ func (e *Engine) settleTeam(id paths.TeamID, ack string, now int64, wrote bool, 
 	}
 	// Memory follows the disk: the delivered items' content is forgotten once the write holds.
 	for _, p := range left {
-		delete(e.teams[id].content, p.ID)
+		e.teams[id].dropContent(p.ID)
 	}
 	if moved {
 		e.floorRaised(id, floor)

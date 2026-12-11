@@ -23,7 +23,7 @@ type questionsDrop struct {
 // and logged, and the sender woken for a queued relay.
 func (e *Engine) afterQuestions(h *held, t paths.TeamID, d questionsDrop) {
 	for _, id := range d.items {
-		delete(h.content, id)
+		h.forgetItem(id)
 		e.logf("team %s: the questions item %s is dropped with the questions room", t, id)
 	}
 	for _, txn := range d.sends {

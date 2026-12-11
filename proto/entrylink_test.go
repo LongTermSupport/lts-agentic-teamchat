@@ -44,7 +44,9 @@ func TestEntryInThreadReplyNamesRootAndMessage(t *testing.T) {
 		`thread: `+qid('t')+` "Caf`+ue(0xe9)+`"`,
 	)
 	e.ReQuote, e.ThreadQuote = "", ""
-	wantLines(t, "no quotes known", linkLines(t, e), "re: "+qid('r'), "thread: "+qid('t'))
+	wantLines(t, "no quotes asked", linkLines(t, e), "re: "+qid('r'), "thread: "+qid('t'))
+	e.ReUnknown, e.ThreadUnknown = true, true
+	wantLines(t, "quotes not known", linkLines(t, e), "re: "+qid('r')+" (not known)", "thread: "+qid('t')+" (not known)")
 }
 
 func TestEntryThreadFallbackIsMarked(t *testing.T) {
