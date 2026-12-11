@@ -257,6 +257,7 @@ func TestDispatchEndsOnEngineFail(t *testing.T) {
 	a := tid(t, "alpha")
 	cases := map[string]func(t *testing.T, w *linkWorld) received{
 		"add": func(t *testing.T, w *linkWorld) received {
+			t.Helper()
 			return received{m: addOf(a), fd: badSeat(t, w)}
 		},
 		"desired": func(*testing.T, *linkWorld) received {
