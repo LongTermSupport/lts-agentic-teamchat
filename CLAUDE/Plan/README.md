@@ -40,12 +40,14 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00016-idle-seats-go-on-standby-and-wake-on-message](00016-idle-seats-go-on-standby-and-wake-on-message/PLAN.md) — Not Started: idle seats are compacted and exit, a message wakes them; design only (issue 119)
 
+- [00017-per-seat-token-board](00017-per-seat-token-board/PLAN.md) — Not Started: a coordinator command gathers every seat's token name and usage windows, never a value (issue 120)
+
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
 
 ## Statistics
 
-- **Total**: 16
+- **Total**: 17
 - **Active**: 15
 - **Completed**: 1
