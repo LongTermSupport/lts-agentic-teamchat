@@ -122,8 +122,8 @@ through its `ci/<topic>` branch.
   Without a liaison the output is as today (Task 1.0). The room topic names the liaison. Who is
   woken for a human post while the liaison is active reads the engine's and teamsync's coordinator
   branches, and is built with the relay in Phase 2, not here.
-- [x] ✅ **Task 1.5** (the sender class `proto.SenderLiaison` and the refusal and drop of every agent verb; the liaison's one questions-room post is a quiet note in a question's thread, `thread Q<n> --note`, decided by the coordinator: `Composer.Thread` takes a bare note only, `ask-human`, `reply` and `questions` stay the coordinator's, the note is placed on no index and leaves no `questions_unechoed`, and no index folds a liaison's post, `Judge.questionIndex`; the hand-off needs no post of its own, Task 2.1): Verb rules (`internal/member/engine/questionsverbs.go`, `member/cli/verbs.go`,
-  `internal/member/wire/request.go`): `thread` accepts the liaison for a quiet `--note` only
+- [x] ✅ **Task 1.5** (the sender class `proto.SenderLiaison` and the refusal and drop of every agent verb; the liaison's one questions-room post is a quiet note in a question's thread, `thread Q<n> --note`, decided by the coordinator: `Composer.Thread` takes a bare note only, `ask-human`, `reply` and `questions` stay the coordinator's, the note is placed on no index and leaves no `questions_unechoed`, and no index folds a liaison's post, `Judge.questionIndex`; the hand-off needs no post of its own, Task 2.1): Verb rules (`internal/member/engine/questionsverbs.go`, `member/cli/verbs.go`; the wire
+  request is unchanged, the verbs' arguments are the same): `thread` accepts the liaison for a quiet `--note` only
   (the coordinator's ruling replaced the plan's first wording, in which `questions` and `reply` also
   accepted it and `ask-human` took `--handoff`: the hand-off is the coordinator's own question, Task 2.1);
   every other agent verb from a liaison is refused on send and dropped on receipt (the sender-class

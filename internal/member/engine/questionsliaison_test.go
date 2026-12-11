@@ -63,8 +63,14 @@ func TestALiaisonsOtherQuestionsVerbsAreRefused(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
 	ops := tid(t, "ops")
 	f := w.liaising(ops)
-	refusedCode(t, "a thread post that waits", firstOf(w.q(wire.OpThread, wire.ThreadArgs{Q: "Q1"}, new("Any view?"))), exits.CodeUsage)
-	refusedCode(t, "a notifying note", firstOf(w.q(wire.OpThread, wire.ThreadArgs{Q: "Q1", Note: true, Notify: true}, new("x"))), exits.CodeUsage)
+	refusedCode(t, "a thread post that waits", firstOf(w.q(wire.OpThread, wire.ThreadArgs{Q: "Q1"}, new("Any view?"))), exits.CodeRole)
+	refusedCode(t, "a notifying note", firstOf(w.q(wire.OpThread, wire.ThreadArgs{Q: "Q1", Note: true, Notify: true}, new("x"))), exits.CodeRole)
+	refusedCode(t, "questions", firstOf(w.q(wire.OpQuestions, wire.QuestionsArgs{}, nil)), exits.CodeRole)
+	refusedCode(t, "close", firstOf(w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, nil)), exits.CodeRole)
+	refusedCode(t, "reopen", firstOf(w.q(wire.OpReopen, wire.ReopenArgs{Q: "Q1"}, nil)), exits.CodeRole)
+	if d := firstOf(w.q(wire.OpReply, wire.ReplyArgs{ID: evID(qHumanTopEv)}, new("yes"))); d.Error == nil {
+		t.Error("a liaison's reply was accepted")
+	}
 	refusedCode(t, "ask-human", firstOf(w.q(wire.OpAskHuman, wire.AskArgs{}, new(askBody))), exits.CodeRole)
 	refusedCode(t, "a note in no question", firstOf(w.q(wire.OpThread, wire.ThreadArgs{Q: "Q9", Note: true}, new("x"))), exits.CodeNotFound)
 	if sent := f.notices.sent(); len(sent) != 0 {

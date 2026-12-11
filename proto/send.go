@@ -346,6 +346,9 @@ func (c Composer) Thread(t ThreadPost) (Outgoing, error) {
 	if t.N > 0 {
 		obj = append(obj, M("n", Int(t.N)))
 	}
+	if c.class() == SenderLiaison {
+		obj = append(obj, M("liaison", Bool(true)))
+	}
 	if t.Close {
 		obj = append(obj, M("close", Bool(true)))
 	}

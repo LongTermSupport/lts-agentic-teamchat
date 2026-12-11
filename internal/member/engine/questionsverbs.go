@@ -438,7 +438,7 @@ func (e *Engine) thread(ctx context.Context, a wire.ThreadArgs, stdin *string, w
 		return doneOf(err)
 	}
 	if liaison && (!a.Note || a.Notify) {
-		return doneOf(exits.New(exits.CodeUsage, &st.id, msgThreadLiaisonNote))
+		return doneOf(exits.New(exits.CodeRole, &st.id, msgThreadLiaisonNote))
 	}
 	if stdin == nil {
 		return doneOf(exits.New(exits.CodeUsage, &st.id, msgThreadNoText))

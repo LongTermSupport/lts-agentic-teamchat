@@ -271,7 +271,7 @@ func recheckQuestions(self string, r proto.Roster, v proto.Value) error {
 	}
 	if l, ok := r.Liaison(); ok && l == self {
 		dc, reason := proto.DecodeContent(v, proto.QuestionKeys)
-		if t := dc.Thread; reason == "" && dc.Key == proto.KeyThread && !t.Wait && !t.Close && !t.Reopen && t.Link == "" {
+		if t := dc.Thread; reason == "" && dc.Key == proto.KeyThread && t.Liaison && t.N > 0 && dc.Relation.Kind == proto.RelThread {
 			return nil
 		}
 		return &proto.RefusalError{Reason: proto.ReasonRole, Detail: "a liaison posts a quiet note in a question's thread only"}
