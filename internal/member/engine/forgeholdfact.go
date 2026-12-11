@@ -10,6 +10,9 @@ import (
 // refUnknown is the reference of a held fetch whose verdict this link does not hold.
 const refUnknown = "-"
 
+// unnamedSender stands for a held fetch's sender the roster cannot name, so its line still shows.
+const unnamedSender = "unknown"
+
 // noteForge keeps the reference of the forge check f, for the line that tells the item's
 // addressee it is held. Memory only: a restart forgets it, and the line then says `-`.
 func (d *deliveryState) noteForge(id string, f *proto.ForgeCheck) {
@@ -35,7 +38,7 @@ func (d *deliveryState) toldForge(ids []string) {
 // heldFetch is the fact for pending item p when it is a held fetch at wall: a ping whose forge
 // check failed, waiting for its next check. From is the sender's user id.
 func (h *held) heldFetch(p state.Pending, wall int64) (proto.ForgeHold, bool) {
-	if p.Handed != nil || p.ForgeUntil == 0 || p.NotBefore <= wall {
+	if p.Handed != nil || p.ForgeUntil == 0 || p.NotBefore <= wall || wall >= p.ForgeUntil {
 		return proto.ForgeHold{}, false
 	}
 	ref, ok := h.delivery.forgeRefs[p.ID]

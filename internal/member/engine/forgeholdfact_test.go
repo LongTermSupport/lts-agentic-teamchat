@@ -168,3 +168,180 @@ func TestARestoredHeldFetchIsToldWithNoReference(t *testing.T) {
 		t.Fatalf("the delivery: %q\nwant the line %q", ev.text, want)
 	}
 }
+
+// heldWorld is a delivery world with team alpha holding each of items, on heldRef, its roster
+// verified and the session facts given.
+func heldWorld(t *testing.T, dw *dworld, items ...state.Pending) *fakeTeam {
+	t.Helper()
+	a := tid(t, "alpha")
+	s := dw.newStore(a)
+	s.Pending = items
+	f := dw.add(a, encodeStore(t, s))
+	<-f.running
+	f.notices.set(roster(a))
+	for _, p := range items {
+		v := heldVerdict(a)
+		v.Event.ID = p.ID
+		f.setVerdict(p.ID, v)
+	}
+	dw.facts(false)
+	return f
+}
+
+// heldFrom is heldPending as item n from sender.
+func heldFrom(id paths.TeamID, n int, sender string) state.Pending {
+	p := heldPending(id)
+	p.ID, p.From = evID(n), sender
+	return p
+}
+
+// A sender the roster cannot name must not cost the delivery its other facts: the hold is shown
+// with a placeholder sender, beside the hold that names its sender, and both are told.
+func TestAHeldFetchFromAnUnnamedSenderDropsNoOtherFact(t *testing.T) {
+	dw := newDeliveryWorld(t, state.DeliverySocket)
+	a := tid(t, "alpha")
+	// A reserved localpart passes the store's grammar for a sender but never renders as one.
+	heldWorld(t, dw, heldFrom(a, 1, "@conduit:"+paths.ServerName(a)), heldFrom(a, 2, agent(a, 2)))
+	ev := dw.next()
+	for _, want := range []string{
+		"\nforge held: '" + evID(1) + "' from " + unnamedSender + " (ref -)",
+		"\nforge held: '" + evID(2) + "' from repo.2+site.podman (ref -)",
+	} {
+		if !strings.Contains(ev.text, want) {
+			t.Fatalf("the delivery: %q\nwant the line %q", ev.text, want)
+		}
+	}
+	dw.advance(proto.ForgeRetryEveryMs * time.Millisecond)
+	dw.settle()
+	if n := dw.dial.dialCount(); n != 1 {
+		t.Fatalf("%d deliveries, want both holds told once", n)
+	}
+}
+
+// Past the eighth hold, the delivery says "N more; see teamchat inbox": the holds are then told,
+// and the inbox, which lists every held fetch, is where the rest is read.
+func TestHeldFetchesPastTheEighthAreToldByACountLineAndListedByInbox(t *testing.T) {
+	dw := newDeliveryWorld(t, state.DeliverySocket)
+	a := tid(t, "alpha")
+	var items []state.Pending
+	for n := 1; n <= proto.MaxTrailingLines+2; n++ {
+		items = append(items, heldFrom(a, n, agent(a, 2)))
+	}
+	heldWorld(t, dw, items...)
+	ev := dw.next()
+	if got := strings.Count(ev.text, "\nforge held: '"); got != proto.MaxTrailingLines ||
+		!strings.Contains(ev.text, "\nforge held: 2 more; see teamchat inbox --team alpha") {
+		t.Fatalf("the delivery shows %d hold lines: %q", got, ev.text)
+	}
+	dw.until(func() bool { return len(dw.e.teams[a].delivery.forgeTold) == len(items) })
+	_, out := dw.serve(t.Context(), wire.OpInbox, wire.TeamsArgs{})
+	if got := forgeHeldRecords(out); len(got) != len(items) {
+		t.Fatalf("inbox lists %d held fetches, want %d", len(got), len(items))
+	}
+}
+
+// A hold past its own deadline is not a held fetch: the line would say it is checked again
+// until a time already gone.
+func TestAHeldFetchPastItsDeadlineIsNotHeld(t *testing.T) {
+	a := tid(t, "alpha")
+	h := &held{}
+	p := heldPending(a)
+	if _, ok := h.heldFetch(p, startWall); !ok {
+		t.Fatal("a hold before its deadline is not held")
+	}
+	p.NotBefore = p.ForgeUntil + 1
+	if _, ok := h.heldFetch(p, p.ForgeUntil); ok {
+		t.Fatal("a hold at its deadline is told as checked again")
+	}
+	if _, ok := h.heldFetch(p, p.ForgeUntil+2); ok {
+		t.Fatal("a hold past its deadline is told as checked again")
+	}
+}
+
+// The told-once state is memory: a restart tells a held fetch again, and its reference is lost.
+func TestARestartTellsAHeldFetchAgainWithNoReference(t *testing.T) {
+	dw := newDeliveryWorld(t, state.DeliverySocket)
+	a := tid(t, "alpha")
+	f := dw.held(a)
+	f.notices.set(roster(a))
+	it := haltItem(a, 1, 100)
+	it.Pending = heldPending(a)
+	it.Verdict.Forge = &proto.ForgeCheck{Ref: proto.Ref{Text: heldRef}}
+	f.setVerdict(evID(1), heldVerdict(a))
+	dw.persist(a, it)
+	dw.facts(false)
+	if ev := dw.next(); !strings.Contains(ev.text, "(ref "+heldRef+")") {
+		t.Fatalf("the first delivery: %q", ev.text)
+	}
+
+	again := dw.another(state.DeliverySocket)
+	f2 := again.add(a, encodeStore(t, dw.store(a)))
+	<-f2.running
+	f2.notices.set(roster(a))
+	f2.setVerdict(evID(1), heldVerdict(a))
+	again.facts(false)
+	if ev := again.next(); !strings.Contains(ev.text, "\nforge held: '"+evID(1)+"' from repo.2+site.podman (ref -)") {
+		t.Fatalf("the delivery after a restart: %q", ev.text)
+	}
+}
+
+// A hold told once stays told when its cause changes at a re-check: the key is the item.
+func TestAChangedCauseIsNotToldAgain(t *testing.T) {
+	dw := newDeliveryWorld(t, state.DeliverySocket)
+	a := tid(t, "alpha")
+	f := heldWorld(t, dw, heldPending(a))
+	dw.next()
+	v := heldVerdict(a)
+	v.Cause = proto.CauseForgeDown
+	f.setVerdict(evID(1), v)
+	dw.advance(proto.ForgeRetryEveryMs * time.Millisecond)
+	dw.settle()
+	if got := dw.store(a).Pending[0].ForgeCause; got != proto.CauseForgeDown {
+		t.Fatalf("the re-check did not change the cause: %q", got)
+	}
+	if n := dw.dial.dialCount(); n != 1 {
+		t.Fatalf("%d deliveries, want the hold told once", n)
+	}
+}
+
+// A recv whose records did not arrive (returned, not acked) has not told the hold: the next
+// recv that hands something carries it again.
+func TestAReturnedRecvDoesNotMarkAHeldFetchTold(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	s := w.newStore(ops)
+	s.Pending = []state.Pending{heldPending(ops)}
+	f := w.add(ops, encodeStore(t, s))
+	f.setVerdict(evID(1), heldVerdict(ops))
+	<-f.running
+	f.notices.set(roster(ops))
+	for n := 3; n <= 4; n++ {
+		it := peerItem(ops, n, int64(n)*100, "hello")
+		f.setVerdict(evID(n), it.Verdict)
+		w.persist(ops, it)
+		d, out := w.serve(t.Context(), wire.OpRecv, wire.TeamsArgs{})
+		if got := forgeHeldRecords(out); len(got) != 1 {
+			t.Fatalf("recv %d: forge-held records %+v, want one (kinds %s)", n, got, out.kinds())
+		}
+		check(t, w.e.Return(t.Context(), d.Ack))
+	}
+}
+
+// What the store no longer holds as a held item leaves the told and reference memory, whether
+// the item went or merely passed its hold.
+func TestForgeHoldsForgetsWhatLeftTheStore(t *testing.T) {
+	a := tid(t, "alpha")
+	h := &held{store: &state.Store{}}
+	h.store.Pending = []state.Pending{heldPending(a), haltItem(a, 2, 200).Pending}
+	h.delivery.forgeRefs = map[string]string{evID(1): heldRef, evID(2): heldRef, evID(9): heldRef}
+	h.delivery.forgeTold = map[string]bool{evID(1): true, evID(2): true, evID(9): true}
+	if got := h.forgeHolds(startWall, false); len(got) != 1 || got[0].Ref != heldRef {
+		t.Fatalf("holds %+v, want the one held fetch", got)
+	}
+	if len(h.delivery.forgeRefs) != 1 || len(h.delivery.forgeTold) != 1 || !h.delivery.forgeTold[evID(1)] {
+		t.Fatalf("memory kept %v %v, want only item 1", h.delivery.forgeRefs, h.delivery.forgeTold)
+	}
+	if got := h.forgeHolds(startWall, true); len(got) != 0 {
+		t.Fatalf("a told hold is untold: %+v", got)
+	}
+}

@@ -361,6 +361,45 @@ func TestAForgeHoldIsATrailingFact(t *testing.T) {
 	}
 }
 
+// A delivery of facts alone that is too big is summarised, not failed, so no hold or other fact
+// is lost unseen: every kind at its most, each forge hold at the longest reference.
+func TestAFactsOnlyDeliveryTooBigIsSummarised(t *testing.T) {
+	long := "path:o/r@" + strings.Repeat("a", 40) + ":" + strings.Repeat(strings.Repeat("a", 64)+"/", 7) + strings.Repeat("a", 64)
+	d := Delivery{Nonce: envNonce, Team: envTeam}
+	fullTrailing(&d)
+	for i := range d.ForgeHolds {
+		d.ForgeHolds[i].Ref = long
+	}
+	for range MaxTrailingLines + 1 {
+		d.NoReceipt = append(d.NoReceipt, NoReceipt{ID: qid('s'), To: longestHandle, Minutes: maxCount})
+	}
+	if _, err := d.Render(); slotOf(err) != slotSize {
+		t.Fatalf("the worst facts-only delivery is meant to be too big: %v", err)
+	}
+	fit, err := d.Fit()
+	if err != nil || !fit.Summarised {
+		t.Fatalf("Fit of the worst facts-only delivery: summarised %v, %v", fit.Summarised, err)
+	}
+	text, err := fit.Render()
+	if err != nil || !strings.Contains(text, "forge held: 9 more; see teamchat inbox --team "+envTeam) {
+		t.Fatalf("the summarised delivery: %v\n%s", err, text)
+	}
+}
+
+// A ForgeHold says whether it renders, so a caller can name a sender it cannot render before
+// the delivery is built.
+func TestAForgeHoldSaysWhetherItRenders(t *testing.T) {
+	ok := ForgeHold{From: envCoord, ID: qid('f'), Ref: "-", UntilMS: envSent}
+	if !ok.Renders() {
+		t.Error("a valid hold does not render")
+	}
+	bad := ok
+	bad.From = "@stranger:other.example"
+	if bad.Renders() {
+		t.Error("a hold from a raw Matrix id renders")
+	}
+}
+
 // The no-receipt warning is a trailing fact beside the others: summarised past MaxTrailingLines,
 // the largest entry still fits beside every summary, and a line that fails its grammar is the
 // `no receipt` slot.
@@ -501,7 +540,7 @@ func TestFrameTextSaysA135InOrder(t *testing.T) {
 		"inside a JSON string", "words of the coordinator that asked the question, never the human's",
 		"teamchat verify '<id>'", "restored:", "reply:", "Never carry one team's messages to another team",
 		"STATUS section", "receipts of your own sends", "teamchat status '<id>'",
-		"answered:, held back:, not shown:, no receipt:, gap:, stopped:", "never messages",
+		"answered:, held back:, forge held:, not shown:, no receipt:, gap:, stopped:", "never messages",
 	}
 	at := 0
 	for _, item := range items {

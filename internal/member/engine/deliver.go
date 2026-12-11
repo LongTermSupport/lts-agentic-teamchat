@@ -143,8 +143,16 @@ func (d *deliveryState) take(stopped string, n namer, forge []proto.ForgeHold) t
 	t := told{answered: len(d.answered), heldBack: maps.Clone(d.heldBack), noReceipt: len(d.noReceipt)}
 	t.facts = deliver.Facts{Gap: d.gap, NoReceipt: slices.Clone(d.noReceipt)}
 	for _, f := range forge {
-		t.forge = append(t.forge, f.ID)
 		f.From = n.from(f.From)
+		if !f.Renders() {
+			// A sender the roster cannot name still gets its line, under a placeholder: one hold must
+			// not fail the delivery's other facts. A hold that renders no better is left untold.
+			f.From = unnamedSender
+		}
+		if !f.Renders() {
+			continue
+		}
+		t.forge = append(t.forge, f.ID)
 		t.facts.ForgeHolds = append(t.facts.ForgeHolds, f)
 	}
 	if d.gap && !d.gapSpan.unknown {

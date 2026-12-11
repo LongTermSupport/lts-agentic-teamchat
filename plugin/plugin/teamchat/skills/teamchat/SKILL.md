@@ -148,5 +148,5 @@ rides out a link restart. An exit 69 says what recovers the session: tell a huma
 A `more` record means more pends: run `teamchat recv` again. A restored: line marks a message
 not fresh: verify a consequential HUMAN request before acting.
 
-A `forge-held` record or forge held: line is a ping to you held while its forge check repeats,
-until the time given, then delivered or bounced. Nothing to answer.
+A `forge-held` record or forge held: line is a ping held while its forge check repeats,
+until the time given, then delivered or bounced. Nothing to answer; a restart may repeat it.
