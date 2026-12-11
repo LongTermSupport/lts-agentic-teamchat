@@ -96,6 +96,9 @@ type buildRun struct {
 	// met are the redactions this job has already built again for, history to every build after.
 	past bool
 	met  map[string]bool
+	// readOnly is the liaison's job: pages are judged and folded into the index in memory, never
+	// written, and take no item.
+	readOnly bool
 }
 
 // newRun reads the job's key (QX5's load): none is a build from the room's start, owing the
@@ -130,6 +133,7 @@ func (s *sess) build(ctx context.Context, job IndexJob) {
 	t := s.t
 	defer t.onBuildEnd()
 	r := newRun(job)
+	r.readOnly = job.ReadOnly
 	delay := firstBackoff
 	for !r.done {
 		err := s.buildStep(ctx, r)
@@ -381,6 +385,11 @@ func (s *sess) buildPage(ctx context.Context, r *buildRun, events []json.RawMess
 			return err
 		}
 		owes, passed := r.owed(events)
+		if r.readOnly {
+			s.qtake(&j, jr, idx, r.floor, func(string) bool { return false })
+			s.pagedReadOnly(r, idx, r.key(idx, events, token, passed, head), head)
+			return nil
+		}
 		s.qtake(&j, jr, idx, r.floor, owes)
 		fresh, past := r.redactions(events, jr)
 		key := r.key(idx, events, token, passed, head)
@@ -480,6 +489,16 @@ func (s *sess) paged(r *buildRun, b team.Batch, idx *proto.QuestionIndex, passed
 		r.floor = fl
 		s.t.qset(r.room, func(q *qstate) { q.floor = q.floor.Max(fl) })
 	}
+	if head {
+		r.done = true
+		s.t.IndexAtHead(idx, r.last)
+	}
+}
+
+// pagedReadOnly is a liaison's page made the run's with nothing written: its index, token and last
+// event; at the head the index handed to the team. The key is only read for the page's position.
+func (s *sess) pagedReadOnly(r *buildRun, idx *proto.QuestionIndex, k proto.QuestionsState, head bool) {
+	r.idx, r.token, r.last, r.handover = idx, *k.Token, *k.Last, false
 	if head {
 		r.done = true
 		s.t.IndexAtHead(idx, r.last)
