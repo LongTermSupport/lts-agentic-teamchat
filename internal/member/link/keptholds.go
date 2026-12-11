@@ -139,27 +139,26 @@ func (l *link) releaseKind(kind string) {
 	l.debt.poke()
 }
 
-// forget lets go of the hold of kind and id in holds.json, and is whether the file does not hold
-// it: a hold is let go from memory only once the file says so.
-func (l *link) forget(kind, id string) bool {
+// forgetSignal lets go of the hold of the signal id in holds.json, and is whether the file does not
+// hold it: a hold is let go from memory only once the file says so.
+func (l *link) forgetSignal(id string) bool {
 	l.kept.mu.Lock()
 	defer l.kept.mu.Unlock()
 	if l.kept.unreadable {
 		return true
 	}
 	next := l.kept.file.Clone()
-	if !next.Release(kind, id) {
+	if !next.Release(state.HoldSignal, id) {
 		return true
 	}
 	return l.writeKeptLocked(next)
 }
 
-// releaseKept lets go of the hold of kind and id as the session is warned or the input fixed: the
-// file first, then the hold shown, so a failed write keeps the hold and a restart never brings back
-// one that was let go.
-func (l *link) releaseKept(kind, id string) {
-	if l.forget(kind, id) {
-		l.holds.release(holdKey(kind, id))
+// releaseSignal lets go of the hold of the signal id as the session is warned: the file first, then
+// the hold shown, so a failed write keeps the hold and a restart never brings back one that was let go.
+func (l *link) releaseSignal(id string) {
+	if l.forgetSignal(id) {
+		l.holds.release(holdKey(state.HoldSignal, id))
 	}
 	l.debt.poke()
 }

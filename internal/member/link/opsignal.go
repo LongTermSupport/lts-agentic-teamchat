@@ -117,7 +117,7 @@ func (l *link) signal(ctx context.Context, s state.OperatorSignal) {
 		return
 	}
 	l.owedSignal.Store(nil)
-	l.releaseKept(state.HoldSignal, s.ID)
+	l.releaseSignal(s.ID)
 	l.logf("link: the operator signal %s (%s) delivered", s.ID, s.Kind)
 	l.taken(s.ID)
 }
@@ -143,7 +143,7 @@ func (l *link) owedSignalLines() []string {
 		var text string
 		text, err = sig.Render(nonce)
 		if err == nil {
-			l.releaseKept(state.HoldSignal, s.ID)
+			l.releaseSignal(s.ID)
 			return []string{hooktext.Membership(strings.Split(text, "\n"))}
 		}
 	}

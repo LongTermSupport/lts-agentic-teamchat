@@ -135,10 +135,10 @@ func quietWorld(t *testing.T) *linkWorld {
 	return w
 }
 
-// held is the signal id held as one the session cannot be told, ending after minutes.
-func (w *linkWorld) held(l *link, id string, minutes int) {
+// held is the signal id held as one the session cannot be told, a five minute warning.
+func (w *linkWorld) held(l *link, id string) {
 	w.t.Helper()
-	l.holdSignalErr(state.OperatorSignal{V: state.Version, Kind: state.SignalRebootWarning, Minutes: minutes, AtMS: w.clk.WallMS(), ID: id}, "cannot be told", errors.New("x"))
+	l.holdSignalErr(state.OperatorSignal{V: state.Version, Kind: state.SignalRebootWarning, Minutes: 5, AtMS: w.clk.WallMS(), ID: id}, "cannot be told", errors.New("x"))
 }
 
 func readHolds(t *testing.T, w *linkWorld) state.Holds {
@@ -156,9 +156,9 @@ func TestUnreadableRecordKept(t *testing.T) {
 	path := w.layout.Run(w.run).Holds()
 	check(t, os.WriteFile(path, []byte(junk), 0o600))
 	l := restarted(t, w)
-	w.held(l, "00000000000000a1", 5)
-	l.releaseKept(state.HoldSignal, "00000000000000a1")
-	w.held(l, "00000000000000a2", 5)
+	w.held(l, "00000000000000a1")
+	l.releaseSignal("00000000000000a1")
+	w.held(l, "00000000000000a2")
 	data, err := os.ReadFile(path)
 	check(t, err)
 	got := holdCauses(l)
@@ -181,14 +181,14 @@ func TestAFullHoldRecordKeepsItsOverflow(t *testing.T) {
 	}
 	check(t, state.Write(w.root, w.layout.Run(w.run).Holds(), h))
 	l := restarted(t, w)
-	w.held(l, "00000000000000ff", 5)
+	w.held(l, "00000000000000ff")
 	if got := holdCauses(l); !strings.Contains(got, "held list is full") || l.exitCode() != 0 {
 		t.Fatalf("shown %q exit %d", got, l.exitCode())
 	}
 	if back := readHolds(t, w); !back.Overflow || len(back.Held) != 16 {
 		t.Fatalf("the file %+v", back)
 	}
-	l.releaseKept(state.HoldSignal, holdsID(0))
+	l.releaseSignal(holdsID(0))
 	if got := holdCauses(l); !strings.Contains(got, "held list is full") {
 		t.Fatalf("a release cleared the overflow: %q", got)
 	}
@@ -205,14 +205,14 @@ func TestAFullHoldRecordKeepsItsOverflow(t *testing.T) {
 func TestHoldsOfOneKindAlone(t *testing.T) {
 	w := quietWorld(t)
 	l := w.link()
-	w.held(l, "00000000000000a1", 5)
-	w.held(l, "00000000000000a2", 5)
+	w.held(l, "00000000000000a1")
+	w.held(l, "00000000000000a2")
 	for _, x := range []*link{l, restarted(t, w)} {
 		if got := holdCauses(x); !strings.Contains(got, "00000000000000a1") || !strings.Contains(got, "00000000000000a2") {
 			t.Fatalf("shown %q", got)
 		}
 	}
-	l.releaseKept(state.HoldSignal, "00000000000000a1")
+	l.releaseSignal("00000000000000a1")
 	for _, x := range []*link{l, restarted(t, w)} {
 		if got := holdCauses(x); strings.Contains(got, "00000000000000a1") || !strings.Contains(got, "00000000000000a2") {
 			t.Fatalf("after one let go: %q", got)
@@ -225,7 +225,7 @@ func TestManyHoldsAreShownWithinABound(t *testing.T) {
 	w := quietWorld(t)
 	l := w.link()
 	for i := range 12 {
-		w.held(l, holdsID(i), 5)
+		w.held(l, holdsID(i))
 	}
 	got := l.seatHolds()
 	if len(got) != maxShownHolds+1 || !strings.Contains(got[len(got)-1].Cause, "more") {
@@ -238,7 +238,7 @@ func TestManyHoldsAreShownWithinABound(t *testing.T) {
 func TestASignalHoldEndsWithItsTime(t *testing.T) {
 	w := quietWorld(t)
 	l := w.link()
-	w.held(l, "00000000000000a1", 5)
+	w.held(l, "00000000000000a1")
 	l.signal(t.Context(), state.OperatorSignal{V: state.Version, Kind: state.SignalRebootWarning, Minutes: 7*24*60 + 1, AtMS: w.clk.WallMS(), ID: "00000000000000a2"})
 	if id := w.taken(); id != "00000000000000a2" {
 		t.Fatalf("taken %s", id)
@@ -267,11 +267,11 @@ func TestASignalHoldEndsWithItsTime(t *testing.T) {
 func TestAHoldIsLetGoOnlyOnceTheFileSaysSo(t *testing.T) {
 	w := quietWorld(t)
 	l := w.link()
-	w.held(l, "00000000000000a1", 5)
+	w.held(l, "00000000000000a1")
 	path := w.layout.Run(w.run).Holds()
 	check(t, os.Remove(path))
 	check(t, os.Mkdir(path, 0o700))
-	l.releaseKept(state.HoldSignal, "00000000000000a1")
+	l.releaseSignal("00000000000000a1")
 	got := holdCauses(l)
 	if !strings.Contains(got, "00000000000000a1") || !strings.Contains(got, "holds.json") {
 		t.Fatalf("a failed write let the hold go: %q", got)
@@ -283,16 +283,16 @@ func TestAHoldIsLetGoOnlyOnceTheFileSaysSo(t *testing.T) {
 func TestFailedWriteIsCarried(t *testing.T) {
 	w := quietWorld(t)
 	l := w.link()
-	w.held(l, "00000000000000a1", 5)
+	w.held(l, "00000000000000a1")
 	path := w.layout.Run(w.run).Holds()
 	check(t, os.Remove(path))
 	check(t, os.Mkdir(path, 0o700))
-	w.held(l, "00000000000000a2", 5)
+	w.held(l, "00000000000000a2")
 	if got := holdCauses(l); !strings.Contains(got, "cannot be recorded") {
 		t.Fatalf("a failed write is not shown: %q", got)
 	}
 	check(t, os.Remove(path))
-	w.held(l, "00000000000000a3", 5)
+	w.held(l, "00000000000000a3")
 	if h := readHolds(t, w); len(h.Held) != 3 {
 		t.Fatalf("the file carries %+v", h)
 	}
@@ -338,7 +338,7 @@ func TestNextStepsNameWhatClears(t *testing.T) {
 
 func TestRestoredHoldsAreToldOnStderr(t *testing.T) {
 	w := quietWorld(t)
-	w.held(w.link(), "00000000000000a1", 5)
+	w.held(w.link(), "00000000000000a1")
 	restarted(t, w)
 	if !strings.Contains(w.log.String(), "restored") {
 		t.Fatalf("log %q", w.log.String())
