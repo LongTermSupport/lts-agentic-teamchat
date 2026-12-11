@@ -235,6 +235,17 @@ func TestTrailingFactsGolden(t *testing.T) {
 	pin(t, "trailing", b.Text)
 }
 
+// A held fetch is a trailing fact that makes a delivery of its own (issue 128, ask 2).
+func TestAForgeHoldFactAloneMakesADelivery(t *testing.T) {
+	hold := proto.ForgeHold{From: "myrepo.2+desk.podman", ID: id('f'), Ref: "issue:acme/widgets#7", Cause: proto.CauseNotFound, UntilMS: sentMS + 600_000}
+	b := build(t, nil, deliver.Facts{ForgeHolds: []proto.ForgeHold{hold}})
+	if len(b.IDs) != 0 || !strings.Contains(b.Text, "0 messages on myteam") ||
+		!strings.Contains(b.Text, "\nforge held: '"+id('f')+"' from myrepo.2+desk.podman (ref issue:acme/widgets#7): not found or no access; checked again until ") {
+		t.Fatalf("built %+v", b)
+	}
+	pin(t, "forge-held", b.Text)
+}
+
 // noReceipts are n sends with no receipt, each to the same addressee for 12 minutes.
 func noReceipts(n int) []proto.NoReceipt {
 	out := make([]proto.NoReceipt, 0, n)

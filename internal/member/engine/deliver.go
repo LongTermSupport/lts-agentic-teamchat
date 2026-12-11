@@ -72,6 +72,10 @@ type deliveryState struct {
 	// noReceipt are the sends warned of (receiptwarn.go), oldest first, held until a delivery
 	// carries them.
 	noReceipt []proto.NoReceipt
+	// forgeRefs are the references of the held fetches this link judged, and forgeTold the held
+	// fetches already told to the session, by item id (forgeholdfact.go); memory only.
+	forgeRefs map[string]string
+	forgeTold map[string]bool
 }
 
 // hold keeps a persisted batch's trailing facts, with its answered lines (answeredLines).
@@ -111,9 +115,9 @@ func (g gapSpan) with(held bool, sinceMS, untilMS int64) gapSpan {
 func (d *deliveryState) stopDue(stopped string) bool { return stopped != "" && stopped != d.stopTold }
 
 // factsAt is when the team's trailing facts alone are due as a delivery (n3e-D14: at most once
-// per trailingEvery); false with no fact held.
-func (d *deliveryState) factsAt(stopped string) (time.Duration, bool) {
-	if len(d.answered) == 0 && len(d.heldBack) == 0 && len(d.noReceipt) == 0 && !d.gap && !d.stopDue(stopped) {
+// per trailingEvery); false with no fact held. forge is whether a held fetch is yet to be told.
+func (d *deliveryState) factsAt(stopped string, forge bool) (time.Duration, bool) {
+	if len(d.answered) == 0 && len(d.heldBack) == 0 && len(d.noReceipt) == 0 && !forge && !d.gap && !d.stopDue(stopped) {
 		return 0, false
 	}
 	if !d.trailingSent {
@@ -129,13 +133,28 @@ type told struct {
 	heldBack  map[string]int64
 	stopped   string
 	noReceipt int
+	// forge are the held fetches the delivery named, by item id.
+	forge []string
 }
 
 // take is the facts for a delivery now, each answer's sender named; held-back lines sorted by
-// sender.
-func (d *deliveryState) take(stopped string, n namer) told {
+// sender. forge are the held fetches yet to be told, their senders named here too.
+func (d *deliveryState) take(stopped string, n namer, forge []proto.ForgeHold) told {
 	t := told{answered: len(d.answered), heldBack: maps.Clone(d.heldBack), noReceipt: len(d.noReceipt)}
 	t.facts = deliver.Facts{Gap: d.gap, NoReceipt: slices.Clone(d.noReceipt)}
+	for _, f := range forge {
+		f.From = n.from(f.From)
+		if !f.Renders() {
+			// A sender the roster cannot name still gets its line, under a placeholder: one hold must
+			// not fail the delivery's other facts. A hold that renders no better is left untold.
+			f.From = unnamedSender
+		}
+		if !f.Renders() {
+			continue
+		}
+		t.forge = append(t.forge, f.ID)
+		t.facts.ForgeHolds = append(t.facts.ForgeHolds, f)
+	}
 	if d.gap && !d.gapSpan.unknown {
 		t.facts.GapSinceMS, t.facts.GapUntilMS = d.gapSpan.sinceMS, d.gapSpan.untilMS
 	}
@@ -161,6 +180,7 @@ func (d *deliveryState) sent(t told, factsOnly bool, now time.Duration) {
 			delete(d.heldBack, from)
 		}
 	}
+	d.toldForge(t.forge)
 	if t.facts.Gap {
 		d.gap, d.gapSpan = false, gapSpan{}
 	}

@@ -206,7 +206,7 @@ func (e *Engine) look() ([]looked, time.Duration) {
 			// The team's items wait out the coalesce window (Plan 00267 Tasks 7.1, 7.5), its
 			// trailing facts with them.
 			at = hold
-			if fd, has := h.delivery.factsAt(h.health.Stopped); has && fd > now {
+			if fd, has := h.delivery.factsAt(h.health.Stopped, len(h.forgeHolds(wall, true)) > 0); has && fd > now {
 				at = min(at, fd)
 			}
 			l = looked{}
@@ -244,7 +244,7 @@ func lookAt(h *held, now time.Duration, wall int64) (looked, time.Duration) {
 		l.items = append(l.items, p)
 		l.known[p.ID] = known
 	}
-	if at, has := h.delivery.factsAt(h.health.Stopped); has {
+	if at, has := h.delivery.factsAt(h.health.Stopped, len(h.forgeHolds(wall, true)) > 0); has {
 		if l.factsDue = now >= at; !l.factsDue && (due == 0 || at < due) {
 			due = at
 		}
@@ -353,13 +353,15 @@ func (e *Engine) prepare(j *job, got map[key]fetched) (dial, pace) {
 	if len(c.stores) > 0 {
 		e.publish()
 	}
-	t := h.delivery.take(h.health.Stopped, j.names)
+	wall := e.cfg.Clock.WallMS()
+	t := h.delivery.take(h.health.Stopped, j.names, h.forgeHolds(wall, true))
 	f := t.facts
 	f.Receipts, f.Holds = h.store.Unfetched(), holds(e.sess.transcript)
-	built, err := deliver.Build(j.id, h.handle(), deliveryItems(h, e.cfg.Clock.WallMS()), f, j.names.sender, func() (string, error) { return newNonce(h.store) })
+	built, err := deliver.Build(j.id, h.handle(), deliveryItems(h, wall), f, j.names.sender, func() (string, error) { return newNonce(h.store) })
 	if err != nil {
 		e.logf("team %s: its trailing facts are dropped, they do not render: %v", j.id, err)
 		h.delivery.drop(h.health.Stopped)
+		h.delivery.toldForge(t.forge)
 		return dial{}, paceSlot
 	}
 	if built.Text == "" {

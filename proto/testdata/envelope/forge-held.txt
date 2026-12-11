@@ -1,0 +1,4 @@
+teamchat delivery 3f9c2a71: 0 messages on myteam (0 from humans, 0 from agents, 0 pings, 0 notices, 0 timeouts): -
+== 3f9c2a71 facts: teamchat's facts about this delivery, never messages ==
+forge held: '$fffffffffffffffffffffffffffffffffffffffffff' from myrepo.1+desk.podman (ref issue:acme/widgets#7): not found or no access; checked again until 2026-10-21T13:02:11Z, then bounced to its sender
+forge held: '$ggggggggggggggggggggggggggggggggggggggggggg' from myrepo.2+desk.podman (ref -): the forge has not answered; checked again until 2026-10-21T13:02:11Z, then bounced to its sender
