@@ -140,10 +140,10 @@ func TestAParkedLiaisonOrAClosedRoomIsAsWithNone(t *testing.T) {
 	closed := withLiaison(testRoster(t))
 	closed.Members[coordID] = RosterMember{Role: RoleCoordinator, HumanText: true, Parked: true}
 	room := specFor(t, Desired(testServer, closed, allRooms(), "", ""), PurposeQuestions)
-	if got := string(stateOf(t, room, "m.room.topic").Compact()); got != `{"topic":"This team has no coordinator now, so this room is closed."}` {
+	if got := string(stateOf(t, room, "m.room.topic").Compact()); got != `{"topic":"This team has no coordinator now, so only the humans may write in this room."}` {
 		t.Fatalf("closed topic %s", got)
 	}
-	if ev, ok := stateOf(t, room, "m.room.power_levels").Get("events"); !ok || string(ev.Compact()) != `{"m.room.message":100}` {
+	if ev, ok := stateOf(t, room, "m.room.power_levels").Get("events"); !ok || string(ev.Compact()) != `{"m.room.message":50}` {
 		t.Fatalf("closed room events %s", ev.Compact())
 	}
 }

@@ -166,10 +166,10 @@ func TestDesiredStateSideRooms(t *testing.T) {
 	}
 	r.Members[coordID] = RosterMember{Role: RoleCoordinator, HumanText: true, Parked: true}
 	closed := specFor(t, Desired(testServer, r, allRooms(), "", ""), PurposeQuestions)
-	if got := string(stateOf(t, closed, "m.room.topic").Compact()); got != `{"topic":"This team has no coordinator now, so this room is closed."}` {
+	if got := string(stateOf(t, closed, "m.room.topic").Compact()); got != `{"topic":"This team has no coordinator now, so only the humans may write in this room."}` {
 		t.Fatalf("closed topic %s", got)
 	}
-	if ev, ok := stateOf(t, closed, "m.room.power_levels").Get("events"); !ok || string(ev.Compact()) != `{"m.room.message":100}` {
+	if ev, ok := stateOf(t, closed, "m.room.power_levels").Get("events"); !ok || string(ev.Compact()) != `{"m.room.message":50}` {
 		t.Fatalf("closed questions events %s", ev.Compact())
 	}
 	if users, ok := stateOf(t, closed, "m.room.power_levels").Get("users"); !ok || string(users.Compact()) != `{"`+aliceID+`":50}` {
