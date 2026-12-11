@@ -57,7 +57,7 @@ func (h *held) forgeHolds(wall int64, untold bool) []proto.ForgeHold {
 		if p.ForgeUntil != 0 {
 			live[p.ID] = true
 		}
-		if f, ok := h.heldFetch(p, wall); ok && !(untold && h.delivery.forgeTold[p.ID]) {
+		if f, ok := h.heldFetch(p, wall); ok && (!untold || !h.delivery.forgeTold[p.ID]) {
 			out = append(out, f)
 		}
 	}
