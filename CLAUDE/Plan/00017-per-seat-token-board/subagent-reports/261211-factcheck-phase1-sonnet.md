@@ -1,0 +1,16 @@
+# Fact check of Plan 00017 against origin/ci/plan-17-phase1
+
+Scope: claims the diff adds or changes. 6 claims: 5 verified, 0 refuted, 1 unverifiable.
+
+| #   | Claim                                                                                                                            | Verdict           | Evidence                                                                                                                                                                                                             |
+| --- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Task 1.2: `internal/tokenboard/leakcheck` exists, with a test of planted credential shapes and a table of labels and near misses | VERIFIED          | `internal/tokenboard/leakcheck/leakcheck.go`; `leakcheck_test.go` has `planted()`, `TestLeakRefusesCredentialShapes`, `TestLeakPassesLabelsAndNearMisses` (near misses such as `.envelope`, `token=abc`, `sk-short`) |
+| 2   | Task 1.3: an analyzer in `qa/rules` is built, with fixtures                                                                      | VERIFIED          | `qa/rules/tokenboardleak.go` (`project_token_board_leak`, `TokenBoardLeak`); fixtures under `qa/rules/testdata/src/fix/internal/tokenboard/{bad,good,report}`; `tokenboardleak_test.go`                              |
+| 3   | Its lists are pinned and shared with Task 1.2                                                                                    | VERIFIED          | `leakcheck/pin_test.go` parses `qa/rules/tokenboardleak.go` and asserts the lists are equal; the analyzer comments say the same                                                                                      |
+| 4   | The detector is blocking in QA                                                                                                   | VERIFIED          | `qa/rules/table.go:44` lists `TokenBoardLeak`; `scopes_test.go` adds `project_token_board_leak` with `scopeTree`                                                                                                     |
+| 5   | The raw-read rule exempts the ccy seam, which is added with the seam in Task 2.2                                                 | VERIFIED          | The analyzer Doc says the seam "does not exist yet and the exemption is added with it (Phase 2)". No exemption is in the code yet, and the plan says it is added in Task 2.2, so they agree.                         |
+| 6   | Issues 181 (`--session-token-name`) and 182 (`--token-usage --json`) are filed in lts-agentic-ccy                                | UNVERIFIABLE-HERE | `gh issue view` returned nothing here, and no ccy clone is in the repository. Check on GitHub.                                                                                                                       |
+
+The "not expressible as a detector" statement (a field or string conversion copying a raw ccy output) is a judgement, not a repository fact. The analyzer Doc states the same limit.
+
+REFUTED: none.

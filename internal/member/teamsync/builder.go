@@ -96,6 +96,9 @@ type buildRun struct {
 	// met are the redactions this job has already built again for, history to every build after.
 	past bool
 	met  map[string]bool
+	// readOnly is the liaison's job: pages are judged and folded into the index in memory, never
+	// written, and take no item.
+	readOnly bool
 }
 
 // newRun reads the job's key (QX5's load): none is a build from the room's start, owing the
@@ -130,6 +133,7 @@ func (s *sess) build(ctx context.Context, job IndexJob) {
 	t := s.t
 	defer t.onBuildEnd()
 	r := newRun(job)
+	r.readOnly = job.ReadOnly
 	delay := firstBackoff
 	for !r.done {
 		err := s.buildStep(ctx, r)
@@ -380,6 +384,10 @@ func (s *sess) buildPage(ctx context.Context, r *buildRun, events []json.RawMess
 		if err != nil {
 			return err
 		}
+		if r.readOnly {
+			s.readOnlyPage(r, idx, &j, jr, events, token, head)
+			return nil
+		}
 		owes, passed := r.owed(events)
 		s.qtake(&j, jr, idx, r.floor, owes)
 		fresh, past := r.redactions(events, jr)
@@ -480,6 +488,39 @@ func (s *sess) paged(r *buildRun, b team.Batch, idx *proto.QuestionIndex, passed
 		r.floor = fl
 		s.t.qset(r.room, func(q *qstate) { q.floor = q.floor.Max(fl) })
 	}
+	if head {
+		r.done = true
+		s.t.IndexAtHead(idx, r.last)
+	}
+}
+
+// readOnlyPage is a liaison's page: folded into the index, no item taken; a redaction new to the run
+// (QX7) begins it again from the room's start in memory, so a body redacted since an earlier page was
+// folded is in no attachment; else the page is made the run's.
+func (s *sess) readOnlyPage(r *buildRun, idx *proto.QuestionIndex, j *judged, jr roomJudged, events []json.RawMessage, token string, head bool) {
+	s.qtake(j, jr, idx, r.floor, func(string) bool { return false })
+	fresh, past := r.redactions(events, jr)
+	if len(fresh) > 0 {
+		met := r.met
+		if met == nil {
+			met = map[string]bool{}
+		}
+		for _, id := range fresh {
+			met[id] = true
+		}
+		s.t.log.Printf("an admin redaction in the questions room %s: its index is built again", r.room)
+		*r = *newRun(IndexJob{RoomID: r.room, Floor: r.floor})
+		r.readOnly, r.met = true, met
+		return
+	}
+	r.past = past
+	s.pagedReadOnly(r, idx, r.key(idx, events, token, false, head), head)
+}
+
+// pagedReadOnly is a liaison's page made the run's with nothing written: its index, token and last
+// event; at the head the index handed to the team. The key is only read for the page's position.
+func (s *sess) pagedReadOnly(r *buildRun, idx *proto.QuestionIndex, k proto.QuestionsState, head bool) {
+	r.idx, r.token, r.last, r.handover = idx, *k.Token, *k.Last, false
 	if head {
 		r.done = true
 		s.t.IndexAtHead(idx, r.last)
