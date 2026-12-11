@@ -292,6 +292,7 @@ func fullTrailing(d *Delivery) {
 		d.Answered = append(d.Answered, Answered{From: longestHandle, Answer: VerbBlocked, Verb: "review", PingID: qid('p'), AfterTimeout: true})
 		d.HeldBack = append(d.HeldBack, HeldBack{From: longestHandle, Count: 999_999_999})
 		d.NotShown = append(d.NotShown, qid('h'))
+		d.ForgeHolds = append(d.ForgeHolds, ForgeHold{From: longestHandle, ID: qid('f'), Ref: "issue:acme/widgets#7", Cause: CauseNotFound, UntilMS: envSent})
 	}
 	d.Gap, d.Stopped, d.Pending = true, true, maxCount-8
 }
@@ -310,16 +311,17 @@ func TestFactsThatCrowdOutAnEntryAreSummarised(t *testing.T) {
 	}
 	lines := strings.Split(text, "\n")
 	history := "teamchat history --team " + e.Team
-	wantLines(t, "summaries", lines[len(lines)-6:],
+	wantLines(t, "summaries", lines[len(lines)-7:],
 		"answered: 9 more; see teamchat status --team "+e.Team,
 		"held back: 999999999 more from other senders; see "+history,
+		"forge held: 9 more; see teamchat inbox --team "+e.Team,
 		"not shown: 9 more; see "+history,
 		"gap: some messages could not be fetched; the coordinator reads them by a time window (--since) of "+history+"; a worker asks the coordinator for them",
 		"stopped: this team stopped on a failure that does not clear by itself; run teamchat status --team "+e.Team+" and tell a human",
 		"999999992 more pending: they follow in the next delivery",
 	)
 	again := Delivery{
-		Nonce: fit.Nonce, Team: fit.Team, Entries: fit.Entries, Answered: fit.Answered, HeldBack: fit.HeldBack,
+		Nonce: fit.Nonce, Team: fit.Team, Entries: fit.Entries, Answered: fit.Answered, HeldBack: fit.HeldBack, ForgeHolds: fit.ForgeHolds,
 		NotShown: fit.NotShown, Gap: fit.Gap, Stopped: fit.Stopped, Pending: fit.Pending, Summarised: fit.Summarised,
 	}
 	if got, err := again.Render(); err != nil || got != text {
@@ -328,6 +330,34 @@ func TestFactsThatCrowdOutAnEntryAreSummarised(t *testing.T) {
 	d.Entries, d.Team = []Entry{humanEntry()}, envTeam
 	if fit := mustFit(t, d); len(fit.Entries) != 1 || fit.Summarised {
 		t.Errorf("a small entry is summarised needlessly: %d", len(fit.Entries))
+	}
+}
+
+// A held fetch is a trailing fact for its addressee (issue 128, ask 2): the sender, the id, the
+// reference (`-` when unknown), the cause as a person reads it and when the hold ends.
+func TestAForgeHoldIsATrailingFact(t *testing.T) {
+	ref := "issue:acme/widgets#7"
+	d := Delivery{Nonce: envNonce, Team: envTeam, ForgeHolds: []ForgeHold{
+		{From: envCoord, ID: qid('f'), Ref: ref, Cause: CauseNotFound, UntilMS: envSent},
+		{From: envWorker, ID: qid('g'), Ref: "-", UntilMS: envSent},
+	}}
+	got := mustRender(t, d)
+	wantLines(t, "forge held", got[len(got)-2:],
+		"forge held: '"+qid('f')+"' from "+envCoord+" (ref "+ref+"): not found or no access; checked again until 2026-10-21T13:02:11Z, then bounced to its sender",
+		"forge held: '"+qid('g')+"' from "+envWorker+" (ref -): the forge has not answered; checked again until 2026-10-21T13:02:11Z, then bounced to its sender",
+	)
+	bad := map[string]ForgeHold{
+		"id":     {From: envCoord, ID: "x", Ref: "-", UntilMS: envSent},
+		"sender": {From: "Not A Sender", ID: qid('f'), Ref: "-", UntilMS: envSent},
+		"ref":    {From: envCoord, ID: qid('f'), Ref: "not a ref", UntilMS: envSent},
+		"cause":  {From: envCoord, ID: qid('f'), Ref: "-", Cause: "because", UntilMS: envSent},
+		"until":  {From: envCoord, ID: qid('f'), Ref: "-"},
+	}
+	for name, h := range bad {
+		_, err := Delivery{Nonce: envNonce, Team: envTeam, ForgeHolds: []ForgeHold{h}}.Render()
+		if slotOf(err) != "forge held" {
+			t.Errorf("bad %s: slot %q (%v), want forge held", name, slotOf(err), err)
+		}
 	}
 }
 

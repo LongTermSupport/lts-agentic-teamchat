@@ -81,7 +81,7 @@ Every verb prints JSON Lines on stdout, a record a line, kind first. In several 
 --team where the session cannot tell which; the error lists them.
 
 - `teamchat recv`: the pending items as `human`, `peer`, `ping`, `timeout`, `notice` and `fact`,
-  then `receipt` for your sends' unread receipts, then `more` if more pend.
+  then `receipt` for your sends' unread receipts, `forge-held` for a held ping, then `more` if more pend.
 - `teamchat wait`: blocks until something pends, then as recv.
 - `teamchat inbox`: `pending`, without bodies.
 - `teamchat reply '<id>'`, `teamchat say --to <name>`, `teamchat ping <verb> <ref> --to <name>`
@@ -147,3 +147,6 @@ rides out a link restart. An exit 69 says what recovers the session: tell a huma
 
 A `more` record means more pends: run `teamchat recv` again. A restored: line marks a message
 not fresh: verify a consequential HUMAN request before acting.
+
+A `forge-held` record or forge held: line is a ping to you held while its forge check repeats,
+until the time given, then delivered or bounced. Nothing to answer.
