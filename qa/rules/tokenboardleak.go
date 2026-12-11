@@ -13,12 +13,20 @@ import (
 // tokenBoardTree is the module's tree of the token board's packages (Plan 00017).
 const tokenBoardTree = "internal/tokenboard"
 
+// envFilePrefix begins the names of an environment file's variants, and pathSeparators are the
+// characters a path is cut at: its own, white space, and the quotes, signs and brackets a name
+// sits between in a line of text. Both are leakcheck's, which a test there pins equal to these.
+const (
+	envFilePrefix  = ".env."
+	pathSeparators = "/\\\"'`=:,;()[]{}<>~ \t\r\n"
+)
+
 // credentialWords are the parts of an environment variable's name that make it a credential's:
 // compared upper-case, as a substring. AUTH is not among them (it is inside GIT_AUTHOR_NAME): a
 // part of the name that is AUTH whole is judged in credentialVariable.
 var credentialWords = []string{
 	"TOKEN", "SECRET", "PASSWORD", "PASSWD", "PASSPHRASE", "CREDENTIAL", "APIKEY", "API_KEY", "ACCESS_KEY",
-	"OAUTH", "AUTHORIZATION", "BEARER", "PRIVATE", "COOKIE",
+	"OAUTH", "AUTHORIZATION", "BEARER", "PRIVATE", "COOKIE", "SSH_KEY", "SESSION_KEY", "AUTHKEY", "DATABASE_URL",
 }
 
 // credentialSegments are the path segments (lower-case) that name a credential store: Claude
@@ -209,8 +217,8 @@ func credentialVariable(name string) bool {
 
 // credentialStore is whether a path (or any string) has a segment that names a credential store.
 func credentialStore(s string) bool {
-	return slices.ContainsFunc(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return r == '/' || r == '\\' }), func(seg string) bool {
-		return slices.Contains(credentialSegments, seg) || strings.HasPrefix(seg, ".env.") ||
+	return slices.ContainsFunc(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return strings.ContainsRune(pathSeparators, r) }), func(seg string) bool {
+		return slices.Contains(credentialSegments, seg) || strings.HasPrefix(seg, envFilePrefix) ||
 			slices.ContainsFunc(keyFilePrefixes, func(p string) bool { return strings.HasPrefix(seg, p) }) ||
 			slices.ContainsFunc(credentialSuffixes, func(p string) bool { return strings.HasSuffix(seg, p) })
 	})

@@ -27,6 +27,8 @@ func TestCredentialVariable(t *testing.T) {
 		"CCY_OAUTH_TOKEN": true, "api_key": true, "GH_PASSWORD": true, "MY_SECRET": true,
 		"AUTH_HEADER": true, "PRIVATE_KEY": true, "GPG_PASSPHRASE": true, "AWS_ACCESS_KEY_ID": true,
 		"SESSION_COOKIE": true, "AUTHORIZATION": true, "GIT_AUTHOR_NAME": false, "AUTHORITY": false,
+		"SSH_KEY": true, "SESSION_KEY": true, "AUTHKEY": true, "DATABASE_URL": true,
+		"SSH_CONFIG": false, "SESSION_ID": false, "KEYBOARD": false, "HOME_KEYS_DIR": false,
 		"HOME_DIR": false, "PATH": false, "": false,
 	} {
 		if got := credentialVariable(name); got != want {
@@ -40,6 +42,7 @@ func TestCredentialStoreName(t *testing.T) {
 		"/home/u/.claude/x": true, "a/.netrc": true, ".env": true, ".env.local": true, "x/.AWS/y": true,
 		"id_" + "ed25519": true, "secrets.json": true, "x/.env.production.local": true, "/h/.claude": true,
 		"secret.json": true, "server.pem": true, "a/.npmrc": true,
+		"cp .env /tmp": true, "--file=.npmrc": true, "`.claude`": true, "<.env>": true, "{.netrc}": true,
 		"envelope/.envelope": false, "credentials-policy": false, "token-A": false, "": false,
 	} {
 		if got := credentialStore(s); got != want {

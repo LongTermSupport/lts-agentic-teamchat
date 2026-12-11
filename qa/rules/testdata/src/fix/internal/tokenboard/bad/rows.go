@@ -53,4 +53,5 @@ const (
 	Pem       = "server.pem"                 // want `names a credential store`
 	KeyFile   = "/keys/id_" + "ed25519"      // want `names a credential store`
 	Passphr   = "x/.pgpass"                  // want `names a credential store`
+	Copy2     = "cp .env /tmp"               // want `names a credential store`
 )

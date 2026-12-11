@@ -32,6 +32,10 @@ const (
 	shapeSecretPath  = "secret-path"
 	shapeOpaqueToken = "opaque-token"
 	envPrefix        = ".env."
+
+	// separators are the characters a path is cut at: its own, white space, and the quotes, signs
+	// and brackets a name sits between in a line of text. The analyzer's cut set is the same.
+	separators = "/\\\"'`=:,;()[]{}<>~ \t\r\n"
 )
 
 // opaqueRun is a run of at least 32 letters, digits and underscores.
@@ -73,7 +77,7 @@ func Leak(text string) (string, bool) {
 // and signs a path sits between, names a credential store.
 func secretPath(text string) bool {
 	parts := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
-		return strings.ContainsRune("/\\\"'=:,;()[]~ \t\r\n", r)
+		return strings.ContainsRune(separators, r)
 	})
 	for _, seg := range parts {
 		if credentialSegment(seg) {

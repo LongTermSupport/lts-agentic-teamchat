@@ -33,6 +33,9 @@ func planted() map[string]string {
 		"npm-config":        path.Join("/home/u", dot+"npm"+"rc"),
 		"pem-file":          "server" + dot + "pem",
 		"git-sha":           strings.Repeat("9f8e7d6c5b", 4),
+		"backticked":        "see `" + dot + "claude` for it",
+		"angle-wrapped":     "<" + dot + "env>",
+		"brace-wrapped":     "{" + dot + "netrc}",
 		"embedded-in-prose": "the seat said sk-" + strings.Repeat("Qq1", 10) + " and stopped",
 	}
 }
