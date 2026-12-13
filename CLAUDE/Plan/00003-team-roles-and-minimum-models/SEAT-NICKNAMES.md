@@ -17,9 +17,11 @@ An optional `nick` key on the member record in the roster (`proto.RosterMember`,
 `proto/roster.go`, which today holds `Role`, `HumanText`, `Parked`, `ReceiptSender`). The roster is
 the team's one verified record, so every seat reads the same label and no seat writes its own.
 
-Upgrade first, as roles are (a reader that does not know a key refuses the roster): decoders learn
-`nick` in one release, writers write it in a later one. This rides Plan 00003 Task 4.2, which
-already changes the roster decoder.
+Upgrade first, for a different reason than roles: `DecodeRoster` ignores an unknown key, so an
+old reader does not refuse a roster carrying `nick`; it drops it. An old admin that decodes and
+re-encodes the roster would silently strip every nickname. So decoders and encoders learn `nick`
+in one release, and writers write it only in a later one. This rides Plan 00003 Task 4.2, which
+already changes the roster decoder; that task's text gains `nick` when this is built.
 
 ## Who sets it (N1)
 
@@ -31,9 +33,12 @@ coordinator-only verb that the admin applies to the roster, like the other roste
 ## Shape (N2)
 
 1-24 characters of `a-z`, `0-9` and `-`, starting with a letter, checked by a closed function in
-`proto` (like `ValidDisplayName`, `proto/ids.go`). Unique in the team so two labels never look
-alike (a display rule, not a lookup key), and never equal to a handle, a role name or `admin`.
-Anything else is refused by name when set and at roster decode.
+`proto` (like `ValidDisplayName`, `proto/ids.go`, which is Unicode and stricter here). The
+check validates the label's own text only: the coordinator's set verb also refuses a label equal
+to a handle, a role name or `admin`, or one already in use, so two labels never look alike in a
+display. That is a courtesy at write time, not an invariant: nothing relies on uniqueness, and an
+old or concurrent writer may break it without harm. Anything else is refused by name when set
+and at roster decode.
 
 ## How it shows (N3, N4)
 
@@ -45,7 +50,9 @@ Anything else is refused by name when set and at roster decode.
   grammar and its verified lines are untouched.
 - Matrix: the admin sets the account's profile display name to the nickname (N3, yes). It is
   cosmetic; nothing trusts it.
-- Frames and skills may tell a seat its own and its team's labels, as labelled data.
+- Frames and skills may tell a seat its own and its team's labels, as labelled data, with the
+  line that a label is shown and never used as an address or an identity.
+- The delivery `nick:` line is display only. It is not an audit field and nothing is keyed on it.
 
 ## What it never does (N4)
 
