@@ -10,7 +10,7 @@ import (
 )
 
 // failuresFileName is the failed delivery record's file name, as paths.Seat.Failures gives it.
-const failuresFileName = "failures.json"
+const failuresFileName = "failures.jsonl"
 
 const failuresFileFix = " (project_failures_file): the record is read and written by internal/failures alone, which validates each line because a seat directory can be mounted read-write into a container; read it through failures.Collect or failures.Load (the verb is `teamchat failures`), write it through state.StoreWriter.AddFailures"
 
@@ -19,7 +19,7 @@ var FailuresFile = &analysis.Analyzer{
 	Name: "project_failures_file",
 	Doc: `project_failures_file flags, in every package of teamchat's module but paths and
 internal/failures, a use of the method paths.Seat.Failures (a call, or the method taken as a
-value) and a constant string expression whose value contains "failures.json".
+value) and a constant string expression whose value contains "failures.jsonl".
 
 The failed delivery record (Plan 00018, issue 131) is the file a local consumer learns of a
 failed delivery from. Its seat directory can be mounted read-write into a container, so every

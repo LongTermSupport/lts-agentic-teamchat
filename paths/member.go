@@ -19,7 +19,7 @@ const passwordFile = "password"
 
 // Failures is the seat's failed delivery record (Plan 00018): one JSON record per line, beside
 // the store and never inside it. It is read only through the failures package.
-func (s Seat) Failures() string { return s.Dir() + "/failures.json" }
+func (s Seat) Failures() string { return s.Dir() + "/failures.jsonl" }
 
 // Sessions is the directory of the ccy sessions' seats in the seat store.
 func (s Store) Sessions() string { return s.Root() + "/sessions" }

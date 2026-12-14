@@ -7,4 +7,4 @@ import "failfile/paths"
 func Path(s paths.Seat) string { return s.Failures() }
 
 // Name is the file's name as the package spells it.
-const Name = "failures.json"
+const Name = "failures.jsonl"

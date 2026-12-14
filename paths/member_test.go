@@ -231,7 +231,7 @@ func TestFailuresFileAndSessionsRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := seat.Failures(); got != "/state/ops/failures.json" || got == seat.Store() {
+	if got := seat.Failures(); got != "/state/ops/failures.jsonl" || got == seat.Store() {
 		t.Errorf("Failures() = %q", got)
 	}
 	store, err := SeatStore("/home/u/.local/state")

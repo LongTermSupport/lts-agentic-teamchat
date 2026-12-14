@@ -35,9 +35,9 @@ no output means none.
 | `item`   | the send's event ID, a dedupe key                            |
 
 - No message text and no screen content. Keys are only ever added within `v` 1, never changed.
-- One record per (`item`, `seat`), written once. A later receipt never rewrites or clears it.
+- One record per (`item`, `seat`), written once within the 256 bound. A later receipt never rewrites or clears it.
   Only failures are recorded.
-- The records sit in their own file in the member's seat state directory (`failures.json`, one
+- The records sit in their own file in the member's seat state directory (`failures.jsonl`, one
   JSON record per line, beside `store.json`, never inside it), bounded to the newest 256, replaced
   whole by temp file and rename. They are an internal detail: a consumer uses the verb, never the
   files. The running member writes its sent rows to `store.json` (`paths.Seat.Store`, written by
