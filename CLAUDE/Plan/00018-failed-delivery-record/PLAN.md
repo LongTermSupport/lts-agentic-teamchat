@@ -47,8 +47,8 @@ no output means none.
   store. A consumer re-reads with a 60 s overlap and dedupes by (`item`, `seat`).
 - A session seat directory is mounted read-write into a container, so a record is untrusted
   input. The reader validates each: `v` 1, the team the directory's, the seat a handle
-  (`proto.ParseHandle`), the reason `bounced` or `no-receipt`, `at_ms` positive and not more than a
-  day ahead, the item an event ID, the line at most 1 KiB. A record that fails is dropped and named
+  (`proto.ParseHandle`), the reason `bounced` or `no-receipt`, `at_ms` positive and not more than
+  two minutes ahead (the host and the member share one clock), the item an event ID, the line at most 1 KiB. A record that fails is dropped and named
   on stderr; the cap of 256 is enforced at read, per store, keeping the newest.
 - It must run from a plain host process, not inside a seat session: `--all-members` reads every
   member store of the host, or `--member <seat>` (repeatable, a full seat ID) names some, so a

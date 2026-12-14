@@ -29,8 +29,9 @@ const (
 	MaxLine = 1024
 	// MaxFile bounds the failures file a reader takes: 256 lines of MaxLine, rounded up.
 	MaxFile = 512 << 10
-	// MaxFutureMS is how far past now a record's time may be before it is refused: a day.
-	MaxFutureMS = 24 * 60 * 60 * 1000
+	// MaxFutureMS is how far past now a record's time may be before it is refused: two minutes,
+	// for the host and the member share one clock.
+	MaxFutureMS = 2 * 60 * 1000
 	// MaxNamed bounds the problems a collection names one by one; the rest are counted.
 	MaxNamed = 20
 
@@ -75,7 +76,7 @@ func Validate(r Record, team paths.TeamID, nowMS int64) error {
 	case r.Reason != ReasonBounced && r.Reason != ReasonNoReceipt:
 		return fmt.Errorf("reason %q is not bounced or no-receipt", clip(r.Reason))
 	case r.AtMS <= 0 || r.AtMS > nowMS+MaxFutureMS:
-		return fmt.Errorf("at_ms %d is not a time up to a day ahead", r.AtMS)
+		return fmt.Errorf("at_ms %d is not a time up to two minutes ahead", r.AtMS)
 	case !proto.ValidEventID(r.Item):
 		return fmt.Errorf("item %q is not an event ID", clip(r.Item))
 	}
