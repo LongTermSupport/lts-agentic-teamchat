@@ -51,8 +51,13 @@ argument, not from the text. The `about:` value is only ever rendered from the r
 argument matched, never echoed from the argument, so no control character or lookalike handle
 can reach it.
 
-Closed kinds: `stuck`, `cleared`, `usage-limit`, `classifier-mismatch`, `digest`. `cleared`
-is the recovery of a `stuck` and takes the same flags, validation and rate limit as `stuck`.
+Closed kinds: `stuck`, `cleared`, `usage-limit`, `classifier-mismatch`, `digest`,
+`detector-down`. `cleared` is the recovery of a `stuck` and takes the same flags, validation and
+rate limit as `stuck`. `detector-down` says the supervisor's detector cannot start, so no seat is
+being watched: it names no seat (`--seat` refused), goes to the team's coordinator, is limited
+per (team, kind) with a 10 minute window, and carries one key, `why`, taken from a closed set of
+codes the verb's usage text lists (never a free sentence; the reader's wording is fixed by
+teamchat from the code).
 
 ### 3. Untrusted text
 
@@ -69,26 +74,30 @@ teamchat (the second is the one that counts):
 
 Key table (the one both sides build to):
 
-| key          | grammar                                                            | kinds                                            |
-| ------------ | ------------------------------------------------------------------ | ------------------------------------------------ |
-| `cause`      | closed set, fixed by the verb's usage text                         | stuck, cleared                                   |
-| `class`      | closed set, fixed by the verb's usage text                         | stuck, cleared, usage-limit, classifier-mismatch |
-| `since`      | a duration (digits and one of s, m, h)                             | stuck, cleared, usage-limit                      |
-| `now`, `was` | a closed set (the screen classes)                                  | cleared                                          |
-| `reset`      | an RFC 3339 time, or a duration                                    | usage-limit                                      |
-| `count`      | digits, at most 4                                                  | classifier-mismatch, digest                      |
-| `at`         | an RFC 3339 time not later than now (the moment the fact was true) | any                                              |
-| `seat`       | one roster handle, checked by teamchat against the roster          | digest only                                      |
+| key          | grammar                                                                                                                                              | kinds                                            |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `cause`      | closed set, fixed by the verb's usage text                                                                                                           | stuck, cleared                                   |
+| `class`      | closed set, fixed by the verb's usage text                                                                                                           | stuck, cleared, usage-limit, classifier-mismatch |
+| `since`      | a duration (digits and one of s, m, h)                                                                                                               | stuck, cleared, usage-limit                      |
+| `now`, `was` | a closed set (the screen classes, and `ended` for a session that ended rather than recovered)                                                        | cleared                                          |
+| `reset`      | a closed regexp shared by both sides: a clock time (`3pm (UTC)`, `Mon 9:00am`) or a span (`2 hours`, `1 hour 30 minutes`); never converted to a date | usage-limit                                      |
+| `version`    | digits and dots, at most 20                                                                                                                          | classifier-mismatch                              |
+| `count`      | digits, at most 4                                                                                                                                    | classifier-mismatch, digest                      |
+| `at`         | an RFC 3339 time no more than 24 hours old and no more than 60 seconds ahead (the moment the fact was true)                                          | any                                              |
+| `seat`       | one roster handle, checked by teamchat against the roster                                                                                            | digest only                                      |
 
 A `digest` is a `count:` line plus at most 40 `seat:` lines, each a handle teamchat checks
-against the roster (an unknown handle refuses the whole notice), so it stays within 1 KiB
-only by the byte bound, which is checked after the line bound.
+against the roster (an unknown handle refuses the whole notice). A handle is about 50 bytes, so
+the byte bound for a `digest` is 4 KiB (every other kind keeps 1 KiB): a caller with more than
+40 seats sends the first 40 and the true count. No excerpt of any screen is carried by any kind; a caller that holds one drops it.
 
 Text that fails is refused whole (exit 3), never trimmed and posted.
 
 ### 4. Rate limits
 
-Per (seat, kind): one notice per window, and a global ceiling per hour across all kinds, both
+Per (seat, kind) for the seat kinds and per (team, kind) for `digest` and `classifier-mismatch`
+(they name no seat): one notice per window; a per-seat ceiling of 12 an hour across kinds, so
+one flapping seat cannot starve the rest; and a global ceiling per hour across all kinds. All are
 held by teamchat in the host state directory (outside any seat directory) so a restarting caller
 cannot bypass them. The windows match the supervisor's own cadence, which is the consumer to
 build against: 10 minutes for `stuck`, `cleared` and `usage-limit`, 10 minutes for `digest`, and
@@ -104,8 +113,9 @@ fine that is stuck again.
 Delivery is at least once. A notice can post and the caller still see exit 6 (the reply lost),
 and the caller retries on its next cycle, so duplicates are possible; the verb accepts an
 optional `--id <token>` (the caller's stable id for the episode, bounded and plain), and a
-repeat of the same id inside the window posts nothing and exits 0 with the first notice's event
-ID. A notice that is rate limited and retried late carries `at:` (the time it was meant for,
+repeat of the same id posts nothing and exits 0 with the first notice's event ID: the first
+text wins and a later text under the same id is ignored, and an id is remembered for the kind's
+window. A notice that is rate limited and retried late carries `at:` (the time it was meant for,
 validated), so a reader sees a stale `stuck` as stale.
 
 ### 5. What it can never do
