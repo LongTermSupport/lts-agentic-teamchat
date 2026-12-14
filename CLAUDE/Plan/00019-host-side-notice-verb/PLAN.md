@@ -91,6 +91,20 @@ against the roster (an unknown handle refuses the whole notice). A handle is abo
 the byte bound for a `digest` is 4 KiB (every other kind keeps 1 KiB): a caller with more than
 40 seats sends the first 40 and the true count. No excerpt of any screen is carried by any kind; a caller that holds one drops it.
 
+The `reset` shape, one closed Go RE2 pattern, case-insensitive, matched against the whole value
+of at most 40 characters (supplied by the supervisor's seat, which keeps the same pattern under a
+corpus test that no secret-shaped text passes):
+
+```
+(?i)^(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\s+)?\d{1,2}(?::\d{2})?\s*(?:am|pm)(?:\s*\([A-Za-z]{3,5}\))?$|^\d{1,3}\s*(?:hours?|hrs?|minutes?|mins?|days?)(?:\s+\d{1,2}\s*(?:minutes?|mins?))?$
+```
+
+It accepts `3pm`, `3pm (UTC)`, `Mon 9:00am`, `Monday 9am (BST)`, `2 hours`, `90 minutes`,
+`1 hour 30 minutes` and `3 days`, and refuses anything with a date, a month name, a year or
+other words around the time. The `why` codes for `detector-down` are a closed set: today only
+`state-unusable` (the state file is there and is not one this version can use); a new code is
+added to this note first.
+
 Text that fails is refused whole (exit 3), never trimmed and posted.
 
 ### 4. Rate limits
