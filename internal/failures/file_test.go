@@ -242,3 +242,90 @@ func TestAppendSkipsWhenTheRecordCannotBeWritten(t *testing.T) {
 		t.Fatalf("added %v, err %v; want a skip", added, err)
 	}
 }
+
+// A planted aside with a huge time counts as the newest: the older real ones go first, and the aside
+// just made is never removed, even when it is itself the oldest, so the bound may be passed by one.
+func TestPruneNeverRemovesTheAsideJustMadeWhateverIsPlanted(t *testing.T) {
+	state := t.TempDir()
+	a := seatDir(t, state, "t1")
+	root := openSeat(t, a.Dir())
+	for ms := int64(1); ms <= 3; ms++ {
+		if err := root.Create(a.FailuresAside(ms), []byte("old\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	huge := make([]string, 0, MaxAsides)
+	for i := range int64(MaxAsides) {
+		huge = append(huge, a.FailuresAside(9_000_000_000_000_000+i))
+		if err := root.Create(huge[i], []byte("planted\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fileText(t, a, "garbage\n")
+	_, aside, err := Append(root, a, mustTeam(t, "t1"), nowMS, rec("t1", item(1), testSeat, 10))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(aside); err != nil {
+		t.Fatalf("the aside just made was removed: %v", err)
+	}
+	for _, h := range huge {
+		if _, err := os.Stat(h); err != nil {
+			t.Fatalf("a planted newest aside was removed: %v", err)
+		}
+	}
+	for ms := int64(1); ms <= 3; ms++ {
+		if _, err := os.Stat(a.FailuresAside(ms)); err == nil {
+			t.Fatalf("old aside %d was kept", ms)
+		}
+	}
+}
+
+// A name that does not parse as an aside is no aside: it is never counted or deleted.
+func TestPruneLeavesAnUnparsableAsideName(t *testing.T) {
+	state := t.TempDir()
+	a := seatDir(t, state, "t1")
+	root := openSeat(t, a.Dir())
+	odd := a.Failures() + ".aside-x"
+	if err := root.Create(odd, []byte("keep\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for ms := int64(1); ms <= int64(MaxAsides)+2; ms++ {
+		if err := root.Create(a.FailuresAside(ms), []byte("old\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fileText(t, a, "garbage\n")
+	if _, _, err := Append(root, a, mustTeam(t, "t1"), nowMS, rec("t1", item(1), testSeat, 10)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(odd); err != nil || string(got) != "keep\n" {
+		t.Fatalf("the unparsable name was touched: %q, %v", got, err)
+	}
+}
+
+// A directory with an aside name cannot be unlinked: the record is written, and the failure is a
+// skip, never an error of the store.
+func TestPruneThatCannotRemoveAnAsideIsASkipAfterTheRecordIsWritten(t *testing.T) {
+	state := t.TempDir()
+	a := seatDir(t, state, "t1")
+	root := openSeat(t, a.Dir())
+	if err := os.Mkdir(a.FailuresAside(1), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for ms := int64(2); ms <= int64(MaxAsides)+1; ms++ {
+		if err := root.Create(a.FailuresAside(ms), []byte("old\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fileText(t, a, "garbage\n")
+	added, aside, err := Append(root, a, mustTeam(t, "t1"), nowMS, rec("t1", item(1), testSeat, 10))
+	var skip *SkippedError
+	if !errors.As(err, &skip) || !added || aside == "" {
+		t.Fatalf("added %v, aside %q, err %v; want a skip after the write", added, aside, err)
+	}
+	got := Collect(statesOf(state), query())
+	if len(got.Records) != 1 {
+		t.Fatalf("the record was not written: %+v", got)
+	}
+}
