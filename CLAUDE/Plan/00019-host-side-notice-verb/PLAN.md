@@ -91,6 +91,25 @@ against the roster (an unknown handle refuses the whole notice). A handle is abo
 the byte bound for a `digest` is 4 KiB (every other kind keeps 1 KiB): a caller with more than
 40 seats sends the first 40 and the true count. No excerpt of any screen is carried by any kind; a caller that holds one drops it.
 
+The closed sets and the keys per kind (the usage text of the verb lists exactly these):
+
+- `cause`: `unreadable`, `prompt`, `usage-limit`, `abnormal`, `stalled` (why the seat counts as
+  stuck).
+- `class`, `now`, `was`: the screen classes `normal`, `working`, `prompt`, `usage-limit`,
+  `abnormal`, `not-drawn`, `ended`, `unreadable` (`class` is the class the seat is on; `now` and
+  `was` are the classes after and before a recovery, and `ended` there means the session ended).
+- `since`: a duration of digits and one of `s`, `m`, `h` (`30s`, `12m`, `2h`), never a date.
+- keys per kind: `stuck`: `cause`, `class`, `since`, `at`. `usage-limit`: `class`, `since`,
+  `reset`, `at`. `cleared`: `cause`, `now`, `was`, `since`, `at`. `classifier-mismatch`:
+  `version`, `class`, `count`. `digest`: `count` and up to 40 `seat` lines. `detector-down`:
+  `why`. Any other key refuses the whole notice. `at` is optional and defaults to the moment the
+  verb runs.
+- A stuck reminder has no key of its own: it is another `stuck` and obeys the window, so a
+  caller that reminds every 15 minutes posts every time (the window is 10 minutes) and one that
+  reminds more often is refused with exit 5.
+- `--id` is one token per episode (the seat and the episode's start), at most 80 characters of
+  letters, digits, dot, underscore and hyphen.
+
 The `reset` shape, one closed Go RE2 pattern, case-insensitive, matched against the whole value
 of at most 40 characters. Weekdays and zones are closed lists. teamchat's copy of this text is
 the authority and a teamchat test pins it exactly; the supervisor's copy is tested to match it.
