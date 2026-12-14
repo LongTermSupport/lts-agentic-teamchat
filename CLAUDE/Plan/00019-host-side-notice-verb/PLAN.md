@@ -95,13 +95,14 @@ The closed sets and the keys per kind (the usage text of the verb lists exactly 
 
 - `cause`: `unreadable`, `prompt`, `usage-limit`, `abnormal`, `stalled` (why the seat counts as
   stuck).
-- `class`, `now`, `was`: the screen classes `normal`, `working`, `prompt`, `usage-limit`,
-  `abnormal`, `not-drawn`, `ended`, `unreadable` (`class` is the class the seat is on; `now` and
-  `was` are the classes after and before a recovery, and `ended` there means the session ended).
+- `class`, `now`, `was`: the screen classes `normal`, `abnormal`, `usage-limit`, `ended`,
+  `launcher-prompt`, `unreadable` (`class` is the class the seat is on; `now` and `was` are the
+  classes after and before a recovery, and `ended` there means the session ended).
 - `since`: a duration of digits and one of `s`, `m`, `h` (`30s`, `12m`, `2h`), never a date.
 - keys per kind: `stuck`: `cause`, `class`, `since`, `at`. `usage-limit`: `class`, `since`,
   `reset`, `at`. `cleared`: `cause`, `now`, `was`, `since`, `at`. `classifier-mismatch`:
-  `version`, `class`, `count`. `digest`: `count` and up to 40 `seat` lines. `detector-down`:
+  `class` (required), `version` (optional) and `count` (optional, the number of seats that
+  flipped). `digest`: `count` and up to 40 `seat` lines. `detector-down`:
   `why`. Any other key refuses the whole notice. `at` is optional and defaults to the moment the
   verb runs.
 - A stuck reminder has no key of its own: it is another `stuck` and obeys the window, so a
