@@ -42,6 +42,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00018-failed-delivery-record](00018-failed-delivery-record/PLAN.md) — Not Started: one record per bounced or no-receipt delivery, read through a `teamchat failures` verb (issue 131)
 
+- [00019-host-side-notice-verb](00019-host-side-notice-verb/PLAN.md) — Not Started: design note for a host-only `teamchat notice` verb: a fact from a host process, never an instruction (issue 132)
+
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
