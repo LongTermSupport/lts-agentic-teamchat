@@ -1,7 +1,9 @@
 package failures
 
 import (
+	"errors"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -90,5 +92,97 @@ func TestAppendSetsAnOversizeFileAside(t *testing.T) {
 	added, aside, err := Append(root, a, mustTeam(t, "t1"), nowMS, rec("t1", item(1), testSeat, 10))
 	if err != nil || !added || aside == "" {
 		t.Fatalf("added %v, aside %q, err %v", added, aside, err)
+	}
+}
+
+// asidesOf are the names in dir that are set-aside failures files.
+func asidesOf(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, e := range entries {
+		if strings.Contains(e.Name(), ".aside-") {
+			out = append(out, e.Name())
+		}
+	}
+	return out
+}
+
+// Two set-asides in one millisecond never replace one another.
+func TestAppendNeverReplacesAnEarlierAsideOfTheSameMillisecond(t *testing.T) {
+	state := t.TempDir()
+	a := seatDir(t, state, "t1")
+	root := openSeat(t, a.Dir())
+	fileText(t, a, "first garbage\n")
+	_, first, err := Append(root, a, mustTeam(t, "t1"), nowMS, rec("t1", item(1), testSeat, 10))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fileText(t, a, "second garbage\n")
+	_, second, err := Append(root, a, mustTeam(t, "t1"), nowMS, rec("t1", item(2), testSeat, 20))
+	if err != nil || second == "" || second == first {
+		t.Fatalf("second aside %q (first %q), err %v", second, first, err)
+	}
+	for name, want := range map[string]string{first: "first garbage\n", second: "second garbage\n"} {
+		got, err := os.ReadFile(name)
+		if err != nil || string(got) != want {
+			t.Fatalf("%s holds %q, %v; want %q", name, got, err, want)
+		}
+	}
+}
+
+// Only the newest MaxAsides set-aside files are kept.
+func TestAppendKeepsTheNewestFiveAsides(t *testing.T) {
+	state := t.TempDir()
+	a := seatDir(t, state, "t1")
+	root := openSeat(t, a.Dir())
+	for ms := int64(1); ms <= 7; ms++ {
+		if err := root.Create(a.FailuresAside(ms), []byte("old\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fileText(t, a, "garbage\n")
+	if _, _, err := Append(root, a, mustTeam(t, "t1"), nowMS, rec("t1", item(1), testSeat, 10)); err != nil {
+		t.Fatal(err)
+	}
+	got := asidesOf(t, a.Dir())
+	if len(got) != MaxAsides {
+		t.Fatalf("%d asides kept: %v", len(got), got)
+	}
+	for _, gone := range []int64{1, 2, 3} {
+		if _, err := os.Stat(a.FailuresAside(gone)); err == nil {
+			t.Fatalf("aside %d, an oldest, was kept", gone)
+		}
+	}
+	if _, err := os.Stat(a.FailuresAside(nowMS)); err != nil {
+		t.Fatalf("the new aside was removed: %v", err)
+	}
+}
+
+// A file that cannot be set aside is a named skip: no record is written, the file is untouched,
+// and the caller is told by a *SkippedError, never a failure of its own work.
+func TestAppendSkipsWhenTheFileCannotBeSetAside(t *testing.T) {
+	state := t.TempDir()
+	a := seatDir(t, state, "t1")
+	root := openSeat(t, a.Dir())
+	if err := root.Create(a.FailuresAside(nowMS), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for n := 1; n <= asideTries; n++ {
+		if err := root.Create(a.FailuresAside(nowMS)+"-"+strconv.Itoa(n), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fileText(t, a, "garbage\n")
+	added, aside, err := Append(root, a, mustTeam(t, "t1"), nowMS, rec("t1", item(1), testSeat, 10))
+	var skip *SkippedError
+	if !errors.As(err, &skip) || added || aside != "" {
+		t.Fatalf("added %v, aside %q, err %v; want a skip", added, aside, err)
+	}
+	if got, err := os.ReadFile(a.Failures()); err != nil || string(got) != "garbage\n" {
+		t.Fatalf("the file was touched: %q, %v", got, err)
 	}
 }

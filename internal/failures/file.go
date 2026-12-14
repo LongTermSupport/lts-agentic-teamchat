@@ -2,11 +2,15 @@ package failures
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -65,12 +69,37 @@ func parse(data []byte, team paths.TeamID, nowMS int64, path string) ([]Record, 
 	return recs, dropped
 }
 
+// MaxAsides bounds the set-aside files a seat keeps: the newest, the older removed.
+const MaxAsides = 5
+
+// asideTries bounds the names tried for one set-aside, for several in one millisecond.
+const asideTries = 16
+
+// SkippedError is a failures file that could not be set aside, or an old set-aside that could not
+// be removed. It is the caller's to name once: the record is an add-on and never fails the store.
+type SkippedError struct {
+	Path string
+	Err  error
+}
+
+func (e *SkippedError) Error() string { return fmt.Sprintf("failures: %s: %v", e.Path, e.Err) }
+
+// Unwrap is the cause.
+func (e *SkippedError) Unwrap() error { return e.Err }
+
+// Path is seat's failures file, for the one place besides this package that must name it: a test
+// that plants one.
+func Path(seat paths.Seat) string { return seat.Failures() }
+
 // Append adds add to seat's failures file through root, the seat's directory, each once per item
 // and seat, and replaces the file whole (a temp file renamed over it). The record is an add-on
 // and must not stop the store it sits beside, so a file of the member's own that does not read
 // cleanly (a line dropped, or a file the reader refuses) is moved aside whole to
-// Seat.FailuresAside(nowMS), and the records go to a fresh file; aside is that name, "" when
-// nothing was set aside, for the caller to report. It is whether any record was added.
+// Seat.FailuresAside(nowMS) (a counter after it when that name is taken), and the records go to
+// a fresh file; aside is that name, "" when nothing was set aside, for the caller to report. Only
+// the newest MaxAsides set-aside files are kept. A file that cannot be set aside is left as it is,
+// nothing is written and the error is a *SkippedError; so is an old aside that could not be
+// removed, after the records are written. It is whether any record was added.
 func Append(root *homefs.Root, seat paths.Seat, team paths.TeamID, nowMS int64, add ...Record) (added bool, aside string, err error) {
 	for _, r := range add {
 		if err := Validate(r, team, nowMS); err != nil {
@@ -82,9 +111,8 @@ func Append(root *homefs.Root, seat paths.Seat, team paths.TeamID, nowMS int64, 
 		return false, "", err
 	}
 	if err != nil || len(dropped) > 0 {
-		aside = seat.FailuresAside(nowMS)
-		if err := root.Rename(seat.Failures(), aside); err != nil {
-			return false, "", fmt.Errorf("failures: set %s aside: %w", seat.Failures(), err)
+		if aside, err = setAside(root, seat, nowMS); err != nil {
+			return false, "", err
 		}
 		list = nil
 	}
@@ -95,7 +123,7 @@ func Append(root *homefs.Root, seat paths.Seat, team paths.TeamID, nowMS int64, 
 		}
 	}
 	if !added {
-		return false, aside, nil
+		return false, aside, pruneAsides(root, seat, aside)
 	}
 	var b bytes.Buffer
 	if err := Encode(&b, list); err != nil {
@@ -104,5 +132,80 @@ func Append(root *homefs.Root, seat paths.Seat, team paths.TeamID, nowMS int64, 
 	if err := root.Replace(seat.Failures(), b.Bytes(), fileMode); err != nil {
 		return false, aside, fmt.Errorf("failures: write %s: %w", seat.Failures(), err)
 	}
-	return true, aside, nil
+	return true, aside, pruneAsides(root, seat, aside)
+}
+
+// setAside moves the failures file to a name that is free, never replacing one.
+func setAside(root *homefs.Root, seat paths.Seat, nowMS int64) (string, error) {
+	var last error
+	for n := 0; n <= asideTries; n++ {
+		name := seat.FailuresAside(nowMS)
+		if n > 0 {
+			name += "-" + strconv.Itoa(n)
+		}
+		err := root.Rename(seat.Failures(), name)
+		if err == nil {
+			return name, nil
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return "", &SkippedError{Path: seat.Failures(), Err: fmt.Errorf("not set aside: %w", err)}
+		}
+		last = err
+	}
+	return "", &SkippedError{Path: seat.Failures(), Err: fmt.Errorf("not set aside, every name taken: %w", last)}
+}
+
+// asideKey orders a set-aside name by its time, then its counter.
+func asideKey(name string) (ms, n int64, ok bool) {
+	_, rest, found := strings.Cut(name, ".aside-")
+	if !found {
+		return 0, 0, false
+	}
+	msText, nText, _ := strings.Cut(rest, "-")
+	ms, err := strconv.ParseInt(msText, 10, 64)
+	if err != nil {
+		return 0, 0, false
+	}
+	if nText != "" {
+		if n, err = strconv.ParseInt(nText, 10, 64); err != nil {
+			return 0, 0, false
+		}
+	}
+	return ms, n, true
+}
+
+// pruneAsides removes the oldest set-aside files beyond MaxAsides, never the one just made.
+func pruneAsides(root *homefs.Root, seat paths.Seat, keep string) error {
+	entries, err := root.Entries(seat.Dir())
+	if err != nil {
+		return &SkippedError{Path: seat.Dir(), Err: err}
+	}
+	prefix := path.Base(seat.Failures()) + ".aside-"
+	var names []string
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name, prefix) {
+			if _, _, ok := asideKey(e.Name); ok {
+				names = append(names, e.Name)
+			}
+		}
+	}
+	slices.SortFunc(names, func(a, b string) int {
+		am, an, _ := asideKey(a)
+		bm, bn, _ := asideKey(b)
+		return cmp.Or(cmp.Compare(am, bm), cmp.Compare(an, bn))
+	})
+	var errs []error
+	for i := 0; i < len(names)-MaxAsides; i++ {
+		full := seat.Dir() + "/" + names[i]
+		if full == keep {
+			continue
+		}
+		if err := root.Unlink(full); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, err)
+		}
+	}
+	if len(errs) > 0 {
+		return &SkippedError{Path: seat.Dir(), Err: errors.Join(errs...)}
+	}
+	return nil
 }

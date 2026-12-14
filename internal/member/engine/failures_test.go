@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -119,7 +120,7 @@ func TestACorruptFailuresFileDoesNotStopTheStore(t *testing.T) {
 	id := posted(t, w.say(&ops, "hello", "repo.2"))
 	at := w.sentOf(ops, id)[0].AtMS
 	seat := w.layout.Seat(ops)
-	check(t, w.root.Replace(seat.Failures(), []byte("hand-made garbage\n"), 0o600))
+	check(t, w.root.Replace(failed.Path(seat), []byte("hand-made garbage\n"), 0o600))
 	check(t, w.e.Heard(t.Context(), ops, []state.Heard{bouncedOf(ops, id, 2, at+5)}))
 	if got := w.sentOf(ops, id); len(got) != 1 || got[0].State != proto.ReceiptBounced {
 		t.Fatalf("the store write did not happen: %+v", got)
@@ -135,5 +136,35 @@ func TestACorruptFailuresFileDoesNotStopTheStore(t *testing.T) {
 	}
 	if log := w.log.String(); strings.Count(log, "set aside") != 1 {
 		t.Fatalf("the log names the set-aside %d times: %q", strings.Count(log, "set aside"), log)
+	}
+}
+
+// A failures file that cannot be set aside costs the record, never the store write: the skip is
+// named once in the log, however many writes follow.
+func TestAFailuresFileThatCannotBeSetAsideDoesNotStopTheStore(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	w.sending(ops)
+	id := posted(t, w.say(&ops, "hello", "repo.2", "repo.3"))
+	at := w.sentOf(ops, id)[0].AtMS
+	seat := w.layout.Seat(ops)
+	now := w.clk.WallMS()
+	check(t, w.root.Replace(failed.Path(seat), []byte("hand-made garbage\n"), 0o600))
+	check(t, w.root.Create(seat.FailuresAside(now), []byte("x"), 0o600))
+	for n := 1; n <= 16; n++ {
+		check(t, w.root.Create(seat.FailuresAside(now)+"-"+strconv.Itoa(n), []byte("x"), 0o600))
+	}
+	check(t, w.e.Heard(t.Context(), ops, []state.Heard{bouncedOf(ops, id, 2, at+5)}))
+	check(t, w.e.Heard(t.Context(), ops, []state.Heard{bouncedOf(ops, id, 3, at+6)}))
+	if got := w.sentOf(ops, id); len(got) != 2 || got[0].State != proto.ReceiptBounced || got[1].State != proto.ReceiptBounced {
+		t.Fatalf("the store writes did not happen: %+v", got)
+	}
+	kept, err := w.root.Read(failed.Path(seat), failed.MaxFile)
+	check(t, err)
+	if string(kept.Data) != "hand-made garbage\n" {
+		t.Fatalf("the file was touched: %q", kept.Data)
+	}
+	if n := strings.Count(w.log.String(), "not set aside"); n != 1 {
+		t.Fatalf("the log names the skip %d times: %q", n, w.log.String())
 	}
 }

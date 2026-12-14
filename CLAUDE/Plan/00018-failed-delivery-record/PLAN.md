@@ -46,10 +46,18 @@ no output means none.
 - The record is an add-on and never stops the store. The member's writer reads its own file as
   the reader does; when it does not read cleanly (a line dropped, a file over the cap or one the
   reader refuses) the writer moves it whole to `failures.jsonl.aside-<ms>`, starts a fresh file
-  with the new record and says so once in the engine's log. No reader opens a `.aside-` file. The
+  with the new record and says so once in the engine's log. A name taken in the same millisecond
+  gets a counter, never replaced; the newest 5 set-aside files are kept. A file that cannot be
+  moved aside is left as it is: that record is skipped, the store write goes on, and the skip is
+  named once in the log. No reader opens a `.aside-` file. The
   reader stays fail-fast: a bad line is dropped and named, an unreadable store is a problem and
   exit 3. The prior for a change is the store held in memory, which is the one loaded from disk at
   the start, so a row already failed before a restart is never recorded again.
+- Ownership: the reader requires each seat directory (mode 0700) and file (regular) to be owned
+  by the calling user. On the development laptop a live container session's seat directory and
+  files are owned by the host user's uid (directory 700, files 600, no mapped sub-uid), so the
+  check holds; the read-only `stat` of the directory and its files, with `id -u`, re-checks it
+  elsewhere.
 - `at_ms` is the WRITE time of the record, never earlier than the record before it in the same
   store. A consumer re-reads with a 60 s overlap and dedupes by (`item`, `seat`).
 - A session seat directory is mounted read-write into a container, so a record is untrusted

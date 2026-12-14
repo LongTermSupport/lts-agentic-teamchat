@@ -258,7 +258,7 @@ func TestStoreWriterSetsACorruptFailuresFileAside(t *testing.T) {
 	sw := newWriter(t, w, l)
 	team, err := paths.ParseTeamID(filepath.Base(w.seat.Dir()))
 	check(t, err)
-	check(t, os.WriteFile(w.seat.Failures(), []byte("not a record\n"), 0o600))
+	check(t, os.WriteFile(failed.Path(w.seat), []byte("not a record\n"), 0o600))
 	rec := failed.Record{
 		V: failed.Version, Team: team.String(), Seat: "myrepo.2+desk.podman", Reason: failed.ReasonBounced,
 		AtMS: 1_700_000_000_000, Item: eventID(1),
