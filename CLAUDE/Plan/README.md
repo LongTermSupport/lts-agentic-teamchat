@@ -40,6 +40,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00017-per-seat-token-board](00017-per-seat-token-board/PLAN.md) — Not Started: a coordinator command gathers every seat's token name and usage windows, never a value (issue 120)
 
+- [00018-failed-delivery-record](00018-failed-delivery-record/PLAN.md) — Not Started: one record per bounced or no-receipt delivery, read through a `teamchat failures` verb (issue 131)
+
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
@@ -48,6 +50,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Statistics
 
-- **Total**: 17
-- **Active**: 14
+- **Total**: 18
+- **Active**: 15
 - **Completed**: 2
