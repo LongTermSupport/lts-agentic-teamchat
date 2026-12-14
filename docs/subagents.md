@@ -18,7 +18,7 @@ refused.
 - Every `teamchat-admin` and `teamchat-loadgen` verb.
 - The `Agent` and `Task` tools, so a sub-agent starts no further sub-agent.
 - A verb the table does not name is refused: no verdict is never a pass.
-- Reads pass: `inbox`, `history`, `verify`, `permalink`, `media`, `status`, `reach`, `version`,
+- Reads pass: `inbox`, `history`, `verify`, `permalink`, `media`, `failures`, `status`, `reach`, `version`,
   `help`, `whoami`, `status-line`, `questions`, `dropped`, `work list`.
 
 The guard reads the command text and refuses what it can see: the verb behind `env`, `nohup`,
