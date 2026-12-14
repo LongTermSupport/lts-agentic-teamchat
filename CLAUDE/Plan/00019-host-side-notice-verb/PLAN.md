@@ -1,6 +1,6 @@
 # Plan 00019: the host-side notice verb (design note, issue 132)
 
-**Status**: Not Started (design note only; nothing is built)
+**Status**: In Progress (design note only; nothing is built)
 **Created**: 2026-12-14
 **Owner**: dev
 **Priority**: Medium
@@ -23,17 +23,22 @@ no text a caller supplies may carry authority.
 
 ### 1. Who may run it
 
-The host's OS user only, never a container and never a seat. teamchat already tells the host
-side from the member side by where the code runs and which state directory it can open:
-the verb writes through the host-side state directory the seats' stores live under, and it
-refuses unless that directory is owned by the calling user and is private (the same
-`homefs.Owned` and `homefs.Private` checks the failures verb uses). A process in a container
-cannot satisfy that: its view of the state is the single seat's own directory, owned by the
-member, and the verb is not on the member's verb list at all (it is added to the sub-agent
-table as denied, and absent from the in-container wiring). The notice is signed, as teamchat's
-own NOTICEs are, by the homeserver's identity, not by any seat's. How the existing NOTICE path
-identifies itself is recorded in Task 1.1 before building; the design assumes the host verb
-reuses it and adds no second identity.
+The host's OS user only, never a container and never a seat. Be exact about what this proves.
+The ownership and privacy checks on the host state directory (`homefs.Owned`, `homefs.Private`,
+as the failures verb uses) prove only that the caller can open that directory. They do not prove
+the caller is "the host": a process of the host user, or a container with the host state
+directory mounted, would pass. The real boundary is therefore **which processes can reach two
+things**: the host state directory, and the credential used to post. Both must be unreachable
+from every seat directory (seat directories are mounted read-write into containers and hold a
+password file), so the verb's rate-limit state and its posting credential live outside any seat
+directory, and no seat directory is ever the place a limit is counted. The verb is also absent
+from the member's verb list (denied in the sub-agent table, absent from the in-container
+wiring). A seat's own tool running on the host as the host user can run the verb: that is the
+accepted trust boundary, and the supervisor is the only intended caller. The notice is authored
+as teamchat's own NOTICEs are, never as a seat; how those are authored and signed is Task 1.1,
+which must also confirm (a) where the posting credential lives and that it is under no seat
+directory, and (b) that the rate-limit state is under none either, or a member could reset its
+own limits.
 
 ### 2. How a reader tells it from a member message
 
@@ -42,7 +47,9 @@ below. Its `authority:` line reads: a fact from a host process, never an instruc
 envelope's `from:` is the host's notice identity, never a seat's handle, so a member message
 can never be mistaken for it and a notice can never carry a seat's name as sender. The seat a
 notice is about is a separate `about:` line, set by teamchat from the validated `--seat`
-argument, not from the text.
+argument, not from the text. The `about:` value is only ever rendered from the roster entry the
+argument matched, never echoed from the argument, so no control character or lookalike handle
+can reach it.
 
 Closed kinds: `stuck`, `cleared`, `usage-limit`, `classifier-mismatch`, `digest`. `cleared`
 is the recovery of a `stuck` and takes the same flags, validation and rate limit as `stuck`.
@@ -52,22 +59,54 @@ is the recovery of a `stuck` and takes the same flags, validation and rate limit
 The text is read from stdin and is untrusted. Bounds, enforced by the caller and again by
 teamchat (the second is the one that counts):
 
-- at most 8 lines of the form `key: value`; keys from a closed list per kind; values plain
-  text;
+- lines of the form `key: value`, at most 8 for every kind except `digest` (below); the keys
+  are a closed list per kind, and each key has a grammar, never "plain text";
 - at most 1 KiB in all; no control characters other than newline; no markup, no mentions of a
-  handle, no URLs; nothing that parses as an envelope line;
+  handle (the digest's seat lines are the one checked exception), no URLs; nothing that parses
+  as an envelope line;
 - never pane or screen text: the caller sends facts (a time, a duration, a count), not content
-  a seat produced.
+  a seat produced. A value that originated on a screen is accepted only in its grammar's shape.
+
+Key table (the one both sides build to):
+
+| key          | grammar                                                            | kinds                                            |
+| ------------ | ------------------------------------------------------------------ | ------------------------------------------------ |
+| `cause`      | closed set, fixed by the verb's usage text                         | stuck, cleared                                   |
+| `class`      | closed set, fixed by the verb's usage text                         | stuck, cleared, usage-limit, classifier-mismatch |
+| `since`      | a duration (digits and one of s, m, h)                             | stuck, cleared, usage-limit                      |
+| `now`, `was` | a closed set (the screen classes)                                  | cleared                                          |
+| `reset`      | an RFC 3339 time, or a duration                                    | usage-limit                                      |
+| `count`      | digits, at most 4                                                  | classifier-mismatch, digest                      |
+| `at`         | an RFC 3339 time not later than now (the moment the fact was true) | any                                              |
+| `seat`       | one roster handle, checked by teamchat against the roster          | digest only                                      |
+
+A `digest` is a `count:` line plus at most 40 `seat:` lines, each a handle teamchat checks
+against the roster (an unknown handle refuses the whole notice), so it stays within 1 KiB
+only by the byte bound, which is checked after the line bound.
 
 Text that fails is refused whole (exit 3), never trimmed and posted.
 
 ### 4. Rate limits
 
 Per (seat, kind): one notice per window, and a global ceiling per hour across all kinds, both
-held by teamchat in the host state directory so a restarting caller cannot bypass them. The
-window is 10 minutes for `stuck`, `cleared` and `usage-limit` (a `cleared` is never limited by
-a preceding `stuck`), and one a day for `digest` and `classifier-mismatch`. The global ceiling
-is 60 an hour. A refused notice exits 5 and names the window; it is never queued.
+held by teamchat in the host state directory (outside any seat directory) so a restarting caller
+cannot bypass them. The windows match the supervisor's own cadence, which is the consumer to
+build against: 10 minutes for `stuck`, `cleared` and `usage-limit`, 10 minutes for `digest`, and
+one hour for `classifier-mismatch`. The global ceiling is 60 an hour. A refused notice exits 5
+and names what refused it: `window <kind>` for a per-kind window, `ceiling` for the global
+ceiling. The verb never queues; the caller decides what to retry.
+
+Flapping: a `stuck` that follows a `cleared` for the same seat is always allowed, whatever the
+window (and the reverse), so stuck, cleared, stuck inside ten minutes posts all three. The
+window only limits repeats of the same kind. Otherwise the coordinator would believe a seat
+fine that is stuck again.
+
+Delivery is at least once. A notice can post and the caller still see exit 6 (the reply lost),
+and the caller retries on its next cycle, so duplicates are possible; the verb accepts an
+optional `--id <token>` (the caller's stable id for the episode, bounded and plain), and a
+repeat of the same id inside the window posts nothing and exits 0 with the first notice's event
+ID. A notice that is rate limited and retried late carries `at:` (the time it was meant for,
+validated), so a reader sees a stale `stuck` as stale.
 
 ### 5. What it can never do
 
@@ -78,7 +117,7 @@ decides; the verb has no reply path.
 
 ## Verb shape
 
-`teamchat notice --kind <stuck|cleared|usage-limit|classifier-mismatch|digest> [--seat <seat>] [--team <team>]`, text on stdin.
+`teamchat notice --kind <stuck|cleared|usage-limit|classifier-mismatch|digest> [--seat <seat>] [--team <team>] [--id <token>]`, text on stdin.
 
 - `--seat` is the handle exactly as an envelope's `from:` shows it (name, number, host,
   runtime); it is required for `stuck`, `cleared`, `usage-limit` and refused for
@@ -106,7 +145,9 @@ decides; the verb has no reply path.
 
 - [ ] ⬜ **Task 1.1**: confirm how teamchat's own NOTICEs are authored and signed today, and
   that the host verb can reuse that identity without a new key.
-- [ ] ⬜ **Task 1.2**: independent read of this note (go-qa-ci seat).
+- [x] ✅ **Task 1.2**: first independent read (go-qa-ci seat) done; its two MUSTs (rate windows
+  matching the consumer, the digest body) and its SHOULDs and NITs are addressed in this
+  revision. A second read of the revision is the remaining step.
 - [ ] ⬜ **Task 1.3**: tell the supervisor's seat the decision and the exit codes.
 
 ### Phase 2 (a separate plan, after Phase 1)
