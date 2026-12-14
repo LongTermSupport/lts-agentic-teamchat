@@ -49,8 +49,10 @@ no output means none.
   with the new record and says so once in the engine's log. A name taken in the same millisecond
   gets a counter, never replaced; the newest 5 set-aside files are kept. A file that cannot be
   moved aside is left as it is: that record is skipped, the store write goes on, and the skip is
-  named in the log. Any error reading the member's own file is treated alike (set aside, else
-  skipped), and so is a failure to write the record. The only errors of the record that stay
+  named in the log. The file is set aside only when its content or ownership is at fault (a dropped line, a
+  read refused for owner or type); any other read error (I/O, no descriptor) skips the record and
+  leaves the file in place, so a consumer's dedupe history survives. A failure to write the record
+  is a skip too. The only errors of the record that stay
   fatal are the caller's own faults: a seat lock no longer held, a team that does not parse, an
   invalid record. The reader verb stays fail-fast. A skipped record is lost; the count of them
   lives only in the member process's memory, so `teamchat failures` cannot show it and no file is

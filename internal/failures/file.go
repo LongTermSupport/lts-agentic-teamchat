@@ -97,11 +97,12 @@ func Path(seat paths.Seat) string { return seat.Failures() }
 // Append adds add to seat's failures file through root, the seat's directory, each once per item
 // and seat, and replaces the file whole (a temp file renamed over it). The record is an add-on
 // and must not stop the store it sits beside, so a file of the member's own that does not read
-// cleanly (a line dropped, or any error reading it) is moved aside whole to
+// cleanly (a line dropped, or a read refused for its ownership or type) is moved aside whole to
 // Seat.FailuresAside(nowMS) (a counter after it when that name is taken), and the records go to
 // a fresh file; aside is that name, "" when nothing was set aside, for the caller to report. Only
 // the newest MaxAsides set-aside files are kept. A file that cannot be set aside is left as it is,
-// nothing is written and the error is a *SkippedError; so is a record that could not be written,
+// nothing is written and the error is a *SkippedError; so is any other read error, which leaves
+// the file in place too; so is a record that could not be written,
 // and an old aside that could not be removed after the records were. The only other error is a
 // record that is itself invalid, a fault of the caller. It is whether any record was added.
 func Append(root *homefs.Root, seat paths.Seat, team paths.TeamID, nowMS int64, add ...Record) (added bool, aside string, err error) {
@@ -116,6 +117,10 @@ func appendWith(load loader, root *homefs.Root, seat paths.Seat, team paths.Team
 		}
 	}
 	list, dropped, err := load(root, seat, team, nowMS)
+	if err != nil && !errors.Is(err, homefs.ErrConfig) {
+		// Not the file's fault: it stays in place, so what a consumer deduped against survives.
+		return false, "", &SkippedError{Path: seat.Failures(), Err: fmt.Errorf("not read: %w", err)}
+	}
 	if err != nil || len(dropped) > 0 {
 		if aside, err = setAside(root, seat, nowMS); err != nil {
 			return false, "", err

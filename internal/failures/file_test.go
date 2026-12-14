@@ -2,6 +2,7 @@ package failures
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -188,15 +189,37 @@ func TestAppendSkipsWhenTheFileCannotBeSetAside(t *testing.T) {
 	}
 }
 
-// Whatever the read of the member's own file fails with, the record never fails the store: the
-// file is set aside and the record written.
-func TestAppendSetsAsideAFileWhoseReadFailsForAnyReason(t *testing.T) {
+// A read error that is no fault of the file's content or ownership (an I/O error, no descriptor)
+// skips the record and leaves the file in place, so what a consumer has deduped against survives.
+func TestAppendSkipsAndKeepsTheFileWhenTheReadFailsForNoFaultOfItsOwn(t *testing.T) {
 	state := t.TempDir()
 	a := seatDir(t, state, "t1")
 	root := openSeat(t, a.Dir())
 	fileText(t, a, "whatever\n")
 	load := func(*homefs.Root, paths.Seat, paths.TeamID, int64) ([]Record, []string, error) {
 		return nil, nil, errors.New("input/output error")
+	}
+	added, aside, err := appendWith(load, root, a, mustTeam(t, "t1"), nowMS, rec("t1", item(1), testSeat, 10))
+	var skip *SkippedError
+	if added || aside != "" || !errors.As(err, &skip) {
+		t.Fatalf("added %v, aside %q, err %v; want a skip", added, aside, err)
+	}
+	if got, err := os.ReadFile(a.Failures()); err != nil || string(got) != "whatever\n" {
+		t.Fatalf("the file was touched: %q, %v", got, err)
+	}
+	if n := len(asidesOf(t, a.Dir())); n != 0 {
+		t.Fatalf("%d asides made", n)
+	}
+}
+
+// A read refused for ownership or type (homefs.ErrConfig) is the file's fault: it is set aside.
+func TestAppendSetsAsideAFileTheReaderRefuses(t *testing.T) {
+	state := t.TempDir()
+	a := seatDir(t, state, "t1")
+	root := openSeat(t, a.Dir())
+	fileText(t, a, "whatever\n")
+	load := func(*homefs.Root, paths.Seat, paths.TeamID, int64) ([]Record, []string, error) {
+		return nil, nil, fmt.Errorf("%w: not this user's", homefs.ErrConfig)
 	}
 	added, aside, err := appendWith(load, root, a, mustTeam(t, "t1"), nowMS, rec("t1", item(1), testSeat, 10))
 	if err != nil || !added || aside != a.FailuresAside(nowMS) {
