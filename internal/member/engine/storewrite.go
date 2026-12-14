@@ -75,10 +75,15 @@ func (e *Engine) changeLocked(t paths.TeamID, f func(h *held, s *state.Store) (b
 		return err
 	}
 	// A failed delivery is recorded before the change that shows it is written: a write of either
-	// that fails is made again with the change, and the record is kept once (Plan 00018).
+	// that fails is made again with the change, and the record is kept once (Plan 00018). A
+	// failures file that does not read cleanly is kept aside and said so once, never an error.
 	if fails := newFailures(h.store, &s, e.cfg.Clock.WallMS()); len(fails) > 0 {
-		if err := h.writer.AddFailures(e.cfg.Clock.WallMS(), fails...); err != nil {
+		aside, err := h.writer.AddFailures(e.cfg.Clock.WallMS(), fails...)
+		if err != nil {
 			return fmt.Errorf("engine: team %s: the failed delivery record: %w", t, err)
+		}
+		if aside != "" {
+			e.logf("team %s: the failed delivery record did not read cleanly and is set aside as %s; a fresh one is started", t, aside)
 		}
 	}
 	if err := h.writer.Write(s); err != nil {

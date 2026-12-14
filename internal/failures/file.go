@@ -66,36 +66,43 @@ func parse(data []byte, team paths.TeamID, nowMS int64, path string) ([]Record, 
 }
 
 // Append adds add to seat's failures file through root, the seat's directory, each once per item
-// and seat, and replaces the file whole (a temp file renamed over it). The file is the member's
-// own, so one that does not read cleanly is an error and nothing is written. It is whether any
-// record was added.
-func Append(root *homefs.Root, seat paths.Seat, team paths.TeamID, nowMS int64, add ...Record) (bool, error) {
-	list, dropped, err := Load(root, seat, team, nowMS)
-	if err != nil {
-		return false, err
-	}
-	if len(dropped) > 0 {
-		return false, fmt.Errorf("failures: %s is not a clean file of this member's: %s", seat.Failures(), dropped[0])
-	}
-	changed := false
+// and seat, and replaces the file whole (a temp file renamed over it). The record is an add-on
+// and must not stop the store it sits beside, so a file of the member's own that does not read
+// cleanly (a line dropped, or a file the reader refuses) is moved aside whole to
+// Seat.FailuresAside(nowMS), and the records go to a fresh file; aside is that name, "" when
+// nothing was set aside, for the caller to report. It is whether any record was added.
+func Append(root *homefs.Root, seat paths.Seat, team paths.TeamID, nowMS int64, add ...Record) (added bool, aside string, err error) {
 	for _, r := range add {
 		if err := Validate(r, team, nowMS); err != nil {
-			return false, fmt.Errorf("failures: refusing to write a record: %w", err)
-		}
-		var added bool
-		if list, added = Add(list, r); added {
-			changed = true
+			return false, "", fmt.Errorf("failures: refusing to write a record: %w", err)
 		}
 	}
-	if !changed {
-		return false, nil
+	list, dropped, err := Load(root, seat, team, nowMS)
+	if err != nil && !errors.Is(err, homefs.ErrConfig) {
+		return false, "", err
+	}
+	if err != nil || len(dropped) > 0 {
+		aside = seat.FailuresAside(nowMS)
+		if err := root.Rename(seat.Failures(), aside); err != nil {
+			return false, "", fmt.Errorf("failures: set %s aside: %w", seat.Failures(), err)
+		}
+		list = nil
+	}
+	for _, r := range add {
+		var one bool
+		if list, one = Add(list, r); one {
+			added = true
+		}
+	}
+	if !added {
+		return false, aside, nil
 	}
 	var b bytes.Buffer
 	if err := Encode(&b, list); err != nil {
-		return false, err
+		return false, aside, err
 	}
 	if err := root.Replace(seat.Failures(), b.Bytes(), fileMode); err != nil {
-		return false, fmt.Errorf("failures: write %s: %w", seat.Failures(), err)
+		return false, aside, fmt.Errorf("failures: write %s: %w", seat.Failures(), err)
 	}
-	return true, nil
+	return true, aside, nil
 }

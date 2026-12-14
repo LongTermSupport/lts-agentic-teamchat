@@ -11,7 +11,8 @@ import (
 
 // newFailures are the failed deliveries the change from old to next shows (Plan 00018): a row of
 // the sent list that has reached bounced, or been stamped warned for want of a receipt, which it
-// had not in old. A restart request is no delivery to a seat, and an addressee that is no agent
+// had not in old, the store as held in memory, which is the one loaded from disk at the start, so
+// a row already failed before a restart is never recorded again. A restart request is no delivery to a seat, and an addressee that is no agent
 // has no seat ID to name, so neither is recorded. Each record is stamped nowMS; a record already
 // kept for its item and seat is kept as it is when the writer adds it.
 func newFailures(old, next *state.Store, nowMS int64) []failed.Record {
@@ -21,10 +22,8 @@ func newFailures(old, next *state.Store, nowMS int64) []failed.Record {
 			continue
 		}
 		prior := state.Sent{}
-		if old != nil {
-			if i := slices.IndexFunc(old.Sent, func(x state.Sent) bool { return x.ID == r.ID && x.To == r.To }); i >= 0 {
-				prior = old.Sent[i]
-			}
+		if i := slices.IndexFunc(old.Sent, func(x state.Sent) bool { return x.ID == r.ID && x.To == r.To }); i >= 0 {
+			prior = old.Sent[i]
 		}
 		h, agent := proto.AgentHandle(r.To, paths.ServerName(next.Team))
 		if !agent {

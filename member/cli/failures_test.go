@@ -77,7 +77,7 @@ func (w *failWorld) record(dir, team, item string, at int64) {
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	_, appendErr := failures.Append(root, seat, id, 1_800_000_000_000,
+	_, _, appendErr := failures.Append(root, seat, id, 1_800_000_000_000,
 		failures.Record{V: failures.Version, Team: team, Seat: failSeat, Reason: failures.ReasonBounced, AtMS: at, Item: item})
 	if err := root.Close(); err != nil {
 		w.t.Fatal(err)

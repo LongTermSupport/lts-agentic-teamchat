@@ -230,7 +230,11 @@ func TestStoreWriterAddsFailuresWhileTheLockIsHeld(t *testing.T) {
 		V: failed.Version, Team: team.String(), Seat: "myrepo.2+desk.podman", Reason: failed.ReasonBounced,
 		AtMS: 1_700_000_000_000, Item: eventID(1),
 	}
-	check(t, sw.AddFailures(rec.AtMS, rec))
+	aside, err := sw.AddFailures(rec.AtMS, rec)
+	check(t, err)
+	if aside != "" {
+		t.Fatalf("a clean seat set a file aside: %q", aside)
+	}
 	got, dropped, err := failed.Load(w.root, w.seat, team, rec.AtMS)
 	check(t, err)
 	if len(dropped) != 0 || len(got) != 1 || got[0] != rec {
@@ -240,7 +244,38 @@ func TestStoreWriterAddsFailuresWhileTheLockIsHeld(t *testing.T) {
 		t.Fatal("the failures write touched the store")
 	}
 	check(t, l.Close())
-	if err := sw.AddFailures(rec.AtMS, rec); err == nil {
+	if _, err := sw.AddFailures(rec.AtMS, rec); err == nil {
 		t.Fatal("a failure was written after the lock closed")
+	}
+}
+
+// A failures file that does not read cleanly never stops a write: it is kept aside, named in the
+// answer, and the record goes to a fresh file.
+func TestStoreWriterSetsACorruptFailuresFileAside(t *testing.T) {
+	w := newWorld(t)
+	l := heldSeat(t, w)
+	t.Cleanup(func() { check(t, l.Close()) })
+	sw := newWriter(t, w, l)
+	team, err := paths.ParseTeamID(filepath.Base(w.seat.Dir()))
+	check(t, err)
+	check(t, os.WriteFile(w.seat.Failures(), []byte("not a record\n"), 0o600))
+	rec := failed.Record{
+		V: failed.Version, Team: team.String(), Seat: "myrepo.2+desk.podman", Reason: failed.ReasonBounced,
+		AtMS: 1_700_000_000_000, Item: eventID(1),
+	}
+	aside, err := sw.AddFailures(rec.AtMS, rec)
+	check(t, err)
+	if aside != w.seat.FailuresAside(rec.AtMS) {
+		t.Fatalf("aside %q, want %q", aside, w.seat.FailuresAside(rec.AtMS))
+	}
+	kept, err := os.ReadFile(aside)
+	check(t, err)
+	if string(kept) != "not a record\n" {
+		t.Fatalf("the set-aside file holds %q", kept)
+	}
+	got, dropped, err := failed.Load(w.root, w.seat, team, rec.AtMS)
+	check(t, err)
+	if len(dropped) != 0 || len(got) != 1 || got[0] != rec {
+		t.Fatalf("loaded %+v (dropped %v), want %+v", got, dropped, rec)
 	}
 }

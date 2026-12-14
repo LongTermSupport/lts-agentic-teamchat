@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"strings"
 	"testing"
 
 	failed "github.com/LongTermSupport/lts-agentic-teamchat/internal/failures"
@@ -87,5 +88,52 @@ func TestNoFailureRecordedForAPlainDeliveredSend(t *testing.T) {
 	w.advanceTo(at + 3*warnMS)
 	if got := w.failuresOf(ops); len(got) != 0 {
 		t.Fatalf("records for a delivered send: %+v", got)
+	}
+}
+
+// The first change after a start sees the rows the store was loaded with as the prior: rows
+// already bounced or already stamped warned yield no record, so a restart never records again.
+func TestNoFailureRecordedForRowsAlreadyFailedWhenTheMemberStarts(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	s := w.newStore(ops)
+	for n := 1; n <= 3; n++ {
+		s.Sent = append(s.Sent, state.Sent{ID: evID(n), To: agent(ops, 2), AtMS: 10, State: proto.ReceiptBounced, Reason: proto.BounceReasons[0], StateMS: 20})
+	}
+	for n := 4; n <= 5; n++ {
+		s.Sent = append(s.Sent, state.Sent{ID: evID(n), To: agent(ops, 3), AtMS: 10, WarnedMS: 30})
+	}
+	w.sendingWith(ops, s)
+	check(t, w.e.ResetPosition(t.Context(), ops, 7))
+	if got := w.failuresOf(ops); len(got) != 0 {
+		t.Fatalf("a start recorded %d failures that were already stored: %+v", len(got), got)
+	}
+}
+
+// The record is an add-on: a failures file of the member's that does not read cleanly never stops
+// a store write. It is kept aside, named once in the log, and the new record is written.
+func TestACorruptFailuresFileDoesNotStopTheStore(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	w.sending(ops)
+	id := posted(t, w.say(&ops, "hello", "repo.2"))
+	at := w.sentOf(ops, id)[0].AtMS
+	seat := w.layout.Seat(ops)
+	check(t, w.root.Replace(seat.Failures(), []byte("hand-made garbage\n"), 0o600))
+	check(t, w.e.Heard(t.Context(), ops, []state.Heard{bouncedOf(ops, id, 2, at+5)}))
+	if got := w.sentOf(ops, id); len(got) != 1 || got[0].State != proto.ReceiptBounced {
+		t.Fatalf("the store write did not happen: %+v", got)
+	}
+	got := w.failuresOf(ops)
+	if len(got) != 1 || got[0].Item != id || got[0].Reason != failed.ReasonBounced {
+		t.Fatalf("records %+v, want the new bounce", got)
+	}
+	kept, err := w.root.Read(seat.FailuresAside(w.clk.WallMS()), failed.MaxFile)
+	check(t, err)
+	if string(kept.Data) != "hand-made garbage\n" {
+		t.Fatalf("the set-aside file holds %q", kept.Data)
+	}
+	if log := w.log.String(); strings.Count(log, "set aside") != 1 {
+		t.Fatalf("the log names the set-aside %d times: %q", strings.Count(log, "set aside"), log)
 	}
 }

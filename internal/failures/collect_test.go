@@ -46,7 +46,7 @@ func writeFailures(t *testing.T, seat paths.Seat, team string, rs ...Record) {
 			t.Error(err)
 		}
 	}()
-	if _, err := Append(root, seat, mustTeam(t, team), nowMS, rs...); err != nil {
+	if _, _, err := Append(root, seat, mustTeam(t, team), nowMS, rs...); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -233,24 +233,6 @@ func TestCollectMembersByIdentityAndAnUnmatchedSeatIsAProblem(t *testing.T) {
 	got = Collect(statesOf(state), q)
 	if len(got.Problems) != 1 || !strings.Contains(got.Problems[0], "r.9+s.podman") {
 		t.Fatalf("%+v", got)
-	}
-}
-
-func TestAppendRefusesACorruptOwnFile(t *testing.T) {
-	state := t.TempDir()
-	a := seatDir(t, state, "t1")
-	fileText(t, a, "garbage\n")
-	root, err := homefs.Open(a.Dir(), homefs.Private)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := root.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
-	if _, err := Append(root, a, mustTeam(t, "t1"), nowMS, rec("t1", item(1), testSeat, 10)); err == nil {
-		t.Fatal("a corrupt file was appended to")
 	}
 }
 

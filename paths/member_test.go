@@ -249,3 +249,20 @@ func TestFailuresFileAndSessionsRoot(t *testing.T) {
 		t.Errorf("Session() = %q is not below Sessions()", got)
 	}
 }
+
+// A failures file the member set aside is named by the time, and never by the file's own name.
+func TestFailuresAside(t *testing.T) {
+	seat, err := StateSeat("/state", mustTeam(t, "ops"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := seat.FailuresAside(42); got != "/state/ops/failures.jsonl.aside-42" {
+		t.Errorf("FailuresAside(42) = %q", got)
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("a time that is not positive was named")
+		}
+	}()
+	seat.FailuresAside(0)
+}
