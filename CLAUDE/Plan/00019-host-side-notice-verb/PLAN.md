@@ -92,11 +92,14 @@ the byte bound for a `digest` is 4 KiB (every other kind keeps 1 KiB): a caller 
 40 seats sends the first 40 and the true count. No excerpt of any screen is carried by any kind; a caller that holds one drops it.
 
 The `reset` shape, one closed Go RE2 pattern, case-insensitive, matched against the whole value
-of at most 40 characters (supplied by the supervisor's seat, which keeps the same pattern under a
-corpus test that no secret-shaped text passes):
+of at most 40 characters. Weekdays and zones are closed lists. teamchat's copy of this text is
+the authority and a teamchat test pins it exactly; the supervisor's copy is tested to match it.
+The test corpus must refuse a weekday-prefixed long token (`monxyz...`), `(pass)`, and thirty
+letters after a weekday. A zone outside the list is reported to this plan's owner, and the list
+grows here first:
 
 ```
-(?i)^(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\s+)?\d{1,2}(?::\d{2})?\s*(?:am|pm)(?:\s*\([A-Za-z]{3,5}\))?$|^\d{1,3}\s*(?:hours?|hrs?|minutes?|mins?|days?)(?:\s+\d{1,2}\s*(?:minutes?|mins?))?$
+(?i)^(?:(?:monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thu|friday|fri|saturday|sat|sunday|sun)\s+)?\d{1,2}(?::\d{2})?\s*(?:am|pm)(?:\s*\((?:utc|gmt|bst|cet|cest|est|edt|cst|cdt|mst|mdt|pst|pdt)\))?$|^\d{1,3}\s*(?:hours?|hrs?|minutes?|mins?|days?)(?:\s+\d{1,2}\s*(?:minutes?|mins?))?$
 ```
 
 It accepts `3pm`, `3pm (UTC)`, `Mon 9:00am`, `Monday 9am (BST)`, `2 hours`, `90 minutes`,
@@ -167,8 +170,21 @@ decides; the verb has no reply path.
 
 ### Phase 1: the note
 
-- [ ] ⬜ **Task 1.1**: confirm how teamchat's own NOTICEs are authored and signed today, and
-  that the host verb can reuse that identity without a new key.
+- [x] ✅ **Task 1.1**: how NOTICEs are authored today, read from the code (`proto/content.go`
+  `MemberNotice`, `proto/envelope.go`, `paths/paths.go`). A NOTICE is either a member's fact about
+  itself (events a member posts with its own seat credential, subject equal to sender) or the
+  admin's (every other event, posted by the admin, whose token lives in the team's admin state
+  `CtlState`, owned by the admin user and outside every seat directory). The host verb is the
+  admin kind: it must post as the admin, never with a seat credential, so a host notice can never
+  be mistaken for a member's fact about itself. Answers: (a) the posting credential is the admin
+  token in the admin state, under no seat directory; the seat directories hold only each seat's
+  token and password. (b) the rate-limit state goes in the admin state too (a new file there,
+  never in a seat directory). **Open for the build, not settled here**: the verb runs as the
+  host's OS user, and the admin state is owned by the admin user, so the verb cannot read the
+  token itself. It must reach the admin through the path the admin already serves (the
+  `internal/admin` serve path), and that path's own caller check is the real "who may run it"
+  gate. The build plan must read that path first and, if it has no caller check that a
+  container cannot satisfy, stop and say so before any code.
 - [x] ✅ **Task 1.2**: first independent read (go-qa-ci seat) done; its two MUSTs (rate windows
   matching the consumer, the digest body) and its SHOULDs and NITs are addressed in this
   revision. A second read of the revision is the remaining step.
