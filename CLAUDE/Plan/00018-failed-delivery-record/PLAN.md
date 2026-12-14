@@ -39,6 +39,9 @@ no output means none.
   Only failures are recorded.
 - The records sit in the member's own store, bounded to the newest 256. They are an internal
   detail: a consumer uses the verb, never the files.
+- It must run from a plain host process, not inside a seat session: `--all-members` reads every
+  member store of the host, or `--member <seat>` (repeatable) names some. If a store is not
+  reachable from the host, the consumer runs the verb inside that seat; Task 1.1 settles which.
 - Host-wide, as the consumer asked: the coordinator is usually the sender, and any member may
   have messaged the stuck seat. The verb returns the failures of every member store on the host
   that teamchat itself owns, merged and de-duplicated by (`item`, `seat`). How the verb finds
