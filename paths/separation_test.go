@@ -241,6 +241,7 @@ func baseNames(t *testing.T) map[string][]string {
 		"Store.DesiredFile":        {store.DesiredFile(session)},
 		"Store.OperatorSignalFile": {store.OperatorSignalFile(session)},
 		"Store.Released":           {store.Released()},
+		"Store.Sessions":           {store.Sessions()},
 	}
 }
 
@@ -389,6 +390,7 @@ func seatDerived(t *testing.T, team TeamID) map[string][]string {
 			"Seat.RosterCache": seat.RosterCache(),
 			"Seat.Work":        seat.Work(),
 			"Seat.WorkLock":    seat.WorkLock(),
+			"Seat.Failures":    seat.Failures(),
 		} {
 			names[name] = append(names[name], value)
 		}

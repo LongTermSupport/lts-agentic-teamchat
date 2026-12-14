@@ -74,6 +74,13 @@ func (e *Engine) changeLocked(t paths.TeamID, f func(h *held, s *state.Store) (b
 	if err != nil || !changed {
 		return err
 	}
+	// A failed delivery is recorded before the change that shows it is written: a write of either
+	// that fails is made again with the change, and the record is kept once (Plan 00018).
+	if fails := newFailures(h.store, &s, e.cfg.Clock.WallMS()); len(fails) > 0 {
+		if err := h.writer.AddFailures(e.cfg.Clock.WallMS(), fails...); err != nil {
+			return fmt.Errorf("engine: team %s: the failed delivery record: %w", t, err)
+		}
+	}
 	if err := h.writer.Write(s); err != nil {
 		return fmt.Errorf("engine: team %s: %w", t, err)
 	}

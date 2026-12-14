@@ -54,6 +54,7 @@ var runs = map[string]RunFunc{
 	verbSeatHandle:  runSeatHandle,
 	verbKitAssemble: runKitAssemble,
 	verbSkillsCheck: runSkillsCheck,
+	verbFailures:    runFailures,
 }
 
 // outside are the verbs built outside this package, which cmd/teamchat passes in Env.Verbs.

@@ -4,8 +4,10 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"testing"
 
+	failed "github.com/LongTermSupport/lts-agentic-teamchat/internal/failures"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/lock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -213,5 +215,32 @@ func TestStoreWriterNeedsAPrivateSeatDirectory(t *testing.T) {
 	check(t, os.Chmod(w.seat.Dir(), 0o750))
 	if _, err := NewStoreWriter(w.root, l); !errors.Is(err, homefs.ErrConfig) {
 		t.Fatalf("NewStoreWriter over a 0750 seat = %v, want ErrConfig", err)
+	}
+}
+
+// AddFailures writes the seat's failed delivery records beside its store, while the lock is held
+// and not after.
+func TestStoreWriterAddsFailuresWhileTheLockIsHeld(t *testing.T) {
+	w := newWorld(t)
+	l := heldSeat(t, w)
+	sw := newWriter(t, w, l)
+	team, err := paths.ParseTeamID(filepath.Base(w.seat.Dir()))
+	check(t, err)
+	rec := failed.Record{
+		V: failed.Version, Team: team.String(), Seat: "myrepo.2+desk.podman", Reason: failed.ReasonBounced,
+		AtMS: 1_700_000_000_000, Item: eventID(1),
+	}
+	check(t, sw.AddFailures(rec.AtMS, rec))
+	got, dropped, err := failed.Load(w.root, w.seat, team, rec.AtMS)
+	check(t, err)
+	if len(dropped) != 0 || len(got) != 1 || got[0] != rec {
+		t.Fatalf("loaded %+v (dropped %v), want %+v", got, dropped, rec)
+	}
+	if _, err := os.Stat(w.seat.Store()); err == nil {
+		t.Fatal("the failures write touched the store")
+	}
+	check(t, l.Close())
+	if err := sw.AddFailures(rec.AtMS, rec); err == nil {
+		t.Fatal("a failure was written after the lock closed")
 	}
 }

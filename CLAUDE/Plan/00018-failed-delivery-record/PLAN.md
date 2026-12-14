@@ -1,0 +1,116 @@
+# Plan 00018: failed delivery record
+
+**Status**: In Progress (contract agreed with the consumer; Task 1.1 settled, the build follows)
+**Created**: 2026-12-14
+**Owner**: dev
+**Priority**: High (the owner asked for the stuck-screen detector directly)
+
+## Overview
+
+Issue [131](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/131) asks teamchat to
+tell a local consumer when a delivery failed. The consumer is the ccy stuck-screen detector
+(lts-agentic-ccy#188): on a failed delivery to a seat it reads that seat's screen at once instead
+of waiting for its sample window. teamchat only reports the failure; what it means, and any
+relaunch or failover, stays in ccy.
+
+A member already knows: it tracks every send's receipts (`member/state/sent.go`: delivered,
+bounced, held, recorded) and warns once when no receipt comes within the team's `receipt_warn_s`
+(`internal/member/engine/receiptwarn.go`). This plan records those two outcomes as failure
+records and exposes them through a verb. The consumer calls the verb and never reads teamchat's
+files.
+
+## The contract (agreed with the consumer)
+
+`teamchat failures --since <ms> [--team <team>]` prints to stdout, one JSON object per line,
+oldest first, only records with `at_ms` greater than `<ms>`. Diagnostics go to stderr. Exit 0 with
+no output means none.
+
+| Key      | Meaning                                                      |
+| -------- | ------------------------------------------------------------ |
+| `v`      | 1; an unknown future value is refused loudly by the consumer |
+| `team`   | the team ID                                                  |
+| `seat`   | the addressee's full seat ID (never a nickname)              |
+| `reason` | `bounced` or `no-receipt`                                    |
+| `at_ms`  | when teamchat decided it failed, ms since the epoch          |
+| `item`   | the send's event ID, a dedupe key                            |
+
+- No message text and no screen content. Keys are only ever added within `v` 1, never changed.
+- One record per (`item`, `seat`), written once. A later receipt never rewrites or clears it.
+  Only failures are recorded.
+- The records sit in their own file in the member's seat state directory (`failures.json`, one
+  JSON record per line, beside `store.json`, never inside it), bounded to the newest 256, replaced
+  whole by temp file and rename. They are an internal detail: a consumer uses the verb, never the
+  files. The running member writes its sent rows to `store.json` (`paths.Seat.Store`, written by
+  `state.StoreWriter.Write` from the engine's `changeLocked`); the failure record is written first
+  in that same change, so a failed write of either is retried and the dedupe keeps one record.
+- `at_ms` is the WRITE time of the record, never earlier than the record before it in the same
+  store. A consumer re-reads with a 60 s overlap and dedupes by (`item`, `seat`).
+- A session seat directory is mounted read-write into a container, so a record is untrusted
+  input. The reader validates each: `v` 1, the team the directory's, the seat a handle
+  (`proto.ParseHandle`), the reason `bounced` or `no-receipt`, `at_ms` positive and not more than a
+  day ahead, the item an event ID, the line at most 1 KiB. A record that fails is dropped and named
+  on stderr; the cap of 256 is enforced at read, per store, keeping the newest.
+- It must run from a plain host process, not inside a seat session: `--all-members` reads every
+  member store of the host, or `--member <seat>` (repeatable, a full seat ID) names some, so a
+  named seat with no store found is an error. Stores are found by grammar through the `paths`
+  constructors and parsers: the host member's seat state root (`Layout.State`, a team directory
+  each), and the owner's seat store `SeatStore(XDG state home)`, whose session seats are
+  `sessions/<session>/<team>` and pool seats `pool/<checkout>/<team>/<seat>`; never `released/`,
+  never an `*.aside-*` or `*.new-*` entry. `--state <dir>` (repeatable, as `seat set-aside --state`) names a seat state root of team directories instead. A directory name that does not
+  parse is named on stderr and not read. A directory that vanishes between listing and opening is
+  a race and skipped quietly; any other failure (permission, wrong owner or mode, a bad file, a
+  wrong team) is named on stderr. The verb prints the records of every readable store, names each
+  unreadable one and exits 3, so "output and exit 3" is partial data. It prints `reached N stores` on stderr. Stores of another OS user, of an LXC guest and a container's own state are
+  not reachable from a plain host process and are never reported as none; the usage text says so.
+- Host-wide, as the consumer asked: the coordinator is usually the sender, and any member may
+  have messaged the stuck seat. The verb returns the failures of every member store on the host
+  that teamchat itself owns, merged and de-duplicated by (`item`, `seat`). How the verb finds
+  those stores is Task 1.1.
+
+## Goals
+
+- A failed delivery yields one record naming the addressee seat, the reason and the time.
+- The consumer reads records only through `teamchat failures`; no private file is a contract.
+- A record carries no text a sender wrote, so nothing reaches an agent as an instruction.
+
+## Non-Goals
+
+- Any reaction to a failure: reading a screen, notices to a coordinator, relaunch, failover wait.
+- A clear or recovery record; the consumer judges the screen itself.
+- Recording failures for rooms other than the main room's sends.
+
+## Tasks
+
+### Phase 1: the record and the verb
+
+- [x] ✅ **Task 1.1** (settled as the contract above; evidence `paths/paths.go` `HomeLayout`,
+  `Layout.Seat`, `Store.Session`, `Store.PoolSeat`, `paths/member.go` `StateSeat`, and
+  `member/state/writer.go` `StoreWriter`): Settle how the verb enumerates the member stores of a host from teamchat's
+  own layout (`paths.Layout`, `StateSeat`), and what it does for a store it cannot read: an
+  unreadable store is named on stderr and the exit is non-zero, never skipped (Fail Fast).
+- [x] ✅ **Task 1.2** (`internal/failures`, built with the host collector): Tests first: a pure `failures` package with the record, its encoding, the
+  bound of 256, once per (`item`, `seat`), `--since` filtering and the merge across stores.
+- [x] ✅ **Task 1.3** (`internal/member/engine/failrecord.go`, the diff taken in `changeLocked`, the
+  record written first through `state.StoreWriter.AddFailures`): The member writes a record when a sent row reaches `bounced`, and when the
+  receipt warning stamps a row (`WarnedMS`), once each. Fakes only, no network.
+- [x] ✅ **Task 1.4** (`member/cli/failures.go`, exit 3 for partial data; the kit skills are for
+  agents and a host verb is documented by `teamchat help failures` alone): The verb `teamchat failures` in `member/cli` (thin `cmd`, one `run`), its
+  usage text and the kit documentation.
+- [x] ✅ **Task 1.5** (`qa/rules/failuresfile.go`, analyzer `project_failures_file`, proven on a
+  fixture, the repository swept clean; it is run by go-qa through the driver, which this build
+  did not run): A detector (Defence Before Fix) that fails any other package reading the
+  failures store directly, so the verb stays the one interface.
+
+## Success Criteria
+
+- [ ] A bounced send and a send with no receipt each yield exactly one record, with the keys above
+  and nothing else.
+- [ ] A second receipt, a restart or a repeated warning yields no second record.
+- [ ] `teamchat failures --since` returns only newer records, oldest first, from every member
+  store of the host, and exits non-zero naming a store it could not read.
+- [ ] Coverage at the floor and the Go gate green; an independent review has read the diff.
+
+## Delivery & Milestones
+
+- Contract agreed with the consumer's seat, 14 Dec 2026; the owner's direct request, so exempt
+  from the usage throttle. Build order: this plan, an independent review, then release.

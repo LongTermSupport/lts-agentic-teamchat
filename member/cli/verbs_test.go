@@ -30,7 +30,7 @@ func mustSeat(t *testing.T, s string) paths.SeatName {
 // B 2.2.1's verbs, every one, and no other.
 var bVerbs = []string{
 	"recv", "wait", "inbox", "reply", "batch", "say", "ping", "restart", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "questions",
-	"history", "verify", "permalink", "media", "status", "dropped", "work", "version", "help",
+	"history", "verify", "permalink", "media", "status", "dropped", "work", "failures", "version", "help",
 	"run", "link", "hook", "status-line", "whoami", "reach", "tls", "seat disconnected", "seat set-aside", "seat place-issued",
 	"seat place-lxc", "seat handle", "kit assemble", "skills check", "guest check", "guest find-claude", "guest place-bundle", "guest membership", "guest remove",
 }
