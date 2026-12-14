@@ -9,7 +9,9 @@ import (
 	"syscall"
 	"testing"
 
+	failed "github.com/LongTermSupport/lts-agentic-teamchat/internal/failures"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
 )
 
 // ST2, ST4, ST5: a take writes held/ and the session's copy; the pool record is untouched.
@@ -383,6 +385,46 @@ func TestTakeRefusesAPlantedSessionSeat(t *testing.T) {
 		if exists(t, w.pool().Held()) {
 			t.Errorf("%s: held/ was made for a take refused at step 1", name)
 		}
+	}
+}
+
+// A session's seat directory holds a failures file once its member has recorded one (Plan 00018;
+// the directory is mounted read-write into its container). A release moves the directory whole to
+// quarantine with the file in it, and a take for the next session is not stopped by it.
+func TestReleaseAndTakeAcceptASessionSeatWithAFailuresFile(t *testing.T) {
+	w := newWorld(t)
+	w.seed()
+	first := w.take("s1")
+	root, err := homefs.Open(first.Dir, homefs.Private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := failed.Record{
+		V: failed.Version, Team: w.seat.Team.String(), Seat: "repo.2+site.podman", Reason: failed.ReasonBounced,
+		AtMS: 1000, Item: "$" + strings.Repeat("a", 43),
+	}
+	_, _, err = failed.Append(root, w.sessionSeat("s1"), w.seat.Team, 2000, r)
+	if err = errors.Join(err, root.Close()); err != nil {
+		t.Fatal(err)
+	}
+	w.keep("s1", lockRecord)()
+	if err := w.release("s1", true); err != nil {
+		t.Fatalf("a release with a failures file in the session seat: %v", err)
+	}
+	kept, err := os.ReadDir(w.releasedSession(first))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, e := range kept {
+		found = found || strings.HasPrefix(e.Name(), "failures")
+	}
+	if !found {
+		t.Errorf("the quarantined seat lost its failures file: %v", kept)
+	}
+	second := w.take("s2")
+	if !exists(t, second.Dir+"/seat.json") {
+		t.Errorf("the next take made no seat.json")
 	}
 }
 
