@@ -14,9 +14,9 @@ func AsValue(s paths.Seat) func() string {
 }
 
 // Name spells the file.
-const Name = "failures.jsonl"// want `the failed delivery record file is named outside`
+const Name = "failures.jsonl" // want `the failed delivery record file is named outside`
 
 // Joined builds its path in place.
 func Joined(dir string) string {
-	return dir + "/failures.jsonl"// want `the failed delivery record file is named outside`
+	return dir + "/failures.jsonl" // want `the failed delivery record file is named outside`
 }
