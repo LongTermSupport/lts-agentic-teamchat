@@ -114,7 +114,10 @@ The closed sets and the keys per kind (the usage text of the verb lists exactly 
 The `reset` shape, one closed Go RE2 pattern, case-insensitive, matched against the whole value
 of at most 40 characters. Weekdays and zones are closed lists. teamchat's copy of this text is
 the authority and a teamchat test pins it exactly; the supervisor's copy is tested to match it.
-The test corpus must refuse a weekday-prefixed long token (`monxyz...`), `(pass)`, and thirty
+The pattern's `\s` also matches a line break, so the verb refuses any control character
+(carriage return, line feed or any other) inside a value before it applies any pattern, for every
+key; the newline the text allows is only the one between lines. The test corpus must refuse a
+weekday-prefixed long token (`monxyz...`), `(pass)`, and thirty
 letters after a weekday. A zone outside the list is reported to this plan's owner, and the list
 grows here first:
 
