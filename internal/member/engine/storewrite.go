@@ -737,17 +737,17 @@ func (e *Engine) SetHealth(t paths.TeamID, hl team.Health) {
 	}
 }
 
-// recordFailures writes fails to the team's failures file; only a failure of the lock or the
-// writer is an error, an unkeepable file is a skip named once.
+// recordFailures writes fails to the team's failures file; only a fault of the caller's (a lock
+// no longer held, an invalid record) is an error. A file that cannot be kept, set aside or
+// written costs those records and is named in the log with the running count of records skipped
+// since this process began; the count lives in memory alone, no file keeps it.
 func (e *Engine) recordFailures(t paths.TeamID, h *held, fails []failed.Record) error {
 	aside, err := h.writer.AddFailures(e.cfg.Clock.WallMS(), fails...)
 	var skip *failed.SkippedError
 	switch {
 	case errors.As(err, &skip):
-		if !h.failSkipTold {
-			h.failSkipTold = true
-			e.logf("team %s: the failed delivery record is skipped: %v", t, skip)
-		}
+		e.failSkips += len(fails)
+		e.logf("team %s: the failed delivery record is skipped: %v (skipped records so far: %d)", t, skip, e.failSkips)
 	case err != nil:
 		return fmt.Errorf("engine: team %s: the failed delivery record: %w", t, err)
 	}

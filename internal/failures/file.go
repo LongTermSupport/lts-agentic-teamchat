@@ -69,6 +69,9 @@ func parse(data []byte, team paths.TeamID, nowMS int64, path string) ([]Record, 
 	return recs, dropped
 }
 
+// loader is Load, as Append reads the file through it.
+type loader func(*homefs.Root, paths.Seat, paths.TeamID, int64) ([]Record, []string, error)
+
 // MaxAsides bounds the set-aside files a seat keeps: the newest, the older removed.
 const MaxAsides = 5
 
@@ -94,22 +97,25 @@ func Path(seat paths.Seat) string { return seat.Failures() }
 // Append adds add to seat's failures file through root, the seat's directory, each once per item
 // and seat, and replaces the file whole (a temp file renamed over it). The record is an add-on
 // and must not stop the store it sits beside, so a file of the member's own that does not read
-// cleanly (a line dropped, or a file the reader refuses) is moved aside whole to
+// cleanly (a line dropped, or any error reading it) is moved aside whole to
 // Seat.FailuresAside(nowMS) (a counter after it when that name is taken), and the records go to
 // a fresh file; aside is that name, "" when nothing was set aside, for the caller to report. Only
 // the newest MaxAsides set-aside files are kept. A file that cannot be set aside is left as it is,
-// nothing is written and the error is a *SkippedError; so is an old aside that could not be
-// removed, after the records are written. It is whether any record was added.
+// nothing is written and the error is a *SkippedError; so is a record that could not be written,
+// and an old aside that could not be removed after the records were. The only other error is a
+// record that is itself invalid, a fault of the caller. It is whether any record was added.
 func Append(root *homefs.Root, seat paths.Seat, team paths.TeamID, nowMS int64, add ...Record) (added bool, aside string, err error) {
+	return appendWith(Load, root, seat, team, nowMS, add...)
+}
+
+// appendWith is Append reading the file through load.
+func appendWith(load loader, root *homefs.Root, seat paths.Seat, team paths.TeamID, nowMS int64, add ...Record) (added bool, aside string, err error) {
 	for _, r := range add {
 		if err := Validate(r, team, nowMS); err != nil {
 			return false, "", fmt.Errorf("failures: refusing to write a record: %w", err)
 		}
 	}
-	list, dropped, err := Load(root, seat, team, nowMS)
-	if err != nil && !errors.Is(err, homefs.ErrConfig) {
-		return false, "", err
-	}
+	list, dropped, err := load(root, seat, team, nowMS)
 	if err != nil || len(dropped) > 0 {
 		if aside, err = setAside(root, seat, nowMS); err != nil {
 			return false, "", err
@@ -127,10 +133,10 @@ func Append(root *homefs.Root, seat paths.Seat, team paths.TeamID, nowMS int64, 
 	}
 	var b bytes.Buffer
 	if err := Encode(&b, list); err != nil {
-		return false, aside, err
+		return false, aside, &SkippedError{Path: seat.Failures(), Err: err}
 	}
 	if err := root.Replace(seat.Failures(), b.Bytes(), fileMode); err != nil {
-		return false, aside, fmt.Errorf("failures: write %s: %w", seat.Failures(), err)
+		return false, aside, &SkippedError{Path: seat.Failures(), Err: fmt.Errorf("not written: %w", err)}
 	}
 	return true, aside, pruneAsides(root, seat, aside)
 }

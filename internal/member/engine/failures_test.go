@@ -140,7 +140,7 @@ func TestACorruptFailuresFileDoesNotStopTheStore(t *testing.T) {
 }
 
 // A failures file that cannot be set aside costs the record, never the store write: the skip is
-// named once in the log, however many writes follow.
+// named in the log with the running count of skipped records.
 func TestAFailuresFileThatCannotBeSetAsideDoesNotStopTheStore(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
 	ops := tid(t, "ops")
@@ -164,7 +164,8 @@ func TestAFailuresFileThatCannotBeSetAsideDoesNotStopTheStore(t *testing.T) {
 	if string(kept.Data) != "hand-made garbage\n" {
 		t.Fatalf("the file was touched: %q", kept.Data)
 	}
-	if n := strings.Count(w.log.String(), "not set aside"); n != 1 {
-		t.Fatalf("the log names the skip %d times: %q", n, w.log.String())
+	log := w.log.String()
+	if strings.Count(log, "not set aside") != 2 || !strings.Contains(log, "skipped records so far: 1") || !strings.Contains(log, "skipped records so far: 2") {
+		t.Fatalf("the log does not carry the running count of skips: %q", log)
 	}
 }

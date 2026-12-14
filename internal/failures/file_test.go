@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // The host and a member share one clock, so a record is trusted only a little ahead of now: a
@@ -184,5 +185,37 @@ func TestAppendSkipsWhenTheFileCannotBeSetAside(t *testing.T) {
 	}
 	if got, err := os.ReadFile(a.Failures()); err != nil || string(got) != "garbage\n" {
 		t.Fatalf("the file was touched: %q, %v", got, err)
+	}
+}
+
+// Whatever the read of the member's own file fails with, the record never fails the store: the
+// file is set aside and the record written.
+func TestAppendSetsAsideAFileWhoseReadFailsForAnyReason(t *testing.T) {
+	state := t.TempDir()
+	a := seatDir(t, state, "t1")
+	root := openSeat(t, a.Dir())
+	fileText(t, a, "whatever\n")
+	load := func(*homefs.Root, paths.Seat, paths.TeamID, int64) ([]Record, []string, error) {
+		return nil, nil, errors.New("input/output error")
+	}
+	added, aside, err := appendWith(load, root, a, mustTeam(t, "t1"), nowMS, rec("t1", item(1), testSeat, 10))
+	if err != nil || !added || aside != a.FailuresAside(nowMS) {
+		t.Fatalf("added %v, aside %q, err %v", added, aside, err)
+	}
+}
+
+// A failure to write the record is a skip too: the store goes on.
+func TestAppendSkipsWhenTheRecordCannotBeWritten(t *testing.T) {
+	state := t.TempDir()
+	a := seatDir(t, state, "t1")
+	root := openSeat(t, a.Dir())
+	// A directory where the temp file goes makes the replace fail.
+	if err := os.Mkdir(a.Dir()+"/.failures.jsonl.new", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	added, _, err := Append(root, a, mustTeam(t, "t1"), nowMS, rec("t1", item(1), testSeat, 10))
+	var skip *SkippedError
+	if added || !errors.As(err, &skip) {
+		t.Fatalf("added %v, err %v; want a skip", added, err)
 	}
 }

@@ -33,8 +33,6 @@ type held struct {
 	// duty is the seat's duty as its add gave it, "" for none (PROPOSAL-seat-kinds.md).
 	duty duty.Duty
 	lock *lock.SeatLock
-	// failSkipTold is whether the log has named a failures file that could not be kept aside.
-	failSkipTold bool
 	writer       *state.StoreWriter
 	// store is nil until the team's first Load creates it (no store.json yet), and while
 	// refused.
