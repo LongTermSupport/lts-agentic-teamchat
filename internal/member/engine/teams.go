@@ -31,9 +31,9 @@ const (
 type held struct {
 	id paths.TeamID
 	// duty is the seat's duty as its add gave it, "" for none (PROPOSAL-seat-kinds.md).
-	duty   duty.Duty
-	lock   *lock.SeatLock
-	writer *state.StoreWriter
+	duty duty.Duty
+	lock *lock.SeatLock
+	writer       *state.StoreWriter
 	// store is nil until the team's first Load creates it (no store.json yet), and while
 	// refused.
 	store *state.Store

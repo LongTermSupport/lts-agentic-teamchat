@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sort"
 
+	failed "github.com/LongTermSupport/lts-agentic-teamchat/internal/failures"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
@@ -73,6 +74,15 @@ func (e *Engine) changeLocked(t paths.TeamID, f func(h *held, s *state.Store) (b
 	changed, err := f(h, &s)
 	if err != nil || !changed {
 		return err
+	}
+	// A failed delivery is recorded before the change that shows it is written: a write of either
+	// that fails is made again with the change, and the record is kept once (Plan 00018). A
+	// failures file that does not read cleanly is kept aside and said so once; one that cannot be
+	// kept aside costs the record and is said once, never an error of the write.
+	if fails := newFailures(h.store, &s, e.cfg.Clock.WallMS()); len(fails) > 0 {
+		if err := e.recordFailures(t, h, fails); err != nil {
+			return err
+		}
 	}
 	if err := h.writer.Write(s); err != nil {
 		return fmt.Errorf("engine: team %s: %w", t, err)
@@ -725,4 +735,24 @@ func (e *Engine) SetHealth(t paths.TeamID, hl team.Health) {
 	}); err != nil {
 		e.logf("team %s: health could not be recorded: %v", t, err)
 	}
+}
+
+// recordFailures writes fails to the team's failures file; only a fault of the caller's (a lock
+// no longer held, an invalid record) is an error. A file that cannot be kept, set aside or
+// written costs those records and is named in the log with the running count of records skipped
+// since this process began; the count lives in memory alone, no file keeps it.
+func (e *Engine) recordFailures(t paths.TeamID, h *held, fails []failed.Record) error {
+	aside, err := h.writer.AddFailures(e.cfg.Clock.WallMS(), fails...)
+	var skip *failed.SkippedError
+	switch {
+	case errors.As(err, &skip):
+		e.failSkips += len(fails)
+		e.logf("team %s: the failed delivery record is skipped: %v (skipped records so far: %d)", t, skip, e.failSkips)
+	case err != nil:
+		return fmt.Errorf("engine: team %s: the failed delivery record: %w", t, err)
+	}
+	if aside != "" {
+		e.logf("team %s: the failed delivery record did not read cleanly and is set aside as %s; a fresh one is started", t, aside)
+	}
+	return nil
 }

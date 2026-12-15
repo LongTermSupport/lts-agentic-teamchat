@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	failed "github.com/LongTermSupport/lts-agentic-teamchat/internal/failures"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
@@ -159,6 +160,27 @@ func TestReadPair(t *testing.T) {
 	check(t, err)
 	if p.Bundle.Held == nil || p.Bundle.Held.Claim != claim {
 		t.Errorf("a session's pair: %+v", p)
+	}
+}
+
+// A seat directory that holds a failures file (Plan 00018) is a seat directory still: the pair
+// reads as it does without one, and only a password file is refused.
+func TestReadPairAcceptsAFailuresFile(t *testing.T) {
+	w := newWorld(t)
+	w.place()
+	r := failed.Record{
+		V: failed.Version, Team: "ops", Seat: "repo.2+site.podman", Reason: failed.ReasonBounced,
+		AtMS: 1000, Item: "$" + strings.Repeat("a", 43),
+	}
+	added, _, err := failed.Append(w.root, w.seat, team(t, "ops"), 2000, r)
+	check(t, err)
+	if !added {
+		t.Fatal("no failures file was made")
+	}
+	p, err := w.read()
+	check(t, err)
+	if p.Team.String() != "ops" || p.Token.Reveal() != testToken {
+		t.Errorf("the pair with a failures file: %+v", p)
 	}
 }
 

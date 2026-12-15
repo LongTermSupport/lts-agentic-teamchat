@@ -15,6 +15,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/reexec"
+	failed "github.com/LongTermSupport/lts-agentic-teamchat/internal/failures"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/bundle"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
@@ -804,6 +805,35 @@ func TestSetAside(t *testing.T) {
 	// n3d-D3: the roster cache goes with the store, so a seat placed again starts from none.
 	if w.exists(w.seat.RosterCache()) {
 		t.Fatal("roster.json outlived the set-aside")
+	}
+}
+
+// SA1: a seat directory with a failures file (Plan 00018) is set aside as one without: the store
+// goes aside, the failures file stays where it is and still reads.
+func TestSetAsideLeavesTheFailuresFile(t *testing.T) {
+	w := newWorld(t)
+	w.placed(1, loginOne)
+	store := w.store()
+	root, err := homefs.Open(w.seat.Dir(), homefs.Private)
+	check(t, err)
+	r := failed.Record{
+		V: failed.Version, Team: w.team.String(), Seat: "repo.2+site.podman", Reason: failed.ReasonBounced,
+		AtMS: 1000, Item: "$" + strings.Repeat("a", 43),
+	}
+	_, _, err = failed.Append(root, w.seat, w.team, 2000, r)
+	check(t, errors.Join(err, root.Close()))
+	whats, err := w.setAside()
+	check(t, err)
+	wantWhats(t, whats, WhatStore)
+	if !bytes.Equal(w.read(w.seat.StoreAside(nowMS)), store) {
+		t.Fatal("the store was not set aside")
+	}
+	root, err = homefs.Open(w.seat.Dir(), homefs.Private)
+	check(t, err)
+	got, dropped, err := failed.Load(root, w.seat, w.team, 2000)
+	check(t, errors.Join(err, root.Close()))
+	if len(dropped) != 0 || len(got) != 1 || got[0] != r {
+		t.Fatalf("the failures file after the set-aside: %+v, dropped %v", got, dropped)
 	}
 }
 
