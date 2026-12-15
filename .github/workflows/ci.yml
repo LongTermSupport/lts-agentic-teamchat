@@ -28,7 +28,11 @@ name: CI
 # skips the cross build's steps; a code change runs go-qa's diff mode (the changed packages and
 # their importers); the full suite runs on a change to a workflow, qa/, go.mod, go.sum or a
 # golangci configuration, a release tag, a release/** branch or a pull request from one, a manual
-# run and the weekly schedule.
+# run, the nightly schedule and every push to main. A latent failure (a test that only a full run
+# reaches, or one that races a later change) is then found at the merge that lets it in or within a
+# day, not by the next change that happens to touch qa/ (issue 140). The scope input of both
+# reusable workflows is `full` for a push to main and `auto` otherwise. A red run of main, pushed or
+# scheduled, is reported by the main-red job below.
 on:
   push:
     branches: ["**"]
@@ -36,7 +40,7 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: "17 4 * * 1"
+    - cron: "17 4 * * *"
 
 permissions: {}
 
@@ -52,6 +56,7 @@ jobs:
       contents: read
     uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-go-qa.yml@f32db5b499440b300441d66fd28f8cafbbf2f9ff
     with:
+      scope: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'full' || 'auto' }}
       module-dir: qa
       command: go tool go-qa --root .. run
       go-version-file: go.mod
@@ -63,6 +68,7 @@ jobs:
       contents: read
     uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-cross-build.yml@f32db5b499440b300441d66fd28f8cafbbf2f9ff
     with:
+      scope: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'full' || 'auto' }}
       commands: ./...
       tool-dir: qa
       cache-dependency-path: qa/go.sum
@@ -158,3 +164,36 @@ jobs:
             success | skipped) ;;
             *) echo "the judging of the workflows ended $RESULT" >&2; exit 1 ;;
           esac
+
+  # Where a red run of main is reported (issue 140): one open issue titled below, opened by the first
+  # red run of a push to main or of the nightly schedule and commented on by each red run after it
+  # until a person closes it. A failure that is only a red check on a commit is read when someone
+  # looks; this puts it where the team reads. A run that was cancelled or ended with no result is no
+  # verdict, and is reported like a failure.
+  main-red:
+    name: Report a red main
+    needs: [go-qa, cross-build, actions-qa-ci]
+    if: ${{ always() && (github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Open the issue, or comment on the one that is open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          title="main is red: a full-suite run failed"
+          body="A $EVENT run of main at $SHA did not pass: $RUN_URL"
+          open="$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
