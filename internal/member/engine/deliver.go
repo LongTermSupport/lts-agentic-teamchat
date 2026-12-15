@@ -91,6 +91,8 @@ type deliveryState struct {
 	// fetches already told to the session, by item id (forgeholdfact.go); memory only.
 	forgeRefs map[string]string
 	forgeTold map[string]bool
+	// forgeUnshown are the held fetches already named in the log as unable to render.
+	forgeUnshown map[string]bool
 }
 
 // hold keeps a persisted batch's trailing facts, with its answered lines (answeredLines).
@@ -150,6 +152,9 @@ type told struct {
 	noReceipt int
 	// forge are the held fetches the delivery named, by item id.
 	forge []string
+	// unshown are the held fetches that cannot render as a line and were not yet named: the
+	// caller logs each once.
+	unshown []string
 }
 
 // take is the facts for a delivery now, each answer's sender named; held-back lines sorted by
@@ -165,6 +170,13 @@ func (d *deliveryState) take(stopped string, n namer, forge []proto.ForgeHold) t
 			f.From = unnamedSender
 		}
 		if !f.Renders() {
+			if !d.forgeUnshown[f.ID] {
+				if d.forgeUnshown == nil {
+					d.forgeUnshown = map[string]bool{}
+				}
+				d.forgeUnshown[f.ID] = true
+				t.unshown = append(t.unshown, f.ID)
+			}
 			continue
 		}
 		t.forge = append(t.forge, f.ID)
