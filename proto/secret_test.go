@@ -33,6 +33,26 @@ func TestSecretShapes(t *testing.T) {
 	}
 }
 
+// Issue 126: a repository's setting pairs, written name=value with a boolean, a number or a plain
+// word as the value, are not a credential, even when the name holds a keyword as a part. The
+// screen is unchanged: this pins what it already does, beside TestSecretShapes, which keeps the
+// real shapes flagged.
+func TestSettingPairsAreNotSecrets(t *testing.T) {
+	for _, text := range []string{
+		"allow_squash_merge=false",
+		"allow_squash_merge=false allow_merge_commit=true delete_branch_on_merge=true",
+		"secret_scanning=enabled",
+		"secret_scanning_push_protection=disabled",
+		"token_count=3",
+		"token_limit=plain_word_value",
+		"the settings are allow_auto_merge=false and allow_rebase_merge=false",
+	} {
+		if shape, found := SecretShape(text, ""); found {
+			t.Errorf("SecretShape(%q) = %q; a setting pair is not a secret", text, shape)
+		}
+	}
+}
+
 func TestSecretShapeBoundariesAreUnicode(t *testing.T) {
 	nbsp := string(rune(0xa0))
 	ideographicSpace := string(rune(0x3000))

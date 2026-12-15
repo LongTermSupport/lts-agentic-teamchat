@@ -38,6 +38,26 @@ func TestARoleRefusalNamesTheProbesVerbAndNeverSendsACoordinatorToItself(t *test
 	}
 }
 
+// Issue 126: a body refusal (exit 10) says what form the text broke, so a headline over the limit
+// is not mistaken for a secret refusal; the detail is the protocol's own words and never quotes
+// the text. A body refusal with no detail keeps the general message, and a secret refusal says
+// nothing of headlines.
+func TestABodyRefusalNamesTheFormItBroke(t *testing.T) {
+	ops := tid(t, "ops")
+	headline := refusedAs(t, "a long headline", refusal(ops, &proto.RefusalError{Reason: proto.ReasonBody, Detail: "the first line (the headline) must be 1 to 120 characters"}))
+	if headline.Code != exits.CodeBody || !strings.Contains(headline.Message, "120 characters") || strings.Contains(headline.Message, "secret") {
+		t.Errorf("a headline refusal: %q (%s)", headline.Message, headline.Code)
+	}
+	bare := refusedAs(t, "a body refusal", refusal(ops, &proto.RefusalError{Reason: proto.ReasonBody}))
+	if bare.Code != exits.CodeBody || strings.Contains(bare.Message, "120") {
+		t.Errorf("a bare body refusal: %q (%s)", bare.Message, bare.Code)
+	}
+	secret := refusedAs(t, "a secret", refusal(ops, &proto.RefusalError{Reason: proto.ReasonSecret}))
+	if secret.Code != exits.CodeSecret || strings.Contains(secret.Message, "headline") || strings.Contains(secret.Message, "120") {
+		t.Errorf("a secret refusal: %q (%s)", secret.Message, secret.Code)
+	}
+}
+
 // fedora-desktop#421: every refusal a send can meet says its cause and the next step, never the
 // reason code alone (the code is already the object's): "the send was refused (ref); fix the
 // message" is gone for every reason, and each reason has its own message.
