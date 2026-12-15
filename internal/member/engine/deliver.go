@@ -40,7 +40,22 @@ type sessionFacts struct {
 	socket, token, transcript string
 	idle, gone                bool
 	seq                       int64
+	// gapLogged is the live gap last written to the log, once gapSeen: the log says why the
+	// engine is not live once for each change of the reason.
+	gapLogged string
+	gapSeen   bool
 }
+
+// The first missing fact of live delivery, in the order delivery needs them; LiveGap is empty
+// when delivery is live. Each names a fact by whether it is told, never its value.
+const (
+	GapDelivery   = "delivery is not by socket"
+	GapInbox      = "no inbox to deliver through"
+	GapSocket     = "no socket told"
+	GapToken      = "no token told"
+	GapTranscript = "no transcript told"
+	GapGone       = "the socket was found gone"
+)
 
 // stall is B 2.7.3's stall: failing since the first failed write after the last full one,
 // stalled once every write failed for stallAfter.
@@ -456,9 +471,63 @@ func (e *Engine) delivers() bool {
 }
 
 // liveLocked is Live on the state goroutine.
-func (e *Engine) liveLocked() bool {
+func (e *Engine) liveLocked() bool { return e.liveGapLocked() == "" }
+
+// liveGapLocked is LiveGap on the state goroutine.
+func (e *Engine) liveGapLocked() string {
 	s := e.sess
-	return e.delivers() && s.socket != "" && s.token != "" && s.transcript != "" && !s.gone
+	switch {
+	case e.cfg.Delivery != state.DeliverySocket:
+		return GapDelivery
+	case e.cfg.Inbox == nil:
+		return GapInbox
+	case s.socket == "":
+		return GapSocket
+	case s.token == "":
+		return GapToken
+	case s.transcript == "":
+		return GapTranscript
+	case s.gone:
+		return GapGone
+	}
+	return ""
+}
+
+// socketGapLocked is the live gap of a socket-delivery engine, empty for another delivery, which
+// is not live by design and has no fact to name.
+func (e *Engine) socketGapLocked() string {
+	if e.cfg.Delivery != state.DeliverySocket {
+		return ""
+	}
+	return e.liveGapLocked()
+}
+
+// LiveGap is the first fact delivery lacks to be live (the Gap constants), empty when it is live,
+// so a seat that is present but not live can say why (issue 134).
+func (e *Engine) LiveGap() string {
+	gap := GapDelivery
+	if err := e.do(context.Background(), func() { gap = e.liveGapLocked() }); err != nil {
+		return GapDelivery
+	}
+	return gap
+}
+
+// noteLiveGap writes one log line when the reason delivery is not live changes, or when it
+// becomes live; on the state goroutine. A wait session is not live by design and says nothing.
+func (e *Engine) noteLiveGap() {
+	if e.cfg.Delivery != state.DeliverySocket {
+		return
+	}
+	gap := e.liveGapLocked()
+	if e.sess.gapSeen && e.sess.gapLogged == gap {
+		return
+	}
+	e.sess.gapSeen, e.sess.gapLogged = true, gap
+	if gap == "" {
+		e.logf("delivery live")
+		return
+	}
+	e.logf("delivery not live: %s", gap)
 }
 
 // Live is whether delivery is live (DV1): socket mode with a dialer, the socket, its token and

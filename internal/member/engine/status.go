@@ -121,6 +121,7 @@ func (e *Engine) Refresh(ctx context.Context) error {
 // publish tells the keeper each held team's report that changed and offers status.json the
 // newest status; on the state goroutine, after every change.
 func (e *Engine) publish() {
+	e.noteLiveGap()
 	e.offerStatus(e.buildStatus())
 	e.tellTeams()
 	e.proofChanged()
@@ -191,6 +192,7 @@ func sameState(a, b wire.State) bool {
 
 func (e *Engine) statusRow(h *held, owed bool) state.StatusTeam {
 	row := state.StatusTeam{Team: h.id, Down: h.health.Down || owed, Delivery: e.cfg.Delivery, Live: e.liveLocked(), Pending: h.pending()}
+	row.LiveGap = e.socketGapLocked()
 	row.Stalled = e.stall.stalled && row.Pending > 0
 	row.Member, row.Colour = h.member(), teamColour(h.id, h.health.Colour)
 	if handle := h.handle(); handle != "" {
@@ -347,11 +349,13 @@ func (e *Engine) status(ctx context.Context, only *paths.TeamID, out RecordWrite
 		refused  []paths.TeamID
 		unusable state.Unusable
 		live     bool
+		gap      string
 	)
 	if err := e.do(ctx, func() {
 		views, refused = e.snapshot(only)
 		unusable = e.unusable
 		live = e.liveLocked()
+		gap = e.socketGapLocked()
 	}); err != nil {
 		return internal(err)
 	}
@@ -364,7 +368,7 @@ func (e *Engine) status(ctx context.Context, only *paths.TeamID, out RecordWrite
 		if v.tm != nil {
 			v.kits = v.tm.Kits()
 		}
-		recs = append(recs, teamRecords(v, e.cfg.Delivery, live)...)
+		recs = append(recs, teamRecords(v, e.cfg.Delivery, live, gap)...)
 	}
 	for _, id := range refused {
 		recs = append(recs, records.Team{Team: id, Name: id.String(), Trust: trustUnverified, Delivery: state.DeliveryNone, Down: true})
@@ -425,7 +429,7 @@ func writeAll(out RecordWriter, rs []records.Record) error {
 	return nil
 }
 
-func teamRecords(v teamView, delivery string, live bool) []records.Record {
+func teamRecords(v teamView, delivery string, live bool, liveGap string) []records.Record {
 	var (
 		roster   proto.Roster
 		verified bool
@@ -435,7 +439,7 @@ func teamRecords(v teamView, delivery string, live bool) []records.Record {
 	}
 	tr := records.Team{
 		Team: v.id, Name: v.id.String(), Handle: v.handle, Role: v.health.Role, Trust: trustUnverified,
-		Delivery: delivery, Live: live, Pending: v.pending, Down: v.health.Down || v.health.Stopped != "" || len(v.holds) > 0,
+		Delivery: delivery, Live: live, LiveGap: liveGap, Pending: v.pending, Down: v.health.Down || v.health.Stopped != "" || len(v.holds) > 0,
 		Counts: records.TeamCounts{
 			Ignored: v.counts.Ignored, Dropped: v.counts.Dropped, DroppedBy: droppedBy(v.counts), Unheard: v.counts.Unheard,
 			Gaps: v.counts.Gaps, Redacted: v.counts.Redacted, Unsent: v.unsent,

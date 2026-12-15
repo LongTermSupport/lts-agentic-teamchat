@@ -261,7 +261,7 @@ func TestStatusListsAHeldTeamThatNeverAnswered(t *testing.T) {
 	}
 	want := records.Team{
 		Team: dev, Name: "dev", Handle: "repo.1+site.podman", Role: "", Trust: trustUnverified,
-		Delivery: state.DeliverySocket, Down: true, Counts: records.TeamCounts{DroppedBy: map[string]int64{}},
+		Delivery: state.DeliverySocket, LiveGap: GapInbox, Down: true, Counts: records.TeamCounts{DroppedBy: map[string]int64{}},
 	}
 	if never == nil || !reflect.DeepEqual(*never, want) {
 		t.Fatalf("status = %s; the never-answered team = %+v, want %+v", out.kinds(), never, want)
