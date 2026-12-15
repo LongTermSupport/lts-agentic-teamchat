@@ -83,7 +83,7 @@ func TestP2ALeafNeverOutlivesItsCAAndNeedsAValidOne(t *testing.T) {
 	if !leaf.NotAfter().Equal(ca.NotAfter()) {
 		t.Fatalf("leaf ends %v, CA ends %v: the leaf outlives its CA", leaf.NotAfter(), ca.NotAfter())
 	}
-	clk.Advance(101 * 24 * time.Hour)
+	clk.StepWall((101 * 24 * time.Hour).Milliseconds())
 	if _, err := m.NewLeaf(ca, wantNames(t)); err == nil {
 		t.Fatal("NewLeaf signed with an expired CA")
 	}
@@ -107,7 +107,7 @@ func TestP2ANewLeafRefusesAnEmptyCA(t *testing.T) {
 func TestALeafSaysWhenItWasMade(t *testing.T) {
 	m, clk := newWorld()
 	ca := mustCA(t, m, "team-a")
-	clk.Advance(90*24*time.Hour + 1500*time.Millisecond)
+	clk.StepWall((90*24*time.Hour + 1500*time.Millisecond).Milliseconds())
 	leaf := mustLeaf(t, m, ca, wantNames(t))
 	want := now(m.Clock).Truncate(time.Second)
 	if !leaf.MadeAt().Equal(want) {
@@ -166,7 +166,7 @@ func TestP4ALeafIsMadeAgainWhenFewerThanThirtyDaysRemain(t *testing.T) {
 	if got, err := leaf.NeedsRenewal(clk, wantNames(t)); err != nil || got != Expiring {
 		t.Fatalf("with 30 days less a second left: NeedsRenewal = %v, %v", got, err)
 	}
-	clk.Advance(400 * 24 * time.Hour)
+	clk.StepWall((400 * 24 * time.Hour).Milliseconds())
 	if got, err := leaf.NeedsRenewal(clk, wantNames(t)); err != nil || got != Expiring {
 		t.Fatalf("an expired leaf: NeedsRenewal = %v, %v", got, err)
 	}
@@ -175,7 +175,7 @@ func TestP4ALeafIsMadeAgainWhenFewerThanThirtyDaysRemain(t *testing.T) {
 func TestP4ANameChangeIsReportedBeforeExpiry(t *testing.T) {
 	m, clk := newWorld()
 	leaf := mustLeaf(t, m, mustCA(t, m, "team-a"), wantNames(t))
-	clk.Advance(360 * 24 * time.Hour)
+	clk.StepWall((360 * 24 * time.Hour).Milliseconds())
 	got, err := leaf.NeedsRenewal(clk, Names{IPs: ips(t, "192.0.2.99")})
 	if err != nil || got != NamesChanged {
 		t.Fatalf("NeedsRenewal = %v, %v", got, err)

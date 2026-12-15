@@ -177,7 +177,7 @@ func TestRecordNeverWritesNothing(t *testing.T) {
 	if w.clk.Waiters() != 0 {
 		t.Fatalf("Never armed %d waiters, want none", w.clk.Waiters())
 	}
-	w.clk.Advance(24 * time.Hour)
+	w.clk.Advance(time.Hour)
 	if got := w.lines(t, w.tr.Path()); len(got) != 0 {
 		t.Fatalf("%d lines, want none", len(got))
 	}

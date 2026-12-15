@@ -89,7 +89,7 @@ func TestNoTimeSignalHeld(t *testing.T) {
 	if id := w.taken(); id != "000000000000000e" || !strings.Contains(w.status(), "has no time") {
 		t.Fatalf("taken %s: another signal's hold was let go", id)
 	}
-	w.clk.Advance(8 * 24 * time.Hour)
+	w.clk.StepWall((8 * 24 * time.Hour).Milliseconds())
 	until(t, func() bool { return !strings.Contains(w.status(), `"down":true`) })
 }
 
