@@ -166,6 +166,21 @@ func TestFailuresReadsARecordAheadOfTheClockAsNowAndSaysSo(t *testing.T) {
 	}
 }
 
+// A member that has never failed a delivery has a seat directory and no failures file: the host
+// reaches it and has nothing to print, which is exit 0, never the exit 3 of reaching no store.
+func TestFailuresASeatDirectoryWithNoFailuresFileIsExitZeroWithNoOutput(t *testing.T) {
+	w := newFailWorld(t)
+	if err := os.MkdirAll(filepath.Join(w.state, "t1"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if code := w.run("--since", "0", "--all-members"); code != 0 || w.out.Len() != 0 {
+		t.Fatalf("exit %d with %q: %s", code, w.out.String(), w.stderr.String())
+	}
+	if !strings.Contains(w.stderr.String(), "reached 1 stores") {
+		t.Errorf("stderr %q does not say a store was reached", w.stderr.String())
+	}
+}
+
 // A host that reaches no store cannot say it has no failures: the exit is 3 and stderr names it,
 // so a caller reading only the exit code never takes it for a clean none.
 func TestFailuresReachingNoStoreIsExitThreeAndNamed(t *testing.T) {

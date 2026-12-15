@@ -192,6 +192,17 @@ func TestCollectNoStoreReachedIsAProblemNotANone(t *testing.T) {
 	}
 }
 
+// A seat directory that holds no failures file is a healthy host's normal state, the member never
+// having failed a delivery: the store is reached, holds nothing, and is no problem.
+func TestCollectASeatDirectoryWithNoFailuresFileIsReachedAndHoldsNothing(t *testing.T) {
+	root := t.TempDir()
+	seatDir(t, root, "t1")
+	got := Collect(statesOf(root), query())
+	if got.Reached != 1 || len(got.Records) != 0 || len(got.Problems) != 0 {
+		t.Fatalf("a seat directory with no failures file: %+v, want reached 1, no records, no problem", got)
+	}
+}
+
 func TestCollectAHostileFileIsDroppedAndNamedNeverTrusted(t *testing.T) {
 	state := t.TempDir()
 	a := seatDir(t, state, "t1")
