@@ -62,7 +62,7 @@ func failuresNotes() string {
 		"    --state DIR, repeatable, reads the team directories under DIR instead of the default places; --team T limits the read to one team.",
 		"    Stderr says how many stores were reached. A store it cannot read, a record it cannot trust or a name it cannot place is named there, the records of the rest are still printed, and the exit is 3: output with exit 3 is partial data.",
 		"    Not reachable from a plain host process, and never reported as none: the stores of another OS user, of an LXC guest, and a container's own state; run the verb in that user, guest or seat.",
-		"    Exit 0 with no output means no failures.",
+		"    Exit 0 with no output means at least one store was reached and held no failure newer than --since. A host that reaches no store at all exits 3 with \"no member store was reached\" on stderr: that is not a none.",
 	}, "\n") + "\n"
 }
 
