@@ -1,0 +1,141 @@
+package land
+
+import (
+	"errors"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+type call struct {
+	name string
+	args []string
+}
+
+// script answers each Runner call in turn and records it.
+type script struct {
+	calls []call
+	out   [][]byte
+	err   error
+}
+
+func (s *script) run(name string, args ...string) ([]byte, error) {
+	s.calls = append(s.calls, call{name, args})
+	if s.err != nil {
+		return nil, s.err
+	}
+	if len(s.out) == 0 {
+		return nil, nil
+	}
+	o := s.out[0]
+	s.out = s.out[1:]
+	return o, nil
+}
+
+func newForge(s *script) *ExecForge {
+	return &ExecForge{Repo: "owner/repo", URL: "https://example.test/owner/repo.git", Run: s.run}
+}
+
+func TestBranchHeadReadsTheRemoteNotALocalRef(t *testing.T) {
+	s := &script{out: [][]byte{[]byte(merge + "\trefs/heads/" + branch + "\n")}}
+	sha, found, err := newForge(s).BranchHead(branch)
+	if err != nil || !found || sha != merge {
+		t.Fatalf("got %q %v %v", sha, found, err)
+	}
+	want := call{"git", []string{"ls-remote", "--heads", "https://example.test/owner/repo.git", "refs/heads/" + branch}}
+	if !reflect.DeepEqual(s.calls[0], want) {
+		t.Fatalf("called %v, want %v", s.calls[0], want)
+	}
+}
+
+func TestABranchTheRemoteDoesNotHoldIsNotFound(t *testing.T) {
+	s := &script{out: [][]byte{nil}}
+	_, found, err := newForge(s).BranchHead(branch)
+	if err != nil || found {
+		t.Fatalf("found=%v err=%v", found, err)
+	}
+}
+
+func TestAnUnreadableBranchAnswerIsAFailure(t *testing.T) {
+	s := &script{out: [][]byte{[]byte("garbage\n")}}
+	_, _, err := newForge(s).BranchHead(branch)
+	refusal(t, err, "unexpected ls-remote line")
+}
+
+func TestABranchAnswerForAnotherRefIsAFailure(t *testing.T) {
+	s := &script{out: [][]byte{[]byte(merge + "\trefs/heads/other\n")}}
+	_, _, err := newForge(s).BranchHead(branch)
+	refusal(t, err, "unexpected ls-remote line")
+}
+
+func TestLsRemoteFailureIsReturned(t *testing.T) {
+	s := &script{err: errors.New("network down")}
+	_, _, err := newForge(s).BranchHead(branch)
+	refusal(t, err, "network down")
+}
+
+func TestCheckRunsAreReadByShaAndParsed(t *testing.T) {
+	s := &script{out: [][]byte{[]byte("go-qa / Scope\tcompleted\tsuccess\ngo-qa / go-qa (ubuntu-24.04)\tin_progress\t\n")}}
+	runs, err := newForge(s).CheckRuns(merge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []CheckRun{
+		{Name: "go-qa / Scope", Status: "completed", Conclusion: "success"},
+		{Name: "go-qa / go-qa (ubuntu-24.04)", Status: "in_progress"},
+	}
+	if !reflect.DeepEqual(runs, want) {
+		t.Fatalf("got %v, want %v", runs, want)
+	}
+	if s.calls[0].name != "gh" || !strings.Contains(strings.Join(s.calls[0].args, " "), "repos/owner/repo/commits/"+merge+"/check-runs") {
+		t.Fatalf("not a read of the sha's check runs: %v", s.calls[0])
+	}
+}
+
+func TestNoCheckRunsIsAnEmptyListNotAnError(t *testing.T) {
+	runs, err := newForge(&script{out: [][]byte{nil}}).CheckRuns(merge)
+	if err != nil || len(runs) != 0 {
+		t.Fatalf("got %v %v", runs, err)
+	}
+}
+
+func TestAMalformedCheckRunLineIsAFailure(t *testing.T) {
+	_, err := newForge(&script{out: [][]byte{[]byte("only-a-name\n")}}).CheckRuns(merge)
+	refusal(t, err, "unexpected check run line")
+}
+
+func TestGhFailureIsReturned(t *testing.T) {
+	_, err := newForge(&script{err: errors.New("rate limited")}).CheckRuns(merge)
+	refusal(t, err, "rate limited")
+}
+
+func TestThePushTakesItsCredentialFromGhForThatPushAlone(t *testing.T) {
+	s := &script{}
+	if err := newForge(s).PushMain(merge); err != nil {
+		t.Fatal(err)
+	}
+	want := call{"git", []string{
+		"-c", "credential.helper=",
+		"-c", "credential.helper=!gh auth git-credential",
+		"push", "https://example.test/owner/repo.git", merge + ":refs/heads/main",
+	}}
+	if !reflect.DeepEqual(s.calls[0], want) {
+		t.Fatalf("called %v, want %v", s.calls[0], want)
+	}
+}
+
+func TestAFailedPushIsReturned(t *testing.T) {
+	err := newForge(&script{err: errors.New("rejected")}).PushMain(merge)
+	refusal(t, err, "rejected")
+}
+
+func TestTheRealRunnerReturnsOutputAndNamesAFailure(t *testing.T) {
+	out, err := ExecRunner("echo", "hello")
+	if err != nil || strings.TrimSpace(string(out)) != "hello" {
+		t.Fatalf("got %q %v", out, err)
+	}
+	_, err = ExecRunner("sh", "-c", "echo broke >&2; exit 3")
+	refusal(t, err, "broke")
+	_, err = ExecRunner("no-such-binary-for-land")
+	refusal(t, err, "no-such-binary-for-land")
+}
