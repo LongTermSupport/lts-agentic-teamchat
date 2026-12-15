@@ -61,6 +61,26 @@ func TestDecodeContentAcceptsEachKey(t *testing.T) {
 	}
 }
 
+// Issue 123: a client that adds a key of its own to `m.relates_to` keeps its link; the keys the
+// decoder understands are read and the rest are ignored.
+func TestRelationWithAnExtraKeyKeepsItsLink(t *testing.T) {
+	reply := mustDecode(t, MainKeys, `{"body":"x","m.relates_to":{"m.in_reply_to":{"event_id":"`+replyEvent+`"},"org.example.x":1},
+"teamchat.text":{"v":1,"to":["`+aliceID+`"],"text":"hello"}}`)
+	if reply.Relation.Kind != RelReply || reply.Relation.InReplyTo != replyEvent {
+		t.Fatalf("a rich reply with an extra key lost its link: %+v", reply.Relation)
+	}
+	thread := mustDecode(t, QuestionKeys, `{"body":"ok","m.relates_to":{"rel_type":"m.thread","event_id":"`+pingEvent+`","is_falling_back":true,"m.in_reply_to":{"event_id":"`+replyEvent+`"},"org.example.x":{"y":[1]}},
+"teamchat.thread":{"v":1,"n":3}}`)
+	if r := thread.Relation; r.Kind != RelThread || r.Root != pingEvent || r.InReplyTo != replyEvent || !r.FallingBack {
+		t.Fatalf("a thread reply with an extra key lost its link: %+v", r)
+	}
+	notFalling := mustDecode(t, QuestionKeys, `{"body":"ok","m.relates_to":{"rel_type":"m.thread","event_id":"`+pingEvent+`","is_falling_back":false,"m.in_reply_to":{"event_id":"`+replyEvent+`"},"x":1},
+"teamchat.thread":{"v":1,"n":3}}`)
+	if r := notFalling.Relation; r.Kind != RelThread || r.FallingBack || r.InReplyTo != replyEvent {
+		t.Fatalf("an explicit in-thread reply with an extra key: %+v", r)
+	}
+}
+
 func TestDecodeContentFields(t *testing.T) {
 	c := mustDecode(t, MainKeys, `{"body":"x","teamchat.ping":{"v":1,"verb":"ack","to":["`+workerID+`","`+coordID+`"]},
 "m.relates_to":{"rel_type":"m.thread","event_id":"`+pingEvent+`","is_falling_back":true,"m.in_reply_to":{"event_id":"`+pingEvent+`"}}}`)
@@ -93,64 +113,66 @@ func TestDecodeContentRefuses(t *testing.T) {
 		keys       []string
 		json, want string
 	}{
-		"no typed key":          {MainKeys, `{"body":"x"}`, ReasonSchema},
-		"two typed keys":        {MainKeys, `{"body":"x","teamchat.ping":{"v":1},"teamchat.text":{"v":1}}`, ReasonSchema},
-		"other room's key":      {MainKeys, `{"body":"x","teamchat.report":{"v":1}}`, ReasonSchema},
-		"typed not object":      {MainKeys, `{"body":"x","teamchat.text":[]}`, ReasonSchema},
-		"v not integer":         {MainKeys, ping(`{"v":"1"}`), ReasonSchema},
-		"v absent":              {MainKeys, ping(`{}`), ReasonSchema},
-		"v two":                 {MainKeys, ping(`{"v":2,"verb":7}`), ReasonVersion},
-		"features":              {MainKeys, ping(`{"v":1,"features":[]}`), ReasonVersion},
-		"version before size":   {MainKeys, `{"body":"` + big + `","teamchat.text":{"v":2}}`, ReasonVersion},
-		"content size":          {MainKeys, `{"body":"` + big + `","teamchat.text":{"v":1}}`, ReasonSize},
-		"ping object size":      {MainKeys, ping(`{"v":1,"verb":"halt","to":["` + strings.Repeat("a", MaxPingObject) + `"]}`), ReasonSize},
-		"new content":           {MainKeys, `{"body":"x","teamchat.text":{"v":1,"x":[{"m.new_content":{}}]}}`, ReasonEdit},
-		"replace":               {MainKeys, text(`,"m.relates_to":{"rel_type":"m.replace","event_id":"` + replyEvent + `"}`), ReasonEdit},
-		"format":                {MainKeys, text(`,"format":"org.matrix.custom.html"`), ReasonSchema},
-		"body absent":           {MainKeys, `{"teamchat.text":{"v":1,"to":["` + aliceID + `"],"text":"x"}}`, ReasonSchema},
-		"body not string":       {MainKeys, `{"body":1,"teamchat.text":{"v":1,"to":["` + aliceID + `"],"text":"x"}}`, ReasonSchema},
-		"relation extra key":    {MainKeys, text(`,"m.relates_to":{"m.in_reply_to":{"event_id":"` + replyEvent + `"},"x":1}`), ReasonSchema},
-		"relation bad id":       {MainKeys, text(`,"m.relates_to":{"m.in_reply_to":{"event_id":"$x"}}`), ReasonSchema},
-		"relation not object":   {MainKeys, text(`,"m.relates_to":[]`), ReasonSchema},
-		"reply not object":      {MainKeys, text(`,"m.relates_to":{"m.in_reply_to":1}`), ReasonSchema},
-		"thread rel_type":       {QuestionKeys, thread(`{"rel_type":"m.annotation","event_id":"`+pingEvent+`","is_falling_back":true,"m.in_reply_to":{"event_id":"`+pingEvent+`"}}`, `{"v":1,"n":1}`), ReasonSchema},
-		"thread falling string": {QuestionKeys, thread(`{"rel_type":"m.thread","event_id":"`+pingEvent+`","is_falling_back":"yes","m.in_reply_to":{"event_id":"`+pingEvent+`"}}`, `{"v":1,"n":1}`), ReasonSchema},
-		"text in thread":        {MainKeys, text(`,"m.relates_to":` + threadRel), ReasonSchema},
-		"ping to absent":        {MainKeys, ping(`{"v":1,"verb":"halt"}`), ReasonSchema},
-		"ping to not strings":   {MainKeys, ping(`{"v":1,"verb":"halt","to":[1]}`), ReasonSchema},
-		"ping ref not string":   {MainKeys, ping(`{"v":1,"verb":"halt","to":[],"ref":1}`), ReasonSchema},
-		"text empty":            {MainKeys, `{"body":"x","teamchat.text":{"v":1,"to":["` + aliceID + `"],"text":""}}`, ReasonSchema},
-		"text too long":         {MainKeys, `{"body":"x","teamchat.text":{"v":1,"to":["` + aliceID + `"],"text":"` + bigText + `"}}`, ReasonSize},
-		"notice unknown":        {MainKeys, `{"body":"x","teamchat.notice":{"v":1,"event":"joined","subject":"` + workerID + `","to":[]}}`, ReasonSchema},
-		"notice no subject":     {MainKeys, `{"body":"x","teamchat.notice":{"v":1,"event":"back","to":[]}}`, ReasonSchema},
-		"moved subject":         {AdminMainKeys, `{"body":"x","teamchat.notice":{"v":1,"event":"moved","subject":"` + workerID + `","to":[]}}`, ReasonSchema},
-		"left no reason":        {MainKeys, `{"body":"x","teamchat.notice":{"v":1,"event":"left","subject":"` + workerID + `","to":[]}}`, ReasonSchema},
-		"left bad reason":       {MainKeys, `{"body":"x","teamchat.notice":{"v":1,"event":"left","subject":"` + workerID + `","reason":"crash","to":[]}}`, ReasonSchema},
-		"role probe":            {AdminMainKeys, `{"body":"x","teamchat.notice":{"v":1,"event":"role","subject":"` + workerID + `","role":"probe","to":[]}}`, ReasonSchema},
-		"notice relation":       {MainKeys, `{"body":"x","m.relates_to":` + replyRel + `,"teamchat.notice":{"v":1,"event":"back","subject":"` + workerID + `","to":[]}}`, ReasonSchema},
-		"report relation":       {ReportKeys, `{"body":"x","m.relates_to":` + replyRel + `,"teamchat.report":{"v":1}}`, ReasonSchema},
-		"question n zero":       {QuestionKeys, `{"body":"Q0 x","teamchat.question":{"v":1,"n":0}}`, ReasonSchema},
-		"question n huge":       {QuestionKeys, `{"body":"x","teamchat.question":{"v":1,"n":1000000000}}`, ReasonSchema},
-		"question prefix":       {QuestionKeys, `{"body":"Q4 x","teamchat.question":{"v":1,"n":3}}`, ReasonSchema},
-		"question big":          {QuestionKeys, `{"body":"Q1 ` + strings.Repeat("a", MaxQuestionBody) + `","teamchat.question":{"v":1,"n":1}}`, ReasonSize},
-		"question remind":       {QuestionKeys, `{"body":"Q1 x","teamchat.question":{"v":1,"n":1,"remind_after_s":599}}`, ReasonSchema},
-		"question asked_by":     {QuestionKeys, `{"body":"Q1 x","teamchat.question":{"v":1,"n":1,"asked_by":` + idList(MaxAskedBy+1) + `}}`, ReasonSchema},
-		"question re":           {QuestionKeys, `{"body":"Q1 x","teamchat.question":{"v":1,"n":1,"re":["$x"]}}`, ReasonSchema},
-		"question in thread":    {QuestionKeys, `{"body":"Q1 x","m.relates_to":` + threadRel + `,"teamchat.question":{"v":1,"n":1}}`, ReasonSchema},
-		"thread no relation":    {QuestionKeys, `{"body":"x","teamchat.thread":{"v":1,"n":1}}`, ReasonSchema},
-		"thread with n reply":   {QuestionKeys, thread(replyRel, `{"v":1,"n":1}`), ReasonSchema},
-		"unattached plain":      {QuestionKeys, thread(replyRel, `{"v":1}`), ReasonSchema},
-		"unattached close":      {QuestionKeys, thread(threadRel, `{"v":1,"close":true}`), ReasonSchema},
-		"thread big":            {QuestionKeys, `{"body":"` + strings.Repeat("a", MaxThreadBody+1) + `","m.relates_to":` + threadRel + `,"teamchat.thread":{"v":1,"n":1}}`, ReasonSize},
-		"carried kind":          {AdminMainKeys, carried(`"kind":"other"`), ReasonSchema},
-		"carried verb text":     {AdminMainKeys, carried(`"kind":"text","verb":"review"`), ReasonSchema},
-		"carried ref text":      {AdminMainKeys, carried(`"kind":"text","ref":"issue:example-org/myrepo#1"`), ReasonSchema},
-		"carried no verb":       {AdminMainKeys, carried(`"kind":"ping"`), ReasonSchema},
-		"carried two to":        {AdminMainKeys, carriedTo(`"` + coordID + `","` + workerID + `"`), ReasonSchema},
-		"carried v1 event":      {AdminMainKeys, `{"body":"x","teamchat.carried":{"v":1,"kind":"text","from":"` + aliceID + `","sent_ms":1,"v1_event":"$x","to":["` + coordID + `"],"text":"x"}}`, ReasonSchema},
-		"carried sent_ms":       {AdminMainKeys, `{"body":"x","teamchat.carried":{"v":1,"kind":"text","from":"` + aliceID + `","sent_ms":-1,"v1_event":"` + otherEvent + `","to":["` + coordID + `"],"text":"x"}}`, ReasonSchema},
-		"carried text big":      {AdminMainKeys, carried(`"kind":"text","text":"` + bigText + `"`), ReasonSize},
-		"carried relation":      {AdminMainKeys, `{"body":"x","m.relates_to":` + replyRel + `,"teamchat.carried":{"v":1,"kind":"text","from":"` + aliceID + `","sent_ms":1,"v1_event":"` + otherEvent + `","to":["` + coordID + `"]}}`, ReasonSchema},
+		"no typed key":            {MainKeys, `{"body":"x"}`, ReasonSchema},
+		"two typed keys":          {MainKeys, `{"body":"x","teamchat.ping":{"v":1},"teamchat.text":{"v":1}}`, ReasonSchema},
+		"other room's key":        {MainKeys, `{"body":"x","teamchat.report":{"v":1}}`, ReasonSchema},
+		"typed not object":        {MainKeys, `{"body":"x","teamchat.text":[]}`, ReasonSchema},
+		"v not integer":           {MainKeys, ping(`{"v":"1"}`), ReasonSchema},
+		"v absent":                {MainKeys, ping(`{}`), ReasonSchema},
+		"v two":                   {MainKeys, ping(`{"v":2,"verb":7}`), ReasonVersion},
+		"features":                {MainKeys, ping(`{"v":1,"features":[]}`), ReasonVersion},
+		"version before size":     {MainKeys, `{"body":"` + big + `","teamchat.text":{"v":2}}`, ReasonVersion},
+		"content size":            {MainKeys, `{"body":"` + big + `","teamchat.text":{"v":1}}`, ReasonSize},
+		"ping object size":        {MainKeys, ping(`{"v":1,"verb":"halt","to":["` + strings.Repeat("a", MaxPingObject) + `"]}`), ReasonSize},
+		"new content":             {MainKeys, `{"body":"x","teamchat.text":{"v":1,"x":[{"m.new_content":{}}]}}`, ReasonEdit},
+		"replace":                 {MainKeys, text(`,"m.relates_to":{"rel_type":"m.replace","event_id":"` + replyEvent + `"}`), ReasonEdit},
+		"format":                  {MainKeys, text(`,"format":"org.matrix.custom.html"`), ReasonSchema},
+		"body absent":             {MainKeys, `{"teamchat.text":{"v":1,"to":["` + aliceID + `"],"text":"x"}}`, ReasonSchema},
+		"body not string":         {MainKeys, `{"body":1,"teamchat.text":{"v":1,"to":["` + aliceID + `"],"text":"x"}}`, ReasonSchema},
+		"reply object extra key":  {MainKeys, text(`,"m.relates_to":{"m.in_reply_to":{"event_id":"` + replyEvent + `","x":1}}`), ReasonSchema},
+		"thread without fall":     {QuestionKeys, thread(`{"rel_type":"m.thread","event_id":"`+pingEvent+`","m.in_reply_to":{"event_id":"`+pingEvent+`"}}`, `{"v":1,"n":1}`), ReasonSchema},
+		"thread extra key bad id": {QuestionKeys, thread(`{"rel_type":"m.thread","event_id":"$x","is_falling_back":true,"m.in_reply_to":{"event_id":"`+pingEvent+`"},"x":1}`, `{"v":1,"n":1}`), ReasonSchema},
+		"relation bad id":         {MainKeys, text(`,"m.relates_to":{"m.in_reply_to":{"event_id":"$x"}}`), ReasonSchema},
+		"relation not object":     {MainKeys, text(`,"m.relates_to":[]`), ReasonSchema},
+		"reply not object":        {MainKeys, text(`,"m.relates_to":{"m.in_reply_to":1}`), ReasonSchema},
+		"thread rel_type":         {QuestionKeys, thread(`{"rel_type":"m.annotation","event_id":"`+pingEvent+`","is_falling_back":true,"m.in_reply_to":{"event_id":"`+pingEvent+`"}}`, `{"v":1,"n":1}`), ReasonSchema},
+		"thread falling string":   {QuestionKeys, thread(`{"rel_type":"m.thread","event_id":"`+pingEvent+`","is_falling_back":"yes","m.in_reply_to":{"event_id":"`+pingEvent+`"}}`, `{"v":1,"n":1}`), ReasonSchema},
+		"text in thread":          {MainKeys, text(`,"m.relates_to":` + threadRel), ReasonSchema},
+		"ping to absent":          {MainKeys, ping(`{"v":1,"verb":"halt"}`), ReasonSchema},
+		"ping to not strings":     {MainKeys, ping(`{"v":1,"verb":"halt","to":[1]}`), ReasonSchema},
+		"ping ref not string":     {MainKeys, ping(`{"v":1,"verb":"halt","to":[],"ref":1}`), ReasonSchema},
+		"text empty":              {MainKeys, `{"body":"x","teamchat.text":{"v":1,"to":["` + aliceID + `"],"text":""}}`, ReasonSchema},
+		"text too long":           {MainKeys, `{"body":"x","teamchat.text":{"v":1,"to":["` + aliceID + `"],"text":"` + bigText + `"}}`, ReasonSize},
+		"notice unknown":          {MainKeys, `{"body":"x","teamchat.notice":{"v":1,"event":"joined","subject":"` + workerID + `","to":[]}}`, ReasonSchema},
+		"notice no subject":       {MainKeys, `{"body":"x","teamchat.notice":{"v":1,"event":"back","to":[]}}`, ReasonSchema},
+		"moved subject":           {AdminMainKeys, `{"body":"x","teamchat.notice":{"v":1,"event":"moved","subject":"` + workerID + `","to":[]}}`, ReasonSchema},
+		"left no reason":          {MainKeys, `{"body":"x","teamchat.notice":{"v":1,"event":"left","subject":"` + workerID + `","to":[]}}`, ReasonSchema},
+		"left bad reason":         {MainKeys, `{"body":"x","teamchat.notice":{"v":1,"event":"left","subject":"` + workerID + `","reason":"crash","to":[]}}`, ReasonSchema},
+		"role probe":              {AdminMainKeys, `{"body":"x","teamchat.notice":{"v":1,"event":"role","subject":"` + workerID + `","role":"probe","to":[]}}`, ReasonSchema},
+		"notice relation":         {MainKeys, `{"body":"x","m.relates_to":` + replyRel + `,"teamchat.notice":{"v":1,"event":"back","subject":"` + workerID + `","to":[]}}`, ReasonSchema},
+		"report relation":         {ReportKeys, `{"body":"x","m.relates_to":` + replyRel + `,"teamchat.report":{"v":1}}`, ReasonSchema},
+		"question n zero":         {QuestionKeys, `{"body":"Q0 x","teamchat.question":{"v":1,"n":0}}`, ReasonSchema},
+		"question n huge":         {QuestionKeys, `{"body":"x","teamchat.question":{"v":1,"n":1000000000}}`, ReasonSchema},
+		"question prefix":         {QuestionKeys, `{"body":"Q4 x","teamchat.question":{"v":1,"n":3}}`, ReasonSchema},
+		"question big":            {QuestionKeys, `{"body":"Q1 ` + strings.Repeat("a", MaxQuestionBody) + `","teamchat.question":{"v":1,"n":1}}`, ReasonSize},
+		"question remind":         {QuestionKeys, `{"body":"Q1 x","teamchat.question":{"v":1,"n":1,"remind_after_s":599}}`, ReasonSchema},
+		"question asked_by":       {QuestionKeys, `{"body":"Q1 x","teamchat.question":{"v":1,"n":1,"asked_by":` + idList(MaxAskedBy+1) + `}}`, ReasonSchema},
+		"question re":             {QuestionKeys, `{"body":"Q1 x","teamchat.question":{"v":1,"n":1,"re":["$x"]}}`, ReasonSchema},
+		"question in thread":      {QuestionKeys, `{"body":"Q1 x","m.relates_to":` + threadRel + `,"teamchat.question":{"v":1,"n":1}}`, ReasonSchema},
+		"thread no relation":      {QuestionKeys, `{"body":"x","teamchat.thread":{"v":1,"n":1}}`, ReasonSchema},
+		"thread with n reply":     {QuestionKeys, thread(replyRel, `{"v":1,"n":1}`), ReasonSchema},
+		"unattached plain":        {QuestionKeys, thread(replyRel, `{"v":1}`), ReasonSchema},
+		"unattached close":        {QuestionKeys, thread(threadRel, `{"v":1,"close":true}`), ReasonSchema},
+		"thread big":              {QuestionKeys, `{"body":"` + strings.Repeat("a", MaxThreadBody+1) + `","m.relates_to":` + threadRel + `,"teamchat.thread":{"v":1,"n":1}}`, ReasonSize},
+		"carried kind":            {AdminMainKeys, carried(`"kind":"other"`), ReasonSchema},
+		"carried verb text":       {AdminMainKeys, carried(`"kind":"text","verb":"review"`), ReasonSchema},
+		"carried ref text":        {AdminMainKeys, carried(`"kind":"text","ref":"issue:example-org/myrepo#1"`), ReasonSchema},
+		"carried no verb":         {AdminMainKeys, carried(`"kind":"ping"`), ReasonSchema},
+		"carried two to":          {AdminMainKeys, carriedTo(`"` + coordID + `","` + workerID + `"`), ReasonSchema},
+		"carried v1 event":        {AdminMainKeys, `{"body":"x","teamchat.carried":{"v":1,"kind":"text","from":"` + aliceID + `","sent_ms":1,"v1_event":"$x","to":["` + coordID + `"],"text":"x"}}`, ReasonSchema},
+		"carried sent_ms":         {AdminMainKeys, `{"body":"x","teamchat.carried":{"v":1,"kind":"text","from":"` + aliceID + `","sent_ms":-1,"v1_event":"` + otherEvent + `","to":["` + coordID + `"],"text":"x"}}`, ReasonSchema},
+		"carried text big":        {AdminMainKeys, carried(`"kind":"text","text":"` + bigText + `"`), ReasonSize},
+		"carried relation":        {AdminMainKeys, `{"body":"x","m.relates_to":` + replyRel + `,"teamchat.carried":{"v":1,"kind":"text","from":"` + aliceID + `","sent_ms":1,"v1_event":"` + otherEvent + `","to":["` + coordID + `"]}}`, ReasonSchema},
 	}
 	for name, tc := range cases {
 		if _, reason := decode(t, tc.keys, tc.json); reason != tc.want {
