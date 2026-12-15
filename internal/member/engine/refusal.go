@@ -23,6 +23,7 @@ const (
 	msgStale    exits.Template = "the message is older than its verb's timeout; send it again"
 	msgLeak     exits.Template = "the text holds what looks like a secret (a token or a key); remove it and send again"
 	msgBody     exits.Template = "the text is not in its room's form; teamchat help names each verb's form"
+	msgBodyWhy  exits.Template = "the text is not in its room's form: {}; teamchat help names each verb's form"
 	msgNoReason exits.Template = "teamchat refused the send for a reason it does not explain; this is a bug: tell a human"
 
 	msgRefMissing     exits.Template = "{} needs {}: one of {}"
@@ -85,6 +86,9 @@ func refusalFor(t paths.TeamID, err error, asked refAsked) error {
 	}
 	if verb, probes := proto.ProbeOnlyVerb(re.Detail); probes && re.Reason == proto.ReasonRole {
 		return exits.New(exits.CodeRole, &t, msgProbe, exits.Name(verb))
+	}
+	if re.Reason == proto.ReasonBody && re.Detail != "" {
+		return exits.New(exits.CodeBody, &t, msgBodyWhy, exits.Said(re.Detail))
 	}
 	if p, plain := plainRefusals[re.Reason]; plain {
 		return exits.New(p.code, &t, p.msg)
