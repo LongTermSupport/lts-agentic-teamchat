@@ -277,7 +277,10 @@ func (s *session) awaitStatus(id, state, reason string, receivers ...*session) {
 	}, func() string {
 		out := "status " + id + ": " + describeRecords(last) + "\n" + s.describe()
 		for _, r := range receivers {
-			out += "\nreceiver:\n" + r.describe()
+			// Whether the message reached the receiver: held in its inbox with the receipt
+			// unpublished, or never arrived.
+			inbox := []string{"inbox", "--team", teamName}
+			out += "\nreceiver:\n" + describeVerb(inbox, r.exec(inbox...)) + "\n" + r.describe()
 		}
 		return out
 	})
