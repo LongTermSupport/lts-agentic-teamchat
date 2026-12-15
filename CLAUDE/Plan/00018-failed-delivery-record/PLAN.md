@@ -78,7 +78,7 @@ no output means none.
   constructors and parsers: the host member's seat state root (`Layout.State`, a team directory
   each), and the owner's seat store `SeatStore(XDG state home)`, whose session seats are
   `sessions/<session>/<team>` and pool seats `pool/<checkout>/<team>/<seat>`; never `released/`,
-  never an `*.aside-*` or `*.new-*` entry. `--state <dir>` (repeatable, as `seat set-aside --state`) names a seat state root of team directories instead. A directory name that does not
+  never an `*.aside-*` or `*.new-*` entry. `--state <dir>` (repeatable here; `seat set-aside --state` takes one) names a seat state root of team directories instead. A directory name that does not
   parse is named on stderr and not read. A directory that vanishes between listing and opening is
   a race and skipped quietly; any other failure (permission, wrong owner or mode, a bad file, a
   wrong team) is named on stderr. The verb prints the records of every readable store, names each
