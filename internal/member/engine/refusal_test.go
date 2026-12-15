@@ -21,6 +21,23 @@ func refusedAs(t *testing.T, what string, err error) *exits.Error {
 	return xe
 }
 
+// Issue 114: a role refusal never tells the sender to ask the coordinator (the sender may be the
+// coordinator), and a send of the probe's verb says the verb is the probe's and no member's.
+func TestARoleRefusalNamesTheProbesVerbAndNeverSendsACoordinatorToItself(t *testing.T) {
+	ops := tid(t, "ops")
+	plain := refusedAs(t, "a role refusal", refusal(ops, &proto.RefusalError{Reason: proto.ReasonRole}))
+	if strings.Contains(plain.Message, "ask the coordinator") {
+		t.Errorf("a role refusal sends the sender to the coordinator: %q", plain.Message)
+	}
+	probe := refusedAs(t, "the probe's verb", refusal(ops, &proto.RefusalError{Reason: proto.ReasonRole, Detail: proto.ProbeOnlyDetail(proto.VerbCheck)}))
+	if !strings.Contains(probe.Message, proto.VerbCheck) || !strings.Contains(probe.Message, "probe") || strings.Contains(probe.Message, "ask the coordinator") {
+		t.Errorf("the probe's verb refusal: %q", probe.Message)
+	}
+	if probe.Code != exits.CodeRole {
+		t.Errorf("the code %q", probe.Code)
+	}
+}
+
 // fedora-desktop#421: every refusal a send can meet says its cause and the next step, never the
 // reason code alone (the code is already the object's): "the send was refused (ref); fix the
 // message" is gone for every reason, and each reason has its own message.

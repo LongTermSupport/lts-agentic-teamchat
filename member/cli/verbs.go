@@ -554,8 +554,8 @@ func groupUsage(flags []Flag, group string) string {
 // answers, which reply sends.
 func sendVerbs() []string {
 	var verbs []string
-	for verb := range proto.Verbs {
-		if !proto.IsAnswerVerb(verb) {
+	for verb, rule := range proto.Verbs {
+		if !proto.IsAnswerVerb(verb) && rule.SentByAMember() {
 			verbs = append(verbs, verb)
 		}
 	}
@@ -583,7 +583,7 @@ func answerNotes() string {
 func verbRefNotes(heading string, answers bool) string {
 	var verbs []string
 	for verb, rule := range proto.Verbs {
-		if proto.IsAnswerVerb(verb) == answers && (rule.SentBy(proto.SenderCoordinator) || rule.SentBy(proto.SenderWorker)) {
+		if proto.IsAnswerVerb(verb) == answers && rule.SentByAMember() {
 			verbs = append(verbs, verb)
 		}
 	}

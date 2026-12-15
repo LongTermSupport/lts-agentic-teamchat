@@ -205,13 +205,17 @@ func TestParseRefusals(t *testing.T) {
 	}
 }
 
-// A bare ping exits 64 listing the verbs and saying that status shows who is live (B 2.2.1).
+// A bare ping exits 64 listing the verbs a member may send and saying that status shows who is
+// live (B 2.2.1); the probe's check is not one of them (issue 114).
 func TestABarePingListsTheVerbs(t *testing.T) {
 	e := usageOf(t, []string{"ping", "--to", "repo.2"})
-	for _, verb := range []string{"review", "fetch", "sync", "run-qa", "halt", "wind-down", "shut-down", "check"} {
+	for _, verb := range []string{"review", "fetch", "sync", "run-qa", "halt", "wind-down", "shut-down"} {
 		if !strings.Contains(e.Message, verb) {
 			t.Errorf("%q does not list %s", e.Message, verb)
 		}
+	}
+	if strings.Contains(e.Message, "check") {
+		t.Errorf("%q lists the probe's check, which no member sends", e.Message)
 	}
 	if strings.Contains(e.Message, "ack") || !strings.Contains(e.Message, "teamchat status") {
 		t.Errorf("%q", e.Message)
