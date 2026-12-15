@@ -828,12 +828,16 @@ func TestACallAfterTheGoroutineEndedIsStopped(t *testing.T) {
 
 func TestALostLogLineIsCountedInTheNext(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
+	// The engine says once why it is not live, on its own first publish: the test waits for that
+	// line, so it cannot land inside the window in which this test's writes fail.
+	notLive := "engine: delivery not live: " + GapInbox + "\n"
+	w.until(func() bool { return strings.Contains(w.log.String(), notLive) })
 	w.log.setFail(true)
 	w.e.logf("one")
 	w.e.logf("two")
 	w.log.setFail(false)
 	w.e.logf("three")
-	if got := w.log.String(); got != "engine: 2 log lines were lost\nengine: three\n" {
+	if got := w.log.String(); got != notLive+"engine: 2 log lines were lost\nengine: three\n" {
 		t.Fatalf("link.log = %q", got)
 	}
 }
