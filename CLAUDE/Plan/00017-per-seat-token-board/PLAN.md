@@ -163,21 +163,26 @@ feature is written.
 
 ### Phase 3: the gather and the command
 
-- [ ] ⬜ **Task 3.1**: The gather (`internal/tokenboard/gather`): post the request per team,
+- [x] ✅ **Task 3.1** (c5f6bd8): The gather (`internal/tokenboard/gather`): post the request per team,
   collect with an injected clock, apply D5 and D6 to produce rows; totals per token with the stale
   and disagreement rules of D3 and D6. Tests first: absent seat listed, silent seat `no-answer`,
   unexpected sender `unexpected`, unreachable team marked, two seats on one token with equal
   windows counted once, stale excluded and said so.
 - [ ] ⬜ **Task 3.2**: `teamchat tokens` (thin `cmd`, logic in a package): table and `--json`
   from one builder, stderr and stdout split, exit rule of D8, only the coordinator may run it.
-- [ ] ⬜ **Task 3.3**: The proof the issue asks for: an end-to-end test over fakes plants a
+  Open: the logic is built (`internal/tokenboard/command`, 99f656d: one builder, table and
+  `--json`, exits 0, partial 5, unreachable 20, role 11); the `tokens` row in the cli verb table,
+  its sub-agent classification (denied: it posts) and the `docs/subagents.md` line wait for the
+  verb's real run function, which needs the bus adapter (see Phase 3 state).
+- [x] ✅ **Task 3.3** (638503f): The proof the issue asks for: an end-to-end test over fakes plants a
   credential-shaped value in the fake ccy output, the environment, the session record and a file
   the fake home holds, runs the seat report, the gather and the command, and asserts the planted
   strings appear nowhere in stdout, stderr, the posted bus events or captured logs. The same test
   runs the credential-shape check over everything captured. Seen red first by letting the
   projection copy a field.
-- [ ] ⬜ **Task 3.4**: Logging audit: every log line the new packages write names only the seat,
-  team and state; a test over the captured log asserts it.
+- [x] ✅ **Task 3.4** (5736ea1): Logging audit: every log line the new packages write names only
+  the seat, team, event and a reason code or fixed sentence; a test over the captured log asserts
+  each line against a closed set of shapes.
 
 ### Phase 4: integration, documentation, review
 
@@ -232,12 +237,28 @@ feature is written.
   and `Responder`, which answers the coordinator's request only. Assumptions to confirm with ccy
   (issue 182): the snapshot is `{captured_at, windows:[{window, percent, resets_at}]}`, integer
   percent only, the path in `TEAMCHAT_USAGE_SNAPSHOT`; the plugin-config path source is not built.
-  Not done, for Phase 3: `teamchat.tokens` is not in `MainKeys` or the receiver's verdict, so no
-  member decodes the answer off the main room yet and the request ping's answer tracking does not
-  count it (the coordinator would see a TIMEOUT per answered request); nothing in a member binary
-  calls `Responder` yet; `JudgeTokensAnswer` is built but nothing calls it on receipt. A
-  pre-existing failure, `TestUnicodeVersionIsPinned` in `proto` (the toolchain here has Unicode
-  17, the test pins 15), is not from this work.
+  A pre-existing failure, `TestUnicodeVersionIsPinned` in `proto` (the toolchain here has
+  Unicode 17, the test pins 15), is not from this work.
+- **Phase 3 state: Tasks 3.1, 3.3 and 3.4 built, 3.2's logic built; checked with targeted tests
+  only, the full go-qa gate not run.** Closed from Phase 2: `teamchat.tokens` is in `MainKeys`
+  (b0e29b0) and the judge (`Judge.tokensAnswer`) takes it only from a roster seat (via
+  `JudgeTokensAnswer`) and only as the answer to this member's own `tokens` ping to that sender,
+  records it (never shown to the session) and tracks it as that ping's answer, so the request is
+  not timed out; the decoded answer is kept in the verdict's `Content.Tokens`. The gather
+  (`internal/tokenboard/gather`) and the command logic (`internal/tokenboard/command`) are built
+  over interfaces (`Bus`, `Presence`, `Clock`). Decisions the build had to take: the answer
+  carries no token name (held for the owner), so totals are grouped by an injected opaque
+  `Group` function and, with none, every figure is counted as ungrouped and the board says so;
+  Task 1.1 is still open, so `Presence` is optional and without it a silent seat is `no-answer`,
+  never `absent`. Not built, needing an engine change this plan has not scoped: (1) the bus
+  adapter, a coordinator-side engine operation that posts the `tokens` ping per team through the
+  link and returns each answer's decoded object (a recorded answer today keeps only its verb,
+  sender and time in the team batch, not the object); (2) the seat-side auto-answer, a link or
+  team-sync step that, on a delivered `tokens` ping addressed to the seat, calls
+  `report.Responder.Outgoing` and sends the answer (the `Responder` is built and tested, and
+  nothing in a member binary calls it); (3) the `tokens` cli verb row, its classification and
+  documentation, which the wiring test would require to have a real run function. Until (1) and
+  (2) land no live board can be gathered.
 - **Plan 00014:** only the placement of Task 4.1's skill text. Plan 00014 is in progress and
   has not settled the skill text's final home (today `internal/member/kit/*.txt`, mirrored in
   `plugin/plugin/teamchat/skills/`); Task 4.1 re-checks it when reached.
