@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -606,6 +607,19 @@ func (s *session) records(args ...string) []map[string]any {
 		s.w.t.Fatalf("%v: exit %d, stderr %s", args, res.ExitCode, res.Stderr)
 	}
 	return parseRecords(s.w.t, res.Stdout)
+}
+
+// describeVerb is a verb's answer as failure text: the verb, its exit code and both streams. A
+// failing exit is part of the text, never a stop, so it is safe to build while a test is failing.
+func describeVerb(args []string, res execx.Result) string {
+	text := func(b []byte) string {
+		if s := strings.TrimSpace(string(b)); s != "" {
+			return s
+		}
+		return "(empty)"
+	}
+	return fmt.Sprintf("teamchat %s: exit %d\n  stdout: %s\n  stderr: %s",
+		strings.Join(args, " "), res.ExitCode, text(res.Stdout), text(res.Stderr))
 }
 
 // parseRecords is a verb's stdout as its records, each a JSON object on a line.
