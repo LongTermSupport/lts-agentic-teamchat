@@ -164,21 +164,27 @@ func (r Relation) Encode() Value {
 	return Obj(M("rel_type", Str(relThread)), M("event_id", Str(r.Root)), M("is_falling_back", Bool(r.FallingBack)), reply)
 }
 
-// decodeRelation reads the two shapes exactly: no other key, every event ID in its grammar.
+// decodeRelation reads the two shapes by the keys it understands, every event ID in its grammar:
+// a plain reply (`m.in_reply_to`) and the thread form (`rel_type`, `event_id`, `is_falling_back`,
+// `m.in_reply_to`). A key a client adds beside them is ignored, so the link survives (issue 123);
+// the `m.in_reply_to` object itself stays exact.
 func decodeRelation(v Value) (Relation, bool) {
+	if v.kind != KindObject {
+		return Relation{}, false
+	}
 	f := readFields(v, ReasonSchema)
-	switch {
-	case exactKeys(v, keyInReplyTo):
+	if !f.has("rel_type") {
 		id, ok := replyID(f)
 		return ReplyTo(id), ok
-	case exactKeys(v, "rel_type", "event_id", "is_falling_back", keyInReplyTo):
-		rel := f.str("rel_type", true, ReasonSchema)
-		root := f.str("event_id", true, ReasonSchema)
-		falling := f.boolean("is_falling_back", false, ReasonSchema)
-		id, ok := replyID(f)
-		return InThread(root, id, falling), ok && f.rule == "" && rel == relThread && ValidEventID(root)
 	}
-	return Relation{}, false
+	if !f.has("is_falling_back") {
+		return Relation{}, false
+	}
+	rel := f.str("rel_type", true, ReasonSchema)
+	root := f.str("event_id", true, ReasonSchema)
+	falling := f.boolean("is_falling_back", false, ReasonSchema)
+	id, ok := replyID(f)
+	return InThread(root, id, falling), ok && f.rule == "" && rel == relThread && ValidEventID(root)
 }
 
 func replyID(f *fields) (string, bool) {

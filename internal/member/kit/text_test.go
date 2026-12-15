@@ -678,23 +678,22 @@ func TestTheCoordinatorSkillSaysToReadTheQuestionsAfterAPromotion(t *testing.T) 
 	}
 }
 
-// Issues 123 and 124: the coordinator skill says every delivery names its thread, and that a
-// thread rooted on a human's own top-level post is never answered in: a numbered question opened
-// with ask-human --re is. Compared with whitespace folded, as the skill is wrapped.
-func TestTheCoordinatorSkillNeverAnswersInAHumansOwnThread(t *testing.T) {
+// Issues 123 and 124: the coordinator skill says every delivery names its thread. The interim rule
+// never to answer inside a thread rooted on a human's own top-level post is gone now that every
+// delivery carries the thread root, so the skill must not carry it. Compared with whitespace
+// folded, as the skill is wrapped.
+func TestTheCoordinatorSkillSaysEveryDeliveryNamesItsThread(t *testing.T) {
 	folded := strings.Join(strings.Fields(shippedCoordinatorSkill(t)), " ")
 	for _, want := range []string{
 		"Numbered question threads are the rule, and every delivery names its thread.",
 		"`re:` (the message it answers) and `thread:` (the thread root), each with its first line where the member still holds it, or says `top-level, no reply link`",
-		"Never answer inside a thread rooted on a human's own top-level post.",
-		"Open a numbered question for that subject with `teamchat ask-human --re '<id>'`, which posts it as a room-level reply to the post",
 	} {
 		if !strings.Contains(folded, want) {
 			t.Errorf("the coordinator skill does not say: %s", want)
 		}
 	}
-	if strings.Contains(folded, "A human's top-level post is answered the same way") {
-		t.Error("the coordinator skill still answers a human's top-level post in its own thread")
+	if strings.Contains(folded, "Never answer inside a thread rooted on a human's own top-level post.") {
+		t.Error("the coordinator skill still carries the interim rule about a human's own thread")
 	}
 	if !strings.Contains(strings.Join(strings.Fields(shippedSkill(t)), " "), "re: the message it answers, thread: its thread root, each with its first line or (not known), or none (top-level, no reply link)") {
 		t.Error("the member skill does not explain the re: and thread: lines")
