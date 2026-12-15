@@ -67,8 +67,8 @@ func (p fakePresence) Running(team, seat string) (bool, bool, error) {
 
 func windows(fivePct, weeklyPct int64, resets time.Time) []proto.TokensWindow {
 	return []proto.TokensWindow{
-		{Window: proto.WindowFiveHour, Percent: fivePct, ResetsAt: resets},
-		{Window: proto.WindowWeekly, Percent: weeklyPct, ResetsAt: resets.Add(72 * time.Hour)},
+		{Window: proto.WindowFiveHour, Hundredths: fivePct * 100, ResetsAt: resets},
+		{Window: proto.WindowWeekly, Hundredths: weeklyPct * 100, ResetsAt: resets.Add(72 * time.Hour)},
 	}
 }
 
@@ -266,7 +266,7 @@ func TestStaleRowIsKeptVisibleAndExcludedFromTotals(t *testing.T) {
 	if len(tot.Seats) != 1 || tot.Seats[0] != "seat-A" || len(tot.Excluded) != 1 || tot.Excluded[0] != "seat-B" {
 		t.Fatalf("total %+v", tot)
 	}
-	if tot.Windows[0].Percent != 30 {
+	if tot.Windows[0].Hundredths != 3000 {
 		t.Fatalf("the stale figure was used: %+v", tot.Windows)
 	}
 }
@@ -288,7 +288,7 @@ func TestSeatsOnOneGroupWithEqualWindowsCountOnce(t *testing.T) {
 		t.Fatalf("totals %+v", board.Totals)
 	}
 	g1 := board.Totals[0]
-	if g1.Group != "g1" || len(g1.Seats) != 2 || g1.Windows[0].Percent != 40 || g1.Disagree {
+	if g1.Group != "g1" || len(g1.Seats) != 2 || g1.Windows[0].Hundredths != 4000 || g1.Disagree {
 		t.Fatalf("two seats on one group are one figure, not 80: %+v", g1)
 	}
 }
@@ -301,7 +301,7 @@ func TestDisagreementIsNotedAndTheFreshestFigureWins(t *testing.T) {
 	g := newGatherer(bus, nil, &bytes.Buffer{})
 	g.Group = func(string, string) string { return "g1" }
 	tot := run(t, g, teamA()).Totals[0]
-	if !tot.Disagree || tot.Windows[0].Percent != 42 {
+	if !tot.Disagree || tot.Windows[0].Hundredths != 4200 {
 		t.Fatalf("total %+v", tot)
 	}
 }
@@ -337,7 +337,7 @@ func TestNewestAnswerOfASenderWins(t *testing.T) {
 		{Sender: "seat-A", Answer: answer(epoch.Add(-3*time.Minute), windows(10, 10, epoch.Add(time.Hour)))},
 		{Sender: "seat-A", Answer: answer(epoch.Add(-time.Minute), windows(20, 10, epoch.Add(time.Hour)))},
 	}}}
-	if r := rowOf(t, run(t, newGatherer(bus, nil, &bytes.Buffer{}), teamA()), "seat-A"); r.Windows[0].Percent != 20 {
+	if r := rowOf(t, run(t, newGatherer(bus, nil, &bytes.Buffer{}), teamA()), "seat-A"); r.Windows[0].Hundredths != 2000 {
 		t.Fatalf("%+v", r)
 	}
 }

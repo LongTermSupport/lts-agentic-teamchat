@@ -28,14 +28,31 @@ type fakeSource struct {
 
 func (f fakeSource) Read() ([]byte, error) { return f.data, f.err }
 
+// win is one window of the snapshot file as ccy writes it: the file's names, 5h and 7d.
+func win(name, percent, reset string) string {
+	return `{"window":"` + name + `","percent":` + percent + `,"reset":` + reset + `}`
+}
+
+const (
+	resetFive = `"2026-12-15T12:00:00Z"`
+	resetWeek = `"2026-12-20T00:00:00Z"`
+)
+
+// file is a snapshot file captured at t with the given windows and extra top-level members.
+func file(captured time.Time, windows, extra string) string {
+	return `{"captured_at":"` + captured.UTC().Format(time.RFC3339) + `","windows":[` + windows + `]` + extra + `}`
+}
+
 func snapshot(captured time.Time) string {
-	return `{"captured_at":"` + captured.UTC().Format(time.RFC3339) + `","windows":[` +
-		`{"window":"5h","percent":42,"resets_at":"2026-12-15T12:00:00Z"},` +
-		`{"window":"weekly","percent":7,"resets_at":"2026-12-20T00:00:00Z"}]}`
+	return file(captured, win("5h", "42", resetFive)+","+win("7d", "7", resetWeek), "")
 }
 
 func reporter(src report.Source) report.Reporter {
 	return report.Reporter{Source: src, Now: func() time.Time { return now }, MaxAge: report.DefaultMaxAge}
+}
+
+func answerOf(data string) report.Result {
+	return reporter(fakeSource{data: []byte(data)}).Report()
 }
 
 func TestDefaultMaxAgeIsD6(t *testing.T) {
@@ -44,6 +61,7 @@ func TestDefaultMaxAgeIsD6(t *testing.T) {
 	}
 }
 
+// The file's 7d is the bus's weekly, and the file's percent is carried as hundredths.
 func TestAFreshSnapshotIsProjected(t *testing.T) {
 	captured := now.Add(-5 * time.Minute)
 	res := reporter(fakeSource{data: []byte(snapshot(captured))}).Report()
@@ -51,11 +69,143 @@ func TestAFreshSnapshotIsProjected(t *testing.T) {
 	if a.Reason != "" || len(a.Windows) != 2 || a.ReadMs != captured.UnixMilli() {
 		t.Fatalf("answer %+v note %q", a, res.Note)
 	}
-	if a.Windows[0].Window != "5h" || a.Windows[0].Percent != 42 || a.Windows[1].Window != "weekly" {
+	if a.Windows[0].Window != proto.WindowFiveHour || a.Windows[0].Hundredths != 4200 ||
+		a.Windows[1].Window != proto.WindowWeekly || a.Windows[1].Hundredths != 700 {
 		t.Fatalf("windows %+v", a.Windows)
+	}
+	if !a.Windows[1].ResetsAt.Equal(time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("reset %s", a.Windows[1].ResetsAt)
 	}
 	if problem := proto.TokensObjectProblem(a.Encode()); problem != "" {
 		t.Fatalf("the projection is not a valid answer: %s", problem)
+	}
+}
+
+func TestPercentIsANumberWithUpToTwoDecimals(t *testing.T) {
+	good := map[string]int64{"25": 2500, "25.5": 2550, "25.55": 2555, "100": 10000, "100.0": 10000, "0": 0, "0.01": 1, "99.99": 9999}
+	for text, want := range good {
+		res := answerOf(file(now.Add(-time.Minute), win("5h", text, resetFive), ""))
+		if res.Answer.Reason != "" || len(res.Answer.Windows) != 1 || res.Answer.Windows[0].Hundredths != want {
+			t.Errorf("percent %s: answer %+v note %q, want %d hundredths", text, res.Answer, res.Note, want)
+		}
+	}
+	for _, text := range []string{"100.01", "-0.01", "-1", "101", "25.555", "2.5e1", "2E1", "01", `"25"`, "true", "[]", "{}", ".5", "5."} {
+		res := answerOf(file(now.Add(-time.Minute), win("5h", text, resetFive), ""))
+		if res.Answer.Reason != proto.TokensInvalid || len(res.Answer.Windows) != 0 || !strings.Contains(res.Note, "percent") && !strings.Contains(res.Note, "not a JSON document") {
+			t.Errorf("percent %s: answer %+v note %q, want invalid naming percent or the broken document", text, res.Answer, res.Note)
+		}
+	}
+}
+
+// A null percent or reset is a window that is not read: it is left out, and when no window is read
+// the answer is the closed reason unreadable.
+func TestANullPercentOrResetIsAnUnreadWindow(t *testing.T) {
+	cases := map[string]struct {
+		windows string
+		want    []string
+		reason  string
+	}{
+		"null percent":        {win("5h", "null", resetFive) + "," + win("7d", "7", resetWeek), []string{proto.WindowWeekly}, ""},
+		"null reset":          {win("5h", "42", resetFive) + "," + win("7d", "7", "null"), []string{proto.WindowFiveHour}, ""},
+		"both null in one":    {win("5h", "null", "null") + "," + win("7d", "7", resetWeek), []string{proto.WindowWeekly}, ""},
+		"all windows unread":  {win("5h", "null", "null") + "," + win("7d", "null", "null"), nil, proto.TokensUnreadable},
+		"one window unread":   {win("7d", "null", resetWeek), nil, proto.TokensUnreadable},
+		"percent without end": {win("5h", "5", "null"), nil, proto.TokensUnreadable},
+	}
+	for name, c := range cases {
+		res := answerOf(file(now.Add(-time.Minute), c.windows, ""))
+		var got []string
+		for _, w := range res.Answer.Windows {
+			got = append(got, w.Window)
+		}
+		if res.Answer.Reason != c.reason || strings.Join(got, ",") != strings.Join(c.want, ",") {
+			t.Errorf("%s: answer %+v note %q", name, res.Answer, res.Note)
+		}
+		if problem := proto.TokensObjectProblem(res.Answer.Encode()); problem != "" {
+			t.Errorf("%s: not a valid answer: %s", name, problem)
+		}
+	}
+}
+
+func TestStatusIsAClosedWord(t *testing.T) {
+	ok := answerOf(file(now.Add(-time.Minute), win("5h", "1", resetFive), `,"status":"ok"`))
+	if ok.Answer.Reason != "" || len(ok.Answer.Windows) != 1 {
+		t.Fatalf("status ok: %+v %q", ok.Answer, ok.Note)
+	}
+	// Unavailable is a gap, whatever windows come with it, and goes on the bus as unreadable.
+	for name, windows := range map[string]string{"with a window": win("5h", "1", resetFive), "with none": "", "all null": win("5h", "null", "null")} {
+		res := answerOf(file(now.Add(-time.Minute), windows, `,"status":"unavailable"`))
+		if res.Answer.Reason != proto.TokensUnreadable || len(res.Answer.Windows) != 0 || res.Note == "" {
+			t.Errorf("unavailable %s: %+v note %q", name, res.Answer, res.Note)
+		}
+	}
+	for _, status := range []string{`"degraded"`, `"OK"`, `""`, `null`, `1`, `true`} {
+		res := answerOf(file(now.Add(-time.Minute), win("5h", "1", resetFive), `,"status":`+status))
+		if res.Answer.Reason != proto.TokensInvalid || !strings.Contains(res.Note, "status") {
+			t.Errorf("status %s: %+v note %q", status, res.Answer, res.Note)
+		}
+	}
+}
+
+// The reason is a bounded plain string, checked and never forwarded: neither the answer nor the
+// note carries it.
+func TestReasonIsValidatedAndNeverForwarded(t *testing.T) {
+	plain := "the usage service did not answer"
+	for _, status := range []string{"ok", "unavailable"} {
+		res := answerOf(file(now.Add(-time.Minute), win("5h", "1", resetFive), `,"status":"`+status+`","reason":"`+plain+`"`))
+		emitted := string(res.Answer.Encode().Compact()) + res.Note
+		if strings.Contains(emitted, plain) || strings.Contains(emitted, "usage service") {
+			t.Errorf("status %s: the reason reached %q", status, emitted)
+		}
+		if (status == "ok") != (res.Answer.Reason == "") {
+			t.Errorf("status %s: answer %+v", status, res.Answer)
+		}
+	}
+	if res := answerOf(file(now.Add(-time.Minute), win("5h", "1", resetFive), `,"reason":"`+strings.Repeat("x", 80)+`"`)); res.Answer.Reason != "" {
+		t.Errorf("80 characters is within the bound: %+v %q", res.Answer, res.Note)
+	}
+	secret := "sk-" + "ant-oat01-" + strings.Repeat("a1B2", 8)
+	bad := map[string]string{
+		"over the bound":      `"` + strings.Repeat("x", 81) + `"`,
+		"a credential shape":  `"` + secret + `"`,
+		"a path":              `"/home/u/.` + `claude/` + `.credentials.json"`,
+		"a control character": `"a\nb"`,
+		"not a string":        `5`,
+		"null":                `null`,
+	}
+	for name, reason := range bad {
+		res := answerOf(file(now.Add(-time.Minute), win("5h", "1", resetFive), `,"reason":`+reason))
+		if res.Answer.Reason != proto.TokensInvalid || len(res.Answer.Windows) != 0 || !strings.Contains(res.Note, "reason") {
+			t.Errorf("%s: %+v note %q", name, res.Answer, res.Note)
+		}
+		if strings.Contains(string(res.Answer.Encode().Compact())+res.Note, secret) {
+			t.Errorf("%s: the credential reached the answer or the note", name)
+		}
+	}
+}
+
+func TestWindowNamesAreTheFilesAndAnyOtherRefusesTheFile(t *testing.T) {
+	two := func(a, b string) string { return win(a, "1", resetFive) + "," + win(b, "1", resetWeek) }
+	cases := map[string]string{
+		"weekly is the bus's name": win("weekly", "1", resetFive),
+		"monthly":                  win("monthly", "1", resetFive),
+		"a duplicate":              two("5h", "5h"),
+		"a duplicate 7d":           two("7d", "7d"),
+		"upper case":               win("5H", "1", resetFive),
+		"a window without a name":  `{"percent":1,"reset":` + resetFive + `}`,
+		"a name that is a number":  `{"window":5,"percent":1,"reset":` + resetFive + `}`,
+	}
+	for name, windows := range cases {
+		res := answerOf(file(now.Add(-time.Minute), windows, ""))
+		if res.Answer.Reason != proto.TokensInvalid || len(res.Answer.Windows) != 0 || res.Note == "" {
+			t.Errorf("%s: %+v note %q", name, res.Answer, res.Note)
+		}
+	}
+	if res := answerOf(file(now.Add(-time.Minute), win("weekly", "1", resetFive), "")); !strings.Contains(res.Note, `window "weekly"`) {
+		t.Errorf("the refusal names the window: %q", res.Note)
+	}
+	if res := answerOf(file(now.Add(-time.Minute), two("5h", "5h"), "")); !strings.Contains(res.Note, `window "5h" is repeated`) {
+		t.Errorf("the refusal names the repeat: %q", res.Note)
 	}
 }
 
@@ -82,6 +232,7 @@ func TestACapturedAtInTheFutureIsInvalid(t *testing.T) {
 }
 
 func TestNoSourceAndUnreadableAreDistinct(t *testing.T) {
+	at := `"captured_at":"2026-12-15T09:59:00Z"`
 	cases := map[string]struct {
 		src  report.Source
 		want string
@@ -94,14 +245,21 @@ func TestNoSourceAndUnreadableAreDistinct(t *testing.T) {
 		"an empty snapshot":  {fakeSource{data: nil}, proto.TokensInvalid},
 		"not JSON":           {fakeSource{data: []byte("<html>")}, proto.TokensInvalid},
 		"a JSON array":       {fakeSource{data: []byte("[]")}, proto.TokensInvalid},
-		"a float percent":    {fakeSource{data: []byte(`{"captured_at":"2026-12-15T09:59:00Z","windows":[{"window":"5h","percent":4.5,"resets_at":"2026-12-15T12:00:00Z"}]}`)}, proto.TokensInvalid},
-		"no windows":         {fakeSource{data: []byte(`{"captured_at":"2026-12-15T09:59:00Z","windows":[]}`)}, proto.TokensInvalid},
-		"percent over":       {fakeSource{data: []byte(`{"captured_at":"2026-12-15T09:59:00Z","windows":[{"window":"5h","percent":101,"resets_at":"2026-12-15T12:00:00Z"}]}`)}, proto.TokensInvalid},
-		"window name":        {fakeSource{data: []byte(`{"captured_at":"2026-12-15T09:59:00Z","windows":[{"window":"monthly","percent":1,"resets_at":"2026-12-15T12:00:00Z"}]}`)}, proto.TokensInvalid},
-		"repeated window":    {fakeSource{data: []byte(`{"captured_at":"2026-12-15T09:59:00Z","windows":[{"window":"5h","percent":1,"resets_at":"2026-12-15T12:00:00Z"},{"window":"5h","percent":1,"resets_at":"2026-12-15T12:00:00Z"}]}`)}, proto.TokensInvalid},
-		"reset not UTC":      {fakeSource{data: []byte(`{"captured_at":"2026-12-15T09:59:00Z","windows":[{"window":"5h","percent":1,"resets_at":"2026-12-15T12:00:00+01:00"}]}`)}, proto.TokensInvalid},
-		"captured_at absent": {fakeSource{data: []byte(`{"windows":[{"window":"5h","percent":1,"resets_at":"2026-12-15T12:00:00Z"}]}`)}, proto.TokensInvalid},
+		"content after":      {fakeSource{data: []byte(`{` + at + `,"windows":[]} {}`)}, proto.TokensInvalid},
+		"no windows":         {fakeSource{data: []byte(`{` + at + `,"windows":[]}`)}, proto.TokensInvalid},
+		"windows null":       {fakeSource{data: []byte(`{` + at + `,"windows":null}`)}, proto.TokensInvalid},
+		"windows absent":     {fakeSource{data: []byte(`{` + at + `}`)}, proto.TokensInvalid},
+		"reset not UTC":      {fakeSource{data: []byte(`{` + at + `,"windows":[` + win("5h", "1", `"2026-12-15T12:00:00+01:00"`) + `]}`)}, proto.TokensInvalid},
+		"reset not a string": {fakeSource{data: []byte(`{` + at + `,"windows":[` + win("5h", "1", `5`) + `]}`)}, proto.TokensInvalid},
+		"reset absent":       {fakeSource{data: []byte(`{` + at + `,"windows":[{"window":"5h","percent":1}]}`)}, proto.TokensInvalid},
+		"percent absent":     {fakeSource{data: []byte(`{` + at + `,"windows":[{"window":"5h","reset":` + resetFive + `}]}`)}, proto.TokensInvalid},
+		"captured_at absent": {fakeSource{data: []byte(`{"windows":[` + win("5h", "1", resetFive) + `]}`)}, proto.TokensInvalid},
 		"captured_at local":  {fakeSource{data: []byte(`{"captured_at":"2026-12-15T10:59:00+01:00","windows":[]}`)}, proto.TokensInvalid},
+		"a repeated key":     {fakeSource{data: []byte(`{` + at + `,"captured_at":"2026-12-15T09:58:00Z","windows":[` + win("5h", "1", resetFive) + `]}`)}, proto.TokensInvalid},
+		"a repeated window key": {fakeSource{data: []byte(`{` + at + `,"windows":[{"window":"5h","percent":1,"percent":2,"reset":` + resetFive + `}]}`)},
+			proto.TokensInvalid},
+		"a key in another case": {fakeSource{data: []byte(`{` + at + `,"Windows":[` + win("5h", "1", resetFive) + `]}`)}, proto.TokensInvalid},
+		"the old reset name":    {fakeSource{data: []byte(`{` + at + `,"windows":[{"window":"5h","percent":1,"resets_at":` + resetFive + `}]}`)}, proto.TokensInvalid},
 	}
 	for name, c := range cases {
 		res := reporter(c.src).Report()
@@ -122,15 +280,17 @@ func TestNoSourceAndUnreadableAreDistinct(t *testing.T) {
 func TestExtraFieldsNeverReachTheAnswer(t *testing.T) {
 	secret := "sk-" + "ant-oat01-" + strings.Repeat("a1B2", 8)
 	path := "/home/u/." + "claude/" + "." + "credentials.json"
+	at := `"captured_at":"2026-12-15T09:59:00Z"`
+	ok := win("5h", "1", resetFive)
 	cases := map[string]string{
-		"extra value":   `{"captured_at":"2026-12-15T09:59:00Z","session":"` + secret + `","windows":[{"window":"5h","percent":1,"resets_at":"2026-12-15T12:00:00Z"}]}`,
-		"extra path":    `{"captured_at":"2026-12-15T09:59:00Z","file":"` + path + `","windows":[{"window":"5h","percent":1,"resets_at":"2026-12-15T12:00:00Z"}]}`,
-		"extra in win":  `{"captured_at":"2026-12-15T09:59:00Z","windows":[{"window":"5h","percent":1,"resets_at":"2026-12-15T12:00:00Z","note":"` + secret + `"}]}`,
-		"secret name":   `{"captured_at":"2026-12-15T09:59:00Z","` + secret + `":1,"windows":[{"window":"5h","percent":1,"resets_at":"2026-12-15T12:00:00Z"}]}`,
-		"secret window": `{"captured_at":"2026-12-15T09:59:00Z","windows":[{"window":"` + secret + `","percent":1,"resets_at":"2026-12-15T12:00:00Z"}]}`,
+		"extra value":   `{` + at + `,"session":"` + secret + `","windows":[` + ok + `]}`,
+		"extra path":    `{` + at + `,"file":"` + path + `","windows":[` + ok + `]}`,
+		"extra in win":  `{` + at + `,"windows":[{"window":"5h","percent":1,"reset":` + resetFive + `,"note":"` + secret + `"}]}`,
+		"secret name":   `{` + at + `,"` + secret + `":1,"windows":[` + ok + `]}`,
+		"secret window": `{` + at + `,"windows":[` + win(secret, "1", resetFive) + `]}`,
 	}
 	for name, data := range cases {
-		res := reporter(fakeSource{data: []byte(data)}).Report()
+		res := answerOf(data)
 		if res.Answer.Reason != proto.TokensInvalid {
 			t.Errorf("%s: answer %+v", name, res.Answer)
 		}
@@ -147,9 +307,11 @@ func TestExtraFieldsNeverReachTheAnswer(t *testing.T) {
 			t.Errorf("%s: leakcheck finds %s in the note", name, shape)
 		}
 	}
-	res := reporter(fakeSource{data: []byte(cases["extra in win"])}).Report()
-	if !strings.Contains(res.Note, `unknown field "note"`) {
+	if res := answerOf(cases["extra in win"]); !strings.Contains(res.Note, `unknown field "note"`) {
 		t.Errorf("the refusal names the field: %q", res.Note)
+	}
+	if res := answerOf(`{` + at + `,"windows":[` + ok + `],"status":"ok","extra":1}`); !strings.Contains(res.Note, `unknown field "extra"`) {
+		t.Errorf("an unknown field beside status: %q", res.Note)
 	}
 }
 

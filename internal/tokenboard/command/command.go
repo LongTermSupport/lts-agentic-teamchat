@@ -22,6 +22,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/tokenboard/gather"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // ErrNotCoordinator is what Deps.Teams returns for a member that coordinates no team.
@@ -105,19 +106,19 @@ type View struct {
 
 // ViewRow is one seat's row. A percent is absent for a window that was reset or never read.
 type ViewRow struct {
-	Team            string `json:"team"`
-	Seat            string `json:"seat"`
-	Machine         string `json:"machine"`
-	Token           string `json:"token"`
-	State           string `json:"state"`
-	Reason          string `json:"reason,omitempty"`
-	FiveHourPercent *int64 `json:"five_hour_percent"`
-	FiveHourResets  string `json:"five_hour_resets_at,omitempty"`
-	FiveHourReset   bool   `json:"five_hour_window_reset,omitempty"`
-	WeeklyPercent   *int64 `json:"weekly_percent"`
-	WeeklyResets    string `json:"weekly_resets_at,omitempty"`
-	WeeklyReset     bool   `json:"weekly_window_reset,omitempty"`
-	AgeSeconds      *int64 `json:"age_seconds"`
+	Team            string       `json:"team"`
+	Seat            string       `json:"seat"`
+	Machine         string       `json:"machine"`
+	Token           string       `json:"token"`
+	State           string       `json:"state"`
+	Reason          string       `json:"reason,omitempty"`
+	FiveHourPercent *json.Number `json:"five_hour_percent"`
+	FiveHourResets  string       `json:"five_hour_resets_at,omitempty"`
+	FiveHourReset   bool         `json:"five_hour_window_reset,omitempty"`
+	WeeklyPercent   *json.Number `json:"weekly_percent"`
+	WeeklyResets    string       `json:"weekly_resets_at,omitempty"`
+	WeeklyReset     bool         `json:"weekly_window_reset,omitempty"`
+	AgeSeconds      *int64       `json:"age_seconds"`
 	age             string
 	five            string
 	weekly          string
@@ -187,14 +188,15 @@ func windowText(w gather.Window) string {
 	if w.Reset {
 		return "window reset"
 	}
-	return strconv.FormatInt(w.Percent, 10) + "% (resets " + w.ResetsAt.UTC().Format(time.RFC3339) + ")"
+	return proto.FormatHundredths(w.Hundredths) + "% (resets " + w.ResetsAt.UTC().Format(time.RFC3339) + ")"
 }
 
-func windowPercent(w gather.Window) *int64 {
+// windowPercent is the percent as a JSON number with at most two decimals, nil once reset.
+func windowPercent(w gather.Window) *json.Number {
 	if w.Reset {
 		return nil
 	}
-	p := w.Percent
+	p := json.Number(proto.FormatHundredths(w.Hundredths))
 	return &p
 }
 

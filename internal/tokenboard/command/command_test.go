@@ -34,8 +34,8 @@ func reported(team, seat string) gather.Row {
 	return gather.Row{
 		Team: team, Seat: seat, Machine: "host-a", State: gather.StateReported, Age: 90 * time.Second, ReadAt: reset.Add(-time.Hour), Group: "g1",
 		Windows: []gather.Window{
-			{Name: "5h", Percent: 42, ResetsAt: reset},
-			{Name: "weekly", Percent: 7, ResetsAt: reset.Add(48 * time.Hour)},
+			{Name: "5h", Hundredths: 4250, ResetsAt: reset},
+			{Name: "weekly", Hundredths: 700, ResetsAt: reset.Add(48 * time.Hour)},
 		},
 	}
 }
@@ -68,7 +68,7 @@ func TestCompleteBoardPrintsTheTableAndExitsZero(t *testing.T) {
 	if r.code != term.ExitOK || r.stderr != "" {
 		t.Fatalf("code %d stderr %q", r.code, r.stderr)
 	}
-	for _, want := range []string{"SEAT", "TEAM", "MACHINE", "TOKEN", "5H", "WEEKLY", "AGE", "STATE", "seat-A", "team-A", "host-a", "42%", "7%", "1m30s", "reported", "total g1"} {
+	for _, want := range []string{"SEAT", "TEAM", "MACHINE", "TOKEN", "5H", "WEEKLY", "AGE", "STATE", "seat-A", "team-A", "host-a", "42.5%", "7%", "1m30s", "reported", "total g1"} {
 		if !strings.Contains(r.stdout, want) {
 			t.Errorf("table lacks %q:\n%s", want, r.stdout)
 		}
@@ -92,7 +92,7 @@ func TestJSONRowsAreTheTableRows(t *testing.T) {
 	var doc struct {
 		Rows []struct {
 			Seat, Team, State, Reason string
-			Percent5h                 *int64 `json:"five_hour_percent"`
+			Percent5h                 *json.Number `json:"five_hour_percent"`
 		} `json:"rows"`
 		Complete bool `json:"complete"`
 	}
@@ -107,7 +107,7 @@ func TestJSONRowsAreTheTableRows(t *testing.T) {
 			t.Errorf("row %+v is not in the table:\n%s", row, table.stdout)
 		}
 	}
-	if doc.Rows[0].Percent5h == nil || *doc.Rows[0].Percent5h != 42 || doc.Rows[1].Percent5h != nil || doc.Rows[2].Reason != "no-source" {
+	if doc.Rows[0].Percent5h == nil || *doc.Rows[0].Percent5h != "42.5" || doc.Rows[1].Percent5h != nil || doc.Rows[2].Reason != "no-source" {
 		t.Fatalf("rows %+v", doc.Rows)
 	}
 }

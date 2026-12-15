@@ -65,7 +65,7 @@ func (c *leakClock) Sleep(_ context.Context, d time.Duration) error {
 	return nil
 }
 
-const goodWindows = `[{"window":"5h","percent":42,"resets_at":"2026-12-15T12:00:00Z"},{"window":"weekly","percent":7,"resets_at":"2026-12-20T00:00:00Z"}]`
+const goodWindows = `[{"window":"5h","percent":42,"reset":"2026-12-15T12:00:00Z"},{"window":"7d","percent":7.25,"reset":"2026-12-20T00:00:00Z"}]`
 
 func snapshotWith(captureAt, windows, extra string) string {
 	return `{` + extra + `"captured_at":"` + captureAt + `","windows":` + windows + `}`
@@ -87,9 +87,9 @@ func scenarios() []scenario {
 	return []scenario{
 		{name: "an extra top-level field holds a credential", snapshot: snapshotWith(fresh, goodWindows, `"note":"`+plantedA+`",`)},
 		{name: "an extra window field holds a credential", snapshot: snapshotWith(fresh,
-			`[{"window":"5h","percent":42,"resets_at":"2026-12-15T12:00:00Z","note":"`+plantedB+`"}]`, "")},
+			`[{"window":"5h","percent":42,"reset":"2026-12-15T12:00:00Z","note":"`+plantedB+`"}]`, "")},
 		{name: "a credential as the window name", snapshot: snapshotWith(fresh,
-			`[{"window":"`+plantedA+`","percent":42,"resets_at":"2026-12-15T12:00:00Z"}]`, "")},
+			`[{"window":"`+plantedA+`","percent":42,"reset":"2026-12-15T12:00:00Z"}]`, "")},
 		{name: "a field named as a credential", snapshot: snapshotWith(fresh, goodWindows, `"`+plantedB+`":1,`)},
 		{name: "a credential as the captured instant", snapshot: snapshotWith(plantedA, goodWindows, "")},
 		{name: cleanScenario, snapshot: snapshotWith(fresh, goodWindows, "")},

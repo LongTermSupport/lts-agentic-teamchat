@@ -49,15 +49,66 @@ var (
 	TokensReasons = []string{TokensNoSource, TokensUnreadable, TokensInvalid, TokensStale}
 
 	tokensFields = []string{"v", "kit", "windows", "read_ms", "reason"}
-	windowFields = []string{"window", "percent", "resets_at"}
+	windowFields = []string{"window", "percent_hundredths", "resets_at"}
 	echoable     = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,24}$`)
 )
 
-// TokensWindow is one usage window: percent used (0 to 100) and the UTC instant it resets.
+// TokensWindow is one usage window: percent used in hundredths of a percent (0 to 10000, so 25.5
+// percent is 2550) and the UTC instant it resets. The bus carries integers only (A 2.1), so the
+// two-decimal figure of the seat's snapshot travels as the integer count of hundredths.
 type TokensWindow struct {
-	Window   string
-	Percent  int64
-	ResetsAt time.Time
+	Window     string
+	Hundredths int64
+	ResetsAt   time.Time
+}
+
+// MaxHundredths is 100 percent in hundredths.
+const MaxHundredths = 10000
+
+// FormatHundredths is a figure in hundredths as a percent number with at most two decimals and no
+// trailing zero: 2550 is "25.5", 10000 is "100", 5 is "0.05", -1 is "-0.01".
+func FormatHundredths(h int64) string {
+	sign := ""
+	if h < 0 {
+		sign, h = "-", -h
+	}
+	whole, frac := h/100, h%100
+	switch {
+	case frac == 0:
+		return sign + strconv.FormatInt(whole, 10)
+	case frac%10 == 0:
+		return sign + strconv.FormatInt(whole, 10) + "." + strconv.FormatInt(frac/10, 10)
+	}
+	return sign + strconv.FormatInt(whole, 10) + "." + string(rune('0'+frac/10)) + string(rune('0'+frac%10))
+}
+
+var percentText = regexp.MustCompile(`^(-?)(0|[1-9][0-9]{0,8})(?:\.([0-9]{1,2}))?$`)
+
+// ParsePercent reads a JSON number's text as a percent with at most two decimals into hundredths:
+// no exponent, no leading zero, no more than two decimals, and 0 to 100 inclusive. ok is false for
+// any other text, so a figure is carried as received or refused, never rounded.
+func ParsePercent(text string) (int64, bool) {
+	m := percentText.FindStringSubmatch(text)
+	if m == nil {
+		return 0, false
+	}
+	whole, err := strconv.ParseInt(m[2], 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	frac := int64(0)
+	if m[3] != "" {
+		f, err := strconv.ParseInt(m[3], 10, 64)
+		if err != nil {
+			return 0, false
+		}
+		frac = f
+		if len(m[3]) == 1 {
+			frac *= 10
+		}
+	}
+	h := whole*100 + frac
+	return h, m[1] == "" && h <= MaxHundredths
 }
 
 // TokensAnswer is the `teamchat.tokens` object: Windows, or a Reason when there are none, and
@@ -72,7 +123,7 @@ type TokensAnswer struct {
 func (a TokensAnswer) Encode() Value {
 	windows := make([]Value, 0, len(a.Windows))
 	for _, w := range a.Windows {
-		windows = append(windows, Obj(M("window", Str(w.Window)), M("percent", Int(w.Percent)),
+		windows = append(windows, Obj(M("window", Str(w.Window)), M("percent_hundredths", Int(w.Hundredths)),
 			M("resets_at", Str(w.ResetsAt.UTC().Format(time.RFC3339)))))
 	}
 	members := []Member{M("v", Int(WireMajor)), M("windows", Arr(windows...)), M("read_ms", Int(a.ReadMs))}
@@ -89,7 +140,7 @@ func TokensObjectProblem(obj Value) string {
 }
 
 // ParseTokensObject decodes the typed object strictly: an unknown field, a window not in
-// TokensWindowNames, a repeated window, a third window, a percent outside 0..100, a reset that is
+// TokensWindowNames, a repeated window, a third window, a percent outside 0..100 (carried as integer hundredths, so 25.5 is 2550), a reset that is
 // not a UTC instant, a reason outside TokensReasons, a reason with windows, neither, and an object
 // over MaxTokensObject bytes are each refused, the refusal naming what is wrong. A name the sender
 // chose is quoted only when it is short and plain, so a credential in a field name is never echoed.
@@ -157,21 +208,21 @@ func parseWindow(item Value) (TokensWindow, string) {
 	}
 	f := readFields(item, ReasonSchema)
 	name := f.str("window", true, ReasonSchema)
-	percent := f.integer("percent", true, 0, ReasonSchema)
+	hundredths := f.integer("percent_hundredths", true, 0, ReasonSchema)
 	resets := f.str("resets_at", true, ReasonSchema)
 	switch {
 	case f.has("window") && !slices.Contains(TokensWindowNames, name):
 		return TokensWindow{}, "window " + named(name) + " is not one of " + strings.Join(TokensWindowNames, ", ")
 	case f.rule != "":
-		return TokensWindow{}, "a window needs window, percent (an integer) and resets_at (a string)"
-	case percent < 0 || percent > 100:
-		return TokensWindow{}, "percent " + strconv.FormatInt(percent, 10) + " is outside 0..100"
+		return TokensWindow{}, "a window needs window, percent_hundredths (an integer) and resets_at (a string)"
+	case hundredths < 0 || hundredths > MaxHundredths:
+		return TokensWindow{}, "percent " + FormatHundredths(hundredths) + " is outside 0..100"
 	}
 	at, err := time.Parse(time.RFC3339, resets)
 	if err != nil || !strings.HasSuffix(resets, "Z") {
 		return TokensWindow{}, "resets_at is not a UTC instant (RFC 3339 ending in Z)"
 	}
-	return TokensWindow{Window: name, Percent: percent, ResetsAt: at.UTC()}, ""
+	return TokensWindow{Window: name, Hundredths: hundredths, ResetsAt: at.UTC()}, ""
 }
 
 // unknownField is the refusal naming the first member of obj that is not in allowed.

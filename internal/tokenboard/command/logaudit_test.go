@@ -30,12 +30,15 @@ var logShapes = []*regexp.Regexp{
 	regexp.MustCompile(`^teamchat: tokens request (\$[A-Za-z0-9_-]{43}|\(not an event\)) answered with reason (no-source|unreadable|invalid|stale): ` +
 		`(no usage snapshot is placed|the usage snapshot cannot be read|the usage snapshot is over the size cap|captured_at is in the future|` +
 		`the usage snapshot is stale: captured [0-9hms.]+ ago, over [0-9hms.]+|` +
-		`the usage snapshot is not strict JSON: strict JSON: [a-z -]+ at byte [0-9]+|` +
+		`the usage snapshot is not a JSON document|the usage snapshot has content after its document|the usage snapshot nests too deeply|` +
 		`the usage snapshot is not an object|the usage snapshot holds no windows|captured_at is missing or not a string|` +
-		`(captured_at|resets_at) is not a UTC instant \(RFC 3339 ending in Z\)|windows is missing( or not an array)?|windows is not an array|` +
-		`a window is not an object|a window needs window, percent \(an integer\) and resets_at \(a string\)|percent [0-9]+ is outside 0\.\.100|` +
+		`the usage snapshot says it is unavailable|no window of the usage snapshot is read|` +
+		`captured_at is not a UTC instant \(RFC 3339 ending in Z\)|reset is not a UTC instant \(RFC 3339 ending in Z\), or null|` +
+		`windows is missing( or not an array)?|windows is not an array|status is not ok or unavailable|` +
+		`reason is not a plain string of at most 80 characters|a window needs (a window name|percent, or null|reset, or null)|` +
+		`percent is not a number from 0 to 100 with at most two decimals, or null|percent [0-9.]+ is outside 0\.\.100|` +
 		`windows holds [0-9]+ windows; at most 2 windows|read_ms is missing or not a non-negative integer|` +
-		`unknown field ` + quotedName + `|window ` + quotedName + ` is (repeated|not one of 5h, weekly))$`),
+		`(unknown|repeated) field ` + quotedName + `|window ` + quotedName + ` is (repeated|not one of 5h, 7d))$`),
 }
 
 func auditLines(t *testing.T, label string, logs ...string) {
@@ -94,7 +97,7 @@ func TestRefusedRequestLogLinesAreAuditedShapes(t *testing.T) {
 
 func TestGatherLogLinesAreAuditedShapes(t *testing.T) {
 	var log bytes.Buffer
-	w := proto.TokensAnswer{ReadMs: leakNow.UnixMilli(), Windows: []proto.TokensWindow{{Window: proto.WindowFiveHour, Percent: 1, ResetsAt: leakNow.Add(time.Hour)}}}
+	w := proto.TokensAnswer{ReadMs: leakNow.UnixMilli(), Windows: []proto.TokensWindow{{Window: proto.WindowFiveHour, Hundredths: 100, ResetsAt: leakNow.Add(time.Hour)}}}
 	bus := &errBus{replies: map[string][]gather.Reply{"team-A": {{Sender: "@" + plantedA + ":x", Answer: w}}}}
 	g := gather.Gatherer{Bus: bus, Clock: &leakClock{now: leakNow}, Wait: time.Second, Poll: time.Second, Log: &log}
 	teams := []gather.Team{{ID: "team-A", Seats: []gather.Seat{{Handle: leakWorker}}}, {ID: "team-B"}, {ID: "team-C"}}

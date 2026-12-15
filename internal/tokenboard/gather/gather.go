@@ -85,10 +85,11 @@ type Clock interface {
 // Window is one usage window of a row. Reset is true when its reset time is past: the old
 // percentage is then no figure at all.
 type Window struct {
-	Name     string
-	Percent  int64
-	ResetsAt time.Time
-	Reset    bool
+	Name string
+	// Hundredths is the percent used in hundredths of a percent (2550 is 25.5 percent).
+	Hundredths int64
+	ResetsAt   time.Time
+	Reset      bool
 }
 
 // Row is one seat of one team.
@@ -325,7 +326,7 @@ func (g Gatherer) rowFor(tr *teamRun, s Seat, now time.Time, maxAge time.Duratio
 	}
 	row.Age = max(now.Sub(row.ReadAt), 0)
 	for _, w := range a.Windows {
-		row.Windows = append(row.Windows, Window{Name: w.Window, Percent: w.Percent, ResetsAt: w.ResetsAt, Reset: w.ResetsAt.Before(now)})
+		row.Windows = append(row.Windows, Window{Name: w.Window, Hundredths: w.Hundredths, ResetsAt: w.ResetsAt, Reset: w.ResetsAt.Before(now)})
 	}
 	switch {
 	case a.Reason == proto.TokensStale:

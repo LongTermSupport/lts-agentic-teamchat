@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-const tokensGood = `{"v":1,"windows":[{"window":"5h","percent":42,"resets_at":"2026-12-15T10:00:00Z"},` +
-	`{"window":"weekly","percent":7,"resets_at":"2026-12-20T00:00:00Z"}],"read_ms":1765000000000}`
+const tokensGood = `{"v":1,"windows":[{"window":"5h","percent_hundredths":4200,"resets_at":"2026-12-15T10:00:00Z"},` +
+	`{"window":"weekly","percent_hundredths":700,"resets_at":"2026-12-20T00:00:00Z"}],"read_ms":1765000000000}`
 
 func tokensObj(t *testing.T, s string) Value {
 	t.Helper()
@@ -40,7 +40,7 @@ func TestTokensAnswerDecodesAndRoundTrips(t *testing.T) {
 	if problem != "" {
 		t.Fatalf("problem %q", problem)
 	}
-	if len(a.Windows) != 2 || a.Windows[0].Window != WindowFiveHour || a.Windows[0].Percent != 42 ||
+	if len(a.Windows) != 2 || a.Windows[0].Window != WindowFiveHour || a.Windows[0].Hundredths != 4200 ||
 		!a.Windows[0].ResetsAt.Equal(time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)) ||
 		a.Windows[1].Window != WindowWeekly || a.ReadMs != 1765000000000 || a.Reason != "" {
 		t.Fatalf("answer = %+v", a)
@@ -51,6 +51,33 @@ func TestTokensAnswerDecodesAndRoundTrips(t *testing.T) {
 	again, problem := ParseTokensObject(a.Encode())
 	if problem != "" || len(again.Windows) != 2 || again.ReadMs != a.ReadMs {
 		t.Fatalf("round trip %+v %q", again, problem)
+	}
+}
+
+func TestParsePercentCarriesTwoDecimalsAsReceived(t *testing.T) {
+	cases := []struct {
+		in   string
+		want int64
+		ok   bool
+	}{
+		{"25", 2500, true}, {"25.5", 2550, true}, {"25.55", 2555, true}, {"100", 10000, true}, {"100.00", 10000, true},
+		{"0", 0, true}, {"0.01", 1, true}, {"100.01", 10001, false}, {"-0.01", 1, false}, {"-0", 0, false},
+		{"25.555", 0, false}, {"1e1", 0, false}, {"1E1", 0, false}, {"025", 0, false}, {"", 0, false}, {".5", 0, false},
+		{"5.", 0, false}, {"null", 0, false}, {"+5", 0, false}, {"101", 10100, false},
+	}
+	for _, c := range cases {
+		got, ok := ParsePercent(c.in)
+		if ok != c.ok || ok && got != c.want {
+			t.Errorf("ParsePercent(%q) = %d, %v; want %d, %v", c.in, got, ok, c.want, c.ok)
+		}
+	}
+	if _, err := Parse([]byte(`{"percent_hundredths":25.5}`)); err == nil {
+		t.Error("the bus decoder refuses a decimal number: the figure travels as integer hundredths")
+	}
+	for h, want := range map[int64]string{0: "0", 5: "0.05", 50: "0.5", 2550: "25.5", 2555: "25.55", 10000: "100", -1: "-0.01"} {
+		if got := FormatHundredths(h); got != want {
+			t.Errorf("FormatHundredths(%d) = %q, want %q", h, got, want)
+		}
 	}
 }
 
@@ -68,7 +95,7 @@ func TestTokensReasonAnswers(t *testing.T) {
 
 func TestTokensObjectRefusalsAreNamed(t *testing.T) {
 	win := func(w, p, r string) string {
-		return `{"window":"` + w + `","percent":` + p + `,"resets_at":"` + r + `"}`
+		return `{"window":"` + w + `","percent_hundredths":` + p + `,"resets_at":"` + r + `"}`
 	}
 	obj := func(windows, extra string) string {
 		return `{"v":1,"windows":[` + windows + `],"read_ms":5` + extra + `}`
@@ -76,11 +103,15 @@ func TestTokensObjectRefusalsAreNamed(t *testing.T) {
 	ok5 := win("5h", "1", "2026-12-15T10:00:00Z")
 	cases := map[string]struct{ in, want string }{
 		"unknown field":        {obj(ok5, `,"extra":1`), `unknown field "extra"`},
-		"unknown window field": {obj(`{"window":"5h","percent":1,"resets_at":"2026-12-15T10:00:00Z","x":1}`, ``), `unknown field "x"`},
+		"unknown window field": {obj(`{"window":"5h","percent_hundredths":1,"resets_at":"2026-12-15T10:00:00Z","x":1}`, ``), `unknown field "x"`},
+		"old percent field":    {obj(`{"window":"5h","percent":1,"resets_at":"2026-12-15T10:00:00Z"}`, ``), `unknown field "percent"`},
 		"window name":          {obj(win("monthly", "1", "2026-12-15T10:00:00Z"), ``), `window "monthly"`},
 		"duplicate window":     {obj(ok5+","+ok5, ``), `window "5h" is repeated`},
-		"percent over":         {obj(win("5h", "101", "2026-12-15T10:00:00Z"), ``), "percent 101"},
-		"percent under":        {obj(win("5h", "-1", "2026-12-15T10:00:00Z"), ``), "percent -1"},
+		"percent over":         {obj(win("5h", "10100", "2026-12-15T10:00:00Z"), ``), "percent 101 is"},
+		"percent just over":    {obj(win("5h", "10001", "2026-12-15T10:00:00Z"), ``), "percent 100.01"},
+		"percent just under":   {obj(win("5h", "-1", "2026-12-15T10:00:00Z"), ``), "percent -0.01"},
+		"percent under":        {obj(win("5h", "-100", "2026-12-15T10:00:00Z"), ``), "percent -1 is"},
+		"percent null":         {obj(win("5h", "null", "2026-12-15T10:00:00Z"), ``), "percent_hundredths"},
 		"reset not an instant": {obj(win("5h", "1", "tomorrow"), ``), "resets_at"},
 		"reset not UTC":        {obj(win("5h", "1", "2026-12-15T10:00:00+02:00"), ``), "resets_at"},
 		"reset lowercase z":    {obj(win("5h", "1", "2026-12-15t10:00:00z"), ``), "resets_at"},
@@ -91,7 +122,7 @@ func TestTokensObjectRefusalsAreNamed(t *testing.T) {
 		"neither":              {`{"v":1,"windows":[],"read_ms":5}`, "no windows and no reason"},
 		"windows not array":    {`{"v":1,"windows":{},"read_ms":5}`, "windows"},
 		"window not object":    {`{"v":1,"windows":[1],"read_ms":5}`, "window"},
-		"percent not int":      {obj(`{"window":"5h","percent":"1","resets_at":"2026-12-15T10:00:00Z"}`, ``), "percent"},
+		"percent not int":      {obj(`{"window":"5h","percent_hundredths":"1","resets_at":"2026-12-15T10:00:00Z"}`, ``), "percent_hundredths"},
 		"a name field":         {obj(ok5, `,"name":"token-A"`), `unknown field "name"`},
 		"windows absent":       {`{"v":1,"read_ms":5,"reason":"stale"}`, "windows"},
 	}

@@ -234,11 +234,25 @@ feature is written.
   the credential-shape check over a whole object. `internal/tokenboard/report`: the snapshot seam
   (`snapshot.go`, the one raw-read file, exempt from that clause only, with its fixture and a
   `scopeFile` row), the allow-list projection with the 15 minute D6 staleness by an injected clock,
-  and `Responder`, which answers the coordinator's request only. Assumptions to confirm with ccy
-  (issue 182): the snapshot is `{captured_at, windows:[{window, percent, resets_at}]}`, integer
-  percent only, the path in `TEAMCHAT_USAGE_SNAPSHOT`; the plugin-config path source is not built.
+  and `Responder`, which answers the coordinator's request only. The plugin-config path source is
+  not built. The snapshot contract with ccy is recorded below ("Snapshot contract").
   A pre-existing failure, `TestUnicodeVersionIsPinned` in `proto` (the toolchain here has
   Unicode 17, the test pins 15), is not from this work.
+- **Snapshot contract (agreed with the ccy side).** The file the seat reads, its path in
+  `TEAMCHAT_USAGE_SNAPSHOT`, is exactly `{captured_at, windows:[{window, percent, reset}]}` and
+  optionally `status` and `reason`. `captured_at` is an RFC 3339 UTC instant. `window` is `5h` or
+  `7d`, each at most once. `percent` is a JSON number from 0 to 100 with at most two decimals, or
+  null; `reset` is an RFC 3339 UTC instant or null; a null percent or reset leaves that window
+  unread. `status` is the closed word `ok` or `unavailable`; `reason` is a plain string of at most
+  80 characters, checked with the credential-shape check and never forwarded anywhere: a gap goes
+  on the bus as the closed reason `unreadable`. An unknown field, a repeated key, a status outside
+  the pair, a reason over the bound or credential-shaped, and a duplicate or unknown window each
+  refuse the whole file by name (bus reason `invalid`). A missing file is `no-source`; a
+  `captured_at` older than 15 minutes on the injected clock is `stale`. The file's `7d` is the
+  bus's `weekly`. The Matrix bus carries integers only (A 2.1; the strict decoder refuses a decimal
+  number repo-wide), so the figure travels on the bus as `percent_hundredths`, an integer from 0 to
+  10000 (25.5 is 2550), and is shown again with at most two decimals by `teamchat tokens` (table
+  and `--json`).
 - **Phase 3 state: Tasks 3.1, 3.3 and 3.4 built, 3.2's logic built; checked with targeted tests
   only, the full go-qa gate not run.** Closed from Phase 2: `teamchat.tokens` is in `MainKeys`
   (b0e29b0) and the judge (`Judge.tokensAnswer`) takes it only from a roster seat (via
