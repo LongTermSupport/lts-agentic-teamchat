@@ -1,6 +1,6 @@
 # Plan 00018: failed delivery record
 
-**Status**: In Progress (contract agreed with the consumer; Task 1.1 settled, the build follows)
+**Status**: In Progress (Tasks 1.1 to 1.5 are built and on main; the success criteria below are not yet checked against it, and the independent review has not been done)
 **Created**: 2026-12-14
 **Owner**: dev
 **Priority**: High (the owner asked for the stuck-screen detector directly)
