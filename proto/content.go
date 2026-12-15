@@ -21,13 +21,13 @@ const (
 	KeyReceipt  = "teamchat.receipt"
 )
 
-var typedKeys = []string{KeyPing, KeyText, KeyNotice, KeyReport, KeyQuestion, KeyThread, KeyCarried, KeyReceipt, KeyRestart, KeyRestartReceipt}
+var typedKeys = []string{KeyPing, KeyText, KeyNotice, KeyReport, KeyQuestion, KeyThread, KeyCarried, KeyReceipt, KeyRestart, KeyRestartReceipt, KeyTokens}
 
 // The typed keys a room takes from its senders (A 7.1): an agent's in main, the admin's in main
 // (A 7.6 rule 06), and the side rooms'. The reports room, a human one, takes reports alone; the
 // agents' meta room carries the receipts (A 7.8).
 var (
-	MainKeys      = []string{KeyPing, KeyText, KeyNotice}
+	MainKeys      = []string{KeyPing, KeyText, KeyNotice, KeyTokens}
 	AdminMainKeys = []string{KeyNotice, KeyCarried}
 	ReportKeys    = []string{KeyReport}
 	MetaKeys      = []string{KeyReceipt, KeyRestart, KeyRestartReceipt}
@@ -243,6 +243,8 @@ type Content struct {
 	Restart  RestartRequest
 	// RestartReceipt is the host's answer to a restart request.
 	RestartReceipt RestartReceipt
+	// Tokens is a seat's answer to the coordinator's tokens ping (Plan 00017).
+	Tokens TokensAnswer
 	// Retitles is the question root a coordinator's retitle edit replaces (A 10.4): Body is then
 	// the new body, Question the new content's object.
 	Retitles string
@@ -328,6 +330,7 @@ var objectDecoders = map[string]func(c *Content, obj Value) string{
 
 	KeyRestart:        decodeRestartObject,
 	KeyRestartReceipt: decodeRestartReceiptObject,
+	KeyTokens:         decodeTokensObject,
 }
 
 // DecodeContent decodes an agent event's content under A 7.1, given the typed keys its room and
@@ -347,7 +350,7 @@ func DecodeContent(content Value, keys []string) (Content, string) {
 	if reason := version(obj); reason != "" {
 		return Content{}, reason
 	}
-	if content.Size() > MaxContent || key == KeyPing && obj.Size() > MaxPingObject {
+	if content.Size() > MaxContent || key == KeyPing && obj.Size() > MaxPingObject || key == KeyTokens && obj.Size() > MaxTokensObject {
 		return Content{}, ReasonSize
 	}
 	if hasKeyDeep(content, keyNewContent) || relType(content) == relReplace {
@@ -448,6 +451,8 @@ func relationAllowed(c Content) bool {
 			return c.Relation.Kind == RelThread && (!t.Close || !t.Wait) && (!t.Reopen || !t.Close && !t.Wait)
 		}
 		return c.Relation.Kind == RelThread && !t.Close && !t.Wait && !t.Reopen && t.Link == ""
+	case KeyTokens:
+		return c.Relation.IsAnswer()
 	}
 	return c.Relation.Kind == RelNone
 }

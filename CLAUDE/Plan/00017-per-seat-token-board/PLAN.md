@@ -142,12 +142,12 @@ feature is written.
 
 ### Phase 2: the report and its schema
 
-- [ ] ⬜ **Task 2.1**: The `tokens` request verb (a `Verbs` row) and the `teamchat.tokens`
+- [x] ✅ **Task 2.1** (693b4f8): The `tokens` request verb (a `Verbs` row) and the `teamchat.tokens`
   answer event with its schema in `proto` (D1, D7): the typed key and its parse, strict decode,
   bounds, the closed `reason` enum, the name's closed shape. Test first: unknown field, over-long name, a third window, a repeated
   window, percent out of range, a credential-shaped name (Task 1.2's check) are each refused by
   name; the verb-table agreement tests stay green.
-- [ ] ⬜ **Task 2.2**: The seat side (`internal/tokenboard/report`): obtain the name through an
+- [x] ✅ **Task 2.2** (7fb2ee9): The seat side (`internal/tokenboard/report`): obtain the name through an
   interface (the ccy flag or the environment source, D2), run the usage report through an
   interface (D3), build the answer from the allow-list projection. All through fakes. Tests
   first: a fake ccy that returns extra fields including a credential-shaped value yields an
@@ -155,7 +155,7 @@ feature is written.
   guess; a fake name failing the shape check is `unreadable`, not sent. The ccy seam is the one
   file that reads raw output: add its exemption to `project_token_board_leak` (`qa/rules`) with
   the seam and its fixture, and declare the seam path in the scope test.
-- [ ] ⬜ **Task 2.3**: The seat answers a `tokens` request from the coordinator only; a request
+- [x] ✅ **Task 2.3** (db24de9): The seat answers a `tokens` request from the coordinator only; a request
   from another sender is refused by name: the request through the verb row's senders
   (coordinator-only, `SentBy`), which exists. The answer event has no sender check today
   (the verb table covers pings only), so the coordinator accepts a `teamchat.tokens` only from a
@@ -163,21 +163,35 @@ feature is written.
 
 ### Phase 3: the gather and the command
 
-- [ ] ⬜ **Task 3.1**: The gather (`internal/tokenboard/gather`): post the request per team,
+- [x] ✅ **Task 3.1** (c5f6bd8): The gather (`internal/tokenboard/gather`): post the request per team,
   collect with an injected clock, apply D5 and D6 to produce rows; totals per token with the stale
   and disagreement rules of D3 and D6. Tests first: absent seat listed, silent seat `no-answer`,
   unexpected sender `unexpected`, unreachable team marked, two seats on one token with equal
   windows counted once, stale excluded and said so.
-- [ ] ⬜ **Task 3.2**: `teamchat tokens` (thin `cmd`, logic in a package): table and `--json`
-  from one builder, stderr and stdout split, exit rule of D8, only the coordinator may run it.
-- [ ] ⬜ **Task 3.3**: The proof the issue asks for: an end-to-end test over fakes plants a
+- [ ] ⬜ **Task 3.2 (PARKED by the coordinator's right-sizing ruling)**: `teamchat tokens` (thin
+  `cmd`, logic in a package): table and `--json` from one builder, stderr and stdout split, exit
+  rule of D8, only the coordinator may run it. Parked, with Task 3.5 (the bus adapter, the seat
+  auto-answer and the verb row: about eight layers), because a host-side report
+  (`ccy-sessions token-report --json`, ccy#195) already gives per-token usage, sessions per token
+  and flags on each host, and the owner's daily check reads it; the same accounts showed matching
+  figures on every host, so one host's report covers today's need. What the bus board would add
+  is one view across hosts without reaching each host, and a real row needs ccy#182's seat file,
+  which is unbuilt, so every seat would answer `no-source`. Revisit trigger: ccy#182 built AND a
+  need to see seats across hosts in one view; then write a short design note (which layer records
+  the decoded answer, and how the ping's answer tracking counts it) before building. Open: the
+  logic is built (`internal/tokenboard/command`, 99f656d: one builder, table and
+  `--json`, exits 0, partial 5, unreachable 20, role 11); the `tokens` row in the cli verb table,
+  its sub-agent classification (denied: it posts) and the `docs/subagents.md` line wait for the
+  verb's real run function, which needs the bus adapter (see Phase 3 state).
+- [x] ✅ **Task 3.3** (638503f): The proof the issue asks for: an end-to-end test over fakes plants a
   credential-shaped value in the fake ccy output, the environment, the session record and a file
   the fake home holds, runs the seat report, the gather and the command, and asserts the planted
   strings appear nowhere in stdout, stderr, the posted bus events or captured logs. The same test
   runs the credential-shape check over everything captured. Seen red first by letting the
   projection copy a field.
-- [ ] ⬜ **Task 3.4**: Logging audit: every log line the new packages write names only the seat,
-  team and state; a test over the captured log asserts it.
+- [x] ✅ **Task 3.4** (5736ea1): Logging audit: every log line the new packages write names only
+  the seat, team, event and a reason code or fixed sentence; a test over the captured log asserts
+  each line against a closed set of shapes.
 
 ### Phase 4: integration, documentation, review
 
@@ -206,11 +220,93 @@ feature is written.
   event; D2 (a) with (c) as fallback; D3 (a), the allow-list; D6 15 minutes. The two ccy requests
   are filed: lts-agentic-ccy issues 181 (`--session-token-name`) and 182 (`--token-usage --json`
   in a seat, stable fields).
-- **Owner:** whether a token name may travel on the bus (the name is held back until the owner
-  rules); the go-ahead for Task 4.3.
+- **Decided (coordinator, message `$dpouies-bl9Q49Nu8O4h9Is2qtPX-LbESLfxPXR-WzU`, 2026-12-11; the
+  owner can reverse):** ccy#182 is decided: a seat reads its OWN row from inside the seat from a
+  read-only per-seat snapshot ccy places in the container; the seat does not run
+  `ccy --token-usage --json` and a host-side member does not answer for seats. D1 (a), D3 (a)
+  and D6 (15 minutes) stand. Task 2.2's seam therefore reads a snapshot file through an
+  interface; the path comes from an environment variable (a name with no credential word) or
+  the plugin's config, never a machine path. Assumption until ccy confirms the file: the
+  projection is windows `5h` and `weekly`, each percent used 0..100 and a reset UTC instant, plus
+  a captured-at instant; strict allow-list decode, an unknown field refused by name, stale by
+  captured-at age against D6.
+- **Owner (held, do not invent):** how the token NAME appears on the bus. The wire schema of
+  Task 2.1 is built with no name field (windows, read time, reason enum only); Task 1.2's
+  leakcheck stays ready and unused on the wire, and a closed name-shape function waits with it.
+  Also the go-ahead for Task 4.3.
+- **Phase 2 state: built (Tasks 2.1 to 2.3), checked with targeted tests only; the full go-qa
+  gate has not been run on it.** `proto/tokens.go`: `KeyTokens`, the `tokens` verb row
+  (coordinator-only ping, expects an answer), `TokensKeys`, `TokensAnswer{Windows, ReadMs, Reason}`
+  (reasons `no-source`, `unreadable`, `invalid`, `stale`), `TokensObjectProblem` naming each
+  refusal (a credential-shaped field name is withheld, never echoed), `JudgeTokensAnswer` and
+  `Composer.TokensAnswer` (the thread answer form, to the coordinator); `leakcheck.ValueLeak` runs
+  the credential-shape check over a whole object. `internal/tokenboard/report`: the snapshot seam
+  (`snapshot.go`, the one raw-read file, exempt from that clause only, with its fixture and a
+  `scopeFile` row), the allow-list projection with the 15 minute D6 staleness by an injected clock,
+  and `Responder`, which answers the coordinator's request only. The plugin-config path source is
+  not built. The snapshot contract with ccy is recorded below ("Snapshot contract").
+  A pre-existing failure, `TestUnicodeVersionIsPinned` in `proto` (the toolchain here has
+  Unicode 17, the test pins 15), is not from this work.
+- **Snapshot contract (agreed with the ccy side).** The file the seat reads, its path in
+  `TEAMCHAT_USAGE_SNAPSHOT`, is exactly `{captured_at, windows:[{window, percent, reset}]}` and
+  optionally `status` and `reason`. `captured_at` is an RFC 3339 UTC instant. `window` is `5h` or
+  `7d`, each at most once. `percent` is a JSON number from 0 to 100 with at most two decimals, or
+  null; `reset` is an RFC 3339 UTC instant or null; a null percent or reset leaves that window
+  unread. `status` is the closed word `ok` or `unavailable`; `reason` is a plain string of at most
+  80 characters, checked with the credential-shape check and never forwarded anywhere: a gap goes
+  on the bus as the closed reason `unreadable`. An unknown field, a repeated key, a status outside
+  the pair, a reason over the bound or credential-shaped, and a duplicate or unknown window each
+  refuse the whole file by name (bus reason `invalid`). A missing file is `no-source`; a
+  `captured_at` older than 15 minutes on the injected clock is `stale`. The file's `7d` is the
+  bus's `weekly`. The Matrix bus carries integers only (A 2.1; the strict decoder refuses a decimal
+  number repo-wide), so the figure travels on the bus as `percent_hundredths`, an integer from 0 to
+  10000 (25.5 is 2550), and is shown again with at most two decimals by `teamchat tokens` (table
+  and `--json`).
+- **Phase 3 state: Tasks 3.1, 3.3 and 3.4 built, 3.2's logic built; checked with targeted tests
+  only, the full go-qa gate not run.** Closed from Phase 2: `teamchat.tokens` is in `MainKeys`
+  (b0e29b0) and the judge (`Judge.tokensAnswer`) takes it only from a roster seat (via
+  `JudgeTokensAnswer`) and only as the answer to this member's own `tokens` ping to that sender,
+  records it (never shown to the session) and tracks it as that ping's answer, so the request is
+  not timed out; the decoded answer is kept in the verdict's `Content.Tokens`. The gather
+  (`internal/tokenboard/gather`) and the command logic (`internal/tokenboard/command`) are built
+  over interfaces (`Bus`, `Presence`, `Clock`). Decisions the build had to take: the answer
+  carries no token name (held for the owner), so totals are grouped by an injected opaque
+  `Group` function and, with none, every figure is counted as ungrouped and the board says so;
+  Task 1.1 is still open, so `Presence` is optional and without it a silent seat is `no-answer`,
+  never `absent`. Not built, needing an engine change this plan has not scoped: (1) the bus
+  adapter, a coordinator-side engine operation that posts the `tokens` ping per team through the
+  link and returns each answer's decoded object (a recorded answer today keeps only its verb,
+  sender and time in the team batch, not the object); (2) the seat-side auto-answer, a link or
+  team-sync step that, on a delivered `tokens` ping addressed to the seat, calls
+  `report.Responder.Outgoing` and sends the answer (the `Responder` is built and tested, and
+  nothing in a member binary calls it); (3) the `tokens` cli verb row, its classification and
+  documentation, which the wiring test would require to have a real run function. Until (1) and
+  (2) land no live board can be gathered.
 - **Plan 00014:** only the placement of Task 4.1's skill text. Plan 00014 is in progress and
   has not settled the skill text's final home (today `internal/member/kit/*.txt`, mirrored in
   `plugin/plugin/teamchat/skills/`); Task 4.1 re-checks it when reached.
+
+### Review follow-ups (the Phase 2-3 read, with the gather SHOULDs 1 to 3 fixed)
+
+An independent read of Phases 2 and 3 found no credential path to the bus, stdout, stderr or a
+log. Its three cheap SHOULDs are fixed with tests first: a seat-side stale answer is named in
+`Excluded`; the disagreement flag fires on a different window set, a different reset, or an older
+reading above the newer one, not on usage that ticked up between two reads; and the host is asked
+once per seat, so a later presence error cannot turn an absent seat into no-answer. The rest are
+parked with the feature, to be done when the bus wiring is built:
+
+- `command` prints `Group` and a gatherer or teams error text unfiltered; put both through the
+  plain-ID and credential-shape filter that `seatText` uses, before the group carries a token name.
+- `Responder` logging panics when stderr cannot be written; return the error and let the caller
+  decide.
+- `FileSource.Read` opens the path the variable names, which blocks on a FIFO; stat first and
+  require a regular file. `leakcheck.ValueLeak` documents a call before send or accept that no
+  production code makes; call it or correct the comment.
+- Say in a comment on `Judge.tokensAnswer` why it skips the forge, staleness and probe checks.
+- State whether a team with no rostered seats is a pass (today `Complete()` is true, exit 0).
+- Drop the echo of up to 24 sender-chosen characters in `proto/tokens.go` `named()`.
+- Confirm the parked request composer names every seat in `To`, or every answer is ignored as
+  not addressed.
 
 ## Risks
 

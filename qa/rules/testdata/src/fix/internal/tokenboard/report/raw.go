@@ -1,5 +1,5 @@
 // Package report is a package of the token board: no file of it is exempt from the raw-read rule
-// until the ccy seam exists (Plan 00017 Phase 2, which adds the one exempt file with its fixture).
+// but the ccy seam, snapshot.go (Plan 00017 Task 2.2).
 package report
 
 import "os"

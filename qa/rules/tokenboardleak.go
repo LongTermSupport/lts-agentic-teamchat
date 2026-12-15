@@ -19,6 +19,11 @@ const tokenBoardTree = "internal/tokenboard"
 // only starts with it, is judged.
 const tokenBoardLibrary = "internal/tokenboard/leakcheck"
 
+// tokenBoardSeam is the one file whose raw reads the rule exempts: the seat's read of the per-seat
+// usage snapshot ccy places (Plan 00017 D3). Only the raw-read clause is lifted; the environment
+// and credential-store clauses still judge it.
+const tokenBoardSeam = "internal/tokenboard/report/snapshot.go"
+
 // envFilePrefix begins the names of an environment file's variants, and pathSeparators are the
 // characters a path is cut at: its own, white space, and the quotes, signs and brackets a name
 // sits between in a line of text. Both are leakcheck's, which a test there pins equal to these.
@@ -114,8 +119,9 @@ excepted), the three ways a credential reaches the board:
   fs.ReadFile and ReadDir, ioutil.ReadAll and ReadFile, and (*exec.Cmd).Output, CombinedOutput,
   StdoutPipe, StderrPipe, Run and Start (a process's output reaches a Stdout it is given), as a
   call or as a value. The seam to ccy, whose raw output only the allow-list projection narrows
-  (Plan 00017 D3), is the one file the rule will exempt; it does not exist yet and the exemption
-  is added with it (Phase 2).
+  (Plan 00017 D3), is the one file exempt from this clause:
+  internal/tokenboard/report/snapshot.go, the seat's read of the per-seat usage snapshot. The
+  environment and credential-store clauses still judge it.
 
 A board's token value is a credential: shown to a room or written to a log it is exposed to every
 reader. The detector makes the class blocking where the board is built. What it cannot express: a
@@ -147,17 +153,19 @@ func runTokenBoardLeak(pass *analysis.Pass) {
 		if isTestFile(pass, f) {
 			continue
 		}
-		ast.Inspect(f, func(n ast.Node) bool { return inspectTokenBoard(pass, n) })
+		seam := inFile(pass, f, tokenBoardSeam)
+		ast.Inspect(f, func(n ast.Node) bool { return inspectTokenBoard(pass, n, seam) })
 	}
 }
 
-// inspectTokenBoard reports what n reaches and says whether to look inside it.
-func inspectTokenBoard(pass *analysis.Pass, n ast.Node) bool {
+// inspectTokenBoard reports what n reaches and says whether to look inside it; seam is whether
+// the file is the ccy seam, whose raw reads are not reported.
+func inspectTokenBoard(pass *analysis.Pass, n ast.Node, seam bool) bool {
 	switch n := n.(type) {
 	case *ast.CallExpr:
 		reportEnvRead(pass, n)
 	case *ast.Ident:
-		reportRead(pass, n)
+		reportRead(pass, n, seam)
 	case ast.Expr:
 		return !reportStore(pass, n)
 	}
@@ -178,14 +186,18 @@ func reportStore(pass *analysis.Pass, e ast.Expr) bool {
 	return isConst
 }
 
-// reportRead reports id when it is a use of a raw read or of a whole-environment read.
-func reportRead(pass *analysis.Pass, id *ast.Ident) {
+// reportRead reports id when it is a use of a raw read (unless in the seam) or of a
+// whole-environment read.
+func reportRead(pass *analysis.Pass, id *ast.Ident, seam bool) {
 	fn, ok := pass.TypesInfo.Uses[id].(*types.Func)
 	if !ok {
 		return
 	}
 	switch {
 	case matchRow(fn, rawReads):
+		if seam {
+			return
+		}
 		pass.Reportf(id.Pos(), "%s reads raw output%s", qualified(fn), tokenBoardFix)
 	case matchRow(fn, wholeEnvReads):
 		pass.Reportf(id.Pos(), "%s reads variables the rule cannot name%s", qualified(fn), tokenBoardFix)
