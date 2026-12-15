@@ -18,7 +18,7 @@ const (
 	VerbWindDown = "wind-down"
 	VerbShutDown = "shut-down"
 	VerbCheck    = "check"
-	VerbAck      = "ack"
+	VerbAck     = "ack"
 	VerbNack     = "nack"
 	VerbDone     = "done"
 	VerbBlocked  = "blocked"
@@ -71,6 +71,7 @@ var Verbs = map[string]VerbRule{
 	VerbWindDown: {Forbidden, nil, Forbidden, coordinatorOnly, true, false},
 	VerbShutDown: {Forbidden, nil, Forbidden, coordinatorOnly, true, false},
 	VerbCheck:    {Forbidden, nil, Forbidden, []SenderClass{SenderProbe}, true, false},
+	VerbTokens:   {Forbidden, nil, Forbidden, coordinatorOnly, true, false},
 	VerbAck:      {Forbidden, nil, Required, coordinatorWorker, false, false},
 	VerbNack:     {Optional, nil, Required, coordinatorWorker, false, true},
 	VerbDone:     {Required, nil, Optional, coordinatorWorker, false, true},
