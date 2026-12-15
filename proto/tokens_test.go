@@ -180,3 +180,34 @@ func TestJudgeTokensAnswer(t *testing.T) {
 		}
 	}
 }
+
+func TestComposerTokensAnswer(t *testing.T) {
+	answer := TokensAnswer{Reason: TokensNoSource, ReadMs: 5}
+	out, err := composer(t, workerID).TokensAnswer(answer, replyEvent)
+	if err != nil {
+		t.Fatalf("compose: %v", err)
+	}
+	c, reason := DecodeContent(out.Content, TokensKeys)
+	if reason != "" || c.Tokens.Reason != TokensNoSource || !c.Relation.IsAnswer() || c.Relation.Root != replyEvent {
+		t.Fatalf("decode %q %+v", reason, c)
+	}
+	if out.Purpose != PurposeMain || out.DuplicateKey() != "" {
+		t.Fatalf("outgoing %+v", out)
+	}
+	if _, err := composer(t, coordID).TokensAnswer(answer, replyEvent); err != nil {
+		t.Errorf("a coordinator answers too: %v", err)
+	}
+	for name, c := range map[string]struct {
+		self, answers string
+		answer        TokensAnswer
+		reason        string
+	}{
+		"a human":        {aliceID, replyEvent, answer, ReasonSender},
+		"the probe":      {probeID, replyEvent, answer, ReasonTarget},
+		"not an event":   {workerID, "nope", answer, ReasonTarget},
+		"an empty answer": {workerID, replyEvent, TokensAnswer{ReadMs: 5}, ReasonSchema},
+	} {
+		_, err := composer(t, c.self).TokensAnswer(c.answer, c.answers)
+		refusedWith(t, name, err, c.reason)
+	}
+}
