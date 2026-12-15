@@ -168,9 +168,18 @@ feature is written.
   and disagreement rules of D3 and D6. Tests first: absent seat listed, silent seat `no-answer`,
   unexpected sender `unexpected`, unreachable team marked, two seats on one token with equal
   windows counted once, stale excluded and said so.
-- [ ] ⬜ **Task 3.2**: `teamchat tokens` (thin `cmd`, logic in a package): table and `--json`
-  from one builder, stderr and stdout split, exit rule of D8, only the coordinator may run it.
-  Open: the logic is built (`internal/tokenboard/command`, 99f656d: one builder, table and
+- [ ] ⬜ **Task 3.2 (PARKED by the coordinator's right-sizing ruling)**: `teamchat tokens` (thin
+  `cmd`, logic in a package): table and `--json` from one builder, stderr and stdout split, exit
+  rule of D8, only the coordinator may run it. Parked, with Task 3.5 (the bus adapter, the seat
+  auto-answer and the verb row: about eight layers), because a host-side report
+  (`ccy-sessions token-report --json`, ccy#195) already gives per-token usage, sessions per token
+  and flags on each host, and the owner's daily check reads it; the same accounts showed matching
+  figures on every host, so one host's report covers today's need. What the bus board would add
+  is one view across hosts without reaching each host, and a real row needs ccy#182's seat file,
+  which is unbuilt, so every seat would answer `no-source`. Revisit trigger: ccy#182 built AND a
+  need to see seats across hosts in one view; then write a short design note (which layer records
+  the decoded answer, and how the ping's answer tracking counts it) before building. Open: the
+  logic is built (`internal/tokenboard/command`, 99f656d: one builder, table and
   `--json`, exits 0, partial 5, unreachable 20, role 11); the `tokens` row in the cli verb table,
   its sub-agent classification (denied: it posts) and the `docs/subagents.md` line wait for the
   verb's real run function, which needs the bus adapter (see Phase 3 state).
