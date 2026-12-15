@@ -17,6 +17,10 @@ func TestFakeClockCount(t *testing.T) {
 		"fix/internal/badcount", "fix/internal/countallowed")
 }
 
+func TestFakeClockSpan(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), FakeClockSpan, "fix/internal/longspan")
+}
+
 func TestTestConnRead(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), TestConnRead, "fix/internal/connread", "fix/internal/fakepeer")
 }
@@ -44,8 +48,8 @@ func TestAllIsValid(t *testing.T) {
 	if err := analysis.Validate(All()); err != nil {
 		t.Fatal(err)
 	}
-	if got := len(All()); got != 33 {
-		t.Fatalf("want 33 rules, got %d", got)
+	if got := len(All()); got != 34 {
+		t.Fatalf("want 34 rules, got %d", got)
 	}
 }
 

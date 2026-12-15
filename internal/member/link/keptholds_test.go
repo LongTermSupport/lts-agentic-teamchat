@@ -253,7 +253,7 @@ func TestASignalHoldEndsWithItsTime(t *testing.T) {
 	if got := holdCauses(restarted(t, w)); strings.Contains(got, "a1") || !strings.Contains(got, "a2") {
 		t.Fatalf("restart after the timed signal's end: %q", got)
 	}
-	w.clk.Advance(8 * 24 * time.Hour)
+	w.clk.StepWall((8 * 24 * time.Hour).Milliseconds())
 	if got := holdCauses(l); got != "" {
 		t.Fatalf("after the longest a signal runs: %q", got)
 	}

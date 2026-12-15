@@ -202,7 +202,7 @@ func TestTLSExpiredCertificateFailsOnTheInjectedClock(t *testing.T) {
 	if _, err := c.Versions(t.Context()); err != nil {
 		t.Fatalf("a fresh certificate: %v", err)
 	}
-	w.clk.Advance(400 * 24 * time.Hour)
+	w.clk.StepWall((400 * 24 * time.Hour).Milliseconds())
 	c.Close()
 	w.wantTLSFailure(t, srv, ca, "expired or not yet valid")
 }
