@@ -60,10 +60,26 @@ func TestParsePercentCarriesTwoDecimalsAsReceived(t *testing.T) {
 		want int64
 		ok   bool
 	}{
-		{"25", 2500, true}, {"25.5", 2550, true}, {"25.55", 2555, true}, {"100", 10000, true}, {"100.00", 10000, true},
-		{"0", 0, true}, {"0.01", 1, true}, {"100.01", 10001, false}, {"-0.01", 1, false}, {"-0", 0, false},
-		{"25.555", 0, false}, {"1e1", 0, false}, {"1E1", 0, false}, {"025", 0, false}, {"", 0, false}, {".5", 0, false},
-		{"5.", 0, false}, {"null", 0, false}, {"+5", 0, false}, {"101", 10100, false},
+		{"25", 2500, true},
+		{"25.5", 2550, true},
+		{"25.55", 2555, true},
+		{"100", 10000, true},
+		{"100.00", 10000, true},
+		{"0", 0, true},
+		{"0.01", 1, true},
+		{"100.01", 10001, false},
+		{"-0.01", 1, false},
+		{"-0", 0, false},
+		{"25.555", 0, false},
+		{"1e1", 0, false},
+		{"1E1", 0, false},
+		{"025", 0, false},
+		{"", 0, false},
+		{".5", 0, false},
+		{"5.", 0, false},
+		{"null", 0, false},
+		{"+5", 0, false},
+		{"101", 10100, false},
 	}
 	for _, c := range cases {
 		got, ok := ParsePercent(c.in)

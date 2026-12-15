@@ -256,8 +256,10 @@ func TestNoSourceAndUnreadableAreDistinct(t *testing.T) {
 		"captured_at absent": {fakeSource{data: []byte(`{"windows":[` + win("5h", "1", resetFive) + `]}`)}, proto.TokensInvalid},
 		"captured_at local":  {fakeSource{data: []byte(`{"captured_at":"2026-12-15T10:59:00+01:00","windows":[]}`)}, proto.TokensInvalid},
 		"a repeated key":     {fakeSource{data: []byte(`{` + at + `,"captured_at":"2026-12-15T09:58:00Z","windows":[` + win("5h", "1", resetFive) + `]}`)}, proto.TokensInvalid},
-		"a repeated window key": {fakeSource{data: []byte(`{` + at + `,"windows":[{"window":"5h","percent":1,"percent":2,"reset":` + resetFive + `}]}`)},
-			proto.TokensInvalid},
+		"a repeated window key": {
+			fakeSource{data: []byte(`{` + at + `,"windows":[{"window":"5h","percent":1,"percent":2,"reset":` + resetFive + `}]}`)},
+			proto.TokensInvalid,
+		},
 		"a key in another case": {fakeSource{data: []byte(`{` + at + `,"Windows":[` + win("5h", "1", resetFive) + `]}`)}, proto.TokensInvalid},
 		"the old reset name":    {fakeSource{data: []byte(`{` + at + `,"windows":[{"window":"5h","percent":1,"resets_at":` + resetFive + `}]}`)}, proto.TokensInvalid},
 	}

@@ -41,6 +41,27 @@ var logShapes = []*regexp.Regexp{
 		`(unknown|repeated) field ` + quotedName + `|window ` + quotedName + ` is (repeated|not one of 5h, 7d))$`),
 }
 
+func matchesAShape(line string) bool {
+	for _, shape := range logShapes {
+		if shape.MatchString(line) {
+			return true
+		}
+	}
+	return false
+}
+
+func holdsPlantedOrPath(line string) bool {
+	if strings.Contains(line, "/") {
+		return true
+	}
+	for _, p := range planted {
+		if strings.Contains(line, p[:12]) {
+			return true
+		}
+	}
+	return false
+}
+
 func auditLines(t *testing.T, label string, logs ...string) {
 	t.Helper()
 	for _, log := range logs {
@@ -48,17 +69,11 @@ func auditLines(t *testing.T, label string, logs ...string) {
 			if line == "" {
 				continue
 			}
-			matched := false
-			for _, shape := range logShapes {
-				matched = matched || shape.MatchString(line)
-			}
-			if !matched {
+			if !matchesAShape(line) {
 				t.Errorf("%s: a log line outside every audited shape: %q", label, line)
 			}
-			for _, p := range planted {
-				if strings.Contains(line, p[:12]) || strings.Contains(line, "/") {
-					t.Errorf("%s: a log line holds a planted value or a path: %q", label, line)
-				}
+			if holdsPlantedOrPath(line) {
+				t.Errorf("%s: a log line holds a planted value or a path: %q", label, line)
 			}
 		}
 	}

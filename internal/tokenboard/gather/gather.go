@@ -348,7 +348,7 @@ func (g Gatherer) totals(rows []Row) ([]Total, int) {
 	ungrouped := 0
 	index := map[string]int{}
 	for _, r := range rows {
-		if r.State != StateReported && !(r.State == StateStale && len(r.Windows) > 0) {
+		if r.State != StateReported && (r.State != StateStale || len(r.Windows) == 0) {
 			continue
 		}
 		if r.Group == "" {

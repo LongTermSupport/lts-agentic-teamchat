@@ -198,7 +198,8 @@ func TestUnreadableAnswerCarriesItsReason(t *testing.T) {
 func TestUnexpectedSenderIsShownNotMerged(t *testing.T) {
 	w := windows(90, 90, epoch.Add(time.Hour))
 	bus := &fakeBus{replies: map[string][]gather.Reply{"team-A": {
-		{Sender: "seat-A", Answer: answer(epoch, w)}, {Sender: "seat-Z", Answer: answer(epoch, w)},
+		{Sender: "seat-A", Answer: answer(epoch, w)},
+		{Sender: "seat-Z", Answer: answer(epoch, w)},
 		{Sender: "sk-live-0123456789abcdefghijklmnop", Answer: answer(epoch, w)},
 	}}}
 	g := newGatherer(bus, nil, &bytes.Buffer{})

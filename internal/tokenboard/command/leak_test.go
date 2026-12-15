@@ -157,23 +157,32 @@ func runScenario(t *testing.T, sc scenario) captured {
 	}
 }
 
+func checkNoPlanted(t *testing.T, name, where, text string) {
+	t.Helper()
+	for _, p := range planted {
+		if strings.Contains(text, p) || strings.Contains(text, p[:20]) {
+			t.Errorf("%s: a planted value is in %s:\n%s", name, where, text)
+		}
+	}
+}
+
+func checkNoCredentialShape(t *testing.T, name, where, text string) {
+	t.Helper()
+	for _, field := range strings.Fields(text) {
+		if why, leak := leakcheck.Leak(strings.Trim(field, `",:;()[]{}`)); leak {
+			t.Errorf("%s: %s holds a credential-shaped field (%s): %q", name, where, why, field)
+		}
+	}
+}
+
 func TestNoPlantedCredentialReachesAnyOutput(t *testing.T) {
 	for _, sc := range scenarios() {
 		out := runScenario(t, sc)
 		for where, texts := range map[string][]string{"stdout": out.stdout, "stderr": out.stderr, "logs": out.logs, "bus": out.bus} {
 			for _, text := range texts {
-				for _, p := range planted {
-					if strings.Contains(text, p) || strings.Contains(text, p[:20]) {
-						t.Errorf("%s: a planted value is in %s:\n%s", sc.name, where, text)
-					}
-				}
-				if where == "bus" {
-					continue
-				}
-				for _, field := range strings.Fields(text) {
-					if why, leak := leakcheck.Leak(strings.Trim(field, `",:;()[]{}`)); leak {
-						t.Errorf("%s: %s holds a credential-shaped field (%s): %q", sc.name, where, why, field)
-					}
+				checkNoPlanted(t, sc.name, where, text)
+				if where != "bus" {
+					checkNoCredentialShape(t, sc.name, where, text)
 				}
 			}
 		}
