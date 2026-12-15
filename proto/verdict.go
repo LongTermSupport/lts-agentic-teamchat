@@ -561,6 +561,9 @@ func (j Judge) agent(v Verdict) Verdict {
 		return drop(v, reason)
 	}
 	v.Content = c
+	if c.Key == KeyTokens {
+		return j.tokensAnswer(v)
+	}
 	kind, reason, forge := j.Roster.checkAgent(v.Event.Sender, v.Class, c, j.probeCheck(c))
 	switch {
 	case reason != "":
@@ -606,6 +609,25 @@ func (j Judge) agent(v Verdict) Verdict {
 		v.Answer = &answer
 	}
 	return deliver(v, kind)
+}
+
+// tokensAnswer is a seat's `teamchat.tokens` answer (Plan 00017): taken only from a seat of the
+// roster, and only as the answer to this member's own `tokens` ping to that sender. It is recorded,
+// never shown to the session, and tracked as that ping's answer (as a done) so the ping is not
+// timed out; the verdict keeps the decoded answer in Content for the gather.
+func (j Judge) tokensAnswer(v Verdict) Verdict {
+	if JudgeTokensAnswer(j.Roster, v.Event.Sender) != nil {
+		return drop(v, ReasonSender)
+	}
+	root := v.Content.Relation.Root
+	own, ok := j.Lookup.OwnPing(root)
+	if !ok || own.Verb != VerbTokens || !slices.Contains(own.To, v.Event.Sender) {
+		return ignore(v, IgnoreNotAddressed)
+	}
+	deadline, expects := PingDeadlineMs(own.OriginTs, own.Verb, j.Roster.Limits)
+	v.Outcome = Record
+	v.Answer = &Answer{Ping: root, Verb: VerbDone, OnTime: expects && AnswerOnTime(v.Event.OriginTs, deadline)}
+	return v
 }
 
 // stale is rule 10's age for a ping (A 8.5) and agent text; a notice has none.

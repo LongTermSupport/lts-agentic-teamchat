@@ -144,8 +144,8 @@ func TestTokensContentDecode(t *testing.T) {
 	if reason != "" || c.Key != KeyTokens || len(c.Tokens.Windows) != 2 {
 		t.Fatalf("decode %q %+v", reason, c)
 	}
-	if _, reason := DecodeContent(tokensObj(t, content), MainKeys); reason != ReasonSchema {
-		t.Fatalf("the main room does not take it yet: %q", reason)
+	if _, reason := DecodeContent(tokensObj(t, content), MainKeys); reason != "" {
+		t.Fatalf("the main room takes a tokens answer: %q", reason)
 	}
 	noRel := `{"body":"tokens","teamchat.tokens":` + tokensGood + `}`
 	if _, reason := DecodeContent(tokensObj(t, noRel), TokensKeys); reason != ReasonSchema {

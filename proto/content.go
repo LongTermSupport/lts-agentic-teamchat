@@ -27,7 +27,7 @@ var typedKeys = []string{KeyPing, KeyText, KeyNotice, KeyReport, KeyQuestion, Ke
 // (A 7.6 rule 06), and the side rooms'. The reports room, a human one, takes reports alone; the
 // agents' meta room carries the receipts (A 7.8).
 var (
-	MainKeys      = []string{KeyPing, KeyText, KeyNotice}
+	MainKeys      = []string{KeyPing, KeyText, KeyNotice, KeyTokens}
 	AdminMainKeys = []string{KeyNotice, KeyCarried}
 	ReportKeys    = []string{KeyReport}
 	MetaKeys      = []string{KeyReceipt, KeyRestart, KeyRestartReceipt}
