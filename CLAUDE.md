@@ -82,6 +82,16 @@ against terms kept outside the repository, its gitleaks job for secrets.
   the merge commit itself; `main` then moves to that merge commit. No rebase, squash,
   cherry-pick landing or force push, and no linear-history rule: the branch's commits stay in
   the history.
+- **Landing, step by step.** From a `ci/land-<topic>` branch cut from current `origin/main`:
+  make the signed `--no-ff` merge; confirm the remote holds no branch of that name
+  (`git ls-remote --heads <url> <name>` prints nothing) and push the merge to it as a new branch;
+  wait for CI and Public safety; then, from the repository root,
+  `LAND_REQUIRED=../.github/actions-qa-ci.yml go -C qa run ./cmd/land check <merge-sha> <branch>`,
+  which exits 0 only when the branch is at that sha and every required check of that file
+  completed with success on it. Move `main` with the same command and `push <merge-sha>` (it
+  repeats the reads; its push needs `gh` signed in), and read the
+  `old..new -> main` line before commenting, closing or cleaning up. A branch name is never
+  reused, and a run is only the merge's if it is on the merge's own sha.
 - Every commit is signed. Never amend, never force-push, never rewrite history.
 - Push after every commit: GitHub is the backup.
 
