@@ -286,6 +286,28 @@ feature is written.
   has not settled the skill text's final home (today `internal/member/kit/*.txt`, mirrored in
   `plugin/plugin/teamchat/skills/`); Task 4.1 re-checks it when reached.
 
+### Review follow-ups (the Phase 2-3 read, with the gather SHOULDs 1 to 3 fixed)
+
+An independent read of Phases 2 and 3 found no credential path to the bus, stdout, stderr or a
+log. Its three cheap SHOULDs are fixed with tests first: a seat-side stale answer is named in
+`Excluded`; the disagreement flag fires on a different window set, a different reset, or an older
+reading above the newer one, not on usage that ticked up between two reads; and the host is asked
+once per seat, so a later presence error cannot turn an absent seat into no-answer. The rest are
+parked with the feature, to be done when the bus wiring is built:
+
+- `command` prints `Group` and a gatherer or teams error text unfiltered; put both through the
+  plain-ID and credential-shape filter that `seatText` uses, before the group carries a token name.
+- `Responder` logging panics when stderr cannot be written; return the error and let the caller
+  decide.
+- `FileSource.Read` opens the path the variable names, which blocks on a FIFO; stat first and
+  require a regular file. `leakcheck.ValueLeak` documents a call before send or accept that no
+  production code makes; call it or correct the comment.
+- Say in a comment on `Judge.tokensAnswer` why it skips the forge, staleness and probe checks.
+- State whether a team with no rostered seats is a pass (today `Complete()` is true, exit 0).
+- Drop the echo of up to 24 sender-chosen characters in `proto/tokens.go` `named()`.
+- Confirm the parked request composer names every seat in `To`, or every answer is ignored as
+  not addressed.
+
 ## Risks
 
 - A seat can read ccy output that holds more than the allow-list; mitigated by projection by

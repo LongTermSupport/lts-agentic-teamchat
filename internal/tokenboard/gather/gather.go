@@ -163,6 +163,8 @@ type teamRun struct {
 	// replies is each sender's newest answer.
 	replies map[string]Reply
 	expect  []string
+	// absent is the seats the host said are down, asked once when the team was posted to.
+	absent map[string]bool
 }
 
 // Gather posts the request to every team, collects until each expected seat has answered or the
@@ -179,11 +181,11 @@ func (g Gatherer) Gather(ctx context.Context, teams []Team) (Board, error) {
 	runs := make([]*teamRun, 0, len(teams))
 	for _, t := range teams {
 		tr := &teamRun{team: t, replies: map[string]Reply{}}
-		expect, err := g.expected(t)
+		expect, absent, err := g.expected(t)
 		if err != nil {
 			return Board{}, err
 		}
-		tr.expect = expect
+		tr.expect, tr.absent = expect, absent
 		id, err := g.Bus.Post(ctx, t.ID)
 		if err != nil {
 			tr.down = true
@@ -200,19 +202,23 @@ func (g Gatherer) Gather(ctx context.Context, teams []Team) (Board, error) {
 }
 
 // expected is the handles a team is waited on for: every rostered seat the host does not know to
-// be down.
-func (g Gatherer) expected(t Team) ([]string, error) {
+// be down, and the seats the host said are down. The host is asked once per seat, so one answer
+// decides both.
+func (g Gatherer) expected(t Team) ([]string, map[string]bool, error) {
 	var out []string
+	absent := map[string]bool{}
 	for _, s := range t.Seats {
 		running, known, err := g.running(t.ID, s.Handle)
 		if err != nil {
-			return nil, fmt.Errorf("whether seat %s of team %s runs: %w", s.Handle, t.ID, err)
+			return nil, nil, fmt.Errorf("whether seat %s of team %s runs: %w", s.Handle, t.ID, err)
 		}
-		if !known || running {
-			out = append(out, s.Handle)
+		if known && !running {
+			absent[s.Handle] = true
+			continue
 		}
+		out = append(out, s.Handle)
 	}
-	return out, nil
+	return out, absent, nil
 }
 
 func (g Gatherer) running(team, seat string) (bool, bool, error) {
@@ -313,7 +319,7 @@ func (g Gatherer) rowFor(tr *teamRun, s Seat, now time.Time, maxAge time.Duratio
 	}
 	reply, answered := tr.replies[s.Handle]
 	if !answered {
-		if running, known, err := g.running(tr.team.ID, s.Handle); err == nil && known && !running {
+		if tr.absent[s.Handle] {
 			row.State = StateAbsent
 		}
 		return row
@@ -348,7 +354,7 @@ func (g Gatherer) totals(rows []Row) ([]Total, int) {
 	ungrouped := 0
 	index := map[string]int{}
 	for _, r := range rows {
-		if r.State != StateReported && (r.State != StateStale || len(r.Windows) == 0) {
+		if r.State != StateReported && r.State != StateStale {
 			continue
 		}
 		if r.Group == "" {
@@ -374,7 +380,9 @@ func (g Gatherer) totals(rows []Row) ([]Total, int) {
 }
 
 // freshest is the windows of the group's newest reported row, and whether another reported row
-// of the group differs from it.
+// of the group conflicts with it. Two reads at different instants differ by usage that ticked up,
+// which is not a conflict; a conflict is a different window set, a different reset for one
+// window, or an older reading above the newer one inside the same window.
 func freshest(rows []Row, group string) ([]Window, bool) {
 	var best *Row
 	for i := range rows {
@@ -388,11 +396,25 @@ func freshest(rows []Row, group string) ([]Window, bool) {
 	}
 	disagree := false
 	for _, r := range rows {
-		if r.State == StateReported && r.Group == group && !slices.Equal(r.Windows, best.Windows) {
+		if r.State == StateReported && r.Group == group && conflicts(r.Windows, best.Windows) {
 			disagree = true
 		}
 	}
 	return best.Windows, disagree
+}
+
+// conflicts is whether an older reading cannot be an earlier read of the newer one's windows.
+func conflicts(older, newer []Window) bool {
+	if len(older) != len(newer) {
+		return true
+	}
+	for i := range older {
+		o, n := older[i], newer[i]
+		if o.Name != n.Name || !o.ResetsAt.Equal(n.ResetsAt) || o.Hundredths > n.Hundredths {
+			return true
+		}
+	}
+	return false
 }
 
 // seatText is a sender as a row and a log line show it: a plain ID that holds no credential

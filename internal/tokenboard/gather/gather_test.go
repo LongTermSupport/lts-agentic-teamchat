@@ -294,16 +294,81 @@ func TestSeatsOnOneGroupWithEqualWindowsCountOnce(t *testing.T) {
 	}
 }
 
-func TestDisagreementIsNotedAndTheFreshestFigureWins(t *testing.T) {
+func twoSeatTotal(t *testing.T, older, newer []proto.TokensWindow) gather.Total {
+	t.Helper()
 	bus := &fakeBus{replies: map[string][]gather.Reply{"team-A": {
-		{Sender: "seat-A", Answer: answer(epoch.Add(-5*time.Minute), windows(40, 10, epoch.Add(time.Hour)))},
-		{Sender: "seat-B", Answer: answer(epoch.Add(-time.Minute), windows(42, 10, epoch.Add(time.Hour)))},
+		{Sender: "seat-A", Answer: answer(epoch.Add(-5*time.Minute), older)},
+		{Sender: "seat-B", Answer: answer(epoch.Add(-time.Minute), newer)},
 	}}}
 	g := newGatherer(bus, nil, &bytes.Buffer{})
 	g.Group = func(string, string) string { return "g1" }
-	tot := run(t, g, teamA()).Totals[0]
+	return run(t, g, teamA()).Totals[0]
+}
+
+func TestRoutineDriftIsNotADisagreementAndTheFreshestFigureWins(t *testing.T) {
+	tot := twoSeatTotal(t, windows(40, 10, epoch.Add(time.Hour)), windows(42, 10, epoch.Add(time.Hour)))
+	if tot.Disagree || tot.Windows[0].Hundredths != 4200 {
+		t.Fatalf("usage that only ticked up between two reads is not a conflict: %+v", tot)
+	}
+}
+
+func TestDifferingResetsAreADisagreement(t *testing.T) {
+	tot := twoSeatTotal(t, windows(40, 10, epoch.Add(time.Hour)), windows(42, 10, epoch.Add(2*time.Hour)))
 	if !tot.Disagree || tot.Windows[0].Hundredths != 4200 {
-		t.Fatalf("total %+v", tot)
+		t.Fatalf("two resets for one window are a conflict: %+v", tot)
+	}
+}
+
+func TestAnOlderReadingAboveTheNewerOneIsADisagreement(t *testing.T) {
+	tot := twoSeatTotal(t, windows(45, 10, epoch.Add(time.Hour)), windows(42, 10, epoch.Add(time.Hour)))
+	if !tot.Disagree || tot.Windows[0].Hundredths != 4200 {
+		t.Fatalf("usage that went down inside one window is a conflict: %+v", tot)
+	}
+}
+
+func TestADifferentWindowSetIsADisagreement(t *testing.T) {
+	tot := twoSeatTotal(t, windows(40, 10, epoch.Add(time.Hour))[:1], windows(42, 10, epoch.Add(time.Hour)))
+	if !tot.Disagree {
+		t.Fatalf("one seat reads a window the other does not: %+v", tot)
+	}
+}
+
+func TestSeatSideStaleIsNamedInExcluded(t *testing.T) {
+	bus := &fakeBus{replies: map[string][]gather.Reply{"team-A": {
+		{Sender: "seat-A", Answer: answer(epoch.Add(-time.Minute), windows(30, 5, epoch.Add(time.Hour)))},
+		{Sender: "seat-B", Answer: proto.TokensAnswer{Reason: proto.TokensStale, ReadMs: epoch.Add(-time.Minute).UnixMilli()}},
+	}}}
+	g := newGatherer(bus, nil, &bytes.Buffer{})
+	g.Group = func(string, string) string { return "g1" }
+	board := run(t, g, teamA())
+	if r := rowOf(t, board, "seat-B"); r.State != gather.StateStale || len(r.Windows) != 0 {
+		t.Fatalf("seat-B %+v", r)
+	}
+	tot := board.Totals[0]
+	if len(tot.Excluded) != 1 || tot.Excluded[0] != "seat-B" || len(tot.Seats) != 1 {
+		t.Fatalf("a seat-side stale answer is excluded and named: %+v", tot)
+	}
+}
+
+type flakyPresence struct{ calls map[string]int }
+
+func (p *flakyPresence) Running(team, seat string) (bool, bool, error) {
+	key := team + "/" + seat
+	p.calls[key]++
+	if p.calls[key] > 1 {
+		return false, false, errors.New("the host stopped answering")
+	}
+	return false, true, nil
+}
+
+func TestPresenceIsAskedOncePerSeatSoAnAbsentSeatStaysAbsent(t *testing.T) {
+	bus := &fakeBus{replies: map[string][]gather.Reply{"team-A": {
+		{Sender: "seat-A", Answer: answer(epoch, windows(1, 1, epoch.Add(time.Hour)))},
+	}}}
+	g := newGatherer(bus, &flakyPresence{calls: map[string]int{}}, &bytes.Buffer{})
+	board := run(t, g, gather.Team{ID: "team-A", Seats: []gather.Seat{{Handle: "seat-A", Machine: "host-a"}, {Handle: "seat-C", Machine: "host-c"}}})
+	if r := rowOf(t, board, "seat-C"); r.State != gather.StateAbsent {
+		t.Fatalf("a seat the host said was down must not become no-answer when the host later errs: %+v", r)
 	}
 }
 
