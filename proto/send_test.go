@@ -122,6 +122,26 @@ func TestComposePingRefuses(t *testing.T) {
 	}
 }
 
+// Issue 114: a send of the probe's verb by a member is refused by role, and the refusal says the
+// verb is the probe's, so a message can name it; a verb a member may send but not this class
+// carries no such cause.
+func TestAMemberSendingTheProbesVerbIsToldSo(t *testing.T) {
+	for _, self := range []string{coordID, workerID} {
+		_, err := composer(t, self).Ping(Ping{Verb: VerbCheck, To: []string{workerID}}, "", "check")
+		refusedWith(t, self, err, ReasonRole)
+		re, _ := errors.AsType[*RefusalError](err)
+		if verb, ok := ProbeOnlyVerb(re.Detail); !ok || verb != VerbCheck {
+			t.Errorf("%s: the refusal detail %q names the probe's verb %q, %v", self, re.Detail, verb, ok)
+		}
+	}
+	_, err := composer(t, workerID).Ping(Ping{Verb: VerbHalt, To: []string{coordID}}, "", "x")
+	refusedWith(t, "a worker's halt", err, ReasonRole)
+	re, _ := errors.AsType[*RefusalError](err)
+	if verb, ok := ProbeOnlyVerb(re.Detail); ok {
+		t.Errorf("a worker's halt is called the probe's verb %q", verb)
+	}
+}
+
 func TestComposeProbeCheck(t *testing.T) {
 	probe := composer(t, probeID)
 	out := mustSend(t)(probe.Ping(Ping{Verb: VerbCheck, To: []string{coordID}}, "", "check"))

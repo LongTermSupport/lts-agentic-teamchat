@@ -586,6 +586,8 @@ func (c Composer) checkMain(class SenderClass, content Value) (*ForgeCheck, erro
 	case reason == "":
 	case dc.Key == KeyPing && (reason == ReasonRef || reason == ReasonAllowlist || reason == ReasonExcluded):
 		return nil, refused(reason, c.Roster.RefCause(dc.Ping))
+	case dc.Key == KeyPing && reason == ReasonRole && probeOnly(dc.Ping.Verb):
+		return nil, refused(reason, ProbeOnlyDetail(dc.Ping.Verb))
 	default:
 		return nil, refused(reason, "")
 	}

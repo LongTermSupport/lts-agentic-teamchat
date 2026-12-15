@@ -16,7 +16,8 @@ const (
 	msgSize     exits.Template = "the message is over the protocol's size limit; shorten the text or name fewer addressees"
 	msgEdit     exits.Template = "an edit is not a message a member sends; this is a bug: tell a human"
 	msgSender   exits.Template = "this member is not an active agent of team {}, so it sends nothing there; run status"
-	msgRole     exits.Template = "this member's role may not send that; ask the coordinator instead"
+	msgRole     exits.Template = "this member's role may not send that; teamchat help names who sends each verb"
+	msgProbe    exits.Template = "{} is the probe's verb; no member sends it"
 	msgTarget   exits.Template = "an addressee is not one this message may go to (parked, gone, the sender itself, named twice, or too many); run status for the members"
 	msgVerb     exits.Template = "the verb is not one of the protocol's; teamchat help ping lists them"
 	msgStale    exits.Template = "the message is older than its verb's timeout; send it again"
@@ -81,6 +82,9 @@ func refusalFor(t paths.TeamID, err error, asked refAsked) error {
 	re, ok := errors.AsType[*proto.RefusalError](err)
 	if !ok {
 		return err
+	}
+	if verb, probes := proto.ProbeOnlyVerb(re.Detail); probes && re.Reason == proto.ReasonRole {
+		return exits.New(exits.CodeRole, &t, msgProbe, exits.Name(verb))
 	}
 	if p, plain := plainRefusals[re.Reason]; plain {
 		return exits.New(p.code, &t, p.msg)
