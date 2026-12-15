@@ -44,6 +44,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00019-host-side-notice-verb](00019-host-side-notice-verb/PLAN.md) — Not Started: design note for a host-only `teamchat notice` verb: a fact from a host process, never an instruction (issue 132)
 
+- [00020-ad-hoc-rooms](00020-ad-hoc-rooms/PLAN.md) — Not Started: design note for a coordinator-opened room for one subject, with a registry and a close that archives it (issue 125)
+
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
@@ -52,6 +54,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Statistics
 
-- **Total**: 18
-- **Active**: 15
+- **Total**: 20
+- **Active**: 18
 - **Completed**: 2
