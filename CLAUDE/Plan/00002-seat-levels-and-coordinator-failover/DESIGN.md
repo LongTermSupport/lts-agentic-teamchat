@@ -78,8 +78,9 @@ while away `(w)` plus a mark. Session frame: "coordinator: S, standing in for P"
 names S and "standing in for P". A live session is never renamed. Level numbers appear nowhere in step
 one (OQ4).
 
-**Questions room.** Only the acting coordinator posts; a switch is the same power-level write a
-coordinator change is today, and the room is closed in the moment between demotion and promotion. A
+**Questions room.** The declared humans and the acting coordinator post (a human's right never drops,
+issue 127); a switch is the same power-level write a coordinator change is today, and in the moment
+between demotion and promotion only the humans post. A
 human post made to a coordinator that had vanished is today in the room and index and delivered to
 nobody (`proto/membership.go:216` says so). Step one closes it: on promotion the link delivers every
 human post in the index that no coordinator has answered.
@@ -138,7 +139,9 @@ told of each switch; OQ3 gates Phase 3 only.
 - **OQ8, a primary cut off from the bus while the owner works at it.** The standby takes over and the
   cut-off primary stands down until it reconnects (the fence, section 6).
 - **OQ9, parking the primary.** The standby takes over at once and the role returns on un-park. Today a
-  parked coordinator closes the questions room (`questionsSpec`, `proto/rooms.go:213`, opens the room only when `Coordinator()` finds a non-parked one).
+  parked coordinator leaves the questions room to the humans: `questionsSpec` (`proto/rooms.go`) keeps
+  every declared human able to post in every state and lists a coordinator as a poster only while
+  `Coordinator()` finds a non-parked one.
 
 ## 5. Tests
 

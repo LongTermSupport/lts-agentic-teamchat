@@ -446,12 +446,17 @@ func (r *reader) form(ctx context.Context, id string, open bool) error {
 			return nil
 		}
 	}
-	form := "closed"
-	if open {
-		form = "open"
-	}
-	r.problem("the questions room is not "+form+", as the roster says it is", r.applyFix())
+	r.problem("the questions room is not in the "+formName(open)+" form, as the roster says it is", r.applyFix())
 	return nil
+}
+
+// formName names a questions-room form by who may post in it: a declared human always may, and
+// the coordinator does while the roster names one. Neither form is "closed" to the humans.
+func formName(coordinatorNamed bool) string {
+	if coordinatorNamed {
+		return "coordinator-and-humans"
+	}
+	return "humans-only"
 }
 
 // pendingProblem is a `pending` operation and the verb that rolls it forward (VW6); the view
