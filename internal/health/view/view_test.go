@@ -541,8 +541,19 @@ func TestTheQuestionsRoomsFormIsChecked(t *testing.T) {
 		f.Members[coord] = m
 	})
 	got := whats(w.read(t).Problems)
-	if !slices.Contains(got, "the questions room is not closed, as the roster says it is | ccy-teams apply alpha") {
+	if !slices.Contains(got, "the questions room is not in the humans-only form, as the roster says it is | ccy-teams apply alpha") {
 		t.Fatalf("problems %v", got)
+	}
+}
+
+// A roster with no coordinator leaves the humans able to post and the agents not: the room is not
+// "closed", so neither form is described that way.
+func TestTheQuestionsRoomsFormsAreNamedByWhoPosts(t *testing.T) {
+	if got := formName(true); got != "coordinator-and-humans" {
+		t.Fatalf("a roster with a coordinator: %q", got)
+	}
+	if got := formName(false); got != "humans-only" {
+		t.Fatalf("a roster with none: %q", got)
 	}
 }
 
