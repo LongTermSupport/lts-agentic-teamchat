@@ -71,6 +71,11 @@ func (h *held) forgeHolds(wall int64, untold bool) []proto.ForgeHold {
 			delete(h.delivery.forgeTold, id)
 		}
 	}
+	for id := range h.delivery.forgeUnshown {
+		if !live[id] {
+			delete(h.delivery.forgeUnshown, id)
+		}
+	}
 	return out
 }
 

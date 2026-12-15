@@ -355,6 +355,9 @@ func (e *Engine) prepare(j *job, got map[key]fetched) (dial, pace) {
 	}
 	wall := e.cfg.Clock.WallMS()
 	t := h.delivery.take(h.health.Stopped, j.names, h.forgeHolds(wall, true))
+	for _, id := range t.unshown {
+		e.logf("team %s: held fetch %s is not shown: a field of it fails its grammar", j.id, id)
+	}
 	f := t.facts
 	f.Receipts, f.Holds = h.store.Unfetched(), holds(e.sess.transcript)
 	built, err := deliver.Build(j.id, h.handle(), deliveryItems(h, wall), f, j.names.sender, func() (string, error) { return newNonce(h.store) })
