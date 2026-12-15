@@ -91,3 +91,19 @@ func TestTheLogNamesWhyTheEngineIsNotLiveOncePerChange(t *testing.T) {
 		t.Errorf("the log holds the token or the socket:\n%s", log)
 	}
 }
+
+// Issue 134: facts numbered below the last taken are dropped, and the log says so, so a hook whose
+// facts were dropped as stale is not invisible.
+func TestStaleSessionFactsAreDroppedAndLogged(t *testing.T) {
+	dw := newDeliveryWorld(t, state.DeliverySocket)
+	ctx := t.Context()
+	check(t, dw.e.SetSession(ctx, SessionFacts{Seq: 5, Socket: testSocket}))
+	check(t, dw.e.SetSession(ctx, SessionFacts{Seq: 3, Token: testToken}))
+	if got := dw.e.LiveGap(); got != GapToken {
+		t.Errorf("the stale token was taken: the gap is %q, want %q", got, GapToken)
+	}
+	want := "session facts 3 dropped as older than 5"
+	if log := dw.log.String(); strings.Count(log, want) != 1 {
+		t.Errorf("the log does not say once %q:\n%s", want, log)
+	}
+}
