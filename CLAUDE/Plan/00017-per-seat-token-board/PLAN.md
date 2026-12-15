@@ -142,12 +142,12 @@ feature is written.
 
 ### Phase 2: the report and its schema
 
-- [ ] ⬜ **Task 2.1**: The `tokens` request verb (a `Verbs` row) and the `teamchat.tokens`
+- [x] ✅ **Task 2.1** (693b4f8): The `tokens` request verb (a `Verbs` row) and the `teamchat.tokens`
   answer event with its schema in `proto` (D1, D7): the typed key and its parse, strict decode,
   bounds, the closed `reason` enum, the name's closed shape. Test first: unknown field, over-long name, a third window, a repeated
   window, percent out of range, a credential-shaped name (Task 1.2's check) are each refused by
   name; the verb-table agreement tests stay green.
-- [ ] ⬜ **Task 2.2**: The seat side (`internal/tokenboard/report`): obtain the name through an
+- [x] ✅ **Task 2.2** (7fb2ee9): The seat side (`internal/tokenboard/report`): obtain the name through an
   interface (the ccy flag or the environment source, D2), run the usage report through an
   interface (D3), build the answer from the allow-list projection. All through fakes. Tests
   first: a fake ccy that returns extra fields including a credential-shaped value yields an
@@ -155,7 +155,7 @@ feature is written.
   guess; a fake name failing the shape check is `unreadable`, not sent. The ccy seam is the one
   file that reads raw output: add its exemption to `project_token_board_leak` (`qa/rules`) with
   the seam and its fixture, and declare the seam path in the scope test.
-- [ ] ⬜ **Task 2.3**: The seat answers a `tokens` request from the coordinator only; a request
+- [x] ✅ **Task 2.3** (db24de9): The seat answers a `tokens` request from the coordinator only; a request
   from another sender is refused by name: the request through the verb row's senders
   (coordinator-only, `SentBy`), which exists. The answer event has no sender check today
   (the verb table covers pings only), so the coordinator accepts a `teamchat.tokens` only from a
@@ -220,15 +220,24 @@ feature is written.
   Task 2.1 is built with no name field (windows, read time, reason enum only); Task 1.2's
   leakcheck stays ready and unused on the wire, and a closed name-shape function waits with it.
   Also the go-ahead for Task 4.3.
-- **Phase 2 state (stopped on the owner's usage cut): nothing built.** Not done: Tasks 2.1, 2.2
-  and 2.3. Design settled for the next session: `proto/tokens.go` with `KeyTokens`, `VerbTokens`
-  row (coordinator-only ping, expects answer), `TokensKeys`, `TokensAnswer{Windows, ReadMs, Reason}` and a `TokensObjectProblem` that names each refusal; answer in the thread answer
-  form; `JudgeTokensAnswer(roster, sender)` accepting a coordinator or worker of the roster by
-  the event's sender and refusing a stranger or a non-agent by name; the seam
-  `internal/tokenboard/report/snapshot.go` as the one raw-read exemption (raw reads only; the
-  environment and store rules still judge it) with its fixture and a `scopeFile` row in
-  `qa/rules/scopes_test.go`. Open for Phase 3: the request ping's answer tracking must count a
-  `teamchat.tokens` answer, or the coordinator sees a TIMEOUT for each answered request.
+- **Phase 2 state: built (Tasks 2.1 to 2.3), checked with targeted tests only; the full go-qa
+  gate has not been run on it.** `proto/tokens.go`: `KeyTokens`, the `tokens` verb row
+  (coordinator-only ping, expects an answer), `TokensKeys`, `TokensAnswer{Windows, ReadMs, Reason}`
+  (reasons `no-source`, `unreadable`, `invalid`, `stale`), `TokensObjectProblem` naming each
+  refusal (a credential-shaped field name is withheld, never echoed), `JudgeTokensAnswer` and
+  `Composer.TokensAnswer` (the thread answer form, to the coordinator); `leakcheck.ValueLeak` runs
+  the credential-shape check over a whole object. `internal/tokenboard/report`: the snapshot seam
+  (`snapshot.go`, the one raw-read file, exempt from that clause only, with its fixture and a
+  `scopeFile` row), the allow-list projection with the 15 minute D6 staleness by an injected clock,
+  and `Responder`, which answers the coordinator's request only. Assumptions to confirm with ccy
+  (issue 182): the snapshot is `{captured_at, windows:[{window, percent, resets_at}]}`, integer
+  percent only, the path in `TEAMCHAT_USAGE_SNAPSHOT`; the plugin-config path source is not built.
+  Not done, for Phase 3: `teamchat.tokens` is not in `MainKeys` or the receiver's verdict, so no
+  member decodes the answer off the main room yet and the request ping's answer tracking does not
+  count it (the coordinator would see a TIMEOUT per answered request); nothing in a member binary
+  calls `Responder` yet; `JudgeTokensAnswer` is built but nothing calls it on receipt. A
+  pre-existing failure, `TestUnicodeVersionIsPinned` in `proto` (the toolchain here has Unicode
+  17, the test pins 15), is not from this work.
 - **Plan 00014:** only the placement of Task 4.1's skill text. Plan 00014 is in progress and
   has not settled the skill text's final home (today `internal/member/kit/*.txt`, mirrored in
   `plugin/plugin/teamchat/skills/`); Task 4.1 re-checks it when reached.
