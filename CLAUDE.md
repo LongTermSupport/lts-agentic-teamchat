@@ -73,8 +73,9 @@ against terms kept outside the repository, its gitleaks job for secrets.
   Their Scope jobs pick the mode: a docs-only change runs go-qa's repo-wide defences only; a code
   change runs go-qa's diff mode (changed packages and their importers); a change to a workflow,
   `qa/`, `go.mod`, `go.sum`, `go.work`, `go.work.sum` or a `.golangci*` file, a release tag, a
-  `release/**` branch (or a pull request from one), a manual run or the weekly schedule gets the
-  full suite. The leak scans, gitleaks and the public-safety denylist, run on every push of any
+  `release/**` branch (or a pull request from one), a manual run, the nightly schedule or a push to
+  `main` gets the full suite; a red run of `main`, pushed or scheduled, is reported as an open
+  issue titled "main is red" (the `main-red` job). The leak scans, gitleaks and the public-safety denylist, run on every push of any
   branch or tag (`.github/workflows/public-safety.yml`).
 - `main` is protected (required checks, signed commits, no force push, no deletion). Work lands
   on it only as a signed merge commit (`git merge --no-ff`) made on a `ci/` branch, so CI tests
