@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
@@ -69,7 +70,7 @@ func TestEncodeIsOneLinePerRecordWithTheContractKeys(t *testing.T) {
 func TestValidateRefusesWhatTheReaderDoesNotTrust(t *testing.T) {
 	team := mustTeam(t, "t1")
 	good := rec("t1", item(1), testSeat, 5)
-	if err := Validate(good, team, nowMS); err != nil {
+	if err := Validate(good, team); err != nil {
 		t.Fatalf("a good record: %v", err)
 	}
 	bad := map[string]Record{
@@ -79,16 +80,36 @@ func TestValidateRefusesWhatTheReaderDoesNotTrust(t *testing.T) {
 		"user id seat":  rec("t1", item(1), "@a:b.c", 5),
 		"unknown":       {V: Version, Team: "t1", Seat: testSeat, Reason: "other", AtMS: 5, Item: item(1)},
 		"zero time":     rec("t1", item(1), testSeat, 0),
-		"far future":    rec("t1", item(1), testSeat, nowMS+MaxFutureMS+1),
 		"not an item":   rec("t1", "$short", testSeat, 5),
 	}
 	for name, r := range bad {
-		if err := Validate(r, team, nowMS); err == nil {
+		if err := Validate(r, team); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
-	if err := Validate(rec("t1", item(1), testSeat, nowMS+MaxFutureMS), team, nowMS); err != nil {
-		t.Errorf("a time at the future bound: %v", err)
+	// A time ahead of the clock is no fault of the record: a clock that stepped back makes honest
+	// records read as future. Clamp bounds what the consumer sees instead.
+	if err := Validate(rec("t1", item(1), testSeat, nowMS+time.Hour.Milliseconds()), team); err != nil {
+		t.Errorf("a time an hour ahead: %v", err)
+	}
+}
+
+func TestClampBoundsATimeAheadOfTheClockToNow(t *testing.T) {
+	for name, tc := range map[string]struct {
+		at      int64
+		want    int64
+		clamped bool
+	}{
+		"in the past":        {at: nowMS - 5, want: nowMS - 5},
+		"now":                {at: nowMS, want: nowMS},
+		"inside the allowed": {at: nowMS + MaxFutureMS, want: nowMS},
+		"beyond the allowed": {at: nowMS + MaxFutureMS + 1, want: nowMS, clamped: true},
+		"an hour ahead":      {at: nowMS + time.Hour.Milliseconds(), want: nowMS, clamped: true},
+	} {
+		got := Clamp(rec("t1", item(1), testSeat, tc.at), nowMS)
+		if got.AtMS != tc.want || got.Clamped != tc.clamped {
+			t.Errorf("%s: at_ms %d clamped %v, want %d and %v", name, got.AtMS, got.Clamped, tc.want, tc.clamped)
+		}
 	}
 }
 

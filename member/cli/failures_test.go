@@ -144,6 +144,28 @@ func TestFailuresNoRecordsInAReachedStoreIsExitZeroWithNoOutput(t *testing.T) {
 	}
 }
 
+// A record dated far ahead (a clock that stepped back) is printed read as now and named on stderr;
+// the exit stays 0, for the data is whole and only its time was bounded.
+func TestFailuresReadsARecordAheadOfTheClockAsNowAndSaysSo(t *testing.T) {
+	w := newFailWorld(t)
+	const planted = 4_000_000_000_000 // far past any clock this suite runs under
+	w.record(w.state, "t1", failItemN(1), planted)
+	if code := w.run("--since", "0", "--all-members"); code != 0 {
+		t.Fatalf("exit %d: %s", code, w.stderr.String())
+	}
+	got := w.lines()
+	if len(got) != 1 {
+		t.Fatalf("stdout %s, want the one record", w.out.String())
+	}
+	at, ok := got[0]["at_ms"].(float64)
+	if !ok || at <= 0 || at >= planted {
+		t.Fatalf("at_ms %v in %s, want the planted time read as now", got[0]["at_ms"], w.out.String())
+	}
+	if !strings.Contains(w.stderr.String(), "read as now") {
+		t.Errorf("stderr %q does not name the record read as now", w.stderr.String())
+	}
+}
+
 // A host that reaches no store cannot say it has no failures: the exit is 3 and stderr names it,
 // so a caller reading only the exit code never takes it for a clean none.
 func TestFailuresReachingNoStoreIsExitThreeAndNamed(t *testing.T) {

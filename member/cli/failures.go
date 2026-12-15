@@ -57,7 +57,7 @@ var failuresVerb = Verb{
 func failuresNotes() string {
 	return strings.Join([]string{
 		"    Each line has the keys v (1), team, seat (the addressee's full seat ID), reason (bounced or no-receipt), at_ms and item (the send's event ID); it carries no message text.",
-		"    at_ms is when the record was written, never earlier than the record before it in its store: read again with a 60 s overlap and de-duplicate by (item, seat).",
+		"    at_ms is when the record was written, never earlier than the record before it in its store: read again with a 60 s overlap and de-duplicate by (item, seat). A record dated ahead of the clock (it stepped back) is kept and printed with at_ms read as now; a note on stderr counts those more than two minutes ahead, and the exit is not changed by it.",
 		"    --all-members reads every member store the host owns: the host member's seat state, and the owner's seat store (its sessions' seats and its pool's seats); --member SEAT, repeatable, reads those seats' stores only;",
 		"    --state DIR, repeatable, reads the team directories under DIR instead of the default places; --team T limits the read to one team.",
 		"    Stderr says how many stores were reached. A store it cannot read, a record it cannot trust or a name it cannot place is named there, the records of the rest are still printed, and the exit is 3: output with exit 3 is partial data.",
@@ -90,6 +90,11 @@ func runFailures(e Env, inv Invocation) term.ExitCode {
 	}
 	for _, p := range res.Problems {
 		if _, err := fmt.Fprintf(e.Stderr, "teamchat failures: %s\n", p); err != nil {
+			return term.ExitFailure
+		}
+	}
+	for _, n := range res.Notes {
+		if _, err := fmt.Fprintf(e.Stderr, "teamchat failures: note: %s\n", n); err != nil {
 			return term.ExitFailure
 		}
 	}
