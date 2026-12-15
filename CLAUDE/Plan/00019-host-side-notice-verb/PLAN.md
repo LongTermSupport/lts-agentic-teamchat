@@ -33,7 +33,8 @@ from every seat directory (seat directories are mounted read-write into containe
 password file), so the verb's rate-limit state and its posting credential live outside any seat
 directory, and no seat directory is ever the place a limit is counted. The verb is also absent
 from the member's verb list (denied in the sub-agent table, absent from the in-container
-wiring). A seat's own tool running on the host as the host user can run the verb: that is the
+wiring). `cmd/teamchat` is the member binary, whose verb list must not carry it, and
+`cmd/teamchat-admin` is the host program; which of the two hosts the verb is for Task 1.1 to settle. A seat's own tool running on the host as the host user can run the verb: that is the
 accepted trust boundary, and the supervisor is the only intended caller. The notice is authored
 as teamchat's own NOTICEs are, never as a seat; how those are authored and signed is Task 1.1,
 which must also confirm (a) where the posting credential lives and that it is under no seat
@@ -208,9 +209,10 @@ decides; the verb has no reply path.
   `internal/admin` serve path), and that path's own caller check is the real "who may run it"
   gate. The build plan must read that path first and, if it has no caller check that a
   container cannot satisfy, stop and say so before any code.
-- [x] ✅ **Task 1.2**: first independent read (go-qa-ci seat) done; its two MUSTs (rate windows
+- [ ] ⬜ **Task 1.2**: first independent read (go-qa-ci seat) done; its two MUSTs (rate windows
   matching the consumer, the digest body) and its SHOULDs and NITs are addressed in this
-  revision. A second read of the revision is the remaining step.
+  revision. A second read of the revision is the remaining step, and the task stays open until
+  it is done.
 - [ ] ⬜ **Task 1.3**: tell the supervisor's seat the decision and the exit codes.
 
 ### Phase 2 (a separate plan, after Phase 1)
