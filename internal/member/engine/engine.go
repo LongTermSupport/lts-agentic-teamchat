@@ -131,6 +131,8 @@ type Engine struct {
 	ends team.Ends
 	ops  chan func()
 	done chan struct{}
+	// failSkips counts the failed delivery records skipped since this process began (state goroutine).
+	failSkips int
 
 	logMu   sync.Mutex
 	logLost int

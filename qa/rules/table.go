@@ -41,7 +41,7 @@ func All() []*analysis.Analyzer {
 		ForeignStrictParse, RefusalReasonText, QuestionUnresolved, StoreRefusalLost,
 		PendingLossUnsettled, MemoryAheadOfStore, TrustClassUnproven, MultipartSendUnchecked,
 		MessagesLoop, SeatNumberText, TestWaitUnbounded,
-		RoleLiteral, RoleBranch, StartErrorOnlyLogged, TokenBoardLeak,
+		RoleLiteral, RoleBranch, StartErrorOnlyLogged, TokenBoardLeak, FailuresFile,
 	}
 }
 
@@ -57,7 +57,7 @@ const qaModulePath = modulePath + "/qa"
 // fixtures and the real module share the tables. A fixture package outside every root (other/...)
 // is outside the module.
 var fixtureRoots = []string{
-	"fix", "ledger", "memahead", "messagesloop", "multipart", "pendingloss", "qitem", "qres",
+	"fix", "failfile", "ledger", "memahead", "messagesloop", "multipart", "pendingloss", "qitem", "qres",
 	"seathold/bad", "seathold/good", "seathold/late", "startlog", "storeadd", "trustclass",
 }
 

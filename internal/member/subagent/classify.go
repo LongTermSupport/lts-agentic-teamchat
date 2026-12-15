@@ -44,7 +44,7 @@ var byName = map[string]class{
 	"guest check": denied, "guest find-claude": denied, "guest place-bundle": denied,
 	"guest membership": denied, "guest remove": denied, "kit assemble": denied, "skills check": denied,
 
-	"inbox": allowed, "history": allowed, "verify": allowed, "permalink": allowed, "media": allowed,
+	"inbox": allowed, "history": allowed, "verify": allowed, "permalink": allowed, "media": allowed, "failures": allowed,
 	"status": allowed, "reach": allowed, "version": allowed, "help": allowed, "whoami": allowed, "status-line": allowed,
 
 	"questions": unlessDigest,

@@ -223,3 +223,46 @@ func TestMemberNamesRefuseBadInput(t *testing.T) {
 		t.Errorf("SessionUnit of a relative checkout = %q, want a panic", got)
 	}
 }
+
+// The failed delivery record is a file of its own beside the seat's store (Plan 00018), and the
+// seat store's sessions are a directory a reader lists by grammar.
+func TestFailuresFileAndSessionsRoot(t *testing.T) {
+	seat, err := StateSeat("/state", mustTeam(t, "ops"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := seat.Failures(); got != "/state/ops/failures.jsonl" || got == seat.Store() {
+		t.Errorf("Failures() = %q", got)
+	}
+	store, err := SeatStore("/home/u/.local/state")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Sessions(); got != store.Root()+"/sessions" {
+		t.Errorf("Sessions() = %q", got)
+	}
+	name, err := ParseSessionName("s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Session(name); got != store.Sessions()+"/s1" {
+		t.Errorf("Session() = %q is not below Sessions()", got)
+	}
+}
+
+// A failures file the member set aside is named by the time, and never by the file's own name.
+func TestFailuresAside(t *testing.T) {
+	seat, err := StateSeat("/state", mustTeam(t, "ops"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := seat.FailuresAside(42); got != "/state/ops/failures.jsonl.aside-42" {
+		t.Errorf("FailuresAside(42) = %q", got)
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("a time that is not positive was named")
+		}
+	}()
+	seat.FailuresAside(0)
+}
