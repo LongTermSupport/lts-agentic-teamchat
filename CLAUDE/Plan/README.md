@@ -46,6 +46,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00020-ad-hoc-rooms](00020-ad-hoc-rooms/PLAN.md) — Not Started: design note for a coordinator-opened room for one subject, with a registry and a close that archives it (issue 125)
 
+- [00021-landing-command](00021-landing-command/PLAN.md) — Not Started: one Go command in the qa module that reads a landing's checks by the merge's own sha and refuses a reused branch name (issue 139)
+
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
@@ -54,6 +56,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Statistics
 
-- **Total**: 20
-- **Active**: 18
+- **Total**: 21
+- **Active**: 19
 - **Completed**: 2
