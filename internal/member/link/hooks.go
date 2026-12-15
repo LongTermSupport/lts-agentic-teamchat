@@ -148,14 +148,24 @@ func hookEvent(op string) string {
 	return ""
 }
 
-func factsOf(op string, a wire.HookArgs, peer int) Facts {
-	deref := func(s *string) string {
-		if s == nil {
-			return ""
-		}
-		return *s
+// told names a fact by whether a hook told it, never by its value: the log holds no token and no
+// socket path.
+func told(name, value string) string {
+	if value == "" {
+		return name + " not told"
 	}
-	return Facts{Op: op, Peer: peer, SessionID: deref(a.SessionID), Source: deref(a.Source), Transcript: deref(a.TranscriptPath), Socket: deref(a.Socket)}
+	return name + " told"
+}
+
+func strOrEmpty(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func factsOf(op string, a wire.HookArgs, peer int) Facts {
+	return Facts{Op: op, Peer: peer, SessionID: strOrEmpty(a.SessionID), Source: strOrEmpty(a.Source), Transcript: strOrEmpty(a.TranscriptPath), Socket: strOrEmpty(a.Socket)}
 }
 
 // answerHook is the event's answer: the facts accepted first when the payload is usable (a
@@ -168,9 +178,12 @@ func (l *link) answerHook(ctx context.Context, op string, a wire.HookArgs, usabl
 		return l.sessionEnd(a, usable, peer), nil
 	}
 	if usable {
-		if err := l.session.AcceptFacts(factsOf(op, a, peer)); err != nil {
+		facts := factsOf(op, a, peer)
+		if err := l.session.AcceptFacts(facts); err != nil {
 			return hooktext.Empty(), fmt.Errorf("%s refused: %w", op, err)
 		}
+		l.logf("link: hook %s (%s): facts accepted: %s, %s, %s", hookEvent(op), facts.Source,
+			told("socket", facts.Socket), told("transcript", facts.Transcript), told("token", strOrEmpty(a.Token)))
 	}
 	v, err := l.eng.HookViewWith(ctx, l.tellSession(a, usable, op != wire.OpHookPrompt))
 	if err != nil {

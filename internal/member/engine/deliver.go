@@ -551,6 +551,7 @@ func (e *Engine) SetSession(ctx context.Context, f SessionFacts) error {
 // takeSession is SetSession on the state goroutine.
 func (e *Engine) takeSession(f SessionFacts) {
 	if f.Seq != 0 && f.Seq < e.sess.seq {
+		e.logf("session facts %d dropped as older than %d", f.Seq, e.sess.seq)
 		return
 	}
 	e.sess.seq = max(e.sess.seq, f.Seq)
