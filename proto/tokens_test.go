@@ -202,9 +202,9 @@ func TestComposerTokensAnswer(t *testing.T) {
 		answer        TokensAnswer
 		reason        string
 	}{
-		"a human":        {aliceID, replyEvent, answer, ReasonSender},
-		"the probe":      {probeID, replyEvent, answer, ReasonTarget},
-		"not an event":   {workerID, "nope", answer, ReasonTarget},
+		"a human":         {aliceID, replyEvent, answer, ReasonSender},
+		"the probe":       {probeID, replyEvent, answer, ReasonTarget},
+		"not an event":    {workerID, "nope", answer, ReasonTarget},
 		"an empty answer": {workerID, replyEvent, TokensAnswer{ReadMs: 5}, ReasonSchema},
 	} {
 		_, err := composer(t, c.self).TokensAnswer(c.answer, c.answers)

@@ -241,7 +241,7 @@ func (c Composer) TokensAnswer(a TokensAnswer, answers string) (Outgoing, error)
 	}
 	coordinator, ok := c.Roster.Coordinator()
 	if !ok {
-		return Outgoing{}, refused(ReasonTarget, "the team has no coordinator to answer")
+		return Outgoing{}, refused(ReasonTarget, "a tokens answer is addressed to the coordinator, and this roster names none")
 	}
 	body := "token usage answer"
 	content := agentContent(MsgNotice, body, []string{coordinator}, AnswerTo(answers), KeyTokens, a.Encode())

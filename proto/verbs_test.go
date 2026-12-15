@@ -25,7 +25,7 @@ func TestVerbTableIsA81(t *testing.T) {
 		"shut-down": {Forbidden, nil, Forbidden, []SenderClass{SenderCoordinator}, true, false},
 		"check":     {Forbidden, nil, Forbidden, []SenderClass{SenderProbe}, true, false},
 		"tokens":    {Forbidden, nil, Forbidden, []SenderClass{SenderCoordinator}, true, false},
-		"ack":      {Forbidden, nil, Required, cw, false, false},
+		"ack":       {Forbidden, nil, Required, cw, false, false},
 		"nack":      {Optional, nil, Required, cw, false, true},
 		"done":      {Required, nil, Optional, cw, false, true},
 		"blocked":   {Required, nil, Optional, cw, false, true},

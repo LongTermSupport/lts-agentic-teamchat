@@ -18,7 +18,7 @@ const (
 	VerbWindDown = "wind-down"
 	VerbShutDown = "shut-down"
 	VerbCheck    = "check"
-	VerbAck     = "ack"
+	VerbAck      = "ack"
 	VerbNack     = "nack"
 	VerbDone     = "done"
 	VerbBlocked  = "blocked"
