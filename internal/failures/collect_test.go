@@ -142,12 +142,28 @@ func TestCollectNamesAnUnreadableStoreAndStillReturnsTheRest(t *testing.T) {
 
 func TestCollectRootThatIsAbsent(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "none")
-	if got := Collect(Source{States: []Root{{Path: missing, Optional: true}}}, query()); len(got.Problems) != 0 || got.Reached != 0 {
-		t.Fatalf("an optional root that is absent: %+v", got)
+	got := Collect(Source{States: []Root{{Path: missing, Optional: true}}}, query())
+	if len(got.Problems) != 1 || got.Reached != 0 || !strings.Contains(got.Problems[0], ReachedNone) {
+		t.Fatalf("an optional root that is absent leaves no store reached, which is a problem: %+v", got)
 	}
-	got := Collect(statesOf(missing), query())
+	got = Collect(statesOf(missing), query())
 	if len(got.Problems) != 1 || !strings.Contains(got.Problems[0], missing) {
-		t.Fatalf("a named root that is absent is a problem: %+v", got)
+		t.Fatalf("a named root that is absent is the one problem, and already says why nothing was reached: %+v", got)
+	}
+}
+
+// A host where no member store was reached cannot say there are no failures: the result names
+// that as a problem, so a caller reading only the exit code cannot take it for a clean none.
+func TestCollectNoStoreReachedIsAProblemNotANone(t *testing.T) {
+	empty := t.TempDir()
+	got := Collect(statesOf(empty), query())
+	if got.Reached != 0 || len(got.Records) != 0 || len(got.Problems) != 1 || !strings.Contains(got.Problems[0], ReachedNone) {
+		t.Fatalf("an existing root holding no member store: %+v", got)
+	}
+	root := t.TempDir()
+	writeFailures(t, seatDir(t, root, "t1"), "t1", rec("t1", item(1), testSeat, 20))
+	if got := Collect(statesOf(root), query()); got.Reached == 0 || len(got.Problems) != 0 {
+		t.Fatalf("a reached store is no problem: %+v", got)
 	}
 }
 

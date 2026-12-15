@@ -133,10 +133,26 @@ func TestFailuresPrintsRecordsOldestFirstFromAPlainHostProcess(t *testing.T) {
 	}
 }
 
-func TestFailuresNoRecordsIsExitZeroWithNoOutput(t *testing.T) {
+func TestFailuresNoRecordsInAReachedStoreIsExitZeroWithNoOutput(t *testing.T) {
 	w := newFailWorld(t)
-	if code := w.run("--since", "0", "--all-members"); code != 0 || w.out.Len() != 0 {
-		t.Fatalf("exit %d with %q", code, w.out.String())
+	w.record(w.state, "t1", failItemN(1), 10)
+	if code := w.run("--since", "20", "--all-members"); code != 0 || w.out.Len() != 0 {
+		t.Fatalf("exit %d with %q: %s", code, w.out.String(), w.stderr.String())
+	}
+	if !strings.Contains(w.stderr.String(), "reached 1 stores") {
+		t.Errorf("stderr %q does not say a store was reached", w.stderr.String())
+	}
+}
+
+// A host that reaches no store cannot say it has no failures: the exit is 3 and stderr names it,
+// so a caller reading only the exit code never takes it for a clean none.
+func TestFailuresReachingNoStoreIsExitThreeAndNamed(t *testing.T) {
+	w := newFailWorld(t)
+	if code := w.run("--since", "0", "--all-members"); code != 3 || w.out.Len() != 0 {
+		t.Fatalf("exit %d with %q, want 3 and no output: %s", code, w.out.String(), w.stderr.String())
+	}
+	if !strings.Contains(w.stderr.String(), "no member store was reached") {
+		t.Errorf("stderr %q does not name that no store was reached", w.stderr.String())
 	}
 }
 

@@ -46,6 +46,10 @@ type Result struct {
 	Problems []string
 }
 
+// ReachedNone is the problem a collection names when it reached no member store at all: that is
+// not the same as a host with no failures, so the result is partial data.
+const ReachedNone = "no member store was reached"
+
 // Collect reads every member store Source names. A directory that disappears between its listing
 // and its opening is a race and passes quietly; any other failure is a problem named in the
 // result, and the other stores are still read.
@@ -61,6 +65,9 @@ func Collect(src Source, q Query) Result {
 		if !c.matched[m] {
 			c.problem("no member store found for seat %s", m)
 		}
+	}
+	if c.reached == 0 && len(c.problems) == 0 {
+		c.problem("%s: a host that reaches none cannot say it has no failures", ReachedNone)
 	}
 	res := Result{Records: Since(Merge(c.lists...), q.SinceMS), Reached: c.reached, Problems: c.problems}
 	if c.extra > 0 {
