@@ -333,6 +333,7 @@ func TestSessionRuntimeFiles(t *testing.T) {
 		{r.Status(), "status.json"},
 		{r.StateRoot(), "state-root"},
 		{r.Floor(), "floor"},
+		{r.LiaisonMark(), "liaison"},
 		{r.Observed(), "observed.json"},
 		{r.Verdict(), "verdict.json"},
 		{r.Holds(), "holds.json"},

@@ -73,6 +73,19 @@ func (l *link) preToolUse(ctx context.Context, a wire.HookArgs) hookReply {
 	if a.Command != nil {
 		command = *a.Command
 	}
+	marked, liaison, markErr := l.liaisonMark(v)
+	reply := l.judgeCall(v, tool, command, marked && !liaison)
+	reply.err = markErr
+	return reply
+}
+
+// judgeCall is the guard's answer to the call over the teams' roles. A seat marked a liaison whose
+// role no team has told yet (unknownLiaison) is refused every call: it cannot be judged, and it is
+// not let through (issue 147).
+func (l *link) judgeCall(v engine.HookView, tool, command string, unknownLiaison bool) hookReply {
+	if unknownLiaison {
+		return answered(hooktext.Deny("teamchat's tool guard refuses this call: the seat is marked a liaison and its role is not known yet"))
+	}
 	for _, t := range v.Teams {
 		if t.Role == "" {
 			continue
@@ -92,6 +105,40 @@ func (l *link) preToolUse(ctx context.Context, a wire.HookArgs) hookReply {
 		}
 	}
 	return answered(hooktext.Empty())
+}
+
+// liaisonMark keeps the run's liaison mark in step with the teams' roles and says what it holds
+// (issue 147): the mark is written once a team's role for the seat is liaison, kept while any
+// team's role is still unknown, and cleared once every role is known and none is liaison. marked is
+// whether the mark is there after this call, and liaison whether a team's role is liaison now.
+func (l *link) liaisonMark(v engine.HookView) (marked, liaison bool, err error) {
+	unknown := len(v.Teams) == 0
+	for _, t := range v.Teams {
+		switch {
+		case t.Role == "":
+			unknown = true
+		case teamroles.IsLiaison(t.Role):
+			liaison = true
+		}
+	}
+	mark := l.cfg.Layout.Run(l.cfg.Run).LiaisonMark()
+	has, err := l.cfg.RunRoot.Exists(mark)
+	if err != nil {
+		return true, liaison, fmt.Errorf("the liaison mark: %w", err)
+	}
+	switch {
+	case liaison && !has:
+		if err = l.cfg.RunRoot.Create(mark, []byte("liaison\n"), 0o600); err != nil {
+			return true, liaison, fmt.Errorf("write the liaison mark: %w", err)
+		}
+		return true, liaison, nil
+	case !liaison && !unknown && has:
+		if err = l.cfg.RunRoot.Unlink(mark); err != nil {
+			return true, liaison, fmt.Errorf("clear the liaison mark: %w", err)
+		}
+		return false, liaison, nil
+	}
+	return has, liaison, nil
 }
 
 func answered(a hooktext.Answer) hookReply { return hookReply{line: a.Line, answered: true} }
