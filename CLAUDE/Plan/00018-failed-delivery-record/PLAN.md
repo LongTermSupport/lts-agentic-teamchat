@@ -1,6 +1,6 @@
 # Plan 00018: failed delivery record
 
-**Status**: In Progress (Tasks 1.1 to 1.5 are built and on main; the success criteria below are not yet checked against it, and the independent review has not been done)
+**Status**: In Progress (Tasks 1.1 to 1.5 are built and on main, the independent review is done and the success criteria are ticked; release remains)
 **Created**: 2026-12-14
 **Owner**: dev
 **Priority**: High (the owner asked for the stuck-screen detector directly)
@@ -23,7 +23,8 @@ files.
 
 `teamchat failures --since <ms> [--team <team>]` prints to stdout, one JSON object per line,
 oldest first, only records with `at_ms` greater than `<ms>`. Diagnostics go to stderr. Exit 0 with
-no output means none.
+no output means at least one store was reached and none held a newer failure; a host that reaches
+no store at all exits 3 and says so, for that is no none.
 
 | Key      | Meaning                                                      |
 | -------- | ------------------------------------------------------------ |
@@ -69,9 +70,15 @@ no output means none.
   store. A consumer re-reads with a 60 s overlap and dedupes by (`item`, `seat`).
 - A session seat directory is mounted read-write into a container, so a record is untrusted
   input. The reader validates each: `v` 1, the team the directory's, the seat a handle
-  (`proto.ParseHandle`), the reason `bounced` or `no-receipt`, `at_ms` positive and not more than
-  two minutes ahead (the host and the member share one clock), the item an event ID, the line at most 1 KiB. A record that fails is dropped and named
+  (`proto.ParseHandle`), the reason `bounced` or `no-receipt`, `at_ms` positive, the item an event ID, the line at most 1 KiB. A record that fails is dropped and named
   on stderr; the cap of 256 is enforced at read, per store, keeping the newest.
+- A record dated ahead of the clock (the clock stepped back) is kept, never dropped: it is read
+  with `at_ms` set to now, so a consumer's high-water mark never passes now, and a note on stderr
+  counts those more than two minutes ahead; the exit does not change, for the data is whole. The
+  writer reads by the same rule, so such a line does not set the file aside. The next write
+  persists the clamped time over the original, so "never rewritten" holds for a record's
+  existence, not for its `at_ms`; a clamped record reads at now on every poll while the clock is
+  behind it, and the consumer's dedupe by (`item`, `seat`) covers that repeat.
 - It must run from a plain host process, not inside a seat session: `--all-members` reads every
   member store of the host, or `--member <seat>` (repeatable, a full seat ID) names some, so a
   named seat with no store found is an error. Stores are found by grammar through the `paths`
@@ -125,12 +132,25 @@ no output means none.
 
 ## Success Criteria
 
-- [ ] A bounced send and a send with no receipt each yield exactly one record, with the keys above
-  and nothing else.
-- [ ] A second receipt, a restart or a repeated warning yields no second record.
-- [ ] `teamchat failures --since` returns only newer records, oldest first, from every member
+An independent reviewer read what the tests assert, not their names, and ran nothing.
+
+- [x] A bounced send and a send with no receipt each yield exactly one record, with the keys above
+  and nothing else. (`TestFailureRecordedOnceForANoReceiptWarning`, `TestFailureRecordedOnceForABounce`,
+  and for the keys and nothing else on the line `TestEncodeIsOneLinePerRecordWithTheContractKeys`)
+- [x] A second receipt, a restart or a repeated warning yields no second record.
+  (`TestFailureRecordedOnceForABounce`, `TestNoFailureRecordedForRowsAlreadyFailedWhenTheMemberStarts`,
+  `TestAddIsOncePerItemAndSeat`, `TestABounceAfterANoReceiptWarningKeepsTheOneFirstRecord`)
+- [x] `teamchat failures --since` returns only newer records, oldest first, from every member
   store of the host, and exits non-zero naming a store it could not read.
-- [ ] Coverage at the floor and the Go gate green; an independent review has read the diff.
+  (`TestFailuresPrintsRecordsOldestFirstFromAPlainHostProcess`,
+  `TestFailuresNamesAnUnreadableStoreAndExitsThree`, and for a host that reaches none
+  `TestFailuresReachingNoStoreIsExitThreeAndNamed` with its healthy counterpart
+  `TestFailuresASeatDirectoryWithNoFailuresFileIsExitZeroWithNoOutput`)
+- [x] Coverage at the floor and the Go gate green; an independent review has read the diff. (The
+  full-suite run on `main`, which includes the coverage stage, passed at the merge that holds the
+  last test; the reviewer read the diff. One earlier full-suite run of `main` failed on an
+  end-to-end test of an absent session, a 30 second timeout in code this plan did not touch; it
+  is tracked in issues 2 and 143.)
 
 ## Delivery & Milestones
 
