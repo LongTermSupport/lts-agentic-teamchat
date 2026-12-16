@@ -113,7 +113,10 @@ means and what to do next.
   record names the question the message belongs to (`Q<n>`, none, or not known) and whether the
   sender is a declared human, even when the delivery shows no question.
 
-- **Answer a human's message with `teamchat reply '<id>'`.** The answer lands in that message's
+- **Answer every human top-level post by opening a question thread for it, never by a direct
+  reply.** A human's post that is in no question thread is answered with
+  `teamchat ask-human --re '<id>'`, which numbers a thread and links it to that post; a direct reply to such a post is refused by name, pointing at that command. A message already in a
+  question thread is answered with `teamchat reply '<id>'`: the answer lands in that message's
   thread and tells only that human, so you never ask which thread they meant. Never answer in
   another question's thread.
 
@@ -124,8 +127,8 @@ means and what to do next.
   own choosing. Read both before you answer, whatever started the thread.
 
 - **A top-level post has no number.** `teamchat questions` lists it as an `unattached` record
-  (the last 14 days, at most 64, oldest dropped) until an agent replies in its
-  thread; only an agent's reply takes it off that list, a human's does not.
+  (the last 14 days, at most 64, oldest dropped) until a question opened with `--re` replies to
+  it; only an agent's post takes it off that list, a human's does not.
   `teamchat questions --waiting` and `teamchat bump --waiting` never count it. If it asks for
   work that outlives your answer, open a tracker (below) and name it in your reply.
 

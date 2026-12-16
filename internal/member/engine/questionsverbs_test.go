@@ -120,8 +120,6 @@ func (s sentEv) mentioned() []string {
 	return s.Mentions.UserIDs
 }
 
-func (s sentEv) fallingBack() bool { return s.Rel.FallingBack != nil && *s.Rel.FallingBack }
-
 // sentContent is the i-th content the team's homeserver was sent.
 func sentContent(t *testing.T, f *fakeTeam, i int) sentEv {
 	t.Helper()
@@ -511,27 +509,24 @@ func TestReplyInATrimmedClosedQuestionsThreadIsNotPostedOutside(t *testing.T) {
 	}
 }
 
-// The coordinator's input to OD-Q3: a reply to an unattached post starts a thread at a top-level
-// post, and stays in the thread of a post a human posted in a thread.
-func TestReplyToAnUnattachedPostIsAThreadPost(t *testing.T) {
+// Issue 150: a human's post that is in no question thread is never answered by a direct reply.
+// The reply is refused, by name, pointing at ask-human --re with the post's id, and sends
+// nothing; a post a human made in a thread of their own, which no question holds, is the same.
+func TestReplyToAPostInNoQuestionThreadIsRefusedNamingAskHuman(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
 	ops := tid(t, "ops")
 	f := w.coordinating(ops, qLooseEv, qLooseThreadEv)
 	humanPost(t, f, ops, evID(qLooseEv), "about the docs", "", startWall)
 	humanPost(t, f, ops, evID(qLooseThreadEv), "the licence part", evID(qLooseEv), startWall+1)
-	if a := w.reply(wire.ReplyArgs{ID: evID(qLooseEv)}, new("Which question?")); a.d.Error != nil {
-		t.Fatalf("reply = %v", a.d.Error)
+	for _, post := range []int{qLooseEv, qLooseThreadEv} {
+		d := firstOf(w.reply(wire.ReplyArgs{ID: evID(post)}, new("Which question?")))
+		refusedCode(t, "a reply to a post in no question thread", d, exits.CodeUsage)
+		if m := d.Error.Message; !strings.Contains(m, "teamchat ask-human --re "+evID(post)) {
+			t.Errorf("the refusal = %q, want it to name ask-human --re %s", m, evID(post))
+		}
 	}
-	top := sentContent(t, f, 0).Rel
-	if top.RelType != "m.thread" || top.EventID != evID(qLooseEv) || top.FallingBack == nil || !*top.FallingBack || top.InReplyTo.EventID != evID(qLooseEv) {
-		t.Errorf("the reply to a top-level post = %+v", top)
-	}
-	if a := w.reply(wire.ReplyArgs{ID: evID(qLooseThreadEv)}, new("Which one?")); a.d.Error != nil {
-		t.Fatalf("reply in a thread = %v", a.d.Error)
-	}
-	in := sentContent(t, f, 1)
-	if in.Rel.RelType != "m.thread" || in.Rel.EventID != evID(qLooseEv) || in.Rel.FallingBack == nil || in.fallingBack() || in.Rel.InReplyTo.EventID != evID(qLooseThreadEv) {
-		t.Errorf("the reply in a human's thread = %+v", in.Rel)
+	if sent := f.notices.sent(); len(sent) != 0 {
+		t.Errorf("a refused reply sent %d posts", len(sent))
 	}
 }
 
@@ -634,25 +629,20 @@ func TestReplyToAnEditAnswersTheOriginal(t *testing.T) {
 	humanPost(t, f, ops, evID(qHumanTopEv), "Q1: MIT", "", startWall+4)
 	humanEdit(t, f, ops, evID(qHumanTopEditEv), evID(qHumanTopEv), "Q1: MIT, please", startWall+5)
 
-	if a := w.reply(wire.ReplyArgs{ID: evID(qLooseEditEv)}, new("Which question?")); a.d.Error != nil {
-		t.Fatalf("reply to a top-level post's edit = %v", a.d.Error)
-	}
-	if top := sentContent(t, f, 0).Rel; top.RelType != "m.thread" || top.EventID != evID(qLooseEv) || !sentContent(t, f, 0).fallingBack() ||
-		top.InReplyTo.EventID != evID(qLooseEv) {
-		t.Errorf("the reply to a top-level post's edit = %+v, want the original's thread", top)
-	}
-	if a := w.reply(wire.ReplyArgs{ID: evID(qLooseThreadEditEv)}, new("Which one?")); a.d.Error != nil {
-		t.Fatalf("reply to an edit in a thread = %v", a.d.Error)
-	}
-	if in := sentContent(t, f, 1); in.Rel.RelType != "m.thread" || in.Rel.EventID != evID(qLooseEv) || in.fallingBack() ||
-		in.Rel.InReplyTo.EventID != evID(qLooseThreadEv) {
-		t.Errorf("the reply to an edit in a human's thread = %+v, want the original's thread", in.Rel)
+	// A post in no question thread is refused (issue 150), and the refusal names the original's id,
+	// which is the post a question is opened for.
+	for edit, original := range map[int]int{qLooseEditEv: qLooseEv, qLooseThreadEditEv: qLooseThreadEv} {
+		d := firstOf(w.reply(wire.ReplyArgs{ID: evID(edit)}, new("Which question?")))
+		refusedCode(t, "a reply to the edit of a post in no question thread", d, exits.CodeUsage)
+		if m := d.Error.Message; !strings.Contains(m, "teamchat ask-human --re "+evID(original)) {
+			t.Errorf("the refusal = %q, want it to name the original %s", m, evID(original))
+		}
 	}
 	a := w.reply(wire.ReplyArgs{ID: evID(qHumanTopEditEv)}, new("MIT it is."))
 	if a.d.Error != nil || a.out.kinds() != "sent,sent" {
 		t.Fatalf("reply to an attached post's edit = %v, records %s", a.d.Error, a.out.kinds())
 	}
-	answer, link := sentContent(t, f, 2), sentContent(t, f, 3)
+	answer, link := sentContent(t, f, 0), sentContent(t, f, 1)
 	if answer.Rel.EventID != evID(qOwnEv) || answer.Rel.InReplyTo.EventID != evID(qHumanTopEv) || link.Rel.InReplyTo.EventID != evID(qHumanTopEv) {
 		t.Errorf("the answer %+v and link-back %+v, want both to the original", answer.Rel, link.Rel)
 	}
