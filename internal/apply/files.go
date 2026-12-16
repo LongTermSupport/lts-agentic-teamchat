@@ -56,6 +56,9 @@ const OpTeamApply = "team.apply"
 // (Plan 00002): the record carries the switch, so any later run finishes it with no new reading.
 const OpFailoverSwitch = "failover.switch"
 
+// StepRecord is a failover.switch's step once the switch is recorded and none of it is written.
+const StepRecord = "record"
+
 // Switch is the coordinator change a failover.switch record carries: the seat to demote ("" when
 // none is acting) and the seat to promote.
 type Switch struct{ Demote, Promote string }
