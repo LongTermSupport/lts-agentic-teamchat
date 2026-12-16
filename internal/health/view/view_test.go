@@ -108,7 +108,10 @@ func newServer(t *testing.T) (*fakehs.Server, *matrix.Admin) {
 	return srv, a
 }
 
-func newWorld(t *testing.T) *world { return newWorldOf(t, nil, nil) }
+func newWorld(t *testing.T) *world {
+	t.Helper()
+	return newWorldOf(t, nil, nil)
+}
 
 // newWorldOf is newWorld with the extra members enrolled as well and the team document tweaked
 // before it is decoded.
@@ -309,7 +312,11 @@ func TestAConvergedTeamHasNoProblem(t *testing.T) {
 func TestALiaisonIsShownApartFromWorkers(t *testing.T) {
 	const liaison = "myrepo.3+desk.podman"
 	w := newWorldOf(t, []string{liaison}, func(doc map[string]any) {
-		doc["team"].(map[string]any)["duties"] = map[string]any{liaison: "liaison"}
+		team, ok := doc["team"].(map[string]any)
+		if !ok {
+			t.Fatal("the team document has no team object")
+		}
+		team["duties"] = map[string]any{liaison: "liaison"}
 	})
 	v := w.read(t)
 	roles := map[string]string{}
