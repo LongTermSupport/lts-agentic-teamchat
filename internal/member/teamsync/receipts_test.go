@@ -386,7 +386,7 @@ func TestARefusedOwedPostIsKeptAndPostedOnTheBackoff(t *testing.T) {
 			w.owedSendFault(tc.status, tc.errcode)
 			rc.addOwed(bounceOf(id))
 			d := <-waits
-			if d != time.Second || len(rc.leftOwed()) != 1 || w.log.count("receipt for "+id+" kept") != 1 {
+			if d != time.Second || len(rc.leftOwed()) != 1 || w.log.count("receipt for "+id+" kept") < 1 {
 				t.Fatalf("wait %s, owed %+v, log %q", d, rc.leftOwed(), w.log.String())
 			}
 			w.clk.Advance(d)
@@ -408,7 +408,9 @@ func TestAnOwedReceiptWaitsForTheMetaRoom(t *testing.T) {
 	id := w.say(alice, human("one", user(me)))
 	rc.addOwed(bounceOf(id))
 	<-waits
-	if len(rc.leftOwed()) != 1 || w.log.count("receipt for "+id+" kept") != 1 || w.metaPosts() != 0 || w.postsIn(w.ids.Reports) != 0 {
+	// The sender wakes on a change of the receipts as well as on its backoff, so a second attempt may
+	// have been kept before this reads the log: it is kept with a line, never one exact count of them.
+	if len(rc.leftOwed()) != 1 || w.log.count("receipt for "+id+" kept") < 1 || w.metaPosts() != 0 || w.postsIn(w.ids.Reports) != 0 {
 		t.Fatalf("owed %+v, log %q", rc.leftOwed(), w.log.String())
 	}
 }
