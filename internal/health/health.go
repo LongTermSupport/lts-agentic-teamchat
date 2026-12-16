@@ -150,10 +150,21 @@ type Config struct {
 	LXCOnlinePath func(paths.TeamID) string
 	// GID is the owner group the status record is given.
 	GID int
+	// Failover, Boot, Period and FailoverPath switch the coordinator failover decision on
+	// (Plan 00002): the seam that carries a decision out, the host's boot clock, the period the
+	// tick runs at and the path of the tick's runs file (paths.FailoverFile). They are given
+	// together; with none the tick decides no switch.
+	Failover     Failover
+	Boot         BootClock
+	Period       time.Duration
+	FailoverPath func(paths.TeamID) string
 }
 
 // Tick is the health tick.
-type Tick struct{ cfg Config }
+type Tick struct {
+	cfg        Config
+	failoverOn bool
+}
 
 // New is a tick; a config that lacks a part is refused.
 func New(cfg Config) (*Tick, error) {
@@ -161,7 +172,11 @@ func New(cfg Config) (*Tick, error) {
 	if slices.Contains(parts, nil) || cfg.StatusPath == nil || cfg.LXCOnlinePath == nil || cfg.Reach == nil {
 		return nil, errors.New("health: every part of the config is required")
 	}
-	return &Tick{cfg: cfg}, nil
+	on, err := cfg.failoverConfigured()
+	if err != nil {
+		return nil, err
+	}
+	return &Tick{cfg: cfg, failoverOn: on}, nil
 }
 
 // Outcome is one team's tick: written, dropped (and why) or failed (and the error).
@@ -359,6 +374,7 @@ func (t *Tick) locked(ctx context.Context, team Team, f *facts) Outcome {
 			return Outcome{Team: team.ID, Result: ResultFailed, Err: err}
 		}
 	}
+	problems = append(problems, t.failoverStep(ctx, team, f)...)
 	rec := t.record(team, f, members, problems)
 	if err := status.Write(path, rec, t.cfg.GID); err != nil {
 		return Outcome{Team: team.ID, Result: ResultFailed, Err: err}
