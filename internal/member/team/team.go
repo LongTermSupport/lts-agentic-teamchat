@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/notice"
@@ -486,6 +487,8 @@ type Notices interface {
 	SetPresence(ctx context.Context, userID, presence string) error
 	// Presence is an account's presence as the homeserver answers it, found=false for none.
 	Presence(ctx context.Context, userID string) (string, bool, error)
+	// LastActiveAgo is how long ago an account was last active, found=false for none recorded.
+	LastActiveAgo(ctx context.Context, userID string) (time.Duration, bool, error)
 	Anchors() proto.Anchors
 	// Roster is false until a verification.
 	Roster() (proto.Roster, bool)

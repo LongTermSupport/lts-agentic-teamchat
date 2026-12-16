@@ -83,6 +83,10 @@ host.
   the wire. An old kit that sees an unknown role distrusts the whole roster, as Task 1.2 built it, so kits are released before a team declares a liaison. Owner may change.
 - **D10. (not in the issue) The liaison is active when it is non-parked and present,** by the same
   presence reading the coordinator uses; inactive means `--direct` is allowed. Owner may change.
+  Built (issue 148): `ask-human` reads the liaison account's homeserver presence; present is online,
+  or last active within the roster's `liaison_offline_s`; no presence recorded, or none of a last
+  activity while not online, is absent; a presence that cannot be read fails the verb by name. The
+  hand-off timeout counts from the newest open question, not the oldest.
 
 ## Tasks
 

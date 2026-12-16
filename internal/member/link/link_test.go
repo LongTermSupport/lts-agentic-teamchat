@@ -70,6 +70,11 @@ func (*fakeNotices) Presence(context.Context, string) (string, bool, error) {
 	return "", false, nil
 }
 
+// LastActiveAgo is never asked by the link's ends.
+func (*fakeNotices) LastActiveAgo(context.Context, string) (time.Duration, bool, error) {
+	return 0, false, nil
+}
+
 func (n *fakeNotices) Anchors() proto.Anchors            { return proto.Anchors{Self: n.self} }
 func (*fakeNotices) RecordOwnSend(string, proto.Related) {}
 func (*fakeNotices) Token() string                       { return "" }

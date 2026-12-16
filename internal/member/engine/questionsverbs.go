@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
@@ -34,6 +35,7 @@ const (
 	msgAskNoLiaison       exits.Template = "team {} has no active liaison to hand the question to; ask without --handoff"
 	msgAskDirectWait      exits.Template = "team {} hands its questions to its liaison; --direct is allowed after {} more seconds of an unanswered question"
 	msgAskHandoffDirect   exits.Template = "--handoff and --direct are opposites; give one"
+	msgAskPresence        exits.Template = "team {}: the presence of its liaison {} could not be read, so whether to hand the question over is not known; retry"
 	msgQForm              exits.Template = "the question does not follow the form (a headline, then Context: and Question: and Why a human: sections, then Options: numbered 1. to 9.); teamchat ask-human --skeleton prints it"
 	msgQWhy               exits.Template = "the Why a human: section starts with one of decision, physical, credential, preference"
 	msgQDuplicate         exits.Template = "{} is open with the same question; post in its thread with teamchat thread"
@@ -279,10 +281,14 @@ func (e *Engine) askHuman(ctx context.Context, a wire.AskArgs, stdin *string, wh
 	if a.RemindAfterS != nil {
 		post.RemindAfterS = *a.RemindAfterS
 	}
+	away, err := e.liaisonAway(ctx, st)
+	if err != nil {
+		return doneOf(err)
+	}
 	var n int64
 	s, v, err := e.qpost(ctx, st, state.SendQuestion, a.Check, func(c proto.Composer, v team.QuestionsView) (proto.Outgoing, error) {
 		n = v.Index.Next()
-		handoff, err := handoffRoute(st, c, v.Index, a)
+		handoff, err := handoffRoute(st, c, away, v.Index, a)
 		if err != nil {
 			return proto.Outgoing{}, err
 		}
@@ -318,15 +324,56 @@ func (e *Engine) askHuman(ctx context.Context, a wire.AskArgs, stdin *string, wh
 // handoffRoute is whether ask-human hands its question to the liaison (Plan 00004 D3): by default
 // when the team has an active liaison, when asked to with --handoff, and not when --direct is
 // given, which is refused until a question has waited out the hand-off timeout.
-func handoffRoute(st sendTeam, c proto.Composer, index *proto.QuestionIndex, a wire.AskArgs) (bool, error) {
+func handoffRoute(st sendTeam, c proto.Composer, away string, index *proto.QuestionIndex, a wire.AskArgs) (bool, error) {
+	roster := c.Roster.AsParked(away)
 	if a.Direct {
-		if wait, ok := proto.DirectAllowed(c.Roster, index, c.NowMs); !ok {
+		if wait, ok := proto.DirectAllowed(roster, index, c.NowMs); !ok {
 			return false, exits.New(exits.CodeTarget, &st.id, msgAskDirectWait, exits.Team(st.id), exits.Words(strconv.FormatInt(wait, 10)))
 		}
 		return false, nil
 	}
-	_, active := c.Roster.Liaison()
+	_, active := roster.Liaison()
 	return a.Handoff || active, nil
+}
+
+// liaisonAway is the handle of the team's liaison when the homeserver's presence of its account
+// says it is absent, else "" (Plan 00004 D10, issue 148): present is online, or last active within
+// the roster's liaison_offline_s; an account with no presence recorded, or none of a last activity
+// while it is not online, is absent. A presence that cannot be read is no verdict and fails the
+// verb by name, so the question is never handed over or kept back on a guess. A team with no
+// non-parked liaison reads nothing.
+func (e *Engine) liaisonAway(ctx context.Context, st sendTeam) (string, error) {
+	l, ok := st.roster.Liaison()
+	if !ok {
+		return "", nil
+	}
+	fail := func(cause error) (string, error) {
+		e.logf("team %s: the presence of its liaison %s was not read: %v", st.id, l, cause)
+		return "", exits.New(exits.CodeUnreachable, &st.id, msgAskPresence, exits.Team(st.id), exits.Name(l))
+	}
+	if st.tm == nil {
+		return fail(errors.New("the team is not held"))
+	}
+	n := st.tm.Notices()
+	ctx, cancel := context.WithTimeout(ctx, presenceWait)
+	defer cancel()
+	p, found, err := n.Presence(ctx, l)
+	switch {
+	case err != nil:
+		return fail(err)
+	case !found:
+		return l, nil
+	case p == presenceOnline:
+		return "", nil
+	}
+	ago, found, err := n.LastActiveAgo(ctx, l)
+	switch {
+	case err != nil:
+		return fail(err)
+	case !found || ago > time.Duration(st.roster.Limits.LiaisonOfflineS)*time.Second:
+		return l, nil
+	}
+	return "", nil
 }
 
 // openerText is the first post in Q<n>'s thread, which ask-human posts as soon as the question

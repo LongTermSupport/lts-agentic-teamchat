@@ -114,6 +114,8 @@ type fakeNotices struct {
 	presence    map[string]string
 	presenceErr error
 	asked       []string
+	// lastActive is how long ago each account was last active, none for an account not in it.
+	lastActive map[string]time.Duration
 }
 
 func (n *fakeNotices) Presence(_ context.Context, userID string) (string, bool, error) {
@@ -131,6 +133,25 @@ func (n *fakeNotices) setPresence(p map[string]string, err error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.presence, n.presenceErr = p, err
+}
+
+// LastActiveAgo is how long ago an account was last active, as the homeserver answers it: found is
+// false for an account with none recorded; presenceErr fails it as it fails Presence.
+func (n *fakeNotices) LastActiveAgo(_ context.Context, userID string) (time.Duration, bool, error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.presenceErr != nil {
+		return 0, false, n.presenceErr
+	}
+	ago, found := n.lastActive[userID]
+	return ago, found, nil
+}
+
+// setLastActive sets how long ago each account was last active.
+func (n *fakeNotices) setLastActive(a map[string]time.Duration) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.lastActive = a
 }
 
 func (*fakeNotices) RoomState(context.Context, string) ([]json.RawMessage, error) { return nil, nil }
