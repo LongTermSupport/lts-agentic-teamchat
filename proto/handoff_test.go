@@ -28,18 +28,18 @@ func TestHandoffWaitCountsFromTheOldestOpenQuestion(t *testing.T) {
 // has waited out the hand-off timeout; otherwise it is told how long to wait, the whole timeout when
 // nothing has been handed off yet.
 func TestDirectIsAllowedOnlyWithoutALiaisonOrAfterTheTimeout(t *testing.T) {
-	HandoffTimeoutS := DefaultLimits().LiaisonHandoffS
+	timeout := DefaultLimits().LiaisonHandoffS
 	r := newQuestionRoom(t, 0)
 	if wait, ok := DirectAllowed(testRoster(t), r.index, testNow); !ok || wait != 0 {
 		t.Errorf("no liaison: %d, %v, want 0, true", wait, ok)
 	}
 	liaison := withLiaison(testRoster(t))
-	if wait, ok := DirectAllowed(liaison, r.index, testNow); ok || wait != HandoffTimeoutS {
-		t.Errorf("a liaison, nothing handed off: %d, %v, want %d, false", wait, ok, HandoffTimeoutS)
+	if wait, ok := DirectAllowed(liaison, r.index, testNow); ok || wait != timeout {
+		t.Errorf("a liaison, nothing handed off: %d, %v, want %d, false", wait, ok, timeout)
 	}
 	r.post(qid('a'), coordID, 600_000, questionPost(1, goodQuestion, ""))
-	if wait, ok := DirectAllowed(liaison, r.index, testNow); ok || wait != HandoffTimeoutS-600 {
-		t.Errorf("a liaison, a young question: %d, %v, want %d, false", wait, ok, HandoffTimeoutS-600)
+	if wait, ok := DirectAllowed(liaison, r.index, testNow); ok || wait != timeout-600 {
+		t.Errorf("a liaison, a young question: %d, %v, want %d, false", wait, ok, timeout-600)
 	}
 	if wait, ok := DirectAllowed(liaison, r.index, testNow+2_000_000); !ok || wait != 0 {
 		t.Errorf("a liaison, an expired question: %d, %v, want 0, true", wait, ok)
