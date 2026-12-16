@@ -17,7 +17,7 @@ import (
 func foldSent(t *testing.T, f *fakeTeam, i int, id, sender string, ts int64) {
 	t.Helper()
 	f.notices.mu.Lock()
-	raw := []byte(f.notices.contents[i])
+	raw := f.notices.contents[i]
 	f.notices.mu.Unlock()
 	v, err := proto.Parse(raw)
 	check(t, err)
