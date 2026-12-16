@@ -41,6 +41,9 @@ type held struct {
 	userID  string
 	anchors proto.Anchors
 	content map[string]proto.Verdict
+	// images are the outcomes of the images fetched for delivery, by event id (issue 151): kept
+	// from the fetch until the item is delivered or forgotten.
+	images map[string]imageOutcome
 	// quotes are the first lines of messages held before, kept after delivery (issue 129).
 	quotes  quoteCache
 	team    team.Team
@@ -146,7 +149,7 @@ func (e *Engine) Add(ctx context.Context, t paths.TeamID, l *lock.SeatLock, remo
 		return errors.Join(fmt.Errorf("engine: the seat lock is not team %s's", t), l.Close())
 	}
 	h := &held{
-		id: t, duty: d, lock: l, content: map[string]proto.Verdict{}, answers: map[string][]answerNote{}, stopped: make(chan struct{}),
+		id: t, duty: d, lock: l, content: map[string]proto.Verdict{}, images: map[string]imageOutcome{}, answers: map[string][]answerNote{}, stopped: make(chan struct{}),
 		poke: make(chan struct{}, 1), waiting: map[string]chan sendResult{}, contact: make(chan struct{}),
 	}
 	var addErr error

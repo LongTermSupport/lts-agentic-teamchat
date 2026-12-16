@@ -276,6 +276,25 @@ func TestDecodeHumanMedia(t *testing.T) {
 	}
 }
 
+// Issue 151: a post that says it is an image is flagged, by its message type or by an image
+// mimetype it declares, so the member can fetch it for the session; nothing else is.
+func TestDecodeHumanFlagsAnImage(t *testing.T) {
+	for name, tc := range map[string]struct {
+		json string
+		want bool
+	}{
+		"image message":          {`{"msgtype":"m.image","body":"a.png","url":"mxc://hs.example/abc"}`, true},
+		"file declared an image": {`{"msgtype":"m.file","body":"a","info":{"mimetype":"image/webp"}}`, true},
+		"file":                   {`{"msgtype":"m.file","body":"a.pdf","info":{"mimetype":"application/pdf"}}`, false},
+		"audio":                  {`{"msgtype":"m.audio","body":"a.ogg"}`, false},
+		"text naming an image":   {`{"msgtype":"m.text","body":"see image/png","info":{"mimetype":"image/png"}}`, false},
+	} {
+		if h := mustHuman(t, tc.json); h.Image != tc.want {
+			t.Errorf("%s: Image = %v, want %v", name, h.Image, tc.want)
+		}
+	}
+}
+
 func TestDecodeHumanMediaRefuses(t *testing.T) {
 	cases := []struct{ name, json, want string }{
 		{"body absent", `{"msgtype":"m.image","url":"mxc://hs.example/abc"}`, ReasonSchema},

@@ -90,11 +90,10 @@ type Entry struct {
 // The reasons an image of a human's post was not fetched for the session: a closed list, so the
 // entry's `image:` line holds no text of the sender's (issue 151).
 const (
-	ImageTooBig    = "over the size limit"
-	ImageNotImage  = "its bytes are not a png, jpeg, webp or gif"
-	ImageEncrypted = "encrypted"
-	ImageGone      = "the homeserver no longer holds it"
-	ImageFailed    = "the download failed"
+	ImageTooBig   = "over the size limit"
+	ImageNotImage = "not a png, jpeg, webp or gif it can read; an encrypted file is not"
+	ImageGone     = "the homeserver no longer holds it"
+	ImageFailed   = "the download failed"
 )
 
 // The fixed sentences of A 13.3.
@@ -491,7 +490,7 @@ func (e Entry) imageLine(l *lines) {
 	}
 }
 
-var imageReasons = []string{ImageTooBig, ImageNotImage, ImageEncrypted, ImageGone, ImageFailed}
+var imageReasons = []string{ImageTooBig, ImageNotImage, ImageGone, ImageFailed}
 
 // plainPath is whether p is an absolute path of visible characters with no space, so it is one
 // token on one line.

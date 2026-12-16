@@ -43,6 +43,9 @@ type Item struct {
 	// first line of the message it replies to and of its thread root; "" for one not held. Nil
 	// quotes nothing.
 	Quote func(event string) string
+	// Image is the path of the human's image the member fetched for the session, or ImageRefused
+	// the proto.Image* reason it was not (issue 151); both "" for a post that is no image.
+	Image, ImageRefused string
 }
 
 // Timeout is a TIMEOUT's account: the ping it is about (none for a question's reminder), and
@@ -359,6 +362,7 @@ func entry(t paths.TeamID, self string, it Item, from Namer) (proto.Entry, bool)
 	case itemHuman:
 		h := it.Verdict.Human
 		e.Kind, e.From, e.Body, e.Revises = proto.KindHuman, s.name, h.Body, h.Revises
+		e.Image, e.ImageRefused = it.Image, it.ImageRefused
 		link(&e, proto.HumanLink(h), it.Quote)
 		r := it.Verdict.Relayed
 		if r == nil {
