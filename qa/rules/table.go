@@ -42,6 +42,7 @@ func All() []*analysis.Analyzer {
 		PendingLossUnsettled, MemoryAheadOfStore, TrustClassUnproven, MultipartSendUnchecked,
 		MessagesLoop, SeatNumberText, TestWaitUnbounded, FakeClockSpan,
 		RoleLiteral, RoleBranch, StartErrorOnlyLogged, TokenBoardLeak, FailuresFile, StatfsBlockSize,
+		ActingCoordinatorWrite,
 	}
 }
 
