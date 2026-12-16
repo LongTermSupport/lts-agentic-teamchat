@@ -18,6 +18,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -359,6 +360,7 @@ func (t *Team) backoff(ctx context.Context, err error) bool {
 		t.saidCause, t.saidAt = cause, now
 		t.setHealth(func(h *team.Health) { h.DownCause = cause })
 	}
+	t.fenceIfDue(now)
 	d := t.delay - t.cfg.Jitter(t.delay)
 	t.delay = min(2*t.delay, maxBackoff)
 	ch, stop := t.cfg.Clock.Hold(d)
@@ -373,6 +375,19 @@ func (t *Team) backoff(ctx context.Context, err error) bool {
 	return true
 }
 
+// fenceIfDue raises the fence once a failure streak that began at failStart is proto.FenceAfter
+// old, for a seat that leads while the roster declares a standby: its session is then told to
+// treat itself as not the coordinator (Plan 00002 Task 1.8c). The roles and facts it judges are
+// the last verified ones, which a failing sync leaves as they were.
+func (t *Team) fenceIfDue(now time.Duration) {
+	h := t.healthNow()
+	if h.Fenced || now-t.failStart < proto.FenceAfter || !h.Verified || !h.StandbyDeclared || !teamroles.IsCoordinator(h.Role) {
+		return
+	}
+	t.log.Printf("fenced: the sync has failed for %s while a standby is declared", proto.FenceAfter)
+	t.setHealth(func(h *team.Health) { h.Fenced = true })
+}
+
 // recovered ends a failure streak once an answer is handled.
 func (t *Team) recovered() {
 	t.authRetried = false
@@ -380,6 +395,10 @@ func (t *Team) recovered() {
 		return
 	}
 	t.failing = false
+	if t.healthNow().Fenced {
+		t.log.Printf("fence ended: a sync answer is handled")
+		t.setHealth(func(h *team.Health) { h.Fenced = false })
+	}
 	if t.healthNow().Down {
 		t.log.Printf("back up")
 		t.setHealth(func(h *team.Health) { h.Down, h.DownCause = false, "" })

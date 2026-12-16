@@ -42,6 +42,8 @@ type HookTeam struct {
 	// primary is returning.
 	StandingFor string
 	Returning   bool
+	// Fenced is the TeamRole's: the seat's sync has failed past proto.FenceAfter while it leads.
+	Fenced bool
 	// Uncounted are the own questions posts not counted whose hook line is owed (QX3), oldest
 	// first, after UncountedUnknown more whose numbers this link does not know (a restart).
 	Uncounted        []proto.Dropped
@@ -69,6 +71,9 @@ type TeamRole struct {
 	StandingFor   string
 	Returning     bool
 	Current, Down bool
+	// Fenced is whether the seat leads on a team that declares a standby and its sync has failed
+	// for proto.FenceAfter (Plan 00002 Task 1.8c).
+	Fenced bool
 }
 
 // hookState is what the engine keeps for the hooks: the desired membership's last read, the
@@ -122,7 +127,7 @@ func hookTeam(h *held, live bool) HookTeam {
 	r := teamRole(h)
 	ht := HookTeam{
 		Team: h.id, Handle: r.Handle, Role: r.Role, Coordinator: r.Coordinator, Description: r.Description, Current: r.Current,
-		Down: h.health.Down, LiaisonActive: liaisonActive(h), StandingFor: r.StandingFor, Returning: r.Returning,
+		Down: h.health.Down, LiaisonActive: liaisonActive(h), StandingFor: r.StandingFor, Returning: r.Returning, Fenced: r.Fenced,
 	}
 	if f, ok := failures[h.health.Stopped]; ok {
 		ht.Failed = &f
@@ -238,6 +243,7 @@ func teamRole(h *held) TeamRole {
 	if h.health.StandingFor != nil {
 		r.StandingFor, r.Returning = *h.health.StandingFor, h.health.Returning
 	}
+	r.Fenced = h.health.Fenced
 	return r
 }
 

@@ -22,3 +22,20 @@ func TestSessionToldStanding(t *testing.T) {
 		{`"returning":true`, `"returning":"yes"`, CodeSchema},
 	})
 }
+
+// Plan 00002 Task 1.8c: the told state remembers a team it told the fence of, so a later notice
+// says only the change. The key is optional and omitted when empty.
+func TestSessionToldFence(t *testing.T) {
+	fenced := edit(t, sessionStarted,
+		`"told":{"generation":3,"roles":{"alpha":"worker"},"coordinators":{"alpha":"`+sampleCoordinator+`"},"not_known":[]}`,
+		`"told":{"generation":3,"roles":{"alpha":"coordinator"},"coordinators":{},"not_known":[],"fenced":{"alpha":true}}`)
+	accepts(t, DecodeSession, fenced, sessionStarted, sessionFresh)
+	s, err := DecodeSession([]byte(fenced))
+	if err != nil || !s.Told.Fenced[teamID(t)] {
+		t.Fatalf("fenced = %+v, %v", s.Told.Fenced, err)
+	}
+	refusesAll(t, sessionFile, fenced, DecodeSession, []refusal{
+		{`"roles":{"alpha":"coordinator"}`, `"roles":{"alpha":"worker"}`, CodeSchema},
+		{`"fenced":{"alpha":true}`, `"fenced":{"alpha":false}`, CodeSchema},
+	})
+}

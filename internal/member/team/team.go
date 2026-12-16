@@ -230,6 +230,10 @@ type Health struct {
 	// verification as the facts above (Plan 00002 Task 1.8a).
 	StandingFor *string
 	Returning   bool
+	// StandbyDeclared is whether the roster declares a standby, read with the facts above. Fenced
+	// is whether this seat leads, a standby is declared and its sync has failed for proto.FenceAfter:
+	// the team goroutine raises it and a sync answer handled ends it (Plan 00002 Task 1.8c).
+	StandbyDeclared, Fenced bool
 	// Verified is whether Role and the facts above come from a verification of main this team
 	// goroutine made since it last stopped: written with them in one SetHealth, false from a
 	// stop until the next verification (issue 192). A reader states the role or the
