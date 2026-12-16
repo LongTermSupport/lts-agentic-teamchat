@@ -114,9 +114,11 @@ it and writes its detector before any fix.
 **Stated limits of a remote seat (from the review).** The apply-time reach check does not run for a
 remote seat: its reach is the remote team's, and no certificate for that team is held here, so a
 guest that cannot reach its remote homeserver is not detected at apply. The source check runs only
-the bridge half (Task 5.6). A scoped run (`--only-teams`) leaves served teams out. `RemoteInputs` is
-used in process only: encoding it through `Input.Encode` and decoding it with no served set would
-refuse a remote member, so a future caller that encodes it must carry the served set.
+the bridge half (Task 5.6). A scoped run (`--only-teams`) leaves out the served teams it does not
+name and acts on the ones it does. `RemoteInputs` is used in process only; read from the decode path
+and not run, encoding it through `Input.Encode` and decoding it with no served set probably refuses a
+remote member, so a future caller that encodes it should carry the served set and prove it with a
+round-trip test.
 
 **Class statement (Defence Before Fix).** The class is a host path that needs a locally run team
 where the seat's own record would do. A syntactic analyzer cannot tell which team reads are
