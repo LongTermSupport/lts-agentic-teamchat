@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
@@ -46,8 +47,12 @@ func (w *world) announcePuts() int {
 	return n
 }
 
-// announceWindow is how long a post is waited for after an advance before the clock is advanced again.
-const announceWindow = 250 * time.Millisecond
+// announceWindow is how many yields a post is waited for after an advance before the clock is
+// advanced again, and announceSteps the most advances before the test fails.
+const (
+	announceWindow = 50000
+	announceSteps  = 500
+)
 
 // announceTo advances the clock by d until n announces have been posted, and waits for them to be in
 // the meta room. After each advance the post is given a window with the clock still: an advance
@@ -57,11 +62,11 @@ const announceWindow = 250 * time.Millisecond
 func (w *world) announceTo(t *testing.T, n int, d time.Duration) {
 	t.Helper()
 	for steps := 0; w.announcePuts() < n; steps++ {
-		if steps == 200 {
+		if steps == announceSteps {
 			t.Fatalf("%d announces posted after %d advances of %s, want %d", w.announcePuts(), steps, d, n)
 		}
 		w.clk.Advance(d)
-		for until := time.Now().Add(announceWindow); w.announcePuts() < n && time.Now().Before(until); {
+		for i := 0; i < announceWindow && w.announcePuts() < n; i++ {
 			runtime.Gosched()
 		}
 	}
@@ -96,7 +101,7 @@ func TestTheAnnounceIsPostedAgainEachPeriod(t *testing.T) {
 			select {
 			case <-r.waits:
 			case <-r.polls:
-			case <-t.Context().Done():
+			case <-testwait.Done(t):
 				return
 			}
 		}
