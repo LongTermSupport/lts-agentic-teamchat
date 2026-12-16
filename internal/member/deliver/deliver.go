@@ -217,8 +217,10 @@ func receiptLines(t paths.TeamID, rows []state.Sent, demoted bool) ([]proto.Rece
 		if !ok {
 			continue
 		}
-		lines = append(lines, proto.ReceiptLine{ID: r.ID, To: h.String(), State: r.State, Reason: r.Reason, Cause: r.Cause, Restart: r.Restart,
-			Demoted: demoted && r.State == proto.ReceiptBounced && r.Reason == proto.ReasonRole})
+		lines = append(lines, proto.ReceiptLine{
+			ID: r.ID, To: h.String(), State: r.State, Reason: r.Reason, Cause: r.Cause, Restart: r.Restart,
+			Demoted: demoted && r.State == proto.ReceiptBounced && r.Reason == proto.ReasonRole,
+		})
 		keys = append(keys, state.KeyOf(r))
 	}
 	return lines, keys

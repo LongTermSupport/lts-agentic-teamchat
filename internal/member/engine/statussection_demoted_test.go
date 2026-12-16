@@ -20,9 +20,9 @@ func TestARoleBounceToAWorkerSaysItIsNoLongerTheCoordinator(t *testing.T) {
 			a := tid(t, "alpha")
 			pw.live(a)
 			pw.e.SetHealth(a, team.Health{Role: c.role, Verified: true})
-			pw.heardSend(a, 50, proto.ReceiptBounced, proto.ReasonRole)
+			pw.heardSend(a, 51, proto.ReceiptBounced, proto.ReasonRole)
 			text := pw.deliver(a, false, peerItem(a, 1, startWall, "status"))
-			line := "\nreceipt: '" + evID(50) + "' to " + handleOf(t, a, 2) + ": bounced (role"
+			line := "\nreceipt: '" + evID(51) + "' to " + handleOf(t, a, 2) + ": bounced (role"
 			if !strings.Contains(text, line) {
 				t.Fatalf("the delivery carries no role receipt:\n%s", text)
 			}
