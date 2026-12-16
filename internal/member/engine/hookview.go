@@ -38,6 +38,10 @@ type HookTeam struct {
 	Failed                                 *string
 	Down                                   bool
 	Current                                bool
+	// StandingFor and Returning are the TeamRole's: whom this seat stands in for and whether that
+	// primary is returning.
+	StandingFor string
+	Returning   bool
 	// Uncounted are the own questions posts not counted whose hook line is owed (QX3), oldest
 	// first, after UncountedUnknown more whose numbers this link does not know (a restart).
 	Uncounted        []proto.Dropped
@@ -60,7 +64,11 @@ type HookTeam struct {
 type TeamRole struct {
 	Team                                   paths.TeamID
 	Role, Handle, Coordinator, Description string
-	Current, Down                          bool
+	// StandingFor is the declared primary's handle for a seat that leads as its standby, and
+	// Returning that the primary is returning (Plan 00002 Task 1.8a).
+	StandingFor   string
+	Returning     bool
+	Current, Down bool
 }
 
 // hookState is what the engine keeps for the hooks: the desired membership's last read, the
@@ -114,7 +122,7 @@ func hookTeam(h *held, live bool) HookTeam {
 	r := teamRole(h)
 	ht := HookTeam{
 		Team: h.id, Handle: r.Handle, Role: r.Role, Coordinator: r.Coordinator, Description: r.Description, Current: r.Current,
-		Down: h.health.Down, LiaisonActive: liaisonActive(h),
+		Down: h.health.Down, LiaisonActive: liaisonActive(h), StandingFor: r.StandingFor, Returning: r.Returning,
 	}
 	if f, ok := failures[h.health.Stopped]; ok {
 		ht.Failed = &f
@@ -226,6 +234,9 @@ func teamRole(h *held) TeamRole {
 	}
 	if h.health.Description != nil {
 		r.Description = *h.health.Description
+	}
+	if h.health.StandingFor != nil {
+		r.StandingFor, r.Returning = *h.health.StandingFor, h.health.Returning
 	}
 	return r
 }

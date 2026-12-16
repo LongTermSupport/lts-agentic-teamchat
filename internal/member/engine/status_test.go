@@ -483,6 +483,8 @@ var healthInReport = map[string]struct {
 	"Colour":       {why: "a drawing fact of the status line"},
 	"Description":  {why: "a drawing fact of the status line"},
 	"Coordinator":  {why: "a hook fact, the roster's coordinator"},
+	"StandingFor":  {why: "a hook fact, whom a leading standby stands in for; the notice tells it, the report's reach is not changed by it"},
+	"Returning":    {why: "a hook fact, the roster's returning marker beside StandingFor"},
 	"Verified":     {why: "main is verified before the first sync answer, which last_sync_ok_ms carries"},
 	"Questions":    {why: "the questions room, a room record of status; a seat is joined without it"},
 	"ForgeLogin":   {why: "a team record's problem in status; the forge checks only hold pings, the seat stays joined"},
