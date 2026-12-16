@@ -386,7 +386,7 @@ func TestARefusedOwedPostIsKeptAndPostedOnTheBackoff(t *testing.T) {
 			w.owedSendFault(tc.status, tc.errcode)
 			rc.addOwed(bounceOf(id))
 			d := <-waits
-			if d != time.Second || len(rc.leftOwed()) != 1 || w.log.count("receipt for "+id+" kept") != 1 {
+			if d != time.Second || len(rc.leftOwed()) != 1 || w.log.count("receipt for "+id+" kept") < 1 {
 				t.Fatalf("wait %s, owed %+v, log %q", d, rc.leftOwed(), w.log.String())
 			}
 			w.clk.Advance(d)
@@ -408,7 +408,9 @@ func TestAnOwedReceiptWaitsForTheMetaRoom(t *testing.T) {
 	id := w.say(alice, human("one", user(me)))
 	rc.addOwed(bounceOf(id))
 	<-waits
-	if len(rc.leftOwed()) != 1 || w.log.count("receipt for "+id+" kept") != 1 || w.metaPosts() != 0 || w.postsIn(w.ids.Reports) != 0 {
+	// The sender wakes on a change of the receipts as well as on its backoff, so a second attempt may
+	// have been kept before this reads the log: it is kept with a line, never one exact count of them.
+	if len(rc.leftOwed()) != 1 || w.log.count("receipt for "+id+" kept") < 1 || w.metaPosts() != 0 || w.postsIn(w.ids.Reports) != 0 {
 		t.Fatalf("owed %+v, log %q", rc.leftOwed(), w.log.String())
 	}
 }
@@ -425,7 +427,7 @@ func TestAnOwedReceiptPostedTwiceIsOneEvent(t *testing.T) {
 	w.sentOwed(rc)
 	w.clk.Advance(<-waits)
 	w.sentOwed(rc)
-	if n := w.metaPosts() - w.announcePuts(); n != 2 {
+	if n := w.metaPosts(); n != 2 {
 		t.Fatalf("%d receipt posts, want 2", n)
 	}
 	if n := len(w.postedReceipts()); n != 1 || len(rc.leftOwed()) != 0 || w.log.count("was not recorded") != 1 {
@@ -487,7 +489,9 @@ func waitMetaJoined(t *testing.T, tm *Team) {
 }
 
 // metaPosts are the posts in the meta room fakehs received.
-func (w *world) metaPosts() int { return w.postsIn(w.ids.Meta) }
+// metaPosts are the receipt posts the meta room received: the kit announce's puts, which the
+// announce loop makes and a refused one still counts as a request, are not receipts.
+func (w *world) metaPosts() int { return w.postsIn(w.ids.Meta) - w.announcePuts() }
 
 // postsIn are the posts in room fakehs received.
 func (w *world) postsIn(room string) int {

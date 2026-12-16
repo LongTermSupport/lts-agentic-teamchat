@@ -106,7 +106,7 @@ func (l *link) changeNow() change {
 	}
 	m, told, tell := diffMembership(f.Told, teams, farewells)
 	told.Generation = gen
-	same := maps.Equal(told.Roles, f.Told.Roles) && maps.Equal(told.Coordinators, f.Told.Coordinators) && maps.Equal(told.Standing, f.Told.Standing)
+	same := maps.Equal(told.Roles, f.Told.Roles) && maps.Equal(told.Coordinators, f.Told.Coordinators) && maps.Equal(told.Standing, f.Told.Standing) && maps.Equal(told.Fenced, f.Told.Fenced)
 	return change{notice: m, told: told, tell: tell, quiet: !tell && !same}
 }
 
@@ -239,7 +239,7 @@ func (l *link) tellFrame(v engine.HookView) error {
 func newTold(gen int64) state.Told {
 	return state.Told{
 		Generation: gen, Roles: map[paths.TeamID]string{}, Coordinators: map[paths.TeamID]string{}, NotKnown: []paths.TeamID{},
-		Standing: map[paths.TeamID]state.ToldStanding{},
+		Standing: map[paths.TeamID]state.ToldStanding{}, Fenced: map[paths.TeamID]bool{},
 	}
 }
 
@@ -256,6 +256,9 @@ func keepTold(next, told state.Told, t paths.TeamID) {
 	}
 	if s, ok := told.Standing[t]; ok {
 		next.Standing[t] = s
+	}
+	if told.Fenced[t] {
+		next.Fenced[t] = true
 	}
 }
 
@@ -304,32 +307,62 @@ func tellTeam(m *proto.Membership, next, told state.Told, t engine.TeamRole, inS
 		mt.Coordinator = t.Coordinator
 		next.Coordinators[t.Team] = t.Coordinator
 	}
-	standing := state.ToldStanding{}
-	if teamroles.IsCoordinator(role) && t.StandingFor != "" {
-		standing = state.ToldStanding{For: t.StandingFor, Returning: t.Returning}
-		mt.StandingFor, mt.Returning = standing.For, standing.Returning
-		next.Standing[t.Team] = standing
-	}
-	wasStanding := told.Standing[t.Team]
+	changed := coordinatingFacts(&mt, next, told, t)
 	switch {
 	case role == proto.RoleProbe:
 	case inSession && told.Roles[t.Team] == role:
 		if c, ok := told.Coordinators[t.Team]; teamroles.IsWorker(role) && (!ok || c != t.Coordinator) {
 			m.Coordinators = append(m.Coordinators, mt)
 		}
-		if teamroles.IsCoordinator(role) && standing != wasStanding {
+		if changed {
 			m.Roles = append(m.Roles, mt)
 		}
 	case inSession:
-		switch {
-		case teamroles.IsWorker(role) && wasStanding.For != "":
-			mt.Was = proto.WasStandingIn
-		case teamroles.IsWorker(role) && teamroles.IsCoordinator(told.Roles[t.Team]):
-			mt.Was = proto.WasCoordinator
-		}
+		markDemoted(&mt, told, t)
 		m.Roles = append(m.Roles, mt)
 	default:
 		m.Joined = append(m.Joined, mt)
+	}
+}
+
+// coordinatingFacts puts into mt and next what a coordinator is told besides its role: whom it
+// stands in for (Plan 00002 Task 1.8a) and that its sync has failed while a standby is declared,
+// or that it has recovered (Task 1.8c). It says whether either differs from what was told.
+func coordinatingFacts(mt *proto.MembershipTeam, next, told state.Told, t engine.TeamRole) bool {
+	if !teamroles.IsCoordinator(t.Role) {
+		return false
+	}
+	standing := state.ToldStanding{}
+	if t.StandingFor != "" {
+		standing = state.ToldStanding{For: t.StandingFor, Returning: t.Returning}
+		mt.StandingFor, mt.Returning = standing.For, standing.Returning
+		next.Standing[t.Team] = standing
+	}
+	wasFenced := told.Fenced[t.Team]
+	switch {
+	case t.Fenced:
+		mt.Fence = proto.FenceLost
+		next.Fenced[t.Team] = true
+	case wasFenced:
+		mt.Fence = proto.FenceBack
+	}
+	return standing != told.Standing[t.Team] || t.Fenced != wasFenced
+}
+
+// markDemoted says on mt, a worker's line for a team it was told a coordinator of, what it was
+// and whether a fence it was told is over, so the one line says who leads now.
+func markDemoted(mt *proto.MembershipTeam, told state.Told, t engine.TeamRole) {
+	if !teamroles.IsWorker(t.Role) {
+		return
+	}
+	switch {
+	case told.Standing[t.Team].For != "":
+		mt.Was = proto.WasStandingIn
+	case teamroles.IsCoordinator(told.Roles[t.Team]):
+		mt.Was = proto.WasCoordinator
+	}
+	if told.Fenced[t.Team] {
+		mt.Fence = proto.FenceBack
 	}
 }
 
