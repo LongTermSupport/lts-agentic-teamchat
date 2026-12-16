@@ -44,6 +44,12 @@ liaison it must:
 4. Install a kit that carries the `liaison` skill. A kit older than the liaison role refuses a
    roster that holds one, so roll the kit out to every seat before any team declares a liaison.
 5. Not give the liaison seat the coordinator's or a worker's skill.
+6. Mount the seat's code checkout read-only, so a write fails, and place no forge or other write
+   credential in the seat. The liaison's tool guard denies edits, git writes and anything that needs
+   a credential, but a seat that holds one could still use it from outside the guard: the mount and
+   the missing credential are the wall. Nothing in this repository mounts a checkout or places a
+   forge credential, so this repository cannot prove it; the launcher does, and shows a write failing
+   and no credential present.
 
 The relay itself (the hand-off of a question, the timers, the wake rule) is Plan 00004 Phase 2 and is
 not in this page's contract yet.

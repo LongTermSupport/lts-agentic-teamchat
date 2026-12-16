@@ -182,9 +182,14 @@ through its `ci/<topic>` branch.
 - [x] ✅ **Task 4.3** (`engine.HookTeam.LiaisonActive` is read from the verified roster at each call; a parked liaison is inactive): `AskUserQuestion` denied for a coordinator while a liaison is active, naming
   `teamchat ask-human`; allowed again when the liaison is inactive. The link supplies the active fact
   per decision, never cached.
-- [ ] ⬜ **Task 4.4**: Read-only code and no write credentials for the liaison seat: the host side
-  mounts the checkout read-only and omits forge credentials (`internal/host/lxc/apply.go`,
-  `internal/apply/files.go`). A test proves a write fails and no credential file is present.
+- [ ] 🟨 **Task 4.4** (the premise does not hold in this repository: `internal/host/lxc/apply.go` and
+  `internal/apply/files.go` mount no checkout and place no forge credential, so there is nothing here
+  to test; what holds is the contract, written as item 6 of the launch tool's list in
+  [docs/liaison.md](../../../docs/liaison.md). Open: the launcher that mounts the checkout and places
+  credentials is outside this repository, and the proof, a write failing and no credential present,
+  is its to give): Read-only code and no write credentials for the liaison seat: the host side
+  mounts the checkout read-only and omits forge credentials. A test proves a write fails and no
+  credential file is present.
 - [ ] ⬜ **Task 4.5**: Hook and mount behaviour is proved against the fakes; a tagged test against the
   real container driver is added if the repository has one for mounts.
 
