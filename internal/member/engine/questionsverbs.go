@@ -627,23 +627,33 @@ func (e *Engine) closeQuestions(ctx context.Context, a wire.CloseArgs, stdin *st
 	if err != nil {
 		return doneOf(err)
 	}
+	recs, err := e.closeEach(ctx, st, ns, queued, note)
+	if err != nil {
+		return doneOf(err)
+	}
+	return writeRecords(out, recs...)
+}
+
+// closeEach closes each question in ns in turn; one whose closing post is still queued (in queued)
+// is answered as queued and posts nothing again.
+func (e *Engine) closeEach(ctx context.Context, st sendTeam, ns []int64, queued map[int64]state.Sending, note string) ([]records.Record, error) {
 	var recs []records.Record
 	for _, n := range ns {
+		var (
+			rs  []records.Record
+			err error
+		)
 		if ent, ok := queued[n]; ok {
-			rs, err := e.queuedRetry(ctx, st, n, ent)
-			if err != nil {
-				return doneOf(err)
-			}
-			recs = append(recs, rs...)
-			continue
+			rs, err = e.queuedRetry(ctx, st, n, ent)
+		} else {
+			rs, err = e.closeOne(ctx, st, n, note)
 		}
-		rs, err := e.closeOne(ctx, st, n, note)
 		if err != nil {
-			return doneOf(err)
+			return nil, err
 		}
 		recs = append(recs, rs...)
 	}
-	return writeRecords(out, recs...)
+	return recs, nil
 }
 
 // closeOne is one question's closing post, its retitle when this seat posted its root, and
@@ -677,14 +687,14 @@ func (e *Engine) closeOne(ctx context.Context, st sendTeam, n int64, note string
 // question whose closing (reopening, with reopen) post is still queued is returned with that
 // entry, and the verb answers it as queued; any other is refused with msg, as the index says.
 func (e *Engine) queuedPosts(st sendTeam, ns []int64, reopen bool, msg exits.Template) (map[int64]state.Sending, error) {
+	queued := map[int64]state.Sending{}
 	if len(ns) == 0 {
-		return nil, nil
+		return queued, nil
 	}
 	store, err := e.Load(st.id, st.self)
 	if err != nil {
 		return nil, err
 	}
-	queued := map[int64]state.Sending{}
 	for _, n := range ns {
 		ent, ok := queuedFlagPost(store, n, reopen)
 		if !ok {
@@ -699,15 +709,14 @@ func (e *Engine) queuedPosts(st sendTeam, ns []int64, reopen bool, msg exits.Tem
 // (reopening it, with reopen), false when none is queued.
 func queuedFlagPost(s state.Store, n int64, reopen bool) (state.Sending, bool) {
 	for _, ent := range s.Outbox.Sending {
-		if ent.Room != proto.PurposeQuestions {
-			continue
-		}
-		p, ok := team.PlacementOf(ent.Txn, ent.Content)
-		if !ok || p.Thread == nil || p.Thread.N != n {
-			continue
-		}
-		if reopen && p.Thread.Reopen || !reopen && p.Thread.Close {
-			return ent, true
+		switch ent.Room {
+		case proto.PurposeQuestions:
+			p, ok := team.PlacementOf(ent.Txn, ent.Content)
+			if ok && p.Thread != nil && p.Thread.N == n && (reopen && p.Thread.Reopen || !reopen && p.Thread.Close) {
+				return ent, true
+			}
+		case proto.PurposeMain, proto.PurposeReports:
+			// The other rooms' sends are never a post in a question's thread.
 		}
 	}
 	return state.Sending{}, false

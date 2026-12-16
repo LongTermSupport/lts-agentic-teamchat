@@ -67,7 +67,7 @@ retry told the work is done when it is only queued, so the caller never learns t
 
 ### Phase 3: the coordinator's words and release
 
-- [x] ✅ **Task 3.1** (half built: the help text of close and reopen says it; the coordinator skill is not changed, it is near its byte cap and already names both verbs): The coordinator skill and `teamchat help` for `close` and `reopen` say a retry
+- [x] ✅ **Task 3.1** (the help text of close and reopen says it, and so does the coordinator skill, in both copies; the skill is 25751 of its 32768 bytes before the sentence, so there was room): The coordinator skill and `teamchat help` for `close` and `reopen` say a retry
   of a queued close answers queued, and what that means; the skill stays under its byte cap.
 - [ ] ⬜ **Task 3.2**: Land, release, and comment on issue 98 with what is built and what is not.
 
