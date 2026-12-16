@@ -390,10 +390,8 @@ func (s *sess) buildPage(ctx context.Context, r *buildRun, events []json.RawMess
 		}
 		owes, passed := r.owed(events)
 		s.qtake(&j, jr, idx, r.floor, owes)
-		if head && t.qget().resume {
-			if err := s.resumeUnanswered(ctx, &j, r.room, idx); err != nil {
-				return err
-			}
+		if err := s.resumeAtHead(ctx, &j, r.room, idx, head); err != nil {
+			return err
 		}
 		fresh, past := r.redactions(events, jr)
 		key := r.key(idx, events, token, passed, head)
@@ -418,6 +416,15 @@ func (s *sess) buildPage(ctx context.Context, r *buildRun, events []json.RawMess
 		s.paged(r, b, idx, passed, head)
 		return nil
 	})
+}
+
+// resumeAtHead is resumeUnanswered at the head of a build of a room this member was promoted to on
+// a team that declares a standby, and nothing at any other page or for any other member.
+func (s *sess) resumeAtHead(ctx context.Context, j *judged, room string, idx *proto.QuestionIndex, head bool) error {
+	if !head || !s.t.qget().resume {
+		return nil
+	}
+	return s.resumeUnanswered(ctx, j, room, idx)
 }
 
 // resumeUnanswered takes as items the human posts the head's index holds that no agent answered
