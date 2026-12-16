@@ -122,3 +122,15 @@ func TestRosterRefusesABadFailover(t *testing.T) {
 		}
 	}
 }
+
+// A roster that declares standbys says so; one that does not, does not.
+func TestARosterSaysWhetherItDeclaresAStandby(t *testing.T) {
+	r := rosterWithFailover(t)
+	if !r.DeclaresStandby() {
+		t.Error("a roster with a failover key does not say it declares a standby")
+	}
+	r.Failover = Failover{}
+	if r.DeclaresStandby() {
+		t.Error("a roster with no failover key says it declares a standby")
+	}
+}

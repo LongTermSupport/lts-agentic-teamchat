@@ -199,7 +199,7 @@ func TestTeamLines(t *testing.T) {
 		// After a link restart the numbers are not known; the posts are told once, together.
 		{UncountedUnknown(beta, 2), "teamchat: in team beta 2 of your questions posts were not counted: another question holds each number, so no answer attaches to them; run teamchat questions --team beta, then ask again."},
 		// SPEC-n3f QX1's ready line after a promotion (section 6.1, OW4), word for word.
-		{QuestionsHandover(alpha), "teamchat: in team alpha the questions room is ready for you as coordinator. To see its open questions and the human posts made while the coordinator changed, which were not delivered to you, run teamchat questions --team alpha."},
+		{QuestionsHandover(alpha), "teamchat: in team alpha the questions room is ready for you as coordinator. To see its open questions and the human posts made while the coordinator changed, any of which may not have been delivered to you, run teamchat questions --team alpha."},
 	} {
 		if tc.got != tc.want {
 			t.Fatalf("%q, want %q", tc.got, tc.want)

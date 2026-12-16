@@ -178,6 +178,9 @@ func decodeFailover(f *fields) Failover {
 	return fo
 }
 
+// DeclaresStandby is whether the roster names a standby for the coordinator.
+func (r Roster) DeclaresStandby() bool { return r.Failover.set() }
+
 // validFailover is whether the key is absent, or names a primary and one to MaxStandbys distinct
 // other seats, each a member that is a coordinator or worker and reads human text.
 func (r Roster) validFailover() bool {
