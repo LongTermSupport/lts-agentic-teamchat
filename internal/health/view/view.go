@@ -36,6 +36,7 @@ import (
 // Admin is the part of the matrix admin client the view calls; it calls only its reads.
 type Admin interface {
 	rooms.Client
+	matrix.Pager
 	Account(ctx context.Context, userID string) (matrix.Account, bool, error)
 	Devices(ctx context.Context, userID string) ([]matrix.Device, error)
 	LastActiveAgo(ctx context.Context, userID string) (time.Duration, bool, error)
@@ -116,7 +117,7 @@ func Read(ctx context.Context, a Admin, in Input) (health.View, error) {
 		return health.View{}, errors.New("view: no clock to date a member's last activity by")
 	}
 	r := &reader{a: a, in: in, server: in.Team.ServerName, rooms: map[string]map[string]string{}}
-	steps := []func(context.Context) error{r.memberships, r.lastActive, r.presences, r.humans, r.watch, r.drift, r.questions}
+	steps := []func(context.Context) error{r.memberships, r.lastActive, r.presences, r.announces, r.humans, r.watch, r.drift, r.questions}
 	for _, step := range steps {
 		if err := step(ctx); err != nil {
 			return health.View{}, err

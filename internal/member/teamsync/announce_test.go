@@ -8,6 +8,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // announces are the senders of the kit announces in the meta room, read as the coordinator.
@@ -43,11 +44,14 @@ func (w *world) announcePuts() int {
 	return n
 }
 
-// announced is whether n announces are in the meta room, the clock advanced by a backoff at each
-// look: the announce made before the meta room was joined waits one on the fake clock.
+// announced is whether exactly n announces are in the meta room, the clock advanced by a backoff at
+// each look until n have been posted: the announce made before the meta room was joined waits one on
+// the fake clock.
 func (w *world) announced(n int) func() bool {
 	return func() bool {
-		w.clk.Advance(maxBackoff)
+		if w.announcePuts() < n {
+			w.clk.Advance(maxBackoff)
+		}
 		return len(w.announces()) == n
 	}
 }
@@ -60,6 +64,26 @@ func TestALinkAnnouncesItsKitOnce(t *testing.T) {
 	leakcheck.Poll(t, w.announced(1))
 	if got := w.announces(); len(got) != 1 || got[0] != user(me) {
 		t.Fatalf("announces = %v, want one from this member", got)
+	}
+}
+
+// The announce is posted again each period, so the host reads one only while it is fresh: a seat
+// restarted onto a kit that posts none goes quiet and its level is unknown within the bound.
+func TestTheAnnounceIsPostedAgainEachPeriod(t *testing.T) {
+	w := newWorld(t)
+	w.joinedOwedTeam(newFakeReceipts())
+	leakcheck.Poll(t, w.announced(1))
+	for n := 2; n <= 4; n++ {
+		leakcheck.Poll(t, func() bool {
+			if w.announcePuts() >= n {
+				return true
+			}
+			w.clk.Advance(proto.KitAnnouncePeriod)
+			return false
+		})
+	}
+	if got := w.announces(); len(got) < 4 {
+		t.Fatalf("announces = %v, want one each period", got)
 	}
 }
 

@@ -27,6 +27,7 @@ import (
 // Admin is the part of the matrix admin client apply calls.
 type Admin interface {
 	rooms.Client
+	matrix.Pager
 	ServerAdmins(ctx context.Context) ([]string, error)
 	Account(ctx context.Context, userID string) (matrix.Account, bool, error)
 	CreateAccount(ctx context.Context, userID, password, displayName string) (matrix.Account, error)

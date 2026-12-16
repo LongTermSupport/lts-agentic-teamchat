@@ -62,6 +62,10 @@ type View struct {
 	Humans   []status.Human
 	Problems []status.Problem
 	Presence map[string]string
+	// Announced is, for a team that declares a standby, the declared seats with a kit announce in
+	// the meta room no older than proto.KitAnnounceFresh, sorted; a seat not in it runs a kit the
+	// host cannot tell stands in, or one restarted onto a kit that posts none.
+	Announced []string
 	// Standby is the declared pair and who acts, nil for a team that declares no standby.
 	Standby *StandbyFacts
 }
