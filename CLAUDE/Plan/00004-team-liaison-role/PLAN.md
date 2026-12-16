@@ -80,7 +80,7 @@ host.
 - **D8. Built in teamchat only, all Go.** No other implementation.
 - **D9. (not in the issue) `liaison` is a new roster role value, not only a duty.** The questions
   room's power levels and wake filter read the roster, which carries roles, so the role must be on
-  the wire. Old kits that see an unknown role must treat it as a worker (Task 1.2). Owner may change.
+  the wire. An old kit that sees an unknown role distrusts the whole roster, as Task 1.2 built it, so kits are released before a team declares a liaison. Owner may change.
 - **D10. (not in the issue) The liaison is active when it is non-parked and present,** by the same
   presence reading the coordinator uses; inactive means `--direct` is allowed. Owner may change.
 
