@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
@@ -32,6 +33,10 @@ const (
 
 // mediaDirectoryName is the member's own directory of fetched files, below its seat directory.
 const mediaDirectoryName = "media"
+
+// mediaLife is how long a file stays in the member's own media directory: the next fetch into the
+// directory removes what is older (issue 151), so no image is kept for ever.
+const mediaLife = 7 * 24 * time.Hour
 
 // mediaTempPattern names the file a download is written to until it is whole.
 const mediaTempPattern = ".media-*.part"
@@ -210,6 +215,9 @@ func (t *Team) mediaFileFor(out *string, ref mediaRef) (*mediaFile, error) {
 	} else if err := t.cfg.Root.MkdirAll(dir); err != nil {
 		t.log.Printf("media: the media directory %s was not made: %v", dir, err)
 		return nil, exits.New(exits.CodeStore, &t.cfg.Team, mediaDirFailed)
+	} else if err := t.pruneMedia(dir); err != nil {
+		t.log.Printf("media: old files of %s were not removed: %v", dir, err)
+		return nil, exits.New(exits.CodeStore, &t.cfg.Team, mediaDirFailed)
 	}
 	f, err := os.CreateTemp(dir, mediaTempPattern)
 	if err != nil {
@@ -217,6 +225,32 @@ func (t *Team) mediaFileFor(out *string, ref mediaRef) (*mediaFile, error) {
 		return nil, exits.New(exits.CodeUsage, &t.cfg.Team, mediaOutNoDir, exits.Said(dir))
 	}
 	return &mediaFile{f: f, dir: dir, dest: dest, ext: mediaExtension(ref.mime)}, nil
+}
+
+// pruneMedia removes from dir, the member's own media directory, each regular file last changed
+// more than mediaLife ago: a fetched file, or the partial one a download that never finished left.
+// Every failure to examine or remove one is reported, joined; nothing else is touched.
+func (t *Team) pruneMedia(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	cutoff := time.UnixMilli(t.cfg.Clock.WallMS()).Add(-mediaLife)
+	var errs []error
+	for _, e := range entries {
+		if !e.Type().IsRegular() {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if info.ModTime().Before(cutoff) {
+			errs = append(errs, os.Remove(filepath.Join(dir, e.Name())))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // discard closes and removes the partial file, and gives err with whatever closing or removing it

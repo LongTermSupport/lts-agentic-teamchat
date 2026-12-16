@@ -112,7 +112,7 @@ func TestEntryHumanImageIsToldByItsPathOrItsRefusal(t *testing.T) {
 	lines := mustLines(t, e)
 	wantLines(t, "image", lines[len(lines)-2:],
 		`body: "media: image; type: image/png; size: 12 bytes; file: a.png"`,
-		"image: /seat/media/abc123.png",
+		"image: /seat/media/abc123.png (fetched for you: read that file to view the image)",
 	)
 	e.Image, e.ImageRefused = "", ImageTooBig
 	lines = mustLines(t, e)

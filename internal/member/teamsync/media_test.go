@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
@@ -154,6 +155,55 @@ func TestMediaDeclaredAnImageButNotOneIsRefusedAndNothingIsKept(t *testing.T) {
 				t.Errorf("the media directory holds %v", names)
 			}
 		})
+	}
+}
+
+// Issue 151: the member's own media directory holds a file only for mediaLife; the next fetch into
+// it removes what is older, and a stale partial download with it, and keeps what is newer.
+func TestMediaFilesPastTheirLifeAreRemovedOnTheNextFetch(t *testing.T) {
+	w := newWorld(t)
+	tm := w.newTeam()
+	fetch := func(data []byte) string {
+		t.Helper()
+		id := w.say(alice, mediaContent("m.image", "a.png", w.srv.StoreMedia(data), nil))
+		got, err := tm.Media(t.Context(), id, nil, nil)
+		check(t, err)
+		return got.Path
+	}
+	old, recent := fetch(append(pngBytes, "old"...)), fetch(append(pngBytes, "recent"...))
+	stale := filepath.Join(filepath.Dir(old), ".media-1234.part")
+	check(t, os.WriteFile(stale, []byte("half"), 0o600))
+	now := time.UnixMilli(w.clk.WallMS())
+	for path, age := range map[string]time.Duration{old: mediaLife + time.Hour, stale: mediaLife + time.Hour, recent: mediaLife - time.Hour} {
+		check(t, os.Chtimes(path, now.Add(-age), now.Add(-age)))
+	}
+	fresh := fetch(append(pngBytes, "fresh"...))
+	for path, want := range map[string]bool{old: false, stale: false, recent: true, fresh: true} {
+		if _, err := os.Stat(path); (err == nil) != want {
+			t.Errorf("%s: present = %v, want %v (%v)", filepath.Base(path), err == nil, want, err)
+		}
+	}
+}
+
+// A file past its life that its own post is fetched again for is fetched again, not lost.
+func TestMediaPastItsLifeIsFetchedAgainWhenAsked(t *testing.T) {
+	w := newWorld(t)
+	tm := w.newTeam()
+	data := append(pngBytes, "again"...)
+	id := w.say(alice, mediaContent("m.image", "a.png", w.srv.StoreMedia(data), nil))
+	first, err := tm.Media(t.Context(), id, nil, nil)
+	check(t, err)
+	now := time.UnixMilli(w.clk.WallMS())
+	check(t, os.Chtimes(first.Path, now.Add(-mediaLife-time.Hour), now.Add(-mediaLife-time.Hour)))
+	again, err := tm.Media(t.Context(), id, nil, nil)
+	check(t, err)
+	if again.Path != first.Path {
+		t.Fatalf("path %q, want %q", again.Path, first.Path)
+	}
+	onDisk, err := os.ReadFile(again.Path)
+	check(t, err)
+	if string(onDisk) != string(data) {
+		t.Errorf("the file holds %q", onDisk)
 	}
 }
 

@@ -57,7 +57,7 @@ func imageDelivery(t *testing.T, image bool, path string, err error) imageResult
 // entry carries the file's path, so the session can view it.
 func TestDeliveryOfAnImageCarriesItsPath(t *testing.T) {
 	got := imageDelivery(t, true, "/seat/media/abc.png", nil)
-	if !strings.Contains(got.content, "\nimage: /seat/media/abc.png\n") {
+	if !strings.Contains(got.content, "\nimage: /seat/media/abc.png (fetched for you: read that file to view the image)\n") {
 		t.Errorf("the delivery has no image line:\n%s", got.content)
 	}
 	if got.calls != 1 || got.asked.id != evID(1) || got.asked.out != nil {

@@ -483,14 +483,17 @@ func (e Entry) imageLine(l *lines) {
 	switch {
 	case e.Image != "":
 		l.check("image", plainPath(e.Image))
-		l.add("image: " + e.Image)
+		l.add("image: " + e.Image + imageHow)
 	case e.ImageRefused != "":
 		l.check("image", slices.Contains(imageReasons, e.ImageRefused))
 		l.add("image: not fetched (" + e.ImageRefused + "); teamchat media '" + e.EventID + "' says more")
 	}
 }
 
-var imageReasons = []string{ImageTooBig, ImageNotImage, ImageGone, ImageFailed}
+// imageHow is the fixed sentence after an `image:` path: how the session views the image.
+const imageHow = " (fetched for you: read that file to view the image)"
+
+var imageReasons =[]string{ImageTooBig, ImageNotImage, ImageGone, ImageFailed}
 
 // plainPath is whether p is an absolute path of visible characters with no space, so it is one
 // token on one line.
