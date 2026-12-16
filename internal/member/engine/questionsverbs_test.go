@@ -100,7 +100,8 @@ type sentEv struct {
 		} `json:"m.in_reply_to"`
 	} `json:"m.relates_to"`
 	Question struct {
-		Why string `json:"why"`
+		Why     string `json:"why"`
+		Handoff string `json:"handoff"`
 	} `json:"teamchat.question"`
 	Thread struct {
 		N    int64  `json:"n"`
