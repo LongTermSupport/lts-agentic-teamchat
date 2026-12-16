@@ -327,3 +327,33 @@ func TestARecordedSwitchIsFinishedWhateverThePresenceSays(t *testing.T) {
 		t.Fatalf("decisions %+v, want one: %+v", sw.got, want)
 	}
 }
+
+// The step asks its guard under the held lock before it acts: a carry, a drill import or a restore
+// the guard names makes no switch and keeps the runs, and a guard that cannot judge is the same.
+func TestAGuardThatRefusesMakesNoSwitch(t *testing.T) {
+	for name, refusal := range map[string]error{
+		"a refusal":                errors.New("a carry is recorded"),
+		"a guard that cannot tell": errors.New("cannot tell whether a carry is under way"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, sw, b := standbyWorld(t)
+			w.guard = func(paths.TeamID) error { return refusal }
+			w.presence(t, "offline")
+			for range failover.AbsentAfter + 2 {
+				w.tick1(t, b)
+			}
+			if len(sw.got) != 0 {
+				t.Fatalf("a switch past a guard: %+v", sw.got)
+			}
+			w.keptAsPrimed(t, "behind a guard")
+		})
+	}
+}
+
+// A guard given without the seam is a configuration error, as the seam's own parts are.
+func TestAGuardIsGivenWithTheSeam(t *testing.T) {
+	cfg := Config{FailoverGuard: func(paths.TeamID) error { return nil }}
+	if _, err := cfg.failoverConfigured(); err == nil {
+		t.Fatal("a guard alone was accepted")
+	}
+}

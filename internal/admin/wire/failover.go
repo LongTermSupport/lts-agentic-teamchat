@@ -10,7 +10,10 @@ import (
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/admin"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/carry"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/health"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/restore"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/teamlock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
@@ -33,6 +36,7 @@ type failoverSeam struct {
 	Boot     health.BootClock
 	Period   time.Duration
 	Path     func(paths.TeamID) string
+	Guard    func(paths.TeamID) error
 }
 
 // failoverSeam is the tick's seam over the child, or the zero seam while the host's switch is off.
@@ -45,6 +49,9 @@ func (m machine) failoverSeam(child admin.Child) failoverSeam {
 		Failover: admin.ChildFailover{Child: child, Root: root},
 		Boot:     m.bootClock, Period: tickPeriod,
 		Path: func(team paths.TeamID) string { return root + paths.FailoverFile(team) },
+		// The step makes no switch while a restore, a carry or a drill import is recorded, as
+		// every lock-taking verb refuses them (SG3).
+		Guard: teamlock.All(restore.Guard(root), carry.Guard(root), carry.DrillImportGuard(root, m.stateOwnerUID)),
 	}
 }
 

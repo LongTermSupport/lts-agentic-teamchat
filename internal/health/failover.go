@@ -24,7 +24,7 @@ type BootClock func() (id string, ms int64, err error)
 // failoverConfigured is whether the tick decides a coordinator switch: the seam, the boot clock,
 // the tick's period and the runs file's path are given together or not at all.
 func (c Config) failoverConfigured() (bool, error) {
-	given := []bool{c.Failover != nil, c.Boot != nil, c.Period > 0, c.FailoverPath != nil}
+	given := []bool{c.Failover != nil, c.Boot != nil, c.Period > 0, c.FailoverPath != nil, c.FailoverGuard != nil}
 	n := 0
 	for _, g := range given {
 		if g {
@@ -61,6 +61,11 @@ func (t *Tick) failoverStep(ctx context.Context, team Team, f *facts) []status.P
 	// A problem names its cause as a fixed class and never carries an error's own text.
 	bad := func(what, fix string) []status.Problem {
 		return []status.Problem{{What: what, Fix: fix}}
+	}
+	// A restore, a carry or a drill import under way makes no switch, and a guard that cannot tell
+	// is the same: the runs are kept as they were.
+	if err := t.cfg.FailoverGuard(team.ID); err != nil {
+		return bad("the coordinator switch is held while a restore, a carry or a drill import is recorded", "finish or remove that record; the switch is decided again at the next tick")
 	}
 	prev, found, err := failover.Load(path)
 	if err != nil {

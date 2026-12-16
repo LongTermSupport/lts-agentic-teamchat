@@ -26,7 +26,7 @@ func (f *fakeMachine) writeProc(t *testing.T, name, body string) {
 func TestTheFailoverSeamIsOffByDefault(t *testing.T) {
 	f := &fakeMachine{root: t.TempDir()}
 	seam := f.machine().failoverSeam(nil)
-	if seam.Failover != nil || seam.Boot != nil || seam.Period != 0 || seam.Path != nil {
+	if seam.Failover != nil || seam.Boot != nil || seam.Period != 0 || seam.Path != nil || seam.Guard != nil {
 		t.Fatalf("seam %+v with the switch off", seam)
 	}
 }
@@ -38,7 +38,7 @@ func TestTheFailoverSeamWhenSwitchedOn(t *testing.T) {
 	m := f.machine()
 	m.failover = true
 	seam := m.failoverSeam(nil)
-	if seam.Failover == nil || seam.Boot == nil || seam.Period != time.Minute || seam.Path == nil {
+	if seam.Failover == nil || seam.Boot == nil || seam.Period != time.Minute || seam.Path == nil || seam.Guard == nil {
 		t.Fatalf("seam %+v with the switch on", seam)
 	}
 	team, err := paths.ParseTeamID("alpha")
@@ -74,5 +74,43 @@ func TestTheBootClockRefusesWhatItCannotRead(t *testing.T) {
 		if _, _, err := m.failoverSeam(nil).Boot(); err == nil {
 			t.Errorf("%s: no error", name)
 		}
+	}
+}
+
+// The seam's guard is the whole refusal set: a restore, a carry or a drill-import record under the
+// host's root refuses the failover step, and a clean team does not.
+func TestTheFailoverGuardRefusesEveryRecord(t *testing.T) {
+	team, err := paths.ParseTeamID("alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, record := range map[string]string{
+		"a restore":      paths.RestoreRecord(team),
+		"a carry drill":  paths.DrillRecord(team),
+		"a carry import": paths.CarryImportRecord(team),
+		"a seal":         paths.SealRecord(team),
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := &fakeMachine{root: t.TempDir()}
+			m := f.machine()
+			m.failover = true
+			guard := m.failoverSeam(nil).Guard
+			if guard == nil {
+				t.Fatal("no guard with the switch on")
+			}
+			if err := guard(team); err != nil {
+				t.Fatalf("a clean team is refused: %v", err)
+			}
+			path := filepath.Join(f.root, record)
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := guard(team); err == nil {
+				t.Fatalf("%s is not refused", name)
+			}
+		})
 	}
 }
