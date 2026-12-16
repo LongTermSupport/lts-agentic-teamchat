@@ -96,6 +96,42 @@ func TestPreToolUseWithNoRoleAllows(t *testing.T) {
 	}
 }
 
+// marked is whether the run holds the liaison mark.
+func (w *linkWorld) marked() bool {
+	w.t.Helper()
+	ok, err := w.root.Exists(w.layout.Run(w.run).LiaisonMark())
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return ok
+}
+
+// Issue 147: the link marks the run when a team's role for the seat is liaison, so the hook can
+// guard the seat when the link is silent; the mark is cleared once every role is known and none is
+// liaison; and while a marked seat's role is not known, every call is denied.
+func TestPreToolUseMark(t *testing.T) {
+	a := tid(t, "alpha")
+	w := newHookWorld(t, a)
+	if got := w.preToolUse("Read", ""); got != "{}" || w.marked() {
+		t.Fatalf("a seat with no role: %s, marked %v", got, w.marked())
+	}
+	seatAs(w, a, proto.RoleLiaison, true)
+	if got := w.preToolUse("Read", ""); got != "{}" || !w.marked() {
+		t.Fatalf("a liaison reading: %s, marked %v", got, w.marked())
+	}
+	w.link().eng.SetHealth(a, team.Health{})
+	if got := w.preToolUse("Read", ""); !strings.HasPrefix(got, denyPrefix) || !strings.Contains(got, "liaison") || !w.marked() {
+		t.Fatalf("a marked seat whose role is unknown: %s, marked %v", got, w.marked())
+	}
+	seatAs(w, a, proto.RoleWorker, false)
+	if got := w.preToolUse("Read", ""); got != "{}" || w.marked() {
+		t.Fatalf("a seat found to be a worker: %s, marked %v", got, w.marked())
+	}
+	if got := w.preToolUse("Edit", ""); got != "{}" {
+		t.Fatalf("a worker editing after the mark cleared: %s", got)
+	}
+}
+
 // Any one team's refusal refuses the call: a seat that is a coordinator under one team and a
 // liaison under another is held to both.
 func TestPreToolUseAnyTeamRefuses(t *testing.T) {

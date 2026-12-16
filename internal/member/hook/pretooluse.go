@@ -1,6 +1,9 @@
 package hook
 
 import (
+	"errors"
+	"io/fs"
+	"os"
 	"unicode/utf8"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/stdinread"
@@ -28,9 +31,10 @@ const maxCommand = wire.MaxHookStdin
 // preToolUse is the answer to one PreToolUse event. A sub-agent's call that subagent.Decide
 // refuses is Claude Code's deny answer, from the payload alone with no dial (Plan 00005 D2). Any
 // other call is put to the link, which holds the seat's role and its team's roster and answers with
-// the tool guard's verdict (Plan 00004 Task 4.1): its line is printed as it is. With no runtime, or
-// a link that does not answer, the call is allowed ({}), as every hook's exit is 0 (OF1): the seat's
-// mounts, not this hook, are the wall that holds then. A payload that cannot be read is sent to the
+// the tool guard's verdict (Plan 00004 Task 4.1): its line is printed as it is. With no runtime the
+// call is allowed ({}), as every hook's exit is 0 (OF1). With a link that gives no verdict, the
+// call is denied for a seat the link has marked a liaison and allowed for any other (toLink). A
+// payload that cannot be read is sent to the
 // link as unusable, which refuses it for a liaison and passes it for any other seat.
 func preToolUse(e cli.Env, d deps) hooktext.Answer {
 	if e.Stdin == nil {
@@ -71,14 +75,27 @@ func unreadable(why string, n int) wire.HookArgs {
 	return wire.HookArgs{Payload: wire.PayloadUnusable, Unusable: &why, UnusableBytes: new(int64(n))}
 }
 
-// toLink puts the call to the link; {} when the seat has no runtime or the link does not answer.
+// toLink puts the call to the link and prints its verdict. With no runtime the seat is unknown and
+// the call is allowed ({}). With a runtime and no verdict from the link (it does not answer, or it
+// refuses), a seat the link has marked a liaison is denied every call, and any other seat is
+// allowed as before; a mark that cannot be read counts as a mark (issue 147).
 func toLink(e cli.Env, d deps, args wire.HookArgs) hooktext.Answer {
 	r, err := client.Runtime(e.Getenv)
 	if err != nil {
 		return hooktext.Empty()
 	}
-	return d.ask(e, r, event{op: wire.OpHookPreToolUse, name: "PreToolUse"}, args)
+	got := d.askVerdict(e, r, event{op: wire.OpHookPreToolUse, name: "PreToolUse"}, args)
+	if got.given {
+		return got.answer
+	}
+	if _, err := os.Stat(r.LiaisonMark()); errors.Is(err, fs.ErrNotExist) {
+		return got.answer
+	}
+	return deny(denyNoVerdict)
 }
+
+// denyNoVerdict is the reason a marked liaison's call is denied when the link gives no verdict.
+const denyNoVerdict = "teamchat's tool guard refuses this call: the seat is a liaison and the link gave no verdict, so nothing is allowed until it does"
 
 // text is the string a field holds, "" when it is absent.
 func text(s *string) string {

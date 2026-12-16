@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -131,6 +132,62 @@ func TestPreToolUseJudgesASubagentsTools(t *testing.T) {
 		if denied := strings.HasPrefix(got, denyHead); denied != c.deny || (!c.deny && got != "{}") {
 			t.Errorf("%s %s: answer %s, want deny %v", c.tool, c.input, got, c.deny)
 		}
+	}
+}
+
+// Issue 147: a seat the link has marked a liaison is denied every tool when the link gives no
+// verdict, whether it does not answer, refuses, or the seat has no link at all.
+func TestMarkedLiaisonNoVerdict(t *testing.T) {
+	for name, listen := range map[string]func(w *world){
+		"no link listening": func(*world) {},
+		"a link that refuses": func(w *world) {
+			w.listen(`{"done":true,"exit":1,"error":{"message":"busy"}}`)
+		},
+	} {
+		w := newWorld(t)
+		if err := os.WriteFile(w.run.LiaisonMark(), []byte("liaison\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		listen(w)
+		w.stdin = payloadOf("", "Bash", `{"command":"rm -rf x"}`)
+		got := w.hook("pre-tool-use")
+		if !strings.HasPrefix(got, denyHead) || !strings.Contains(got, "liaison") {
+			t.Errorf("%s: answer %s", name, got)
+		}
+	}
+}
+
+// ...and a link that answers is believed: its verdict is printed as it is, a marked seat or not.
+func TestPreToolUseBelievesTheLinkWhenItAnswers(t *testing.T) {
+	w := newWorld(t)
+	if err := os.WriteFile(w.run.LiaisonMark(), []byte("liaison\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.listen(`{}`, done0)
+	w.stdin = payloadOf("", "Read", `{"file_path":"/x"}`)
+	if got := w.hook("pre-tool-use"); got != "{}" {
+		t.Fatalf("answer %s", got)
+	}
+}
+
+// A seat with no mark is as before when the link is silent: its call is allowed.
+func TestPreToolUseAllowsAnUnmarkedSeatWhenTheLinkIsSilent(t *testing.T) {
+	w := newWorld(t)
+	w.stdin = payloadOf("", "Bash", `{"command":"rm -rf x"}`)
+	if got := w.hook("pre-tool-use"); got != "{}" {
+		t.Fatalf("answer %s", got)
+	}
+}
+
+// A mark that cannot be read is not a missing mark: the call is denied.
+func TestPreToolUseDeniesWhenTheMarkCannotBeRead(t *testing.T) {
+	w := newWorld(t)
+	if err := os.Symlink(w.run.LiaisonMark(), w.run.LiaisonMark()); err != nil {
+		t.Fatal(err)
+	}
+	w.stdin = payloadOf("", "Read", `{"file_path":"/x"}`)
+	if got := w.hook("pre-tool-use"); !strings.HasPrefix(got, denyHead) {
+		t.Fatalf("answer %s", got)
 	}
 }
 

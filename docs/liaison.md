@@ -51,6 +51,11 @@ liaison it must:
    the missing credential are the wall. Nothing in this repository mounts a checkout or places a
    forge credential, so this repository cannot prove it; the launcher does, and shows a write failing
    and no credential present.
+7. Place the run's `liaison` file (`Run.LiaisonMark`) before the liaison seat's first session starts.
+   The link writes it at the first tool call it answers with the seat's liaison role known, and while
+   it is there the hook denies every tool whenever the link gives no verdict (down, refusing, or the
+   role not yet known). Until that first call nothing has written it, so a seat started without it
+   is unguarded until then.
 
 ## The hand-off
 

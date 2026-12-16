@@ -293,6 +293,7 @@ func layoutNames(t *testing.T) map[string][]string {
 			"Run.Status":                {r.Status()},
 			"Run.StateRoot":             {r.StateRoot()},
 			"Run.Floor":                 {r.Floor()},
+			"Run.LiaisonMark":           {r.LiaisonMark()},
 			"Run.Observed":              {r.Observed()},
 			"Run.Verdict":               {r.Verdict()},
 			"Run.Holds":                 {r.Holds()},

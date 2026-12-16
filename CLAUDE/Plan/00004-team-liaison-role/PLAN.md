@@ -256,7 +256,8 @@ is by phase, so these tasks run before 1.5, 3.1 and 3.2 though numbered after th
   authority only when the coordinator's own `teamchat` has verified it.
 - [ ] `--direct` works exactly when the liaison is inactive or the hand-off timeout has passed.
 - [ ] A liaison tool call that edits or commits is denied by name; an unclassified tool is denied while
-  the member's link answers (it is allowed when the link does not, issue 147). A read of a file the seat
+  the member's link answers (when it does not, a seat the link has marked a liaison is denied every
+  call, and an unmarked seat is allowed as before). A read of a file the seat
   can reach is not denied: keeping credentials out of reach is the launcher's contract (Task 4.4).
 - [ ] A coordinator with an active liaison cannot call `AskUserQuestion`.
 - [ ] An older kit refuses a roster that names a liaison, the whole roster and not only the liaison, so
@@ -277,8 +278,12 @@ is by phase, so these tasks run before 1.5, 3.1 and 3.2 though numbered after th
 - **Collision with plan 00002 and issue 57** on roster and frame text. Mitigation: the Dependencies
   sequencing.
 - **A tool guard that fails open** would leave `AskUserQuestion` usable. The guard denies by default
-  while the member's link answers, tested in Task 4.2. It allows when the link does not answer or the
-  seat's role is not yet known (Task 4.1 says so): open, issue 147.
+  while the member's link answers, tested in Task 4.2. When the link gives no verdict, the link's mark
+  (`Run.LiaisonMark`, written once a team's role for the seat is liaison and cleared only when every
+  role is known and none is liaison) makes the hook deny every call of a marked seat, and a marked seat
+  whose role is not known is denied by the link. An unmarked seat is allowed as before. The remaining
+  gap: a liaison seat's very first start, before its first answered pre-tool-use call wrote the mark, is unguarded
+  unless the launcher places the mark; that is a launcher contract item, not built here.
 - **The mount and credential facts live outside this repository.** Nothing here mounts a checkout or
   places a credential, so nothing here proves them. Mitigation: the launcher's contract, item 6 of
   docs/liaison.md, and Task 4.4 stays open on the launcher.
