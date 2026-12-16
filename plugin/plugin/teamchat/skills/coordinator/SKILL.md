@@ -76,6 +76,23 @@ means and what to do next.
 - **One branch per unit of work.** A review fix goes on the same branch. Green, reviewed work is
   merged at once. A superseded attempt folds what is worth keeping into the one that replaces it.
   A warning about branches is dealt with or raised with you, never left as another seat's.
+- **A seat may run several independent, long jobs at once, through its own sub-agents.** Do not
+  queue such work behind one job; short jobs still go in order. Before a second dispatch to a
+  seat: it reports branch headroom (each job is one branch and one worktree, and a sub-agent
+  counts against the same cap, so the pool needs at least the new jobs' slots free under its
+  warning level, not merely below the refusal point); your brief names the files or packages each
+  job touches, and they are disjoint, each job on its own branch; and the count is within the
+  limit you set (two by default, three at most, one while a usage window is near its ceiling). A
+  job lands or is handed back before the seat is given another past that limit. Each job keeps
+  its own `work list` row, acceptance and report, and the seat names what it runs in parallel in
+  each report. Silence is judged per row: a row with no report in its window is silent whatever
+  the others say, and several open rows on one handle are parallel jobs, not a stuck queue. Plan
+  files, `CLAUDE.md`, QA rules and their allow-lists, workflows, `go.mod` or `go.sum`, and
+  anything a job's description says may change shared state are never changed by two jobs at
+  once; merges land one at a time, each cut from the current main. Tell the seat in the brief: a
+  worktree and a sub-agent per job, and never drop one job to take another. A refused branch
+  creation or a spawn the daemon refuses stops that job, reported to you, and is never worked
+  around: the seat never removes another job's branch to make room.
 - **Branches are normally cleaned up by agents.** A branch merged into another branch that still
   exists is safe to delete: nothing is lost. A branch you judge to hold no value you delete only
   once its tip is pushed or otherwise kept, so nothing is lost, and only where the repository's
