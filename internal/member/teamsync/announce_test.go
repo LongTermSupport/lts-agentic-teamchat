@@ -3,10 +3,13 @@ package teamsync
 import (
 	"encoding/json"
 	"net/http"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
@@ -44,16 +47,30 @@ func (w *world) announcePuts() int {
 	return n
 }
 
-// announced is whether exactly n announces are in the meta room, the clock advanced by a backoff at
-// each look until n have been posted: the announce made before the meta room was joined waits one on
-// the fake clock.
-func (w *world) announced(n int) func() bool {
-	return func() bool {
-		if w.announcePuts() < n {
-			w.clk.Advance(maxBackoff)
+// announceWindow is how many yields a post is waited for after an advance before the clock is
+// advanced again, and announceSteps the most advances before the test fails.
+const (
+	announceWindow = 50000
+	announceSteps  = 500
+)
+
+// announceTo advances the clock by d until n announces have been posted, and waits for them to be in
+// the meta room. After each advance the post is given a window with the clock still: an advance
+// fires every wait the team has armed, the session's stall waits among them, so advancing at every
+// look ends each session before the announce is posted, and one made before the announce has armed
+// its wait is lost and made again.
+func (w *world) announceTo(t *testing.T, n int, d time.Duration) {
+	t.Helper()
+	for steps := 0; w.announcePuts() < n; steps++ {
+		if steps == announceSteps {
+			t.Fatalf("%d announces posted after %d advances of %s, want %d", w.announcePuts(), steps, d, n)
 		}
-		return len(w.announces()) == n
+		w.clk.Advance(d)
+		for i := 0; i < announceWindow && w.announcePuts() < n; i++ {
+			runtime.Gosched()
+		}
 	}
+	leakcheck.Poll(t, func() bool { return len(w.announces()) >= n })
 }
 
 // Plan 00002 Task 1.6a: a link that starts posts one kit announce in the meta room, so the host can
@@ -61,7 +78,7 @@ func (w *world) announced(n int) func() bool {
 func TestALinkAnnouncesItsKitOnce(t *testing.T) {
 	w := newWorld(t)
 	w.joinedOwedTeam(newFakeReceipts())
-	leakcheck.Poll(t, w.announced(1))
+	w.announceTo(t, 1, maxBackoff)
 	if got := w.announces(); len(got) != 1 || got[0] != user(me) {
 		t.Fatalf("announces = %v, want one from this member", got)
 	}
@@ -71,16 +88,27 @@ func TestALinkAnnouncesItsKitOnce(t *testing.T) {
 // restarted onto a kit that posts none goes quiet and its level is unknown within the bound.
 func TestTheAnnounceIsPostedAgainEachPeriod(t *testing.T) {
 	w := newWorld(t)
-	w.joinedOwedTeam(newFakeReceipts())
-	leakcheck.Poll(t, w.announced(1))
-	for n := 2; n <= 4; n++ {
-		leakcheck.Poll(t, func() bool {
-			if w.announcePuts() >= n {
-				return true
+	tm := w.newTeam(withReceipts(newFakeReceipts()))
+	r := w.startTeam(tm)
+	w.batch()
+	r.poll(t)
+	waitMetaJoined(t, tm)
+	// Each advance fires every wait the team has armed, and the session reports each wait and each
+	// poll on a channel of 64: read them, or the session blocks on a report and the announce is
+	// never posted again.
+	go func() {
+		for {
+			select {
+			case <-r.waits:
+			case <-r.polls:
+			case <-testwait.Done(t):
+				return
 			}
-			w.clk.Advance(proto.KitAnnouncePeriod)
-			return false
-		})
+		}
+	}()
+	w.announceTo(t, 1, maxBackoff)
+	for n := 2; n <= 4; n++ {
+		w.announceTo(t, n, proto.KitAnnouncePeriod)
 	}
 	if got := w.announces(); len(got) < 4 {
 		t.Fatalf("announces = %v, want one each period", got)
@@ -92,9 +120,9 @@ func TestTheAnnounceIsPostedAgainEachPeriod(t *testing.T) {
 func TestANewRunAnnouncesAgain(t *testing.T) {
 	w := newWorld(t)
 	w.joinedOwedTeam(newFakeReceipts())
-	leakcheck.Poll(t, w.announced(1))
+	w.announceTo(t, 1, maxBackoff)
 	tm := w.newTeam(withReceipts(newFakeReceipts()))
 	w.startTeam(tm)
 	waitMetaJoined(t, tm)
-	leakcheck.Poll(t, w.announced(2))
+	w.announceTo(t, 2, maxBackoff)
 }
