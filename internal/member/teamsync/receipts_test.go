@@ -425,7 +425,7 @@ func TestAnOwedReceiptPostedTwiceIsOneEvent(t *testing.T) {
 	w.sentOwed(rc)
 	w.clk.Advance(<-waits)
 	w.sentOwed(rc)
-	if n := w.metaPosts() - w.announcePuts(); n != 2 {
+	if n := w.metaPosts(); n != 2 {
 		t.Fatalf("%d receipt posts, want 2", n)
 	}
 	if n := len(w.postedReceipts()); n != 1 || len(rc.leftOwed()) != 0 || w.log.count("was not recorded") != 1 {
@@ -487,7 +487,9 @@ func waitMetaJoined(t *testing.T, tm *Team) {
 }
 
 // metaPosts are the posts in the meta room fakehs received.
-func (w *world) metaPosts() int { return w.postsIn(w.ids.Meta) }
+// metaPosts are the receipt posts the meta room received: the kit announce's puts, which the
+// announce loop makes and a refused one still counts as a request, are not receipts.
+func (w *world) metaPosts() int { return w.postsIn(w.ids.Meta) - w.announcePuts() }
 
 // postsIn are the posts in room fakehs received.
 func (w *world) postsIn(room string) int {

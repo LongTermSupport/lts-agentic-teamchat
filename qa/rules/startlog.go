@@ -94,7 +94,7 @@ var startPathOutOfScope = startPath(
 ).and(
 	linkPkg, "membership.go: the held teams' diff and its memory, pure or in memory, with no error to log",
 	"link.onTeams", "link.noteFarewell", "link.setGeneration", "membership.snapshot", "link.changeNow", "framedCurrent", "newTold", "keepTold",
-	"diffMembership", "tellTeam", "diffGone", "newNonce",
+	"diffMembership", "tellTeam", "coordinatingFacts", "markDemoted", "diffGone", "newNonce",
 ).and(
 	linkPkg, "opsignal.go: the keeper's word that a signal is taken, a message sent with nothing to log",
 	"link.taken",

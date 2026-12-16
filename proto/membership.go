@@ -49,8 +49,17 @@ type MembershipLeft struct{ Team, Reason string }
 type MembershipTeam struct {
 	Team, Handle, Role, Coordinator, Description string
 	StandingFor, Was                             string
-	Returning, Current                           bool
+	// Fence is FenceLost for a coordinator whose sync failed past FenceAfter while a standby is
+	// declared, FenceBack for the line that follows once sync returns; empty for neither.
+	Fence              string
+	Returning, Current bool
 }
+
+// The values of MembershipTeam.Fence.
+const (
+	FenceLost = "lost"
+	FenceBack = "back"
+)
 
 // The values of MembershipTeam.Was: the role a worker held when last told.
 const (
@@ -228,18 +237,30 @@ func roleLine(t MembershipTeam) (string, error) {
 		return "", &SlotError{Slot: "standing"}
 	case t.Was != "" && (t.Role != RoleWorker || t.Was != WasCoordinator && t.Was != WasStandingIn):
 		return "", &SlotError{Slot: "was"}
+	case t.Fence != "" && t.Fence != FenceLost && t.Fence != FenceBack, t.Fence == FenceLost && t.Role != RoleCoordinator:
+		return "", &SlotError{Slot: "fence"}
+	case t.Role == RoleCoordinator && t.Fence == FenceLost:
+		return "teamchat: in team " + t.Team + " you have lost the team's bus and a standby is declared: treat yourself as not the coordinator, " +
+			"and send nothing as the coordinator, until the team's roster is verified again; you will then be told who leads.", nil
+	case t.Role == RoleCoordinator && t.Fence == FenceBack:
+		return "teamchat: in team " + t.Team + " the team's bus is back: you are still the coordinator: the team's roster is verified again.", nil
 	case t.Role == RoleCoordinator && t.Returning:
 		return "teamchat: in team " + t.Team + " " + t.StandingFor + " is returning: you are still the coordinator, standing in for it, " +
 			"until you hand the team back as the standing-in section of the " + CoordinatorSkill + " skill says.", nil
 	case t.Role == RoleCoordinator:
 		return standInLine(t), nil
 	}
-	worker := "teamchat: in team " + t.Team + " you are a worker; "
+	worker := "teamchat: in team " + t.Team + " "
+	if t.Fence == FenceBack {
+		worker += "the team's bus is back: "
+	}
 	switch t.Was {
 	case WasCoordinator:
-		worker = "teamchat: in team " + t.Team + " you no longer lead: you are a worker; "
+		worker += "you no longer lead: you are a worker; "
 	case WasStandingIn:
-		worker = "teamchat: in team " + t.Team + " your time standing in is over: you are a worker; "
+		worker += "your time standing in is over: you are a worker; "
+	default:
+		worker += "you are a worker; "
 	}
 	switch ClaimCoordinator(t.Current, t.Coordinator) {
 	case CoordinatorNamed:
