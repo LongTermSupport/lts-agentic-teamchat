@@ -4,7 +4,12 @@ A container with no `go` on its PATH can still run this repository's tests and `
 push, instead of using CI as the compiler. The Go gate in [CLAUDE.md](../CLAUDE.md) stays the
 authority; this is how to run it, or a part of it, when no toolchain is installed.
 
-1. Pick the release: the `go` line of `go.mod` names the minimum. `https://go.dev/dl/?mode=json`
+Run the gate on the Go that `go.mod`'s `toolchain` line pins, whatever Go is on the PATH:
+`GOTOOLCHAIN=<that release> go -C qa tool go-qa --root .. run`. A newer Go runs the module
+unchanged and is red on tests that are green in CI (Unicode tables, for one); the project rule
+`TestTheGateRunsOnTheToolchainGoModPins` fails with that command when the Go running is another.
+
+1. Pick the release: the `toolchain` line of `go.mod` names it (its `go` line is only the minimum). `https://go.dev/dl/?mode=json`
    lists the releases with their sha256; take the `linux-arm64` or `linux-amd64` archive for the
    machine (`uname -m`).
 2. Download it with `curl -sS -L` into its own empty directory under the session's scratch
