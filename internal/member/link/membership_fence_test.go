@@ -32,13 +32,22 @@ func TestDiffMembershipTellsTheFence(t *testing.T) {
 		want   []proto.MembershipTeam
 		fenced bool
 	}{
-		{"a coordinator cut off", toldCoordinator(false), leading(true),
-			[]proto.MembershipTeam{{Team: "alpha", Handle: handle, Role: proto.RoleCoordinator, Fence: proto.FenceLost, Current: true}}, true},
+		{
+			"a coordinator cut off", toldCoordinator(false), leading(true),
+			[]proto.MembershipTeam{{Team: "alpha", Handle: handle, Role: proto.RoleCoordinator, Fence: proto.FenceLost, Current: true}},
+			true,
+		},
 		{"still cut off", toldCoordinator(true), leading(true), nil, true},
-		{"the bus back, still the coordinator", toldCoordinator(true), leading(false),
-			[]proto.MembershipTeam{{Team: "alpha", Handle: handle, Role: proto.RoleCoordinator, Fence: proto.FenceBack, Current: true}}, false},
-		{"the bus back, demoted meanwhile", toldCoordinator(true), worker,
-			[]proto.MembershipTeam{{Team: "alpha", Handle: handle, Role: proto.RoleWorker, Coordinator: coordA, Was: proto.WasCoordinator, Fence: proto.FenceBack, Current: true}}, false},
+		{
+			"the bus back, still the coordinator", toldCoordinator(true), leading(false),
+			[]proto.MembershipTeam{{Team: "alpha", Handle: handle, Role: proto.RoleCoordinator, Fence: proto.FenceBack, Current: true}},
+			false,
+		},
+		{
+			"the bus back, demoted meanwhile", toldCoordinator(true), worker,
+			[]proto.MembershipTeam{{Team: "alpha", Handle: handle, Role: proto.RoleWorker, Coordinator: coordA, Was: proto.WasCoordinator, Fence: proto.FenceBack, Current: true}},
+			false,
+		},
 		{"never cut off", toldCoordinator(false), leading(false), nil, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
