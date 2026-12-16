@@ -237,8 +237,10 @@ func (l *link) tellFrame(v engine.HookView) error {
 
 // newTold is an empty told at generation gen.
 func newTold(gen int64) state.Told {
-	return state.Told{Generation: gen, Roles: map[paths.TeamID]string{}, Coordinators: map[paths.TeamID]string{}, NotKnown: []paths.TeamID{},
-		Standing: map[paths.TeamID]state.ToldStanding{}}
+	return state.Told{
+		Generation: gen, Roles: map[paths.TeamID]string{}, Coordinators: map[paths.TeamID]string{}, NotKnown: []paths.TeamID{},
+		Standing: map[paths.TeamID]state.ToldStanding{},
+	}
 }
 
 // keepTold copies team t's told role and coordinator, or its being told as not known, from
@@ -303,7 +305,7 @@ func tellTeam(m *proto.Membership, next, told state.Told, t engine.TeamRole, inS
 		next.Coordinators[t.Team] = t.Coordinator
 	}
 	standing := state.ToldStanding{}
-	if role == proto.RoleCoordinator && t.StandingFor != "" {
+	if teamroles.IsCoordinator(role) && t.StandingFor != "" {
 		standing = state.ToldStanding{For: t.StandingFor, Returning: t.Returning}
 		mt.StandingFor, mt.Returning = standing.For, standing.Returning
 		next.Standing[t.Team] = standing
@@ -315,14 +317,14 @@ func tellTeam(m *proto.Membership, next, told state.Told, t engine.TeamRole, inS
 		if c, ok := told.Coordinators[t.Team]; teamroles.IsWorker(role) && (!ok || c != t.Coordinator) {
 			m.Coordinators = append(m.Coordinators, mt)
 		}
-		if role == proto.RoleCoordinator && standing != wasStanding {
+		if teamroles.IsCoordinator(role) && standing != wasStanding {
 			m.Roles = append(m.Roles, mt)
 		}
 	case inSession:
 		switch {
 		case teamroles.IsWorker(role) && wasStanding.For != "":
 			mt.Was = proto.WasStandingIn
-		case teamroles.IsWorker(role) && told.Roles[t.Team] == proto.RoleCoordinator:
+		case teamroles.IsWorker(role) && teamroles.IsCoordinator(told.Roles[t.Team]):
 			mt.Was = proto.WasCoordinator
 		}
 		m.Roles = append(m.Roles, mt)

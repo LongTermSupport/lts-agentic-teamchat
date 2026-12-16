@@ -32,26 +32,40 @@ func TestDiffMembershipTellsStandingIn(t *testing.T) {
 		want     []proto.MembershipTeam
 		standing state.ToldStanding
 	}{
-		{"a worker made a stand-in", toldOf(t, roles(t, "alpha", proto.RoleWorker), roles(t, "alpha", coordA)), leading(primary, false),
+		{
+			"a worker made a stand-in", toldOf(t, roles(t, "alpha", proto.RoleWorker), roles(t, "alpha", coordA)), leading(primary, false),
 			[]proto.MembershipTeam{{Team: "alpha", Handle: "repo.1+site.podman", Role: proto.RoleCoordinator, StandingFor: primary, Current: true}},
-			state.ToldStanding{For: primary}},
-		{"a coordinator who now stands in", toldCoordinator(nil), leading(primary, false),
+			state.ToldStanding{For: primary},
+		},
+		{
+			"a coordinator who now stands in", toldCoordinator(nil), leading(primary, false),
 			[]proto.MembershipTeam{{Team: "alpha", Handle: "repo.1+site.podman", Role: proto.RoleCoordinator, StandingFor: primary, Current: true}},
-			state.ToldStanding{For: primary}},
-		{"the primary returning", toldCoordinator(&state.ToldStanding{For: primary}), leading(primary, true),
+			state.ToldStanding{For: primary},
+		},
+		{
+			"the primary returning", toldCoordinator(&state.ToldStanding{For: primary}), leading(primary, true),
 			[]proto.MembershipTeam{{Team: "alpha", Handle: "repo.1+site.podman", Role: proto.RoleCoordinator, StandingFor: primary, Returning: true, Current: true}},
-			state.ToldStanding{For: primary, Returning: true}},
-		{"the stand-in's time over", toldCoordinator(&state.ToldStanding{For: primary, Returning: true}), worker,
+			state.ToldStanding{For: primary, Returning: true},
+		},
+		{
+			"the stand-in's time over", toldCoordinator(&state.ToldStanding{For: primary, Returning: true}), worker,
 			[]proto.MembershipTeam{{Team: "alpha", Handle: "repo.1+site.podman", Role: proto.RoleWorker, Coordinator: coordA, Was: proto.WasStandingIn, Current: true}},
-			state.ToldStanding{}},
-		{"a coordinator who no longer leads", toldCoordinator(nil), worker,
+			state.ToldStanding{},
+		},
+		{
+			"a coordinator who no longer leads", toldCoordinator(nil), worker,
 			[]proto.MembershipTeam{{Team: "alpha", Handle: "repo.1+site.podman", Role: proto.RoleWorker, Coordinator: coordA, Was: proto.WasCoordinator, Current: true}},
-			state.ToldStanding{}},
-		{"a stand-in that is the coordinator itself now", toldCoordinator(&state.ToldStanding{For: primary}), leading("", false),
+			state.ToldStanding{},
+		},
+		{
+			"a stand-in that is the coordinator itself now", toldCoordinator(&state.ToldStanding{For: primary}), leading("", false),
 			[]proto.MembershipTeam{{Team: "alpha", Handle: "repo.1+site.podman", Role: proto.RoleCoordinator, Current: true}},
-			state.ToldStanding{}},
-		{"nothing changed while standing in", toldCoordinator(&state.ToldStanding{For: primary, Returning: true}), leading(primary, true), nil,
-			state.ToldStanding{For: primary, Returning: true}},
+			state.ToldStanding{},
+		},
+		{
+			"nothing changed while standing in", toldCoordinator(&state.ToldStanding{For: primary, Returning: true}), leading(primary, true), nil,
+			state.ToldStanding{For: primary, Returning: true},
+		},
 		{"nothing changed", toldCoordinator(nil), leading("", false), nil, state.ToldStanding{}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

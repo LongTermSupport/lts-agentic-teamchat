@@ -164,7 +164,7 @@ func (s Session) check(c *rules) {
 	s.Told.checkNotKnown(c)
 	for team, standing := range s.Told.Standing {
 		_, isHandle := proto.ParseHandle(standing.For)
-		c.need(s.Told.Roles[team] == proto.RoleCoordinator, "a told standing is not for a team told as a coordinator")
+		c.need(teamroles.IsCoordinator(s.Told.Roles[team]), "a told standing is not for a team told as a coordinator")
 		c.need(isHandle, "a told standing is not for a handle")
 	}
 	c.need(len(s.Told.Standing) <= maxTeams, "told.standing is over 64 teams")
