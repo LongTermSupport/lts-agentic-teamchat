@@ -190,7 +190,7 @@ through its `ci/<topic>` branch.
   is its to give): Read-only code and no write credentials for the liaison seat: the host side
   mounts the checkout read-only and omits forge credentials. A test proves a write fails and no
   credential file is present.
-- [ ] ⬜ **Task 4.5**: Hook and mount behaviour is proved against the fakes; a tagged test against the
+- [x] ✅ **Task 4.5** (the hook half is proved against fakes: the guard's table test in `internal/member/toolguard` and the engine's `TestHookTeamSaysWhetherALiaisonIsActive`. The mount half has nothing to prove here: no non-test code in this repository mounts a checkout or has a test for one, as Task 4.4 records, and the only tagged real-host test is the unrelated seat soak in `internal/host/lxc/seatsoak`, so no tagged mount test was added): Hook and mount behaviour is proved against the fakes; a tagged test against the
   real container driver is added if the repository has one for mounts.
 
 ### Phase 5: timers, display, review
