@@ -1,6 +1,6 @@
 # Plan 00015: a post notifies a human only by choice
 
-**Status**: In Progress (built, documented and reviewed; open only the coordinator skill's guidance, which goes to the repository that holds the skill)
+**Status**: In Progress (built, documented, reviewed, and the coordinator skill says it; open only the gate and CI success criterion for the skill change)
 **Created**: 2026-12-09
 **Owner**: dev
 **Priority**: Medium
@@ -57,8 +57,11 @@ with a safe default: a human is never left unaware of a question because an agen
 
 - [x] ✅ **Task 2.1**: `--quiet` on `say`, `reply` and a non-waiting `thread` post; `--notify` on
   `thread --note`; refusals named; help and the verb table updated. Verb tests first.
-- [ ] ⬜ **Task 2.2**: The coordinator skill's guidance, in the repository that holds the skill
-  at the time (not done: it goes to another repository), and the member skill's one line (done).
+- [x] ✅ **Task 2.2**: The coordinator skill's guidance, in the repository that holds the skill
+  at the time, and the member skill's one line. (Done: the coordinator skill is in this repository
+  now, so its two copies, `internal/member/kit/coordinator.txt` and the plugin's `SKILL.md`, say
+  that a `say` or `reply` to a human notifies, that `--quiet` is for information nothing waits on,
+  and that a waiting post cannot be quiet.)
 
 ### Phase 3: documentation and review
 
