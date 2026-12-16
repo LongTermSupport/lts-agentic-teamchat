@@ -3,6 +3,7 @@ package fakehs
 import (
 	"encoding/json"
 	"fmt"
+	"time"
 )
 
 // The presences the specification names.
@@ -168,22 +169,47 @@ func (s *Server) getAccountData(r *request, args []string) (any, error) {
 	return content, nil
 }
 
+// presenceTimers are the homeserver's two presence timers; a zero one is not run.
+type presenceTimers struct {
+	idle, offline time.Duration
+}
+
+// effective is the presence a read answers: the stored value aged by the time since the account's
+// last activity. An online account turns unavailable once the idle timer has passed and offline once
+// the offline timer has passed after that; an unavailable one turns offline once the offline timer
+// has passed; an offline one stays so. A timer that is not run ages nothing.
+func (s *Server) effective(userID string) string {
+	stored := s.presence[userID]
+	silent := time.Duration(max(0, s.nowMS()-s.activeMS[userID])) * time.Millisecond
+	timers := s.presenceAging
+	if stored == presenceOnline && timers.idle > 0 {
+		if silent < timers.idle {
+			return stored
+		}
+		stored = presenceUnavailable
+		silent -= timers.idle
+	}
+	if stored == presenceUnavailable && timers.offline > 0 && silent >= timers.offline {
+		return presenceOffline
+	}
+	return stored
+}
+
 // Presence is the account's presence, empty while neither a sync nor PUT /presence has set it.
 func (s *Server) Presence(userID string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.presence[userID]
+	return s.effective(userID)
 }
 
 // getPresence is any account's presence as the specification answers it, 404 M_NOT_FOUND while
 // neither a sync nor PUT /presence has set it, with last_active_ago since the last of either
 // (the specification's field; that the pinned Tuwunel answers it is checked in tuwunel_test.go).
 func (s *Server) getPresence(_ *request, args []string) (any, error) {
-	value, found := s.presence[args[0]]
-	if !found {
+	if s.presence[args[0]] == "" {
 		return nil, notFound("Presence state for this user was not found")
 	}
-	return map[string]any{"presence": value, "last_active_ago": max(0, s.nowMS()-s.activeMS[args[0]])}, nil
+	return map[string]any{"presence": s.effective(args[0]), "last_active_ago": max(0, s.nowMS()-s.activeMS[args[0]])}, nil
 }
 
 // setPresence records value as the account's presence, active now.
