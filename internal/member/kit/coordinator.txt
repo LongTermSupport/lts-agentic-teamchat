@@ -249,7 +249,8 @@ thread, in numbered parts when long. Any other digest is written by hand as abov
 - **Close**: the moment a thread's decision is acted on and reported, or a tracker's work is done,
   `teamchat close Q<n>` with a one-line result piped to its stdin (the note is optional; empty
   stdin for 0.9 s means none). A closed thread is quiet: not bumped, not counted as waiting.
-  A human reply that unsettles one: `teamchat reopen Q<n>`, note on stdin.
+  A human reply that unsettles one: `teamchat reopen Q<n>`, note on stdin. After a timeout, run a
+  close or reopen again: if its post is still queued the answer says queued, nothing is posted twice.
 - **Retitle** when the subject has moved, keeping the number: `teamchat retitle Q<n>`, the new
   headline on stdin.
 - **Sweep** at each checkpoint and before a stop: close what is done, bump what waits. Open

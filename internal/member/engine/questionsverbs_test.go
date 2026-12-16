@@ -835,10 +835,78 @@ func TestACancelledCloseLeavesItsPostInTheOutbox(t *testing.T) {
 	if held := len(w.store(ops).Outbox.Sending); held != 1 {
 		t.Fatalf("the outbox holds %d sends after the cancelled close, want the closing post", held)
 	}
-	refusedCode(t, "closed", firstOf(w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, nil)), exits.CodeTarget)
+	// The index reads Q1 closed from the placement of the post still queued: a retry is not told
+	// the close is settled (it is not), and posts nothing a second time (issue #98, Plan 00022).
+	again := w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, nil)
+	if again.d.Error != nil || again.out.kinds() != "sent,question" {
+		t.Fatalf("the retry of a queued close = %v, records %s, want it answered as queued", again.d.Error, again.out.kinds())
+	}
+	if sent := recordsOf[records.Sent](again); sent[0].ID != nil || !sent[0].Queued {
+		t.Fatalf("the retry's sent = %+v, want it queued", sent[0])
+	}
+	if held := len(w.store(ops).Outbox.Sending); held != 1 {
+		t.Fatalf("the outbox holds %d sends after the retry, want the one closing post and no second", held)
+	}
 	w.clk.Advance(retryHold)
 	w.until(w.sendsLeft(ops))
 	if body := sentContent(t, f, 0).Body; body != "Q1 closed." {
 		t.Errorf("the post that reached the homeserver = %q, want the closing post", body)
 	}
+	if n := distinctTxns(f.notices.sent()); n != 1 {
+		t.Errorf("%d distinct posts were sent, want the closing post once (its failed try and its retry share a txn)", n)
+	}
+	refusedCode(t, "closed once sent", firstOf(w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, nil)), exits.CodeTarget)
+}
+
+// distinctTxns is how many different posts the sends in txns made: a post tried again is sent
+// again under its own txn, which the homeserver reads as one event.
+func distinctTxns(txns []string) int {
+	seen := map[string]bool{}
+	for _, x := range txns {
+		seen[x] = true
+	}
+	return len(seen)
+}
+
+// A reopen whose caller stops waiting leaves its post queued and the index reading the question
+// open; a retry is not told the question is not closed (it is, to the homeserver), posts nothing a
+// second time, and once the post is sent a further reopen is refused as before (issue #98).
+func TestARetryOfAQueuedReopenAnswersQueued(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	f := w.coordinating(ops)
+	countQuestion(t, f, ops, evID(qOtherEv), agent(ops, 3), startWall)
+	if a := w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, nil); a.d.Error != nil {
+		t.Fatalf("close = %v", a.d.Error)
+	}
+	f.notices.mu.Lock()
+	f.notices.sendErrs = []error{matrix.StatusError("PUT", "/send", 502, "")}
+	f.notices.mu.Unlock()
+	ctx, cancel := context.WithCancel(t.Context())
+	reopened := make(chan answer, 1)
+	go func() { reopened <- w.request(ctx, wire.OpReopen, wire.ReopenArgs{Q: "Q1"}, nil) }()
+	w.awaitDue(retryHold)
+	cancel()
+	if a := <-reopened; a.d.Error != nil || a.out.kinds() != "sent,question" {
+		t.Fatalf("reopen = %v, records %s", a.d.Error, a.out.kinds())
+	}
+	if held := len(w.store(ops).Outbox.Sending); held != 1 {
+		t.Fatalf("the outbox holds %d sends after the cancelled reopen, want the reopening post", held)
+	}
+	again := w.q(wire.OpReopen, wire.ReopenArgs{Q: "Q1"}, nil)
+	if again.d.Error != nil || again.out.kinds() != "sent,question" {
+		t.Fatalf("the retry of a queued reopen = %v, records %s, want it answered as queued", again.d.Error, again.out.kinds())
+	}
+	if sent := recordsOf[records.Sent](again); sent[0].ID != nil || !sent[0].Queued {
+		t.Fatalf("the retry's sent = %+v, want it queued", sent[0])
+	}
+	if held := len(w.store(ops).Outbox.Sending); held != 1 {
+		t.Fatalf("the outbox holds %d sends after the retry, want the one reopening post and no second", held)
+	}
+	w.clk.Advance(retryHold)
+	w.until(w.sendsLeft(ops))
+	if n := distinctTxns(f.notices.sent()); n != 2 {
+		t.Errorf("%d distinct posts were sent, want the close and the reopening once each", n)
+	}
+	refusedCode(t, "open once sent", firstOf(w.q(wire.OpReopen, wire.ReopenArgs{Q: "Q1"}, nil)), exits.CodeTarget)
 }
