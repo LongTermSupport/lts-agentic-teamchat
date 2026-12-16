@@ -361,6 +361,7 @@ func teamDerived(t *testing.T, team TeamID) map[string][]string {
 		"StatusFile":             StatusFile(team),
 		"ApprovedFile":           ApprovedFile(team),
 		"LXCOnlineFile":          LXCOnlineFile(team),
+		"FailoverFile":           FailoverFile(team),
 		"LXCRecord":              LXCRecord(team),
 		"ElementProfile":         ElementProfile(team),
 	} {

@@ -270,6 +270,11 @@ type world struct {
 	bounds matrix.Timers
 	// stamps, when set, are the teams the tick is given in place of teams (production's Stamps).
 	stamps Teams
+	// failover, when set, is the failover seam, and boot the host's boot clock it is judged by.
+	failover Failover
+	boot     *boot
+	// primed is the failover runs file after the priming tick.
+	primed []byte
 }
 
 func newWorld(t *testing.T, names ...string) *world {
@@ -334,14 +339,19 @@ func (w *world) tick(t *testing.T) *Tick {
 	if w.stamps != nil {
 		teams = w.stamps
 	}
-	tick, err := New(Config{
+	cfg := Config{
 		Clock: w.clock, Teams: teams, Units: w.units, Prober: w.prober, Viewer: w.viewer,
 		Backups: w.backups, Restores: w.restores, Space: w.space, Guests: w.guests, Announcer: w.announcer, Locks: w.locks, Leaves: w.leaves,
 		Reach: w.reaches.get, Timers: timers,
 		StatusPath:    func(team paths.TeamID) string { return filepath.Join(w.dir, team.String(), "status.json") },
 		LXCOnlinePath: func(team paths.TeamID) string { return filepath.Join(w.dir, team.String(), "lxc-online.json") },
 		GID:           -1,
-	})
+	}
+	if w.failover != nil {
+		cfg.Failover, cfg.Boot, cfg.Period = w.failover, w.boot.read, time.Minute
+		cfg.FailoverPath = func(team paths.TeamID) string { return filepath.Join(w.dir, team.String(), "failover.json") }
+	}
+	tick, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

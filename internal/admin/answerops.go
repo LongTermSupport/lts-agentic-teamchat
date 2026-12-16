@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -246,6 +247,38 @@ func validView(v health.View) error {
 	if _, err := rec.Encode(); err != nil {
 		return fmt.Errorf("the view: %w", err)
 	}
+	return errors.Join(validPresence(v.Presence), validStandby(v.Standby))
+}
+
+// validStandby is the view's standby facts: the pair are two handles, and who acts is none or a
+// handle.
+func validStandby(s *health.StandbyFacts) error {
+	switch {
+	case s == nil:
+		return nil
+	case !validHandle(s.Primary) || !validHandle(s.Standby):
+		return errors.New("the view: the standby facts name a seat that is not a handle")
+	case s.Primary == s.Standby:
+		return errors.New("the view: the standby facts name one seat as both the coordinator and its standby")
+	case s.Acting != "" && !validHandle(s.Acting):
+		return errors.New("the view: the standby facts name an acting seat that is not a handle")
+	}
+	return nil
+}
+
+// presenceStates are the three presence states a homeserver answers.
+var presenceStates = []string{"online", "unavailable", "offline"}
+
+// validPresence is the view's presence by handle: each a handle, each one of the three states.
+func validPresence(presence map[string]string) error {
+	for _, handle := range slices.Sorted(maps.Keys(presence)) {
+		if !validHandle(handle) {
+			return fmt.Errorf("the view: a presence of %s, which is not a handle", strconv.Quote(handle))
+		}
+		if !slices.Contains(presenceStates, presence[handle]) {
+			return fmt.Errorf("the view: the presence of %s is %s, which is not a presence", handle, strconv.Quote(presence[handle]))
+		}
+	}
 	return nil
 }
 
@@ -312,7 +345,17 @@ func encodeView(v health.View) proto.Value {
 		}
 		problems = append(problems, proto.Obj(fields...))
 	}
-	return proto.Obj(proto.M("members", proto.Arr(members...)), proto.M("humans", proto.Arr(humans...)), proto.M("problems", proto.Arr(problems...)))
+	out := []proto.Member{proto.M("members", proto.Arr(members...)), proto.M("humans", proto.Arr(humans...)), proto.M("problems", proto.Arr(problems...))}
+	if len(v.Presence) > 0 {
+		out = append(out, proto.M(keyPresence, encodeRooms(v.Presence)))
+	}
+	if s := v.Standby; s != nil {
+		out = append(out, proto.M(keyStandby, proto.Obj(
+			proto.M("primary", proto.Str(s.Primary)), proto.M("standby", proto.Str(s.Standby)), proto.M("acting", proto.Str(s.Acting)),
+			proto.M("primary_gone", proto.Bool(s.PrimaryGone)), proto.M("standby_gone", proto.Bool(s.StandbyGone)),
+		)))
+	}
+	return proto.Obj(out...)
 }
 
 func encodeRooms(rooms map[string]string) proto.Value {
@@ -396,14 +439,52 @@ func decodeRestore(a *Answer, obj map[string]proto.Value) error {
 }
 
 func decodeView(v proto.Value) (health.View, error) {
-	obj, err := exactKeys(v, "members", "humans", "problems")
+	obj, err := keys(v, []string{"members", "humans", "problems"}, keyPresence, keyStandby)
 	if err != nil {
 		return health.View{}, err
 	}
 	members, merr := items(obj["members"], decodeMember)
 	humans, herr := items(obj["humans"], decodeHuman)
 	problems, perr := items(obj["problems"], decodeProblem)
-	return health.View{Members: members, Humans: humans, Problems: problems}, errors.Join(merr, herr, perr)
+	out := health.View{Members: members, Humans: humans, Problems: problems}
+	var qerr, serr error
+	if p, given := obj[keyPresence]; given {
+		out.Presence, qerr = decodePresence(p)
+	}
+	if s, given := obj[keyStandby]; given {
+		var facts health.StandbyFacts
+		facts, serr = decodeStandby(s)
+		out.Standby = &facts
+	}
+	return out, errors.Join(merr, herr, perr, qerr, serr)
+}
+
+// decodeStandby is the view's standby facts object.
+func decodeStandby(v proto.Value) (health.StandbyFacts, error) {
+	f, err := newFields(v, "primary", "standby", "acting", "primary_gone", "standby_gone")
+	if err != nil {
+		return health.StandbyFacts{}, fmt.Errorf("standby: %w", err)
+	}
+	s := health.StandbyFacts{
+		Primary: f.str("primary"), Standby: f.str("standby"), Acting: f.str("acting"),
+		PrimaryGone: f.bool("primary_gone"), StandbyGone: f.bool("standby_gone"),
+	}
+	return s, errors.Join(f.errs...)
+}
+
+// decodePresence is the view's presence object: each value a state name.
+func decodePresence(v proto.Value) (map[string]string, error) {
+	if v.Kind() != proto.KindObject {
+		return nil, errors.New("presence is not an object")
+	}
+	out := make(map[string]string, len(v.Members()))
+	for _, m := range v.Members() {
+		if m.Val.Kind() != proto.KindString {
+			return nil, fmt.Errorf("the presence of %s is not a string", strconv.Quote(m.Key))
+		}
+		out[m.Key] = m.Val.Str()
+	}
+	return out, nil
 }
 
 // items is v's array, each item read by one.
@@ -477,6 +558,12 @@ func (f *fields) err() error { return errors.Join(f.errs...) }
 
 // keyLastActive is a view member's last activity, there only when the view read one.
 const keyLastActive = "last_active_ms"
+
+// keyPresence is the view's presence state by handle, there only for a team that declares a standby.
+const keyPresence = "presence"
+
+// keyStandby is the view's standby facts, there only for a team that declares a standby.
+const keyStandby = "standby"
 
 // decodeMember is one member; its last activity, when there, is an integer that validView then
 // requires above zero.

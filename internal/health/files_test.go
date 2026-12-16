@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/state"
@@ -228,11 +229,15 @@ func TestStatusFilesRemove(t *testing.T) {
 	if _, err := os.Stat(w.dir + paths.LXCOnlineFile(team)); err != nil {
 		t.Fatalf("no lxc-online.json to remove: %v", err)
 	}
+	saved := failover.Saved{Stamp: failover.Stamp{BootID: "boot-a"}}
+	if err := failover.Save(w.dir+paths.FailoverFile(team), saved, -1); err != nil {
+		t.Fatal(err)
+	}
 	line, err := s.Remove(context.Background(), team)
 	if err != nil || line != "status record removed" {
 		t.Fatalf("Remove = %q, %v", line, err)
 	}
-	for _, p := range []string{paths.StatusFile(team), paths.LXCOnlineFile(team)} {
+	for _, p := range []string{paths.StatusFile(team), paths.LXCOnlineFile(team), paths.FailoverFile(team)} {
 		if _, err := os.Stat(w.dir + p); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("%s is still there: %v", p, err)
 		}

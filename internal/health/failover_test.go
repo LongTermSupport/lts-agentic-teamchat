@@ -1,0 +1,316 @@
+package health
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/status"
+)
+
+// Plan 00002 Task 1.5: with a standby declared and the failover seam configured, the tick takes
+// one reading of the declared coordinator and of its standby a run, keeps the runs in its own file,
+// decides with failover.Decide and hands a decision to the seam under the team lock. With no seam
+// it reads nothing and decides nothing.
+
+const (
+	primarySeat = "web.1+desk.podman"
+	standbySeat = "web.3+desk.podman"
+)
+
+// switcher is the failover seam: it keeps the decisions it was given, and fails when told to.
+type switcher struct {
+	got []failover.Decision
+	err error
+}
+
+func (s *switcher) Apply(_ context.Context, _ paths.TeamID, d failover.Decision) error {
+	s.got = append(s.got, d)
+	return s.err
+}
+
+// boot is the host's boot clock: the boot, and the milliseconds since it began.
+type boot struct {
+	id string
+	ms int64
+}
+
+func (b *boot) read() (string, int64, error) { return b.id, b.ms, nil }
+
+// standbyWorld is a team that declares a standby, with the seam configured.
+func standbyWorld(t *testing.T) (*world, *switcher, *boot) {
+	t.Helper()
+	w := newWorld(t, "alpha")
+	sw, b := &switcher{}, &boot{id: "boot-a", ms: 600_000}
+	w.failover, w.boot = sw, b
+	w.viewer.view.Standby = &StandbyFacts{Primary: primarySeat, Standby: standbySeat, Acting: primarySeat}
+	w.presence(t, "online")
+	// The first tick has no earlier stamp, so it is a break and starts no run: it is the priming
+	// tick, and every test begins after it.
+	w.tick1(t, b)
+	w.primed = w.failoverBytes(t)
+	return w, sw, b
+}
+
+func (w *world) failoverBytes(t *testing.T) []byte {
+	t.Helper()
+	raw, err := os.ReadFile(w.failoverFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+// keptAsPrimed fails when the runs file is not as the priming tick left it.
+func (w *world) keptAsPrimed(t *testing.T, when string) {
+	t.Helper()
+	if got := w.failoverBytes(t); !bytes.Equal(got, w.primed) {
+		t.Fatalf("the runs file changed %s: %s, was %s", when, got, w.primed)
+	}
+}
+
+// presence sets what the view reports of the primary, the standby being online; "" leaves the
+// primary out of the view (unknown).
+func (w *world) presence(t *testing.T, primary string) {
+	t.Helper()
+	p := map[string]string{standbySeat: "online"}
+	if primary != "" {
+		p[primarySeat] = primary
+	}
+	w.viewer.view.Presence = p
+}
+
+// tick1 runs one tick a minute after the last.
+func (w *world) tick1(t *testing.T, b *boot) []Outcome {
+	t.Helper()
+	b.ms += time.Minute.Milliseconds()
+	w.clock.advance(time.Minute)
+	return w.run(t)
+}
+
+func (w *world) failoverFile() string { return filepath.Join(w.dir, "alpha", "failover.json") }
+
+func TestNoFailoverSeamDecidesNothing(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.failover = nil
+	w.presence(t, "offline")
+	for range 15 {
+		w.tick1(t, b)
+	}
+	if len(sw.got) != 0 {
+		t.Fatalf("decisions %+v with no seam", sw.got)
+	}
+	w.keptAsPrimed(t, "with no seam")
+}
+
+func TestATeamWithNoStandbyDecidesNothing(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.viewer.view.Standby = nil
+	w.presence(t, "offline")
+	for range 15 {
+		w.tick1(t, b)
+	}
+	if len(sw.got) != 0 {
+		t.Fatalf("decisions %+v for a team with no standby", sw.got)
+	}
+}
+
+func TestTheStandbyTakesOverAfterTenReadings(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.tick1(t, b)
+	w.presence(t, "offline")
+	for i := 1; i <= failover.AbsentAfter-1; i++ {
+		w.tick1(t, b)
+		if len(sw.got) != 0 {
+			t.Fatalf("a switch after %d readings: %+v", i, sw.got)
+		}
+	}
+	w.tick1(t, b)
+	want := failover.Decision{
+		Kind: failover.KindSwitch, Reason: failover.ReasonPrimaryAbsent,
+		Switch: failover.Switch{Demote: primarySeat, Promote: standbySeat},
+	}
+	if len(sw.got) != 1 || sw.got[0] != want {
+		t.Fatalf("decisions %+v, want one: %+v", sw.got, want)
+	}
+}
+
+func TestAnIdlePrimaryReadsAsNotOnline(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.presence(t, "unavailable")
+	for range failover.AbsentAfter {
+		w.tick1(t, b)
+	}
+	if len(sw.got) != 1 {
+		t.Fatalf("decisions %+v, want the takeover", sw.got)
+	}
+}
+
+func TestAnUnknownReadingEndsTheRun(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.presence(t, "offline")
+	for range failover.AbsentAfter - 1 {
+		w.tick1(t, b)
+	}
+	w.presence(t, "")
+	w.tick1(t, b)
+	w.presence(t, "offline")
+	w.tick1(t, b)
+	if len(sw.got) != 0 {
+		t.Fatalf("a switch after an unknown reading: %+v", sw.got)
+	}
+}
+
+func TestAGapOfMoreThanThreePeriodsEndsTheRuns(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.presence(t, "offline")
+	for range failover.AbsentAfter - 1 {
+		w.tick1(t, b)
+	}
+	b.ms += 4 * time.Minute.Milliseconds()
+	w.tick1(t, b)
+	if len(sw.got) != 0 {
+		t.Fatalf("a switch across a gap: %+v", sw.got)
+	}
+}
+
+func TestANewBootEndsTheRuns(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.presence(t, "offline")
+	for range failover.AbsentAfter - 1 {
+		w.tick1(t, b)
+	}
+	b.id = "boot-b"
+	w.tick1(t, b)
+	if len(sw.got) != 0 {
+		t.Fatalf("a switch across a boot: %+v", sw.got)
+	}
+}
+
+func TestARestartedHomeserverEndsTheRuns(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.presence(t, "offline")
+	for range failover.AbsentAfter - 1 {
+		w.tick1(t, b)
+	}
+	w.units.states = []UnitState{{Active: "active", Sub: "running", InvocationID: "inv2", ActiveSince: w.clock.Now()}}
+	w.tick1(t, b)
+	if len(sw.got) != 0 {
+		t.Fatalf("a switch across a homeserver restart: %+v", sw.got)
+	}
+}
+
+func TestARecordedRestoreMakesNoSwitch(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.restores.state = RestoreState{Restore: &status.Restore{}, Problem: status.Problem{What: "a restore is recorded", Fix: "x"}}
+	w.presence(t, "offline")
+	for range failover.AbsentAfter + 2 {
+		w.tick1(t, b)
+	}
+	if len(sw.got) != 0 {
+		t.Fatalf("a switch during a restore: %+v", sw.got)
+	}
+	w.keptAsPrimed(t, "during a restore")
+}
+
+func TestABusyLockMakesNoSwitchAndKeepsNoRun(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.presence(t, "offline")
+	w.locks.busy[id(t, "alpha")] = true
+	for range failover.AbsentAfter + 2 {
+		out := w.tick1(t, b)
+		if out[0].Result != ResultDropped {
+			t.Fatalf("outcome %+v, want dropped", out[0])
+		}
+	}
+	if len(sw.got) != 0 {
+		t.Fatalf("a switch without the lock: %+v", sw.got)
+	}
+	w.keptAsPrimed(t, "without the lock")
+}
+
+func TestAFailedSwitchIsAProblemAndIsTriedAgain(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.presence(t, "offline")
+	sw.err = errors.New("the child could not write the roster")
+	for range failover.AbsentAfter {
+		w.tick1(t, b)
+	}
+	if len(sw.got) != 1 || !hasProblem(w.record(t, "alpha"), "the coordinator switch could not be made") {
+		t.Fatalf("decisions %+v, problems %v", sw.got, whats(w.record(t, "alpha").Problems))
+	}
+	sw.err = nil
+	w.tick1(t, b)
+	if len(sw.got) != 2 || sw.got[1] != sw.got[0] {
+		t.Fatalf("the next tick did not try the same switch again: %+v", sw.got)
+	}
+	w.tick1(t, b)
+	if len(sw.got) != 2 {
+		t.Fatalf("a third try after the switch was made: %+v", sw.got)
+	}
+}
+
+func TestACorruptRunsFileIsAProblemAndMakesNoSwitch(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.presence(t, "offline")
+	if err := os.WriteFile(w.failoverFile(), []byte(`{"v":9}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for range failover.AbsentAfter + 2 {
+		w.tick1(t, b)
+	}
+	if len(sw.got) != 0 || !hasProblem(w.record(t, "alpha"), "the failover record cannot be read") {
+		t.Fatalf("decisions %+v, problems %v", sw.got, whats(w.record(t, "alpha").Problems))
+	}
+}
+
+func TestADampedHandBackIsAProblem(t *testing.T) {
+	w, _, b := standbyWorld(t)
+	w.viewer.view.Standby = &StandbyFacts{Primary: primarySeat, Standby: standbySeat, Acting: standbySeat}
+	w.presence(t, "online")
+	saved := failover.Saved{
+		State: failover.State{Primary: failover.Run{Presence: failover.Online, Count: 5}, Handbacks: failover.DamperHandbacks, Quiet: 3},
+		Stamp: failover.Stamp{BootID: "boot-a", BootMS: b.ms, HomeserverSinceMS: w.clock.Now().Add(-time.Hour).UnixMilli()},
+	}
+	if err := failover.Save(w.failoverFile(), saved, -1); err != nil {
+		t.Fatal(err)
+	}
+	w.tick1(t, b)
+	if !hasProblem(w.record(t, "alpha"), "the coordinator hand-back is damped") {
+		t.Fatalf("problems %v", whats(w.record(t, "alpha").Problems))
+	}
+}
+
+func TestTheRunsAreKeptBetweenTicks(t *testing.T) {
+	w, _, b := standbyWorld(t)
+	w.presence(t, "offline")
+	for range 3 {
+		w.tick1(t, b)
+	}
+	saved, found, err := failover.Load(w.failoverFile())
+	if err != nil || !found {
+		t.Fatalf("Load: %v, %v", found, err)
+	}
+	want := failover.State{Primary: failover.Run{Presence: failover.NotOnline, Count: 3}, Standby: failover.Run{Presence: failover.Online, Count: 3}, Quiet: 4}
+	if saved.State != want || saved.Stamp.BootID != "boot-a" || saved.Stamp.BootMS != b.ms {
+		t.Fatalf("saved %+v, want state %+v at boot %d", saved, want, b.ms)
+	}
+}
+
+func TestAViewThatFailedMakesNoDecision(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.presence(t, "offline")
+	w.viewer.err = errors.New("the view child failed")
+	for range failover.AbsentAfter + 2 {
+		w.tick1(t, b)
+	}
+	if len(sw.got) != 0 {
+		t.Fatalf("a switch with no view: %+v", sw.got)
+	}
+}

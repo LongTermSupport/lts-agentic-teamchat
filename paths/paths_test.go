@@ -47,6 +47,7 @@ func TestTeamDerivedNames(t *testing.T) {
 		{StatusFile(team), "/var/lib/teamchat-status/teams/ops/status.json"},
 		{ApprovedFile(team), "/var/lib/teamchat-status/teams/ops/approved.json"},
 		{LXCOnlineFile(team), "/var/lib/teamchat-status/teams/ops/lxc-online.json"},
+		{FailoverFile(team), "/var/lib/teamchat-status/teams/ops/failover.json"},
 		{LXCRecord(team), "/var/lib/teamchat-status/lxc/ops.json"},
 		{LXCRecordDir, "/var/lib/teamchat-status/lxc"},
 		{ElementProfile(team), "teamchat-ops"},

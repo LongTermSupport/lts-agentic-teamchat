@@ -38,6 +38,7 @@ type Admin interface {
 	Account(ctx context.Context, userID string) (matrix.Account, bool, error)
 	Devices(ctx context.Context, userID string) ([]matrix.Device, error)
 	LastActiveAgo(ctx context.Context, userID string) (time.Duration, bool, error)
+	Presence(ctx context.Context, userID string) (string, bool, error)
 }
 
 // Input is what the view reads: the applied team, the roster file and the rooms record, and the
@@ -114,7 +115,7 @@ func Read(ctx context.Context, a Admin, in Input) (health.View, error) {
 		return health.View{}, errors.New("view: no clock to date a member's last activity by")
 	}
 	r := &reader{a: a, in: in, server: in.Team.ServerName, rooms: map[string]map[string]string{}}
-	steps := []func(context.Context) error{r.memberships, r.lastActive, r.humans, r.watch, r.drift, r.questions}
+	steps := []func(context.Context) error{r.memberships, r.lastActive, r.presences, r.humans, r.watch, r.drift, r.questions}
 	for _, step := range steps {
 		if err := step(ctx); err != nil {
 			return health.View{}, err
@@ -123,7 +124,23 @@ func Read(ctx context.Context, a Admin, in Input) (health.View, error) {
 	if p := in.Roster.Pending; p != nil {
 		r.view.Problems = append(r.view.Problems, pendingProblem(in.Team.ID, p))
 	}
+	r.view.Standby = r.standbyFacts()
 	return r.view, nil
+}
+
+// standbyFacts is the declared pair, who acts and whether either seat is gone, nil for a team that
+// declares no standby. It reads only the declaration and the roster file.
+func (r *reader) standbyFacts() *health.StandbyFacts {
+	team, f := r.in.Team, r.in.Roster
+	if len(team.Standbys) == 0 || team.Coordinator == "" {
+		return nil
+	}
+	gone := func(handle string) bool { return f.Members[handle].State != apply.MemberEnrolled }
+	standby := team.Standbys[0]
+	return &health.StandbyFacts{
+		Primary: team.Coordinator, Standby: standby, Acting: f.Coordinator,
+		PrimaryGone: gone(team.Coordinator), StandbyGone: gone(standby),
+	}
 }
 
 func (r *reader) problem(what, fix string) {
@@ -248,6 +265,31 @@ func (r *reader) lastActive(ctx context.Context) error {
 			return fmt.Errorf("view: the presence of member %s says it was last active %s ago, before the epoch", m.Handle, ago)
 		}
 		r.view.Members[i].LastActiveMS = &at
+	}
+	return nil
+}
+
+// presences is the presence state of the declared coordinator and of each declared standby, for a
+// team that declares one: what the health tick judges a seat's absence and presence from. A seat
+// the homeserver has no presence for is left out, which the tick reads as unknown; a read it fails
+// is the view's error, so a tick that cannot read presence makes no switch.
+func (r *reader) presences(ctx context.Context) error {
+	team := r.in.Team
+	if len(team.Standbys) == 0 || team.Coordinator == "" {
+		return nil
+	}
+	for _, handle := range append([]string{team.Coordinator}, team.Standbys...) {
+		state, found, err := r.a.Presence(ctx, proto.UserID(handle, r.server))
+		if err != nil {
+			return fmt.Errorf("view: the presence of %s: %w", handle, err)
+		}
+		if !found {
+			continue
+		}
+		if r.view.Presence == nil {
+			r.view.Presence = map[string]string{}
+		}
+		r.view.Presence[handle] = state
 	}
 	return nil
 }
