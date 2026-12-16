@@ -74,14 +74,14 @@ type Entry struct {
 	Carried                          *EntryCarried
 	// Earlier are the notices from the same sender about the same subject folded into this one,
 	// the latest, oldest first (A 13.2's `earlier:` lines; Plan 00267 Task 7.3).
-	Earlier          []EntryEarlier
-	Copy             []string
-	Body             string
+	Earlier []EntryEarlier
+	Copy    []string
+	Body    string
 	// Image is the absolute path of a human's image the member fetched for this session to view,
 	// "" for none; ImageRefused is one of the Image* reasons when it was not fetched (issue 151).
 	Image, ImageRefused string
-	Questions        bool
-	Repeat, Restored bool
+	Questions           bool
+	Repeat, Restored    bool
 	// Late is an item delivered past its age limit because it was judged on replay (Plan 00267
 	// Task 3.2): its `late:` line. Never a TIMEOUT or a NOTICE, which have no age limit.
 	Late bool
@@ -493,7 +493,7 @@ func (e Entry) imageLine(l *lines) {
 // imageHow is the fixed sentence after an `image:` path: how the session views the image.
 const imageHow = " (fetched for you: read that file to view the image)"
 
-var imageReasons =[]string{ImageTooBig, ImageNotImage, ImageGone, ImageFailed}
+var imageReasons = []string{ImageTooBig, ImageNotImage, ImageGone, ImageFailed}
 
 // plainPath is whether p is an absolute path of visible characters with no space, so it is one
 // token on one line.

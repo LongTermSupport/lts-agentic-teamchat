@@ -247,10 +247,8 @@ func lookAt(h *held, now time.Duration, wall int64) (looked, time.Duration) {
 		}
 		l.items = append(l.items, p)
 		l.known[p.ID] = known
-		if v, ok := h.content[p.ID]; ok && p.Item == records.KindHuman && v.Human.Image {
-			if _, done := h.images[p.ID]; !done {
-				l.images = append(l.images, imageWant{id: p.ID, room: p.Room})
-			}
+		if h.wantsImage(p) {
+			l.images = append(l.images, imageWant{id: p.ID, room: p.Room})
 		}
 	}
 	if at, has := h.delivery.factsAt(h.health.Stopped, len(h.forgeHolds(wall, true)) > 0); has {
@@ -259,6 +257,16 @@ func lookAt(h *held, now time.Duration, wall int64) (looked, time.Duration) {
 		}
 	}
 	return l, due
+}
+
+// wantsImage is whether p is a human's image post whose image has not been fetched yet.
+func (h *held) wantsImage(p state.Pending) bool {
+	v, ok := h.content[p.ID]
+	if !ok || p.Item != records.KindHuman || !v.Human.Image {
+		return false
+	}
+	_, done := h.images[p.ID]
+	return !done
 }
 
 // maxHeldWait bounds the loop's wait for a held item's slot, whatever time a store gives it:

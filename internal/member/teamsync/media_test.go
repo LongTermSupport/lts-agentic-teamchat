@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -106,10 +107,10 @@ func TestMediaOfAnImageIsTypedByItsBytes(t *testing.T) {
 		ext     string
 		mime    string
 	}{
-		"declared png, a gif":    {"m.image", map[string]any{"mimetype": "image/png"}, gifBytes, ".gif", "image/gif"},
-		"no declared type":       {"m.image", nil, jpegBytes, ".jpg", "image/jpeg"},
-		"a wrong declared type":  {"m.image", map[string]any{"mimetype": "text/plain"}, pngBytes, ".png", "image/png"},
-		"an image sent as file":  {"m.file", map[string]any{"mimetype": "image/webp"}, webpBytes, ".webp", "image/webp"},
+		"declared png, a gif":     {"m.image", map[string]any{"mimetype": "image/png"}, gifBytes, ".gif", "image/gif"},
+		"no declared type":        {"m.image", nil, jpegBytes, ".jpg", "image/jpeg"},
+		"a wrong declared type":   {"m.image", map[string]any{"mimetype": "text/plain"}, pngBytes, ".png", "image/png"},
+		"an image sent as file":   {"m.file", map[string]any{"mimetype": "image/webp"}, webpBytes, ".webp", "image/webp"},
 		"a file that is an image": {"m.file", nil, pngBytes, ".png", "image/png"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -137,11 +138,11 @@ func TestMediaDeclaredAnImageButNotOneIsRefusedAndNothingIsKept(t *testing.T) {
 		info    map[string]any
 		data    []byte
 	}{
-		"text as an image":         {"m.image", nil, []byte("just words")},
-		"a vector image":           {"m.image", map[string]any{"mimetype": "image/svg+xml"}, []byte("<svg xmlns='http://www.w3.org/2000/svg'><script>x</script></svg>")},
-		"a page declared png":      {"m.file", map[string]any{"mimetype": "image/png"}, []byte("<!DOCTYPE html><html></html>")},
+		"text as an image":          {"m.image", nil, []byte("just words")},
+		"a vector image":            {"m.image", map[string]any{"mimetype": "image/svg+xml"}, []byte("<svg xmlns='http://www.w3.org/2000/svg'><script>x</script></svg>")},
+		"a page declared png":       {"m.file", map[string]any{"mimetype": "image/png"}, []byte("<!DOCTYPE html><html></html>")},
 		"an executable as an image": {"m.image", map[string]any{"mimetype": "image/jpeg"}, []byte("\x7fELF\x02\x01\x01\x00")},
-		"an empty image":           {"m.image", nil, []byte{}},
+		"an empty image":            {"m.image", nil, []byte{}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)
@@ -189,7 +190,7 @@ func TestMediaFilesPastTheirLifeAreRemovedOnTheNextFetch(t *testing.T) {
 func TestMediaPastItsLifeIsFetchedAgainWhenAsked(t *testing.T) {
 	w := newWorld(t)
 	tm := w.newTeam()
-	data := append(pngBytes, "again"...)
+	data := slices.Concat(pngBytes, []byte("again"))
 	id := w.say(alice, mediaContent("m.image", "a.png", w.srv.StoreMedia(data), nil))
 	first, err := tm.Media(t.Context(), id, nil, nil)
 	check(t, err)

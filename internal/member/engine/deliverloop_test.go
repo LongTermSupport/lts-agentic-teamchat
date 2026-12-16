@@ -27,7 +27,7 @@ type imageResult struct {
 // the fake team's Media answering path and err.
 func imageDelivery(t *testing.T, image bool, path string, err error) imageResult {
 	t.Helper()
-	dw := &dworld{dial: newFakeDialer()}
+	dw := &dworld{}
 	dw.world = newWorldWith(t, state.DeliverySocket, func(c *Config) {
 		c.Inbox = inbox.NewDialer(c.Clock)
 	}, func(*Engine) {})
