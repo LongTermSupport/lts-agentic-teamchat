@@ -87,6 +87,11 @@ type Options struct {
 	// Hold is a held sync's timeout: the channel fires when it has passed, and stop ends it
 	// early. nil is clock.System's Hold, a real timer.
 	Hold func(d time.Duration) (<-chan time.Time, func() bool)
+	// PresenceIdle is how long an online account may be silent before its presence reads
+	// unavailable, and PresenceOffline how much longer an unavailable one may be before it reads
+	// offline; both are the pinned homeserver's presence timers as the host renders them, and not yet
+	// proved against the real server (Plan 00002 Task 0.2). 0 leaves a presence as last set.
+	PresenceIdle, PresenceOffline time.Duration
 }
 
 // Quirks are Tuwunel's departures from the Matrix specification, each a switch (SPEC M40).
@@ -195,6 +200,7 @@ type Server struct {
 	now           func() time.Time
 	hold          func(time.Duration) (<-chan time.Time, func() bool)
 	quirks        Quirks
+	presenceAging presenceTimers
 	regKey        string
 	salt          []byte
 	users         map[string]*user
@@ -240,6 +246,7 @@ func New(opts Options) *Server {
 		now:           now,
 		hold:          hold,
 		quirks:        opts.Quirks,
+		presenceAging: presenceTimers{idle: opts.PresenceIdle, offline: opts.PresenceOffline},
 		regKey:        hex.EncodeToString(randomBytes(32)),
 		salt:          randomBytes(16),
 		users:         map[string]*user{},
