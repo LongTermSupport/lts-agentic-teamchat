@@ -610,6 +610,10 @@ func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fet
 		}
 		n = attached
 		post := proto.ThreadPost{N: attached, Answers: id, To: human, Text: text, Quiet: quiet}
+		if attached == 0 && unkept == 0 {
+			// A post in no question thread is answered by opening one for it (issue 150).
+			return proto.Outgoing{}, exits.New(exits.CodeUsage, &st.id, msgReplyNoThread, exits.Name(id), exits.Name(id))
+		}
 		if attached == 0 {
 			post.Root, post.N = v.Human.ThreadRoot, unkept
 		} else if q, ok := qv.Index.Question(attached); ok {

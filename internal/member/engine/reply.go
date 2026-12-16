@@ -32,6 +32,9 @@ const (
 	msgFetchFailed    exits.Template = "team {}'s homeserver did not answer for {}; try again later"
 	msgReplyVerbQuiet exits.Template = "--quiet contradicts --verb: an answer to a ping mentions no human, so there is nothing to silence"
 	msgReplyQuestions exits.Template = "a reply to a post in questions takes neither --verb nor --to-coordinator"
+	// msgReplyNoThread is the rule that a human's post in no question thread is answered by a
+	// question thread opened for it, never by a direct reply (issue 150).
+	msgReplyNoThread exits.Template = "post {} is in no question thread, so it is not answered by a reply: open one with teamchat ask-human --re {}"
 	msgReplyRoom      exits.Template = "{} is a post in a room reply does not answer in; reply answers in main or questions"
 )
 
