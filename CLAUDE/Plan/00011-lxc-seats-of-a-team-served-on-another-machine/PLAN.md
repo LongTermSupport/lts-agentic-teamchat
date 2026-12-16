@@ -82,8 +82,16 @@ it and writes its detector before any fix.
 
 ### Phase 4: review
 
-- [ ] ⬜ **Task 4.1**: Independent review of both diffs; every blocking finding resolved; coverage at
-  or above the floor.
+- [x] ✅ **Task 4.1** (one reader who had not written either half reviewed this repository's commits
+  and the play half in the sibling repository together: no blocking finding, nine notes, in
+  `subagent-reports/review-00011.md`; it read the code and tests and ran nothing, and the coverage
+  floor is the gate's; the notes that concern this repository are recorded below and the ones that
+  concern the play are with its owner): Independent review of both diffs; every blocking finding
+  resolved; coverage at or above the floor.
+- [ ] ⬜ **Task 4.2**: The review's notes about the play half reach its owner: a remote member declared
+  absent is skipped by the play when it is the team's only member, so it is neither refused nor
+  honoured; a stale comment in the play's header about what a served entry carries; the play's inputs
+  documentation omits the served entry's `coordinator` and `duties`. Not mine to change here.
 
 ### Phase 5: findings of the independent review
 
@@ -102,6 +110,15 @@ it and writes its detector before any fix.
 - [x] ✅ **Task 5.6** (the check can run in part: the link-is-the-bridge and has-an-address facts need no team, so a remote seat now gets `guestfacts.Bridged`, seen red first; only the address-inside-the-team's-networks half is skipped, because the team's effective networks are held by the machine that runs it; the class statement follows): The reason the bridge-link part of the source check is skipped for a remote
   seat is stated, or the check is run; the class statement (no analyzer can express it) is moved
   into this plan from the journal.
+
+**Stated limits of a remote seat (from the review).** The apply-time reach check does not run for a
+remote seat: its reach is the remote team's, and no certificate for that team is held here, so a
+guest that cannot reach its remote homeserver is not detected at apply. The source check runs only
+the bridge half (Task 5.6). A scoped run (`--only-teams`) leaves out the served teams it does not
+name and acts on the ones it does. `RemoteInputs` is used in process only; read from the decode path
+and not run, encoding it through `Input.Encode` and decoding it with no served set probably refuses a
+remote member, so a future caller that encodes it should carry the served set and prove it with a
+round-trip test.
 
 **Class statement (Defence Before Fix).** The class is a host path that needs a locally run team
 where the seat's own record would do. A syntactic analyzer cannot tell which team reads are
