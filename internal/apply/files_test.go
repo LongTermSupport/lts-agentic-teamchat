@@ -84,6 +84,64 @@ func TestRosterFileRefuses(t *testing.T) {
 	}
 }
 
+// A coordinator switch the health tick records before it writes any part of it (Plan 00002 Task
+// 1.5a): the seat to demote (null when none is acting) and the seat to promote, in the pending
+// record, so that any later run finishes it with no new reading.
+const switchPending = `"pending":{"op":"failover.switch","step":"record","since_ms":9,` +
+	`"demote":"myrepo.1+desk.podman","promote":"myrepo.2+desk.podman"}}`
+
+func switchRoster() string {
+	return strings.Replace(fullRoster, `"pending":{"op":"member.add","step":"account","since_ms":9,"handle":"myrepo.2+desk.podman"}}`, switchPending, 1)
+}
+
+func TestRosterFilePendingSwitchRoundTrips(t *testing.T) {
+	raw := switchRoster()
+	if raw == fullRoster {
+		t.Fatal("the fixture edit did not apply")
+	}
+	f, err := DecodeRosterFile([]byte(raw), alphaID())
+	if err != nil {
+		t.Fatalf("DecodeRosterFile: %v", err)
+	}
+	if f.Pending == nil || f.Pending.Op != OpFailoverSwitch || f.Pending.Switch == nil ||
+		f.Pending.Switch.Demote != "myrepo.1+desk.podman" || f.Pending.Switch.Promote != "myrepo.2+desk.podman" {
+		t.Fatalf("decoded pending %+v", f.Pending)
+	}
+	if got := string(f.Encode()); got != raw {
+		t.Fatalf("Encode:\n%s\nwant:\n%s", got, raw)
+	}
+	none := strings.Replace(raw, `"demote":"myrepo.1+desk.podman"`, `"demote":null`, 1)
+	g, err := DecodeRosterFile([]byte(none), alphaID())
+	if err != nil || g.Pending.Switch.Demote != "" || string(g.Encode()) != none {
+		t.Fatalf("a switch with no seat to demote: %v %+v", err, g.Pending)
+	}
+}
+
+func TestRosterFilePendingSwitchRefuses(t *testing.T) {
+	raw := switchRoster()
+	cases := map[string]string{
+		"no promote":            strings.Replace(raw, `,"promote":"myrepo.2+desk.podman"`, ``, 1),
+		"no demote key":         strings.Replace(raw, `"demote":"myrepo.1+desk.podman",`, ``, 1),
+		"promote not a handle":  strings.Replace(raw, `"promote":"myrepo.2+desk.podman"`, `"promote":"alice"`, 1),
+		"promote null":          strings.Replace(raw, `"promote":"myrepo.2+desk.podman"`, `"promote":null`, 1),
+		"demote not a handle":   strings.Replace(raw, `"demote":"myrepo.1+desk.podman"`, `"demote":"x"`, 1),
+		"a switch on another op": strings.Replace(raw, `"op":"failover.switch"`, `"op":"team.apply"`, 1),
+		"a handle with a switch": strings.Replace(raw, `"since_ms":9,`, `"since_ms":9,"handle":"myrepo.2+desk.podman",`, 1),
+	}
+	for name, bad := range cases {
+		if bad == raw {
+			t.Fatalf("%s: the fixture edit did not apply", name)
+		}
+		if _, err := DecodeRosterFile([]byte(bad), alphaID()); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	other := strings.Replace(fullRoster, `"op":"member.add"`, `"op":"member.add","promote":"myrepo.2+desk.podman"`, 1)
+	if _, err := DecodeRosterFile([]byte(other), alphaID()); err == nil {
+		t.Error("a promote key on a member operation: accepted")
+	}
+}
+
 func TestRosterFileRefusalQuotesAKey(t *testing.T) {
 	raw := strings.Replace(fullRoster, `"seq":41`, `"seq":41,"x\nCHANGED\tforged":1`, 1)
 	_, err := DecodeRosterFile([]byte(raw), alphaID())

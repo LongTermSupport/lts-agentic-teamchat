@@ -52,6 +52,14 @@ const (
 // OpTeamApply is `pending`'s op while `team apply` runs (n2b-D8).
 const OpTeamApply = "team.apply"
 
+// OpFailoverSwitch is `pending`'s op while a coordinator switch the health tick decided is under way
+// (Plan 00002): the record carries the switch, so any later run finishes it with no new reading.
+const OpFailoverSwitch = "failover.switch"
+
+// Switch is the coordinator change a failover.switch record carries: the seat to demote ("" when
+// none is acting) and the seat to promote.
+type Switch struct{ Demote, Promote string }
+
 var kindRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 
 // RosterFile is `ctl/<team>/roster.json` (C 3.6.1, AP1).
@@ -89,11 +97,13 @@ type Human struct {
 	Needs      string
 }
 
-// Pending is the one operation in progress; Handle is a member operation's only.
+// Pending is the one operation in progress; Handle is a member operation's only, Switch a
+// failover.switch's.
 type Pending struct {
 	Op, Step string
 	SinceMS  int64
 	Handle   string
+	Switch   *Switch
 }
 
 // NewRosterFile is a new team's empty roster, at seq 0.
@@ -129,6 +139,9 @@ func (f RosterFile) Encode() []byte {
 		members := []proto.Member{proto.M("op", proto.Str(p.Op)), proto.M("step", proto.Str(p.Step)), proto.M("since_ms", proto.Int(p.SinceMS))}
 		if p.Handle != "" {
 			members = append(members, proto.M("handle", proto.Str(p.Handle)))
+		}
+		if s := p.Switch; s != nil {
+			members = append(members, proto.M("demote", nullable(s.Demote)), proto.M("promote", proto.Str(s.Promote)))
 		}
 		pending = proto.Obj(members...)
 	}
@@ -329,7 +342,7 @@ func (r *reader) human(v proto.Value, path string) Human {
 // pending reads `pending`: a member operation (`member.<verb>`) carries its handle, any other
 // does not.
 func (r *reader) pending(v proto.Value) *Pending {
-	m := r.object(v, "pending", []string{"op", "step", keySince}, "handle")
+	m := r.object(v, "pending", []string{"op", "step", keySince}, "handle", "demote", "promote")
 	p := &Pending{
 		Op:      r.str(m["op"], "pending.op", false, func(s string) bool { return s != "" && !strings.ContainsFunc(s, isControl) }),
 		Step:    r.str(m["step"], "pending.step", false, func(s string) bool { return !strings.ContainsFunc(s, isControl) }),
@@ -342,7 +355,29 @@ func (r *reader) pending(v proto.Value) *Pending {
 	case member != hasHandle:
 		r.fail("pending.handle", "is a member operation's only, and required by one")
 	}
+	p.Switch = r.pendingSwitch(m, p.Op == OpFailoverSwitch)
 	return p
+}
+
+// pendingSwitch reads a failover.switch's two seats: `demote` (null when none is acting) and
+// `promote`, both required by that op and refused for any other.
+func (r *reader) pendingSwitch(m map[string]proto.Value, isSwitch bool) *Switch {
+	demote, hasDemote := m["demote"]
+	promote, hasPromote := m["promote"]
+	if !isSwitch {
+		if hasDemote || hasPromote {
+			r.fail("pending", "has demote or promote, which a failover.switch only has")
+		}
+		return nil
+	}
+	if !hasDemote || !hasPromote {
+		r.fail("pending", "is a failover.switch with no demote and promote")
+		return nil
+	}
+	return &Switch{
+		Demote:  r.str(demote, "pending.demote", true, validHandle),
+		Promote: r.str(promote, "pending.promote", false, validHandle),
+	}
 }
 
 func isControl(c rune) bool { return c < 0x20 || c == 0x7f }
