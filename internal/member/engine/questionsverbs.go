@@ -608,6 +608,7 @@ func (e *Engine) closeQuestions(ctx context.Context, a wire.CloseArgs, stdin *st
 	if stdin != nil {
 		note = *stdin
 	}
+	var closed []int64
 	if _, err := st.tm.Questions(ctx, func(v team.QuestionsView) ([]team.Placement, error) {
 		for _, n := range ns {
 			q, err := keptQuestion(st, v, n)
@@ -615,15 +616,27 @@ func (e *Engine) closeQuestions(ctx context.Context, a wire.CloseArgs, stdin *st
 				return nil, err
 			}
 			if q.Closed {
-				return nil, exits.New(exits.CodeTarget, &st.id, msgQClosed, exits.Name(proto.QuestionName(int(n))))
+				closed = append(closed, n)
 			}
 		}
 		return nil, nil
 	}); err != nil {
 		return doneOf(err)
 	}
+	queued, err := e.queuedPosts(st, closed, false, msgQClosed)
+	if err != nil {
+		return doneOf(err)
+	}
 	var recs []records.Record
 	for _, n := range ns {
+		if ent, ok := queued[n]; ok {
+			rs, err := e.queuedRetry(ctx, st, n, ent)
+			if err != nil {
+				return doneOf(err)
+			}
+			recs = append(recs, rs...)
+			continue
+		}
 		rs, err := e.closeOne(ctx, st, n, note)
 		if err != nil {
 			return doneOf(err)
@@ -658,6 +671,59 @@ func (e *Engine) closeOne(ctx context.Context, st sendTeam, n int64, note string
 	return append(recs, r), nil
 }
 
+// queuedPosts judges the questions in ns, which the index reads as already in the state a verb
+// would put them in (closed for close, open for reopen). The index also reads a question so from
+// the placement of an own post still in the outbox (QX3), which is not the homeserver's state. A
+// question whose closing (reopening, with reopen) post is still queued is returned with that
+// entry, and the verb answers it as queued; any other is refused with msg, as the index says.
+func (e *Engine) queuedPosts(st sendTeam, ns []int64, reopen bool, msg exits.Template) (map[int64]state.Sending, error) {
+	if len(ns) == 0 {
+		return nil, nil
+	}
+	store, err := e.Load(st.id, st.self)
+	if err != nil {
+		return nil, err
+	}
+	queued := map[int64]state.Sending{}
+	for _, n := range ns {
+		ent, ok := queuedFlagPost(store, n, reopen)
+		if !ok {
+			return nil, exits.New(exits.CodeTarget, &st.id, msg, exits.Name(proto.QuestionName(int(n))))
+		}
+		queued[n] = ent
+	}
+	return queued, nil
+}
+
+// queuedFlagPost is the entry of s's outbox that is an own post in question n's thread closing it
+// (reopening it, with reopen), false when none is queued.
+func queuedFlagPost(s state.Store, n int64, reopen bool) (state.Sending, bool) {
+	for _, ent := range s.Outbox.Sending {
+		if ent.Room != proto.PurposeQuestions {
+			continue
+		}
+		p, ok := team.PlacementOf(ent.Txn, ent.Content)
+		if !ok || p.Thread == nil || p.Thread.N != n {
+			continue
+		}
+		if reopen && p.Thread.Reopen || !reopen && p.Thread.Close {
+			return ent, true
+		}
+	}
+	return state.Sending{}, false
+}
+
+// queuedRetry is a retry's answer when its post is still queued: the sent record the first call
+// gave (queued, no id) and the question as the index reads it, and nothing posted a second time.
+func (e *Engine) queuedRetry(ctx context.Context, st sendTeam, n int64, ent state.Sending) ([]records.Record, error) {
+	view, err := indexView(ctx, st)
+	if err != nil {
+		return nil, err
+	}
+	s := qsent{since: ent.SinceMS}
+	return []records.Record{sentRecord(st.id, s), questionAfter(st, view, n, s, false, false)}, nil
+}
+
 // reopenQuestion is the coordinator's reopen of one closed question: a quiet reopening post, then
 // the retitle back (the closed prefix gone) when this seat posted its root. The question is
 // judged before anything is sent.
@@ -674,17 +740,29 @@ func (e *Engine) reopenQuestion(ctx context.Context, a wire.ReopenArgs, stdin *s
 	if stdin != nil {
 		note = *stdin
 	}
+	var open []int64
 	if _, err := st.tm.Questions(ctx, func(v team.QuestionsView) ([]team.Placement, error) {
 		q, err := keptQuestion(st, v, n)
 		if err != nil {
 			return nil, err
 		}
 		if !q.Closed {
-			return nil, exits.New(exits.CodeTarget, &st.id, msgQNotClosed, exits.Name(proto.QuestionName(int(n))))
+			open = append(open, n)
 		}
 		return nil, nil
 	}); err != nil {
 		return doneOf(err)
+	}
+	queued, err := e.queuedPosts(st, open, true, msgQNotClosed)
+	if err != nil {
+		return doneOf(err)
+	}
+	if ent, ok := queued[n]; ok {
+		rs, err := e.queuedRetry(ctx, st, n, ent)
+		if err != nil {
+			return doneOf(err)
+		}
+		return writeRecords(out, rs...)
 	}
 	s, v, err := e.qpost(ctx, st, state.SendThread, false, func(c proto.Composer, _ team.QuestionsView) (proto.Outgoing, error) {
 		o, err := c.Thread(proto.ThreadPost{N: n, Text: note, Reopen: true})
