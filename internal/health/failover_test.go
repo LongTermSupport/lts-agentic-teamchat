@@ -50,7 +50,7 @@ func standbyWorld(t *testing.T) (*world, *switcher, *boot) {
 	sw, b := &switcher{}, &boot{id: "boot-a", ms: 600_000}
 	w.failover, w.boot = sw, b
 	w.viewer.view.Standby = &StandbyFacts{Primary: primarySeat, Standby: standbySeat, Acting: primarySeat}
-	w.presence(t, "online", "online")
+	w.presence(t, "online")
 	// The first tick has no earlier stamp, so it is a break and starts no run: it is the priming
 	// tick, and every test begins after it.
 	w.tick1(t, b)
@@ -75,15 +75,13 @@ func (w *world) keptAsPrimed(t *testing.T, when string) {
 	}
 }
 
-// presence sets what the view reports of the two seats; "" leaves a seat out (unknown).
-func (w *world) presence(t *testing.T, primary, standby string) {
+// presence sets what the view reports of the primary, the standby being online; "" leaves the
+// primary out of the view (unknown).
+func (w *world) presence(t *testing.T, primary string) {
 	t.Helper()
-	p := map[string]string{}
+	p := map[string]string{standbySeat: "online"}
 	if primary != "" {
 		p[primarySeat] = primary
-	}
-	if standby != "" {
-		p[standbySeat] = standby
 	}
 	w.viewer.view.Presence = p
 }
@@ -101,7 +99,7 @@ func (w *world) failoverFile() string { return filepath.Join(w.dir, "alpha", "fa
 func TestNoFailoverSeamDecidesNothing(t *testing.T) {
 	w, sw, b := standbyWorld(t)
 	w.failover = nil
-	w.presence(t, "offline", "online")
+	w.presence(t, "offline")
 	for range 15 {
 		w.tick1(t, b)
 	}
@@ -114,7 +112,7 @@ func TestNoFailoverSeamDecidesNothing(t *testing.T) {
 func TestATeamWithNoStandbyDecidesNothing(t *testing.T) {
 	w, sw, b := standbyWorld(t)
 	w.viewer.view.Standby = nil
-	w.presence(t, "offline", "online")
+	w.presence(t, "offline")
 	for range 15 {
 		w.tick1(t, b)
 	}
@@ -126,7 +124,7 @@ func TestATeamWithNoStandbyDecidesNothing(t *testing.T) {
 func TestTheStandbyTakesOverAfterTenReadings(t *testing.T) {
 	w, sw, b := standbyWorld(t)
 	w.tick1(t, b)
-	w.presence(t, "offline", "online")
+	w.presence(t, "offline")
 	for i := 1; i <= failover.AbsentAfter-1; i++ {
 		w.tick1(t, b)
 		if len(sw.got) != 0 {
@@ -145,7 +143,7 @@ func TestTheStandbyTakesOverAfterTenReadings(t *testing.T) {
 
 func TestAnIdlePrimaryReadsAsNotOnline(t *testing.T) {
 	w, sw, b := standbyWorld(t)
-	w.presence(t, "unavailable", "online")
+	w.presence(t, "unavailable")
 	for range failover.AbsentAfter {
 		w.tick1(t, b)
 	}
@@ -156,13 +154,13 @@ func TestAnIdlePrimaryReadsAsNotOnline(t *testing.T) {
 
 func TestAnUnknownReadingEndsTheRun(t *testing.T) {
 	w, sw, b := standbyWorld(t)
-	w.presence(t, "offline", "online")
+	w.presence(t, "offline")
 	for range failover.AbsentAfter - 1 {
 		w.tick1(t, b)
 	}
-	w.presence(t, "", "online")
+	w.presence(t, "")
 	w.tick1(t, b)
-	w.presence(t, "offline", "online")
+	w.presence(t, "offline")
 	w.tick1(t, b)
 	if len(sw.got) != 0 {
 		t.Fatalf("a switch after an unknown reading: %+v", sw.got)
@@ -171,7 +169,7 @@ func TestAnUnknownReadingEndsTheRun(t *testing.T) {
 
 func TestAGapOfMoreThanThreePeriodsEndsTheRuns(t *testing.T) {
 	w, sw, b := standbyWorld(t)
-	w.presence(t, "offline", "online")
+	w.presence(t, "offline")
 	for range failover.AbsentAfter - 1 {
 		w.tick1(t, b)
 	}
@@ -184,7 +182,7 @@ func TestAGapOfMoreThanThreePeriodsEndsTheRuns(t *testing.T) {
 
 func TestANewBootEndsTheRuns(t *testing.T) {
 	w, sw, b := standbyWorld(t)
-	w.presence(t, "offline", "online")
+	w.presence(t, "offline")
 	for range failover.AbsentAfter - 1 {
 		w.tick1(t, b)
 	}
@@ -197,7 +195,7 @@ func TestANewBootEndsTheRuns(t *testing.T) {
 
 func TestARestartedHomeserverEndsTheRuns(t *testing.T) {
 	w, sw, b := standbyWorld(t)
-	w.presence(t, "offline", "online")
+	w.presence(t, "offline")
 	for range failover.AbsentAfter - 1 {
 		w.tick1(t, b)
 	}
@@ -211,7 +209,7 @@ func TestARestartedHomeserverEndsTheRuns(t *testing.T) {
 func TestARecordedRestoreMakesNoSwitch(t *testing.T) {
 	w, sw, b := standbyWorld(t)
 	w.restores.state = RestoreState{Restore: &status.Restore{}, Problem: status.Problem{What: "a restore is recorded", Fix: "x"}}
-	w.presence(t, "offline", "online")
+	w.presence(t, "offline")
 	for range failover.AbsentAfter + 2 {
 		w.tick1(t, b)
 	}
@@ -223,7 +221,7 @@ func TestARecordedRestoreMakesNoSwitch(t *testing.T) {
 
 func TestABusyLockMakesNoSwitchAndKeepsNoRun(t *testing.T) {
 	w, sw, b := standbyWorld(t)
-	w.presence(t, "offline", "online")
+	w.presence(t, "offline")
 	w.locks.busy[id(t, "alpha")] = true
 	for range failover.AbsentAfter + 2 {
 		out := w.tick1(t, b)
@@ -239,7 +237,7 @@ func TestABusyLockMakesNoSwitchAndKeepsNoRun(t *testing.T) {
 
 func TestAFailedSwitchIsAProblemAndIsTriedAgain(t *testing.T) {
 	w, sw, b := standbyWorld(t)
-	w.presence(t, "offline", "online")
+	w.presence(t, "offline")
 	sw.err = errors.New("the child could not write the roster")
 	for range failover.AbsentAfter {
 		w.tick1(t, b)
@@ -260,7 +258,7 @@ func TestAFailedSwitchIsAProblemAndIsTriedAgain(t *testing.T) {
 
 func TestACorruptRunsFileIsAProblemAndMakesNoSwitch(t *testing.T) {
 	w, sw, b := standbyWorld(t)
-	w.presence(t, "offline", "online")
+	w.presence(t, "offline")
 	if err := os.WriteFile(w.failoverFile(), []byte(`{"v":9}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +273,7 @@ func TestACorruptRunsFileIsAProblemAndMakesNoSwitch(t *testing.T) {
 func TestADampedHandBackIsAProblem(t *testing.T) {
 	w, _, b := standbyWorld(t)
 	w.viewer.view.Standby = &StandbyFacts{Primary: primarySeat, Standby: standbySeat, Acting: standbySeat}
-	w.presence(t, "online", "online")
+	w.presence(t, "online")
 	saved := failover.Saved{
 		State: failover.State{Primary: failover.Run{Presence: failover.Online, Count: 5}, Handbacks: failover.DamperHandbacks, Quiet: 3},
 		Stamp: failover.Stamp{BootID: "boot-a", BootMS: b.ms, HomeserverSinceMS: w.clock.Now().Add(-time.Hour).UnixMilli()},
@@ -291,7 +289,7 @@ func TestADampedHandBackIsAProblem(t *testing.T) {
 
 func TestTheRunsAreKeptBetweenTicks(t *testing.T) {
 	w, _, b := standbyWorld(t)
-	w.presence(t, "offline", "online")
+	w.presence(t, "offline")
 	for range 3 {
 		w.tick1(t, b)
 	}
@@ -307,7 +305,7 @@ func TestTheRunsAreKeptBetweenTicks(t *testing.T) {
 
 func TestAViewThatFailedMakesNoDecision(t *testing.T) {
 	w, sw, b := standbyWorld(t)
-	w.presence(t, "offline", "online")
+	w.presence(t, "offline")
 	w.viewer.err = errors.New("the view child failed")
 	for range failover.AbsentAfter + 2 {
 		w.tick1(t, b)

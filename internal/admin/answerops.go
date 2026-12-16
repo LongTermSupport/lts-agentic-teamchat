@@ -446,34 +446,34 @@ func decodeView(v proto.Value) (health.View, error) {
 	members, merr := items(obj["members"], decodeMember)
 	humans, herr := items(obj["humans"], decodeHuman)
 	problems, perr := items(obj["problems"], decodeProblem)
-	presence, qerr := decodePresence(obj)
-	standby, serr := decodeStandby(obj)
-	return health.View{Members: members, Humans: humans, Problems: problems, Presence: presence, Standby: standby}, errors.Join(merr, herr, perr, qerr, serr)
+	out := health.View{Members: members, Humans: humans, Problems: problems}
+	var qerr, serr error
+	if p, given := obj[keyPresence]; given {
+		out.Presence, qerr = decodePresence(p)
+	}
+	if s, given := obj[keyStandby]; given {
+		var facts health.StandbyFacts
+		facts, serr = decodeStandby(s)
+		out.Standby = &facts
+	}
+	return out, errors.Join(merr, herr, perr, qerr, serr)
 }
 
-// decodeStandby is the view's standby facts, nil when it has none.
-func decodeStandby(obj map[string]proto.Value) (*health.StandbyFacts, error) {
-	v, given := obj[keyStandby]
-	if !given {
-		return nil, nil
-	}
+// decodeStandby is the view's standby facts object.
+func decodeStandby(v proto.Value) (health.StandbyFacts, error) {
 	f, err := newFields(v, "primary", "standby", "acting", "primary_gone", "standby_gone")
 	if err != nil {
-		return nil, fmt.Errorf("standby: %w", err)
+		return health.StandbyFacts{}, fmt.Errorf("standby: %w", err)
 	}
-	s := &health.StandbyFacts{
+	s := health.StandbyFacts{
 		Primary: f.str("primary"), Standby: f.str("standby"), Acting: f.str("acting"),
 		PrimaryGone: f.bool("primary_gone"), StandbyGone: f.bool("standby_gone"),
 	}
 	return s, errors.Join(f.errs...)
 }
 
-// decodePresence is the view's presence object, nil when it has none: each value a state name.
-func decodePresence(obj map[string]proto.Value) (map[string]string, error) {
-	v, given := obj[keyPresence]
-	if !given {
-		return nil, nil
-	}
+// decodePresence is the view's presence object: each value a state name.
+func decodePresence(v proto.Value) (map[string]string, error) {
 	if v.Kind() != proto.KindObject {
 		return nil, errors.New("presence is not an object")
 	}

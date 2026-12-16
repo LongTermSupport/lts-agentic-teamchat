@@ -41,17 +41,17 @@ func TestSavedRunsAreReadStrictly(t *testing.T) {
 	const ok = `{"v":1,"primary":{"presence":"not-online","count":7},"standby":{"presence":"online","count":4},` +
 		`"handbacks":1,"quiet":12,"boot_id":"boot-a","boot_ms":600000,"hs_since_ms":1760000000000}`
 	for name, raw := range map[string]string{
-		"an unknown key":          strings.Replace(ok, `"v":1,`, `"v":1,"extra":true,`, 1),
-		"another version":         strings.Replace(ok, `"v":1`, `"v":2`, 1),
-		"trailing data":           ok + ` {}`,
-		"a presence of unknown":   strings.Replace(ok, `"not-online"`, `"unknown"`, 1),
+		"an unknown key":                  strings.Replace(ok, `"v":1,`, `"v":1,"extra":true,`, 1),
+		"another version":                 strings.Replace(ok, `"v":1`, `"v":2`, 1),
+		"trailing data":                   ok + ` {}`,
+		"a presence of unknown":           strings.Replace(ok, `"not-online"`, `"unknown"`, 1),
 		"a presence of none with a count": strings.Replace(ok, `"presence":"online","count":4`, `"presence":"","count":4`, 1),
-		"a negative count":        strings.Replace(ok, `"count":7`, `"count":-1`, 1),
-		"a count past the cap":    strings.Replace(ok, `"count":7`, `"count":1001`, 1),
-		"a negative hand-back":    strings.Replace(ok, `"handbacks":1`, `"handbacks":-1`, 1),
-		"not an object":           `[]`,
-		"empty":                   ``,
-		"a stamp without a boot":  strings.Replace(ok, `"boot_id":"boot-a"`, `"boot_id":""`, 1),
+		"a negative count":                strings.Replace(ok, `"count":7`, `"count":-1`, 1),
+		"a count past the cap":            strings.Replace(ok, `"count":7`, `"count":1001`, 1),
+		"a negative hand-back":            strings.Replace(ok, `"handbacks":1`, `"handbacks":-1`, 1),
+		"not an object":                   `[]`,
+		"empty":                           ``,
+		"a stamp without a boot":          strings.Replace(ok, `"boot_id":"boot-a"`, `"boot_id":""`, 1),
 	} {
 		path := filepath.Join(t.TempDir(), "failover.json")
 		if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {

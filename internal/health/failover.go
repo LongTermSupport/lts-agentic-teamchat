@@ -58,16 +58,17 @@ func (t *Tick) failoverStep(ctx context.Context, team Team, f *facts) []status.P
 		return nil
 	}
 	path := t.cfg.FailoverPath(team.ID)
-	bad := func(what, fix string, err error) []status.Problem {
-		return []status.Problem{{What: what, Fix: fix + ": " + err.Error()}}
+	// A problem names its cause as a fixed class and never carries an error's own text.
+	bad := func(what, fix string) []status.Problem {
+		return []status.Problem{{What: what, Fix: fix}}
 	}
 	prev, found, err := failover.Load(path)
 	if err != nil {
-		return bad("the failover record cannot be read", "inspect and remove "+path, err)
+		return bad("the failover record cannot be read", "inspect the team's failover.json in the status directory, and remove it once it is understood")
 	}
 	bootID, bootMS, err := t.cfg.Boot()
 	if err != nil {
-		return bad("the failover step cannot read the boot clock", "check the host's boot clock", err)
+		return bad("the failover step cannot read the boot clock", "check that the host's boot id and boot clock can be read")
 	}
 	now := failover.Stamp{BootID: bootID, BootMS: bootMS}
 	if !f.unit.ActiveSince.IsZero() {
@@ -87,7 +88,7 @@ func (t *Tick) failoverStep(ctx context.Context, team Team, f *facts) []status.P
 	if decision.Kind != failover.KindNone {
 		if err := t.cfg.Failover.Apply(ctx, team.ID, decision); err != nil {
 			// The runs are kept as they were, so the next tick decides the same again.
-			return bad("the coordinator switch could not be made", "see the member and the homeserver logs", err)
+			return bad("the coordinator switch could not be made", "see the health tick's log for the cause")
 		}
 	}
 	if decision.Damped && standby.Acting == standby.Standby {
@@ -97,7 +98,7 @@ func (t *Tick) failoverStep(ctx context.Context, team Team, f *facts) []status.P
 		})
 	}
 	if err := failover.Save(path, failover.Saved{State: next, Stamp: now}, t.cfg.GID); err != nil {
-		return append(problems, bad("the failover record cannot be written", "check the status directory", err)...)
+		return append(problems, bad("the failover record cannot be written", "check the status directory is writable and has space")...)
 	}
 	return problems
 }

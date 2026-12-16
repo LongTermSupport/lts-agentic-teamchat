@@ -69,7 +69,7 @@ type View struct {
 // coordinator and standby, the seat that acts as coordinator now ("" for none), and whether either
 // is gone, which is not an enrolled member of the team.
 type StandbyFacts struct {
-	Primary, Standby, Acting     string
+	Primary, Standby, Acting string
 	PrimaryGone, StandbyGone bool
 }
 
