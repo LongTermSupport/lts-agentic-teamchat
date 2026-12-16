@@ -23,6 +23,7 @@ func (f *fakeTeam) Media(_ context.Context, id string, room, out *string) (recor
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.mediaAsked = mediaAsk{id: id, room: room, out: out}
+	f.mediaCalls++
 	return f.media, f.mediaErr
 }
 

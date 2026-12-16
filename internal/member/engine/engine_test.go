@@ -278,6 +278,7 @@ type fakeTeam struct {
 	media      records.Media
 	mediaErr   error
 	mediaAsked mediaAsk
+	mediaCalls int
 
 	ran   bool
 	block bool

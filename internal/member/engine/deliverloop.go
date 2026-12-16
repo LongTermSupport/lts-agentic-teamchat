@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"maps"
 	"math"
 	"slices"
 	"time"
@@ -47,6 +48,9 @@ type job struct {
 	names namer
 	items []state.Pending
 	known map[string]bool
+	// images are the human image posts among the items whose image is not fetched yet, taken from
+	// the state goroutine's content (issue 151).
+	images []imageWant
 }
 
 // looked is one team the turn's look can deliver for.
@@ -243,6 +247,9 @@ func lookAt(h *held, now time.Duration, wall int64) (looked, time.Duration) {
 		}
 		l.items = append(l.items, p)
 		l.known[p.ID] = known
+		if h.wantsImage(p) {
+			l.images = append(l.images, imageWant{id: p.ID, room: p.Room})
+		}
 	}
 	if at, has := h.delivery.factsAt(h.health.Stopped, len(h.forgeHolds(wall, true)) > 0); has {
 		if l.factsDue = now >= at; !l.factsDue && (due == 0 || at < due) {
@@ -250,6 +257,16 @@ func lookAt(h *held, now time.Duration, wall int64) (looked, time.Duration) {
 		}
 	}
 	return l, due
+}
+
+// wantsImage is whether p is a human's image post whose image has not been fetched yet.
+func (h *held) wantsImage(p state.Pending) bool {
+	v, ok := h.content[p.ID]
+	if !ok || p.Item != records.KindHuman || !v.Human.Image {
+		return false
+	}
+	_, done := h.images[p.ID]
+	return !done
 }
 
 // maxHeldWait bounds the loop's wait for a held item's slot, whatever time a store gives it:
@@ -288,11 +305,12 @@ func (j *job) plan() plan {
 // line's outcome persisted after it.
 func (e *Engine) deliver(ctx context.Context, j *job) pace {
 	got := e.refetch(ctx, j.plan())
+	pics := e.fetchImages(ctx, j, got)
 	var (
 		d dial
 		p pace
 	)
-	if err := e.do(ctx, func() { d, p = e.prepare(j, got) }); err != nil || d.built.Text == "" {
+	if err := e.do(ctx, func() { d, p = e.prepare(j, got, pics) }); err != nil || d.built.Text == "" {
 		return p
 	}
 	conn, closeConn, p := e.connect(ctx, d.target)
@@ -331,11 +349,12 @@ func (e *Engine) deliver(ctx context.Context, j *job) pace {
 
 // prepare is step 4, on the state goroutine: the re-fetched items judged again, then the
 // delivery built. No text means nothing to dial: the failed slots are dropped in one write.
-func (e *Engine) prepare(j *job, got map[key]fetched) (dial, pace) {
+func (e *Engine) prepare(j *job, got map[key]fetched, pics map[string]imageOutcome) (dial, pace) {
 	h := e.teams[j.id]
 	if h != j.h || !eligible(h, nil) || !e.liveLocked() {
 		return dial{}, paceNone
 	}
+	maps.Copy(h.images, pics)
 	now := e.cfg.Clock.Boot()
 	for _, f := range got {
 		if f.err != nil && !errors.Is(f.err, team.ErrItemGone) {

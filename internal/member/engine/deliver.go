@@ -323,6 +323,7 @@ func deliveryItems(h *held, wall int64) []deliver.Item {
 			it.Timeout = timeoutOf(p, h.store.Outbox.Pings)
 		} else if known {
 			it.Verdict = &v
+			it.Image, it.ImageRefused = h.images[p.ID].path, h.images[p.ID].refused
 		}
 		out = append(out, it)
 	}
@@ -369,12 +370,14 @@ func (h *held) rememberAll(added map[string]proto.Verdict) {
 // dropContent forgets the content of an item that was delivered; its first line stays quotable.
 func (h *held) dropContent(id string) {
 	delete(h.content, id)
+	delete(h.images, id)
 }
 
 // forgetItem drops an item that is never to be shown, its content and its quote both: a redacted
 // or dropped item is not quotable.
 func (h *held) forgetItem(id string) {
 	delete(h.content, id)
+	delete(h.images, id)
 	if _, ok := h.quotes.text[id]; !ok {
 		return
 	}

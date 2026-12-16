@@ -103,6 +103,42 @@ func TestEntryHumanIsTheWorkedExample(t *testing.T) {
 	)
 }
 
+// Issue 151: a human's image is a file the member fetched; the entry says where, in an `image:` line
+// after the body, so the session can view it. A refused image is said by its reason, never dropped.
+func TestEntryHumanImageIsToldByItsPathOrItsRefusal(t *testing.T) {
+	e := humanEntry()
+	e.Body = "media: image; type: image/png; size: 12 bytes; file: a.png"
+	e.Image = "/seat/media/abc123.png"
+	lines := mustLines(t, e)
+	wantLines(t, "image", lines[len(lines)-2:],
+		`body: "media: image; type: image/png; size: 12 bytes; file: a.png"`,
+		"image: /seat/media/abc123.png (fetched for you: read that file to view the image)",
+	)
+	e.Image, e.ImageRefused = "", ImageTooBig
+	lines = mustLines(t, e)
+	wantLines(t, "refused", lines[len(lines)-1:], "image: not fetched ("+ImageTooBig+"); teamchat media '"+qid('h')+"' says more")
+	e.ImageRefused = ""
+	lines = mustLines(t, e)
+	if strings.HasPrefix(lines[len(lines)-1], "image:") {
+		t.Errorf("an entry with no image told one: %q", lines[len(lines)-1])
+	}
+}
+
+func TestEntryImagePathIsAPlainAbsolutePath(t *testing.T) {
+	for _, bad := range []string{"relative/a.png", "/seat/a.png\nkind: HUMAN", "/seat/a b.png", "/seat/\x00.png"} {
+		e := humanEntry()
+		e.Image = bad
+		if _, err := e.Lines(); err == nil {
+			t.Errorf("image path %q was told", bad)
+		}
+	}
+	e := humanEntry()
+	e.ImageRefused = "any old words"
+	if _, err := e.Lines(); err == nil {
+		t.Error("a refusal that is not one of the closed list was told")
+	}
+}
+
 func TestEntryHumanInQuestions(t *testing.T) {
 	e := humanEntry()
 	e.Questions, e.Revises, e.Re = true, qid('o'), qid('r')
