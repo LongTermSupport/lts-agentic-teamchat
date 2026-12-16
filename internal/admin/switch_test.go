@@ -75,10 +75,10 @@ func TestChildFailoverFailuresAreErrors(t *testing.T) {
 		root  string
 		d     failover.Decision
 	}{
-		"child failed":   {&stubChild{err: ErrChild}, w.root, d},
-		"refused":        {&stubChild{a: failedWith(ClassRefused)}, w.root, d},
-		"unreachable":    {&stubChild{a: failedWith(ClassUnreachable)}, w.root, d},
-		"no team.json":   {&stubChild{a: Answer{OK: true}}, t.TempDir(), d},
+		"child failed":                 {&stubChild{err: ErrChild}, w.root, d},
+		"refused":                      {&stubChild{a: failedWith(ClassRefused)}, w.root, d},
+		"unreachable":                  {&stubChild{a: failedWith(ClassUnreachable)}, w.root, d},
+		"no team.json":                 {&stubChild{a: Answer{OK: true}}, t.TempDir(), d},
 		"a decision that is no switch": {&stubChild{a: Answer{OK: true}}, w.root, failover.Decision{Kind: failover.KindSetReturning}},
 	}
 	for name, c := range cases {

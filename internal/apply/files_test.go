@@ -120,11 +120,11 @@ func TestRosterFilePendingSwitchRoundTrips(t *testing.T) {
 func TestRosterFilePendingSwitchRefuses(t *testing.T) {
 	raw := switchRoster()
 	cases := map[string]string{
-		"no promote":            strings.Replace(raw, `,"promote":"myrepo.2+desk.podman"`, ``, 1),
-		"no demote key":         strings.Replace(raw, `"demote":"myrepo.1+desk.podman",`, ``, 1),
-		"promote not a handle":  strings.Replace(raw, `"promote":"myrepo.2+desk.podman"`, `"promote":"alice"`, 1),
-		"promote null":          strings.Replace(raw, `"promote":"myrepo.2+desk.podman"`, `"promote":null`, 1),
-		"demote not a handle":   strings.Replace(raw, `"demote":"myrepo.1+desk.podman"`, `"demote":"x"`, 1),
+		"no promote":             strings.Replace(raw, `,"promote":"myrepo.2+desk.podman"`, ``, 1),
+		"no demote key":          strings.Replace(raw, `"demote":"myrepo.1+desk.podman",`, ``, 1),
+		"promote not a handle":   strings.Replace(raw, `"promote":"myrepo.2+desk.podman"`, `"promote":"alice"`, 1),
+		"promote null":           strings.Replace(raw, `"promote":"myrepo.2+desk.podman"`, `"promote":null`, 1),
+		"demote not a handle":    strings.Replace(raw, `"demote":"myrepo.1+desk.podman"`, `"demote":"x"`, 1),
 		"a switch on another op": strings.Replace(raw, `"op":"failover.switch"`, `"op":"team.apply"`, 1),
 		"a handle with a switch": strings.Replace(raw, `"since_ms":9,`, `"since_ms":9,"handle":"myrepo.2+desk.podman",`, 1),
 	}

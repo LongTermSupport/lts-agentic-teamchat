@@ -1,0 +1,78 @@
+package wire
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+)
+
+// Plan 00002 Task 1.5a: the coordinator failover is off unless the host's switch is on, and then the
+// tick is given the child's seam, the host's boot clock, its own period and the runs file's path.
+
+func (f *fakeMachine) writeProc(t *testing.T, name, body string) {
+	t.Helper()
+	path := filepath.Join(f.root, "proc", name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTheFailoverSeamIsOffByDefault(t *testing.T) {
+	f := &fakeMachine{root: t.TempDir()}
+	seam := f.machine().failoverSeam(nil)
+	if seam.Failover != nil || seam.Boot != nil || seam.Period != 0 || seam.Path != nil {
+		t.Fatalf("seam %+v with the switch off", seam)
+	}
+}
+
+func TestTheFailoverSeamWhenSwitchedOn(t *testing.T) {
+	f := &fakeMachine{root: t.TempDir()}
+	f.writeProc(t, "sys/kernel/random/boot_id", "3f1c0a52-aaaa-bbbb-cccc-0123456789ab\n")
+	f.writeProc(t, "uptime", "1234.56 4321.00\n")
+	m := f.machine()
+	m.failover = true
+	seam := m.failoverSeam(nil)
+	if seam.Failover == nil || seam.Boot == nil || seam.Period != time.Minute || seam.Path == nil {
+		t.Fatalf("seam %+v with the switch on", seam)
+	}
+	team, err := paths.ParseTeamID("alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := seam.Path(team), f.root+paths.FailoverFile(team); got != want {
+		t.Fatalf("runs file %q, want %q", got, want)
+	}
+	id, ms, err := seam.Boot()
+	if err != nil || id != "3f1c0a52-aaaa-bbbb-cccc-0123456789ab" || ms != 1_234_560 {
+		t.Fatalf("boot %q %d %v", id, ms, err)
+	}
+}
+
+// A boot clock that cannot be read is the tick's error, never a made-up boot.
+func TestTheBootClockRefusesWhatItCannotRead(t *testing.T) {
+	for name, files := range map[string][2]string{
+		"no boot id":       {"", "10.0 5.0\n"},
+		"no uptime":        {"3f1c0a52-aaaa\n", ""},
+		"a bad uptime":     {"3f1c0a52-aaaa\n", "soon\n"},
+		"a negative clock": {"3f1c0a52-aaaa\n", "-1.0 5.0\n"},
+	} {
+		f := &fakeMachine{root: t.TempDir()}
+		if files[0] != "" {
+			f.writeProc(t, "sys/kernel/random/boot_id", files[0])
+		}
+		if files[1] != "" {
+			f.writeProc(t, "uptime", files[1])
+		}
+		m := f.machine()
+		m.failover = true
+		if _, _, err := m.failoverSeam(nil).Boot(); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+}
