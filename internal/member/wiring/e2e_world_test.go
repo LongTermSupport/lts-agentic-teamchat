@@ -560,9 +560,13 @@ func (s *session) as(tm *world) *session {
 	return &view
 }
 
+// describe is the session's failure text: what it printed, its logs, and its own status answer,
+// which says whether its team is up and what sits in its outbox, so a wait that ran out on a slow
+// runner names where the member stopped.
 func (s *session) describe() string {
+	args := []string{"status", "--team", s.w.team.name}
 	return "stdout:\n" + s.out.text() + "\nstderr:\n" + s.errOut.text() + "\nkeeper.log:\n" + s.log("keeper.log") +
-		"\nlink.log:\n" + s.log("link.log")
+		"\nlink.log:\n" + s.log("link.log") + "\n" + describeVerb(args, s.exec(args...))
 }
 
 // log is a file of the session's runtime directory, or why it cannot be read.
