@@ -50,6 +50,7 @@ func standbyWorld(t *testing.T) (*world, *switcher, *boot) {
 	sw, b := &switcher{}, &boot{id: "boot-a", ms: 600_000}
 	w.failover, w.boot = sw, b
 	w.viewer.view.Standby = &StandbyFacts{Primary: primarySeat, Standby: standbySeat, Acting: primarySeat}
+	w.viewer.view.Announced = []string{standbySeat}
 	w.presence(t, "online")
 	// The first tick has no earlier stamp, so it is a break and starts no run: it is the priming
 	// tick, and every test begins after it.
@@ -138,6 +139,40 @@ func TestTheStandbyTakesOverAfterTenReadings(t *testing.T) {
 	}
 	if len(sw.got) != 1 || sw.got[0] != want {
 		t.Fatalf("decisions %+v, want one: %+v", sw.got, want)
+	}
+}
+
+// Plan 00002 Task 1.6a: a standby with no fresh kit announce runs a kit the host cannot tell stands
+// in, or one restarted onto a kit that posts none; it is never promoted, however long the primary is
+// absent, and the standby that announces again is promoted at once on the same absence.
+func TestAStandbyWithNoFreshAnnounceIsNotPromoted(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.tick1(t, b)
+	w.viewer.view.Announced = nil
+	w.presence(t, "offline")
+	for range failover.AbsentAfter + 5 {
+		w.tick1(t, b)
+	}
+	if len(sw.got) != 0 {
+		t.Fatalf("a standby with no announce was promoted: %+v", sw.got)
+	}
+	w.viewer.view.Announced = []string{standbySeat}
+	w.tick1(t, b)
+	if len(sw.got) != 1 || sw.got[0].Switch.Promote != standbySeat {
+		t.Fatalf("decisions %+v, want the standby promoted once it announces", sw.got)
+	}
+}
+
+// An announce of the primary alone is no announce of the standby.
+func TestTheStandbyIsNotPromotedOnThePrimarysAnnounce(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.viewer.view.Announced = []string{primarySeat}
+	w.presence(t, "offline")
+	for range failover.AbsentAfter + 2 {
+		w.tick1(t, b)
+	}
+	if len(sw.got) != 0 {
+		t.Fatalf("decisions %+v on the primary's announce", sw.got)
 	}
 }
 

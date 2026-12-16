@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -86,7 +87,10 @@ func (t *Tick) failoverStep(ctx context.Context, team Team, f *facts) []status.P
 	facts := failover.Facts{
 		Declared: failover.Declared{Primary: standby.Primary, Standby: standby.Standby}, Acting: standby.Acting,
 		Primary: failover.Seat{Handle: standby.Primary, Gone: standby.PrimaryGone},
-		Standby: failover.Seat{Handle: standby.Standby, Gone: standby.StandbyGone},
+		// A standby with no fresh kit announce is not promoted (Plan 00002 Task 1.6a): its kit may
+		// predate the key, or it may have restarted onto one that posts none. The primary's kit is
+		// not asked, because handing back is to the declared coordinator whatever it runs.
+		Standby: failover.Seat{Handle: standby.Standby, Gone: standby.StandbyGone, OldKit: !slices.Contains(f.view.Announced, standby.Standby)},
 	}
 	if standby.Pending.Promote != "" {
 		recorded := standby.Pending

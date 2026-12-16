@@ -423,8 +423,8 @@ func TestAnOwedReceiptPostedTwiceIsOneEvent(t *testing.T) {
 	w.sentOwed(rc)
 	w.clk.Advance(<-waits)
 	w.sentOwed(rc)
-	if n := w.metaPosts(); n != 2 {
-		t.Fatalf("%d posts, want 2", n)
+	if n := w.metaPosts() - w.announcePuts(); n != 2 {
+		t.Fatalf("%d receipt posts, want 2", n)
 	}
 	if n := len(w.postedReceipts()); n != 1 || len(rc.leftOwed()) != 0 || w.log.count("was not recorded") != 1 {
 		t.Fatalf("%d receipts, owed %+v, log %q", n, rc.leftOwed(), w.log.String())

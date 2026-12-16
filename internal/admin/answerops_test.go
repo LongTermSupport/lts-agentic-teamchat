@@ -64,6 +64,11 @@ func TestAnswerCarriesAViewANoticeAndTheMainRoom(t *testing.T) {
 			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
 				`"presence":{"` + sampleHandle + `":"online","myrepo.5+desk.podman":"offline"}}}`,
 		},
+		"seats with a kit announce": {
+			Answer{OK: true, View: &health.View{Announced: []string{sampleHandle, "myrepo.5+desk.podman"}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
+				`"announced":["` + sampleHandle + `","myrepo.5+desk.podman"]}}`,
+		},
 		"standby facts": {
 			Answer{OK: true, View: &health.View{Standby: &health.StandbyFacts{Primary: sampleHandle, Standby: "myrepo.5+desk.podman", Acting: "myrepo.5+desk.podman", StandbyGone: true}}},
 			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
@@ -112,18 +117,20 @@ func TestEncodeAnswerRefusesABadViewOrNotice(t *testing.T) {
 	}
 	online := false
 	for name, a := range map[string]Answer{
-		"membership word": {OK: true, View: with(func(v *health.View) { v.Members[0].Rooms = map[string]string{"main": "joined"} })},
-		"room purpose":    {OK: true, View: with(func(v *health.View) { v.Humans[0].Rooms = map[string]string{"lobby": "join"} })},
-		"kind":            {OK: true, View: with(func(v *health.View) { v.Members[0].Kind = "Pod Man" })},
-		"role":            {OK: true, View: with(func(v *health.View) { v.Members[0].Role = "admin" })},
-		"member state":    {OK: true, View: with(func(v *health.View) { v.Members[0].State = "gone" })},
-		"handle":          {OK: true, View: with(func(v *health.View) { v.Members[0].Handle = "x y" })},
-		"online":          {OK: true, View: with(func(v *health.View) { v.Members[1].Online = &online })},
-		"no rooms":        {OK: true, View: with(func(v *health.View) { v.Members[0].Rooms = nil })},
-		"presence word":   {OK: true, View: with(func(v *health.View) { v.Presence = map[string]string{sampleHandle: "away"} })},
-		"presence handle": {OK: true, View: with(func(v *health.View) { v.Presence = map[string]string{"x y": "online"} })},
-		"standby primary": {OK: true, View: with(func(v *health.View) { v.Standby = &health.StandbyFacts{Primary: "x y", Standby: sampleHandle} })},
-		"standby standby": {OK: true, View: with(func(v *health.View) { v.Standby = &health.StandbyFacts{Primary: sampleHandle, Standby: ""} })},
+		"membership word":  {OK: true, View: with(func(v *health.View) { v.Members[0].Rooms = map[string]string{"main": "joined"} })},
+		"room purpose":     {OK: true, View: with(func(v *health.View) { v.Humans[0].Rooms = map[string]string{"lobby": "join"} })},
+		"kind":             {OK: true, View: with(func(v *health.View) { v.Members[0].Kind = "Pod Man" })},
+		"role":             {OK: true, View: with(func(v *health.View) { v.Members[0].Role = "admin" })},
+		"member state":     {OK: true, View: with(func(v *health.View) { v.Members[0].State = "gone" })},
+		"handle":           {OK: true, View: with(func(v *health.View) { v.Members[0].Handle = "x y" })},
+		"online":           {OK: true, View: with(func(v *health.View) { v.Members[1].Online = &online })},
+		"no rooms":         {OK: true, View: with(func(v *health.View) { v.Members[0].Rooms = nil })},
+		"presence word":    {OK: true, View: with(func(v *health.View) { v.Presence = map[string]string{sampleHandle: "away"} })},
+		"presence handle":  {OK: true, View: with(func(v *health.View) { v.Presence = map[string]string{"x y": "online"} })},
+		"announced handle": {OK: true, View: with(func(v *health.View) { v.Announced = []string{"x y"} })},
+		"announced twice":  {OK: true, View: with(func(v *health.View) { v.Announced = []string{sampleHandle, sampleHandle} })},
+		"standby primary":  {OK: true, View: with(func(v *health.View) { v.Standby = &health.StandbyFacts{Primary: "x y", Standby: sampleHandle} })},
+		"standby standby":  {OK: true, View: with(func(v *health.View) { v.Standby = &health.StandbyFacts{Primary: sampleHandle, Standby: ""} })},
 		"standby acting": {OK: true, View: with(func(v *health.View) {
 			v.Standby = &health.StandbyFacts{Primary: sampleHandle, Standby: "myrepo.5+desk.podman", Acting: "x y"}
 		})},

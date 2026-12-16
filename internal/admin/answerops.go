@@ -248,7 +248,24 @@ func validView(v health.View) error {
 	if _, err := rec.Encode(); err != nil {
 		return fmt.Errorf("the view: %w", err)
 	}
-	return errors.Join(validPresence(v.Presence), validStandby(v.Standby))
+	return errors.Join(validPresence(v.Presence), validAnnounced(v.Announced), validStandby(v.Standby))
+}
+
+// validAnnounced is the view's seats with a kit announce: each a handle, none twice, at most the
+// coordinator and its standbys.
+func validAnnounced(handles []string) error {
+	if len(handles) > proto.MaxStandbys+1 {
+		return fmt.Errorf("the view: %d seats with a kit announce, more than a team declares", len(handles))
+	}
+	for i, handle := range handles {
+		if !validHandle(handle) {
+			return fmt.Errorf("the view: a kit announce of %s, which is not a handle", strconv.Quote(handle))
+		}
+		if slices.Contains(handles[:i], handle) {
+			return fmt.Errorf("the view: the kit announce of %s is listed twice", handle)
+		}
+	}
+	return nil
 }
 
 // validStandby is the view's standby facts: the pair are two handles, and who acts is none or a
@@ -354,6 +371,13 @@ func encodeView(v health.View) proto.Value {
 	if len(v.Presence) > 0 {
 		out = append(out, proto.M(keyPresence, encodeRooms(v.Presence)))
 	}
+	if len(v.Announced) > 0 {
+		seats := make([]proto.Value, 0, len(v.Announced))
+		for _, handle := range v.Announced {
+			seats = append(seats, proto.Str(handle))
+		}
+		out = append(out, proto.M(keyAnnounced, proto.Arr(seats...)))
+	}
 	if s := v.Standby; s != nil {
 		facts := []proto.Member{
 			proto.M("primary", proto.Str(s.Primary)), proto.M("standby", proto.Str(s.Standby)), proto.M("acting", proto.Str(s.Acting)),
@@ -450,7 +474,7 @@ func decodeRestore(a *Answer, obj map[string]proto.Value) error {
 }
 
 func decodeView(v proto.Value) (health.View, error) {
-	obj, err := keys(v, []string{"members", "humans", "problems"}, keyPresence, keyStandby)
+	obj, err := keys(v, []string{"members", "humans", "problems"}, keyPresence, keyAnnounced, keyStandby)
 	if err != nil {
 		return health.View{}, err
 	}
@@ -458,16 +482,34 @@ func decodeView(v proto.Value) (health.View, error) {
 	humans, herr := items(obj["humans"], decodeHuman)
 	problems, perr := items(obj["problems"], decodeProblem)
 	out := health.View{Members: members, Humans: humans, Problems: problems}
-	var qerr, serr error
+	var qerr, aerr, serr error
 	if p, given := obj[keyPresence]; given {
 		out.Presence, qerr = decodePresence(p)
+	}
+	if a, given := obj[keyAnnounced]; given {
+		out.Announced, aerr = decodeAnnounced(a)
 	}
 	if s, given := obj[keyStandby]; given {
 		var facts health.StandbyFacts
 		facts, serr = decodeStandby(s)
 		out.Standby = &facts
 	}
-	return out, errors.Join(merr, herr, perr, qerr, serr)
+	return out, errors.Join(merr, herr, perr, qerr, aerr, serr)
+}
+
+// decodeAnnounced is the view's seats with a kit announce: an array of handles.
+func decodeAnnounced(v proto.Value) ([]string, error) {
+	if v.Kind() != proto.KindArray {
+		return nil, errors.New("announced is not an array")
+	}
+	out := make([]string, 0, len(v.Items()))
+	for _, item := range v.Items() {
+		if item.Kind() != proto.KindString {
+			return nil, errors.New("a kit announce is not a string")
+		}
+		out = append(out, item.Str())
+	}
+	return out, nil
 }
 
 // decodeStandby is the view's standby facts object.
@@ -585,6 +627,10 @@ const keyLastActive = "last_active_ms"
 
 // keyPresence is the view's presence state by handle, there only for a team that declares a standby.
 const keyPresence = "presence"
+
+// keyAnnounced is the declared seats with a fresh kit announce, there only for a team that declares a
+// standby and only when there is one.
+const keyAnnounced = "announced"
 
 // keyStandby is the view's standby facts, there only for a team that declares a standby.
 const keyStandby = "standby"
