@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/health"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 )
@@ -61,5 +63,31 @@ func TestAPresenceThatCannotBeReadIsTheViewsError(t *testing.T) {
 	w.srv.Inject(fakehs.Fault{Method: http.MethodGet, Path: "/presence/", Status: http.StatusInternalServerError, Body: []byte(`{"errcode":"M_UNKNOWN","error":"x"}`)})
 	if _, err := Read(t.Context(), w.admin, w.input(t)); err == nil {
 		t.Fatal("a presence the homeserver failed to answer was read")
+	}
+}
+
+// The facts the switch decision reads from the declaration and the roster: the declared pair, the
+// seat that acts, and whether either seat is gone (not an enrolled member).
+func TestTheStandbyFactsAreTheDeclarationAndTheRoster(t *testing.T) {
+	w := newWorldOf(t, nil, withStandby)
+	want := &health.StandbyFacts{Primary: coord, Standby: worker, Acting: coord}
+	if got := w.read(t).Standby; got == nil || *got != *want {
+		t.Fatalf("standby facts %+v, want %+v", got, want)
+	}
+	w.editRoster(t, func(f *apply.RosterFile) {
+		m := f.Members[worker]
+		m.State = apply.MemberParked
+		f.Members[worker] = m
+		f.Coordinator = worker
+	})
+	want = &health.StandbyFacts{Primary: coord, Standby: worker, Acting: worker, StandbyGone: true}
+	if got := w.read(t).Standby; got == nil || *got != *want {
+		t.Fatalf("with the standby parked and acting: %+v, want %+v", got, want)
+	}
+}
+
+func TestNoStandbyFactsWithoutAStandby(t *testing.T) {
+	if got := newWorld(t).read(t).Standby; got != nil {
+		t.Fatalf("a team with no standby has facts %+v", got)
 	}
 }

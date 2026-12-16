@@ -61,6 +61,16 @@ type View struct {
 	Humans   []status.Human
 	Problems []status.Problem
 	Presence map[string]string
+	// Standby is the declared pair and who acts, nil for a team that declares no standby.
+	Standby *StandbyFacts
+}
+
+// StandbyFacts are what the declaration and the roster say of a declared standby: the declared
+// coordinator and standby, the seat that acts as coordinator now ("" for none), and whether either
+// is gone, which is not an enrolled member of the team.
+type StandbyFacts struct {
+	Primary, Standby, Acting     string
+	PrimaryGone, StandbyGone bool
 }
 
 // Viewer starts the child's read-only view of a team. A failure wraps ErrViewFiles when the

@@ -63,6 +63,16 @@ func TestAnswerCarriesAViewANoticeAndTheMainRoom(t *testing.T) {
 			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
 				`"presence":{"` + sampleHandle + `":"online","myrepo.5+desk.podman":"offline"}}}`,
 		},
+		"standby facts": {
+			Answer{OK: true, View: &health.View{Standby: &health.StandbyFacts{Primary: sampleHandle, Standby: "myrepo.5+desk.podman", Acting: "myrepo.5+desk.podman", StandbyGone: true}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
+				`"standby":{"primary":"` + sampleHandle + `","standby":"myrepo.5+desk.podman","acting":"myrepo.5+desk.podman","primary_gone":false,"standby_gone":true}}}`,
+		},
+		"standby facts with no one acting": {
+			Answer{OK: true, View: &health.View{Standby: &health.StandbyFacts{Primary: sampleHandle, Standby: "myrepo.5+desk.podman"}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
+				`"standby":{"primary":"` + sampleHandle + `","standby":"myrepo.5+desk.podman","acting":"","primary_gone":false,"standby_gone":false}}}`,
+		},
 		"posted":     {Answer{OK: true, Notice: &health.Notice{Posted: true}}, `{"v":1,"ok":true,"changed":[],"notice":{"posted":true,"why":""}}`},
 		"not posted": {Answer{OK: true, Notice: &health.Notice{Why: "the member has no token copy"}}, `{"v":1,"ok":true,"changed":[],"notice":{"posted":false,"why":"the member has no token copy"}}`},
 	}
@@ -105,6 +115,10 @@ func TestEncodeAnswerRefusesABadViewOrNotice(t *testing.T) {
 		"no rooms":             {OK: true, View: with(func(v *health.View) { v.Members[0].Rooms = nil })},
 		"presence word":        {OK: true, View: with(func(v *health.View) { v.Presence = map[string]string{sampleHandle: "away"} })},
 		"presence handle":      {OK: true, View: with(func(v *health.View) { v.Presence = map[string]string{"x y": "online"} })},
+		"standby primary":      {OK: true, View: with(func(v *health.View) { v.Standby = &health.StandbyFacts{Primary: "x y", Standby: sampleHandle} })},
+		"standby standby":      {OK: true, View: with(func(v *health.View) { v.Standby = &health.StandbyFacts{Primary: sampleHandle, Standby: ""} })},
+		"standby acting":       {OK: true, View: with(func(v *health.View) { v.Standby = &health.StandbyFacts{Primary: sampleHandle, Standby: "myrepo.5+desk.podman", Acting: "x y"} })},
+		"standby the same":     {OK: true, View: with(func(v *health.View) { v.Standby = &health.StandbyFacts{Primary: sampleHandle, Standby: sampleHandle} })},
 		"human name":           {OK: true, View: with(func(v *health.View) { v.Humans[0].Name = "Alice!" })},
 		"devices":              {OK: true, View: with(func(v *health.View) { v.Humans[0].Devices = -1 })},
 		"problem lines":        {OK: true, View: with(func(v *health.View) { v.Problems[0].Fix = "a\nb" })},

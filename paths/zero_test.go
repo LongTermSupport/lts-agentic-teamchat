@@ -82,6 +82,7 @@ func zeroDerivations() map[string]func() string {
 		"StatusFile":             func() string { return StatusFile(team) },
 		"ApprovedFile":           func() string { return ApprovedFile(team) },
 		"LXCOnlineFile":          func() string { return LXCOnlineFile(team) },
+		"FailoverFile":           func() string { return FailoverFile(team) },
 		"LXCRecord":              func() string { return LXCRecord(team) },
 		"SetRecord":              func() string { return SetRecord(set) },
 		"ElementProfile":         func() string { return ElementProfile(team) },

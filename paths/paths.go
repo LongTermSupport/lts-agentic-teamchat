@@ -372,6 +372,10 @@ func ApprovedFile(t TeamID) string { return StatusTeamDir(t) + "/approved.json" 
 // LXCOnlineFile is the team's record of its LXC members online.
 func LXCOnlineFile(t TeamID) string { return StatusTeamDir(t) + "/lxc-online.json" }
 
+// FailoverFile is the health tick's own record of the presence runs it judges a coordinator's
+// standby from. It is the tick's and is not carried, backed up or restored.
+func FailoverFile(t TeamID) string { return StatusTeamDir(t) + "/failover.json" }
+
 // LXCRecord is the team's LXC record.
 func LXCRecord(t TeamID) string { return LXCRecordDir + "/" + t.text() + ".json" }
 

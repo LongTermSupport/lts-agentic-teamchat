@@ -124,7 +124,23 @@ func Read(ctx context.Context, a Admin, in Input) (health.View, error) {
 	if p := in.Roster.Pending; p != nil {
 		r.view.Problems = append(r.view.Problems, pendingProblem(in.Team.ID, p))
 	}
+	r.view.Standby = r.standbyFacts()
 	return r.view, nil
+}
+
+// standbyFacts is the declared pair, who acts and whether either seat is gone, nil for a team that
+// declares no standby. It reads only the declaration and the roster file.
+func (r *reader) standbyFacts() *health.StandbyFacts {
+	team, f := r.in.Team, r.in.Roster
+	if len(team.Standbys) == 0 || team.Coordinator == "" {
+		return nil
+	}
+	gone := func(handle string) bool { return f.Members[handle].State != apply.MemberEnrolled }
+	standby := team.Standbys[0]
+	return &health.StandbyFacts{
+		Primary: team.Coordinator, Standby: standby, Acting: f.Coordinator,
+		PrimaryGone: gone(team.Coordinator), StandbyGone: gone(standby),
+	}
 }
 
 func (r *reader) problem(what, fix string) {
