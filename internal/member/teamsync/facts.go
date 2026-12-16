@@ -14,14 +14,14 @@ import (
 // marker, true only beside it (Plan 00002 Task 1.8a).
 type roomFacts struct {
 	colour, description, coordinator, standingFor *string
-	returning                                     bool
+	returning, standby                            bool
 }
 
 // readFacts is main's facts from its state and roster, and the one line a colour event that is
 // not taken says, "" for none. A colour that is not taken is the automatic colour, never a loss
 // of trust (C9).
 func readFacts(st []proto.StateEvent, r proto.Roster, a proto.Anchors) (roomFacts, string) {
-	var f roomFacts
+	f := roomFacts{standby: r.DeclaresStandby()}
 	note := ""
 	hex, ok := proto.MainColour(st, a.Server)
 	switch {
@@ -83,12 +83,12 @@ func (t *Team) setFacts(role string, f roomFacts, note string) {
 	}
 	h := t.healthNow()
 	if h.Verified && h.Role == role && same(h.Colour, f.colour) && same(h.Description, f.description) && same(h.Coordinator, f.coordinator) &&
-		same(h.StandingFor, f.standingFor) && h.Returning == f.returning {
+		same(h.StandingFor, f.standingFor) && h.Returning == f.returning && h.StandbyDeclared == f.standby {
 		return
 	}
 	t.setHealth(func(h *team.Health) {
 		h.Role, h.Colour, h.Description, h.Coordinator, h.Verified = role, f.colour, f.description, f.coordinator, true
-		h.StandingFor, h.Returning = f.standingFor, f.returning
+		h.StandingFor, h.Returning, h.StandbyDeclared = f.standingFor, f.returning, f.standby
 	})
 }
 

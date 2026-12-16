@@ -475,19 +475,21 @@ var healthInReport = map[string]struct {
 	base, changed team.Health
 	why           string
 }{
-	"LastSyncOKMS": {base: team.Health{}, changed: team.Health{LastSyncOKMS: 9}},
-	"Down":         {base: team.Health{}, changed: team.Health{Down: true}},
-	"DownCause":    {base: team.Health{Down: true, DownCause: "a"}, changed: team.Health{Down: true, DownCause: "b"}},
-	"Stopped":      {base: team.Health{}, changed: team.Health{Stopped: exits.CodeToken}},
-	"Role":         {why: "the seat's role in its team, not whether the team is reached"},
-	"Colour":       {why: "a drawing fact of the status line"},
-	"Description":  {why: "a drawing fact of the status line"},
-	"Coordinator":  {why: "a hook fact, the roster's coordinator"},
-	"StandingFor":  {why: "a hook fact, whom a leading standby stands in for; the notice tells it, the report's reach is not changed by it"},
-	"Returning":    {why: "a hook fact, the roster's returning marker beside StandingFor"},
-	"Verified":     {why: "main is verified before the first sync answer, which last_sync_ok_ms carries"},
-	"Questions":    {why: "the questions room, a room record of status; a seat is joined without it"},
-	"ForgeLogin":   {why: "a team record's problem in status; the forge checks only hold pings, the seat stays joined"},
+	"LastSyncOKMS":    {base: team.Health{}, changed: team.Health{LastSyncOKMS: 9}},
+	"Down":            {base: team.Health{}, changed: team.Health{Down: true}},
+	"DownCause":       {base: team.Health{Down: true, DownCause: "a"}, changed: team.Health{Down: true, DownCause: "b"}},
+	"Stopped":         {base: team.Health{}, changed: team.Health{Stopped: exits.CodeToken}},
+	"Role":            {why: "the seat's role in its team, not whether the team is reached"},
+	"Colour":          {why: "a drawing fact of the status line"},
+	"Description":     {why: "a drawing fact of the status line"},
+	"Coordinator":     {why: "a hook fact, the roster's coordinator"},
+	"StandingFor":     {why: "a hook fact, whom a leading standby stands in for; the notice tells it, the report's reach is not changed by it"},
+	"Returning":       {why: "a hook fact, the roster's returning marker beside StandingFor"},
+	"StandbyDeclared": {why: "a hook fact, whether the roster declares a standby; it only decides the fence"},
+	"Fenced":          {why: "a hook fact, told to the session as a notice; the team's reach shows in last_sync_ok_ms and down"},
+	"Verified":        {why: "main is verified before the first sync answer, which last_sync_ok_ms carries"},
+	"Questions":       {why: "the questions room, a room record of status; a seat is joined without it"},
+	"ForgeLogin":      {why: "a team record's problem in status; the forge checks only hold pings, the seat stays joined"},
 }
 
 func TestEveryHealthFieldReachesTheReportOrSaysWhyNot(t *testing.T) {
