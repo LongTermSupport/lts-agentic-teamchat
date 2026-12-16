@@ -11,6 +11,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/systemd"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/health"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/restore"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/traffic"
@@ -262,6 +263,10 @@ func validStandby(s *health.StandbyFacts) error {
 		return errors.New("the view: the standby facts name one seat as both the coordinator and its standby")
 	case s.Acting != "" && !validHandle(s.Acting):
 		return errors.New("the view: the standby facts name an acting seat that is not a handle")
+	case s.Pending.Promote != "" && (!validHandle(s.Pending.Promote) || s.Pending.Demote != "" && !validHandle(s.Pending.Demote)):
+		return errors.New("the view: the standby facts' recorded switch names a seat that is not a handle")
+	case s.Pending.Promote == "" && s.Pending.Demote != "":
+		return errors.New("the view: the standby facts' recorded switch demotes a seat and promotes none")
 	}
 	return nil
 }
@@ -350,10 +355,16 @@ func encodeView(v health.View) proto.Value {
 		out = append(out, proto.M(keyPresence, encodeRooms(v.Presence)))
 	}
 	if s := v.Standby; s != nil {
-		out = append(out, proto.M(keyStandby, proto.Obj(
+		facts := []proto.Member{
 			proto.M("primary", proto.Str(s.Primary)), proto.M("standby", proto.Str(s.Standby)), proto.M("acting", proto.Str(s.Acting)),
 			proto.M("primary_gone", proto.Bool(s.PrimaryGone)), proto.M("standby_gone", proto.Bool(s.StandbyGone)),
-		)))
+		}
+		if s.Pending.Promote != "" {
+			facts = append(facts, proto.M(keyPending, proto.Obj(
+				proto.M(keyDemote, proto.Str(s.Pending.Demote)), proto.M(keyPromote, proto.Str(s.Pending.Promote)),
+			)))
+		}
+		out = append(out, proto.M(keyStandby, proto.Obj(facts...)))
 	}
 	return proto.Obj(out...)
 }
@@ -461,13 +472,26 @@ func decodeView(v proto.Value) (health.View, error) {
 
 // decodeStandby is the view's standby facts object.
 func decodeStandby(v proto.Value) (health.StandbyFacts, error) {
-	f, err := newFields(v, "primary", "standby", "acting", "primary_gone", "standby_gone")
+	want := []string{"primary", "standby", "acting", "primary_gone", "standby_gone"}
+	recorded := slices.ContainsFunc(v.Members(), func(m proto.Member) bool { return m.Key == keyPending })
+	if recorded {
+		want = append(want, keyPending)
+	}
+	f, err := newFields(v, want...)
 	if err != nil {
 		return health.StandbyFacts{}, fmt.Errorf("standby: %w", err)
 	}
 	s := health.StandbyFacts{
 		Primary: f.str("primary"), Standby: f.str("standby"), Acting: f.str("acting"),
 		PrimaryGone: f.bool("primary_gone"), StandbyGone: f.bool("standby_gone"),
+	}
+	if recorded {
+		p, perr := newFields(f.obj[keyPending], keyDemote, keyPromote)
+		if perr != nil {
+			return s, errors.Join(append(f.errs, fmt.Errorf("pending: %w", perr))...)
+		}
+		s.Pending = failover.Switch{Demote: p.str(keyDemote), Promote: p.str(keyPromote)}
+		f.errs = append(f.errs, p.errs...)
 	}
 	return s, errors.Join(f.errs...)
 }
@@ -564,6 +588,9 @@ const keyPresence = "presence"
 
 // keyStandby is the view's standby facts, there only for a team that declares a standby.
 const keyStandby = "standby"
+
+// keyPending is the standby facts' recorded coordinator switch, there only when one is recorded.
+const keyPending = "pending"
 
 // decodeMember is one member; its last activity, when there, is an integer that validView then
 // requires above zero.

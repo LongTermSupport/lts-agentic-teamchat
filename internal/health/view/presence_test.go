@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/health"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
@@ -89,5 +90,22 @@ func TestTheStandbyFactsAreTheDeclarationAndTheRoster(t *testing.T) {
 func TestNoStandbyFactsWithoutAStandby(t *testing.T) {
 	if got := newWorld(t).read(t).Standby; got != nil {
 		t.Fatalf("a team with no standby has facts %+v", got)
+	}
+}
+
+// A switch recorded in the roster and not finished is in the standby facts, so the decision finishes it
+// whatever the reading says; a pending operation of another op is not.
+func TestARecordedSwitchIsInTheStandbyFacts(t *testing.T) {
+	w := newWorldOf(t, nil, withStandby)
+	w.editRoster(t, func(f *apply.RosterFile) {
+		f.Pending = &apply.Pending{Op: apply.OpFailoverSwitch, Step: apply.StepRecord, SinceMS: 5, Switch: &apply.Switch{Demote: coord, Promote: worker}}
+	})
+	want := &health.StandbyFacts{Primary: coord, Standby: worker, Acting: coord, Pending: failover.Switch{Demote: coord, Promote: worker}}
+	if got := w.read(t).Standby; got == nil || *got != *want {
+		t.Fatalf("standby facts %+v, want %+v", got, want)
+	}
+	w.editRoster(t, func(f *apply.RosterFile) { f.Pending = &apply.Pending{Op: apply.OpTeamApply, Step: "rooms"} })
+	if got := w.read(t).Standby; got == nil || got.Pending.Promote != "" {
+		t.Fatalf("another operation's record is a switch: %+v", got)
 	}
 }

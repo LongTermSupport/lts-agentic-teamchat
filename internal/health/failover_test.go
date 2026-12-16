@@ -314,3 +314,16 @@ func TestAViewThatFailedMakesNoDecision(t *testing.T) {
 		t.Fatalf("a switch with no view: %+v", sw.got)
 	}
 }
+
+// A switch the roster records and the view reports is finished by the next tick, whatever the
+// presence says: the seam is given the finish, with the recorded seats.
+func TestARecordedSwitchIsFinishedWhateverThePresenceSays(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	rec := failover.Switch{Demote: primarySeat, Promote: standbySeat}
+	w.viewer.view.Standby = &StandbyFacts{Primary: primarySeat, Standby: standbySeat, Acting: primarySeat, Pending: rec}
+	w.tick1(t, b)
+	want := failover.Decision{Kind: failover.KindFinish, Switch: rec}
+	if len(sw.got) != 1 || sw.got[0] != want {
+		t.Fatalf("decisions %+v, want one: %+v", sw.got, want)
+	}
+}

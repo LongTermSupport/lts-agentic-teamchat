@@ -63,6 +63,67 @@ func TestAnApplyKeepsAStandInWhileItIsDeclared(t *testing.T) {
 	}
 }
 
+// recorded is a team with a standby declared, coord acting, and a switch to other recorded in the
+// roster's pending record at step, as the health tick leaves it before it writes any part of the
+// switch; acting is the roster's acting coordinator at the crash point the step stands for.
+func recorded(t *testing.T, step, acting string) *world {
+	t.Helper()
+	w := newWorld(t)
+	w.applied(t, teamDoc())
+	w.addMember(t, coord, enrolled())
+	w.addMember(t, other, enrolled())
+	w.applied(t, standbyDoc())
+	s := w.file(t)
+	s.roster.Coordinator = acting
+	s.roster.Pending = &Pending{Op: OpFailoverSwitch, Step: step, SinceMS: 5, Switch: &Switch{Demote: coord, Promote: other}}
+	if err := s.saveRoster(); err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
+func TestAnApplyFinishesARecordedSwitchWithNoNewReading(t *testing.T) {
+	w := recorded(t, "record", coord)
+	res := w.applied(t, standbyDoc())
+	if !slices.Equal(res.Roles, []RoleChange{{coord, RoleDemoted}, {other, RolePromoted}}) {
+		t.Fatalf("roles %v", res.Roles)
+	}
+	s := w.file(t)
+	if s.roster.Coordinator != other || s.roster.Pending != nil {
+		t.Fatalf("acting %q, pending %+v, want %q and none", s.roster.Coordinator, s.roster.Pending, other)
+	}
+	r := w.roster(t, s.rooms, user(other))
+	if r.Members[user(other)].Role != proto.RoleCoordinator || r.Members[user(coord)].Role != proto.RoleWorker {
+		t.Fatalf("roster event roles: %q and %q", r.Members[user(other)].Role, r.Members[user(coord)].Role)
+	}
+}
+
+// A crash between the demotion and the promotion leaves no acting seat and a role step recorded:
+// the next run finishes the demotion's rooms and notice, then makes the promotion.
+func TestAnApplyFinishesASwitchThatStoppedAfterTheDemotion(t *testing.T) {
+	w := recorded(t, StepRole+" "+RoleDemoted+" "+coord, "")
+	res := w.applied(t, standbyDoc())
+	if got := w.file(t).roster; got.Coordinator != other || got.Pending != nil {
+		t.Fatalf("acting %q, pending %+v, want %q and none (roles %v)", got.Coordinator, got.Pending, other, res.Roles)
+	}
+	if !slices.Contains(res.Roles, RoleChange{other, RolePromoted}) {
+		t.Fatalf("roles %v, want the promotion of %s", res.Roles, other)
+	}
+}
+
+// A switch recorded to a seat the declaration no longer names a standby is not made: the record is
+// dropped and the run converges to the declared coordinator.
+func TestARecordedSwitchToASeatNoLongerDeclaredIsDropped(t *testing.T) {
+	w := recorded(t, "record", coord)
+	res := w.applied(t, teamDoc())
+	if len(res.Roles) != 0 {
+		t.Fatalf("roles %v, want none", res.Roles)
+	}
+	if got := w.file(t).roster; got.Coordinator != coord || got.Pending != nil {
+		t.Fatalf("acting %q, pending %+v, want %q and none", got.Coordinator, got.Pending, coord)
+	}
+}
+
 func TestAStandInThatIsNoLongerDeclaredHandsBack(t *testing.T) {
 	w := standIn(t)
 	res := w.applied(t, teamDoc())

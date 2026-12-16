@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/teamlock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
@@ -71,6 +72,9 @@ type View struct {
 type StandbyFacts struct {
 	Primary, Standby, Acting string
 	PrimaryGone, StandbyGone bool
+	// Pending is the coordinator switch the roster records and has not finished; its Promote is
+	// empty when none is.
+	Pending failover.Switch
 }
 
 // Viewer starts the child's read-only view of a team. A failure wraps ErrViewFiles when the

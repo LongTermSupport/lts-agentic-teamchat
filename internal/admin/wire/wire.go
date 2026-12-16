@@ -64,6 +64,8 @@ type machine struct {
 	// stateOwnerUID owns the state root and root's own files (the CA key among them): root on a
 	// host, and the test's own uid in a test, whose fixtures are its user's.
 	stateOwnerUID uint32
+	// failover is the host's switch for the coordinator failover (FailoverEnv); off by default.
+	failover bool
 }
 
 func production() machine {
@@ -72,7 +74,7 @@ func production() machine {
 		ownerGroup: admin.OwnerGroupFile("", admin.LookupGroup),
 		readPin:    func() (host.Pin, error) { return admin.ReadPin("") },
 		runner:     execx.OS{}, dial: units.SystemBus, kernel: guestroot.LinuxKernel{},
-		stateOwnerUID: rootUID,
+		stateOwnerUID: rootUID, failover: os.Getenv(FailoverEnv) == FailoverOn,
 	}
 }
 
@@ -101,6 +103,7 @@ func (m machine) system(digest string) (*admin.System, error) {
 		uid, err := m.ctlUID()
 		return backup.Deps{Root: root, Units: backupUnits{systemd}, Ready: hostnet.Readiness{}, Clock: clock, CtlUID: uid, StateOwnerUID: stateOwnerUID}, err
 	}
+	seam := m.failoverSeam(child)
 	tick := sync.OnceValues(func() (*health.Tick, error) {
 		gid, err := ownerGroup()
 		if err != nil {
@@ -119,6 +122,8 @@ func (m machine) system(digest string) (*admin.System, error) {
 			StatusPath:    func(t paths.TeamID) string { return root + paths.StatusFile(t) },
 			LXCOnlinePath: func(t paths.TeamID) string { return root + paths.LXCOnlineFile(t) },
 			GID:           gid,
+			// Plan 00002: the coordinator failover, given only while the host's switch is on.
+			Failover: seam.Failover, Boot: seam.Boot, Period: seam.Period, FailoverPath: seam.Path,
 		})
 	})
 	sys := &admin.System{

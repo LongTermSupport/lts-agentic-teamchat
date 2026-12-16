@@ -67,6 +67,8 @@ var argKeys = map[string][]string{
 	apply.OpHumanPassword: {keyTeamFile, keyName},
 	apply.OpHumanLogout:   {keyTeamFile, keyName},
 	apply.OpHumanDevices:  {keyTeamFile, keyName},
+
+	apply.OpFailoverSwitch: {keyTeamFile, keyDemote, keyPromote},
 }
 
 // optionalArgKeys are the args an op takes beside argKeys' only when given: an add of the next
@@ -89,6 +91,8 @@ const (
 	keyCredential = "credential"
 	keyRun        = "run"
 	keySinceMS    = "since_ms"
+	keyDemote     = "demote"
+	keyPromote    = "promote"
 )
 
 // Serve runs one request in the child and answers it (CV1, CV2).
@@ -121,6 +125,8 @@ func Serve(ctx context.Context, open Opener, req Request) Answer {
 		return serveCarry(ctx, open, req.Op, team, args)
 	case apply.OpHumanPassword, apply.OpHumanLogout, apply.OpHumanDevices:
 		return serveHuman(ctx, open, req.Op, req.Team, team, args)
+	case apply.OpFailoverSwitch:
+		return serveSwitch(ctx, open, team, args)
 	}
 	var mr apply.MemberRequest
 	if req.Op != apply.OpRoleApply {

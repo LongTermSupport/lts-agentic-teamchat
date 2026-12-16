@@ -335,11 +335,29 @@ func (r *run) lockRemoved(ctx context.Context) error {
 // Only the health tick starts or ends a stand-in's time as coordinator; a run that has no reading
 // keeps what the roster names.
 func (r *run) actingTarget(eligible func(string) bool) string {
+	if to := r.recordedTarget(); to != "" && eligible(to) {
+		return to
+	}
 	cur := r.files.roster.Coordinator
 	if cur != "" && cur != r.team.Coordinator && slices.Contains(r.team.Standbys, cur) && eligible(cur) {
 		return cur
 	}
 	return r.team.Coordinator
+}
+
+// recordedTarget is the seat a recorded failover.switch promotes, "" when none is recorded or the
+// declaration no longer names it the coordinator or a standby: a switch is made only to a seat the
+// declaration still allows.
+func (r *run) recordedTarget() string {
+	p := r.files.roster.Pending
+	if p == nil || p.Op != OpFailoverSwitch || p.Switch == nil {
+		return ""
+	}
+	to := p.Switch.Promote
+	if to != r.team.Coordinator && !slices.Contains(r.team.Standbys, to) {
+		return ""
+	}
+	return to
 }
 
 // assignActing is the one function that assigns the roster's acting coordinator (AP9): the old one
