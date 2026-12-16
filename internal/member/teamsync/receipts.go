@@ -26,6 +26,7 @@ func (s *sess) startReceipts(ctx context.Context) func() {
 	wg.Go(func() { s.receipts(ctx) })
 	wg.Go(func() { s.owed(ctx) })
 	wg.Go(func() { s.heard(ctx) })
+	wg.Go(func() { s.announce(ctx) })
 	return func() {
 		cancel()
 		wg.Wait()
