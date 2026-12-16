@@ -13,6 +13,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/inbox"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -379,6 +380,7 @@ func (e *Engine) prepare(j *job, got map[key]fetched, pics map[string]imageOutco
 	}
 	f := t.facts
 	f.Receipts, f.Holds = h.store.Unfetched(), holds(e.sess.transcript)
+	f.Demoted = teamroles.IsWorker(h.health.Role)
 	built, err := deliver.Build(j.id, h.handle(), deliveryItems(h, wall), f, j.names.sender, func() (string, error) { return newNonce(h.store) })
 	if err != nil {
 		e.logf("team %s: its trailing facts are dropped, they do not render: %v", j.id, err)

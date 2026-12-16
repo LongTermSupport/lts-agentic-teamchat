@@ -78,6 +78,9 @@ type Facts struct {
 	NoReceipt []proto.NoReceipt
 	Receipts  []state.Sent
 	Holds     func(ids []string, rows []state.SentKey) bool
+	// Demoted is whether the seat is now a worker of the team: a `role` bounce among its
+	// receipts says it is no longer the coordinator (Plan 00002 Task 1.8b).
+	Demoted bool
 }
 
 // Built is one delivery: the fitted Delivery and its Text, empty when there is nothing to
@@ -144,7 +147,7 @@ func Build(t paths.TeamID, self string, items []Item, f Facts, from Namer, nonce
 	for _, r := range entries {
 		d.Entries = append(d.Entries, r.entry)
 	}
-	lines, keys := receiptLines(t, f.Receipts)
+	lines, keys := receiptLines(t, f.Receipts, f.Demoted)
 	d.Receipts = lines
 	var unfetched []string
 	for _, r := range held {
@@ -203,7 +206,7 @@ func holdable(entries []ranked, holds func([]string, []state.SentKey) bool) ([]r
 
 // receiptLines are rows as the STATUS section's lines, each addressee by its handle, and their
 // keys; a row whose addressee is no agent of team t has no line (status shows it).
-func receiptLines(t paths.TeamID, rows []state.Sent) ([]proto.ReceiptLine, []state.SentKey) {
+func receiptLines(t paths.TeamID, rows []state.Sent, demoted bool) ([]proto.ReceiptLine, []state.SentKey) {
 	server := paths.ServerName(t)
 	var (
 		lines []proto.ReceiptLine
@@ -214,7 +217,10 @@ func receiptLines(t paths.TeamID, rows []state.Sent) ([]proto.ReceiptLine, []sta
 		if !ok {
 			continue
 		}
-		lines = append(lines, proto.ReceiptLine{ID: r.ID, To: h.String(), State: r.State, Reason: r.Reason, Cause: r.Cause, Restart: r.Restart})
+		lines = append(lines, proto.ReceiptLine{
+			ID: r.ID, To: h.String(), State: r.State, Reason: r.Reason, Cause: r.Cause, Restart: r.Restart,
+			Demoted: demoted && r.State == proto.ReceiptBounced && r.Reason == proto.ReasonRole,
+		})
 		keys = append(keys, state.KeyOf(r))
 	}
 	return lines, keys
