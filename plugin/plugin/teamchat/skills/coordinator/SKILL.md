@@ -137,7 +137,9 @@ means and what to do next.
 - **`teamchat thread Q<n>` is for what waits on the humans:** it mentions every human, and marks it
   waiting (`teamchat bump --waiting` reminds them) once no human post in its thread is unanswered;
   answer one posted outside the thread with `teamchat reply '<id>'`. Only an update that needs no
-  answer goes `teamchat thread Q<n> --note` (quiet, no mention).
+  answer goes `teamchat thread Q<n> --note` (quiet, no mention). A `say` or `reply` to a human
+  also notifies them; add `--quiet` when it is only information and nothing waits on them. A post
+  that waits on a human cannot be quiet.
 
 - **"Open a thread for X"** means one numbered question in the questions room, not a repository
   plan. Write it in the form `teamchat ask-human --skeleton` prints, with these two lines:

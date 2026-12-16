@@ -1,6 +1,6 @@
 # Plan 00008: turn economy
 
-**Status**: In Progress (the owner asked for this after the extraction, priority high: "we MUST get some turn optimisation/efficiency stuff in"; Phases 1 and 2 are built on branch ci/turn-economy and wait for CI)
+**Status**: In Progress (the owner asked for this after the extraction, priority high: "we MUST get some turn optimisation/efficiency stuff in"; Phases 1 to 4.1 are built and on main; open are Tasks 0.1, 0.2 and 4.2, which need a real homeserver and a recorded log of real use)
 **Created**: 2026-12-08
 **Owner**: dev
 **Priority**: High
