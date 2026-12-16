@@ -97,6 +97,7 @@ func declaredScopes() []scopeRow {
 	for _, c := range questionCarriers {
 		add("project_question_unresolved", scopePackage, c.pkg)
 	}
+	add("project_acting_coordinator_write", scopePackage, "internal/apply", "internal/restore")
 	allow("project_identity_fold", identityFoldAllowances)
 	add("project_transport_home", scopePackage, transportOwners...)
 	add("project_foreign_strict_parse", scopePackage, teamchatAdminPkg)

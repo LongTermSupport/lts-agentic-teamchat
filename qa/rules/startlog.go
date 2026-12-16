@@ -26,6 +26,7 @@ var startPathFunctions = startPath(
 	linkPkg, "hooks.go: the hooks' answers, the first of which registers the session: a failure here is a seat that cannot receive",
 	"link.preToolUse", "link.serveHook", "link.countUnusable", "link.answerHook", "link.tellSession", "link.sessionStart",
 	"link.bareFrame", "link.prompt", "link.uncounted", "link.handover", "link.stop", "link.workLines", "link.floorLines",
+	"link.judgeCall", "link.liaisonMark",
 ).and(
 	linkPkg, "membership.go: the membership notice, told from the frame on",
 	"link.announceTeams", "link.announce", "link.holdNotice", "link.owedMembership", "link.recordTold", "link.tellFrame",
