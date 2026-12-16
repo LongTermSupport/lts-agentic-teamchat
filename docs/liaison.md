@@ -59,8 +59,11 @@ liaison it must:
 
 ## The hand-off
 
-With an active liaison (one that is not parked), the coordinator's `ask-human` hands the question to
-it by default; the post names the liaison. `ask-human --direct` is refused until a question has waited
-the roster limit `liaison_handoff_s` (1800 s by default), and is allowed at once when the liaison is
-parked. The wake rule for the liaison is not built yet: [Plan 00004](../CLAUDE/Plan/00004-team-liaison-role/PLAN.md)
+With an active liaison (one that is not parked and is present), the coordinator's `ask-human` hands
+the question to it by default; the post names the liaison. Present means the homeserver shows its
+account online, or last active within the roster limit `liaison_offline_s` (600 s by default); an
+account with no presence recorded is absent, and a presence that cannot be read fails the verb.
+`ask-human --direct` is refused until the newest open question has waited the roster limit
+`liaison_handoff_s` (1800 s by default), and is allowed at once when the liaison is parked or
+absent. The wake rule for the liaison is not built yet: [Plan 00004](../CLAUDE/Plan/00004-team-liaison-role/PLAN.md)
 Task 3.2 holds it for the owner.

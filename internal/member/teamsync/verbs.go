@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
@@ -621,6 +622,14 @@ func (n notices) Presence(ctx context.Context, userID string) (string, bool, err
 		return "", false, err
 	}
 	return c.Presence(ctx, userID)
+}
+
+func (n notices) LastActiveAgo(ctx context.Context, userID string) (time.Duration, bool, error) {
+	c, _, err := n.t.current()
+	if err != nil {
+		return 0, false, err
+	}
+	return c.LastActiveAgo(ctx, userID)
 }
 
 // Anchors are the pair's, empty when it cannot be read.
