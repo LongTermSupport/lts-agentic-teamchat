@@ -16,6 +16,8 @@ name: CI
 #   cross-build / Scope, cross-build / Cross build (ubuntu-24.04), cross-build / Cross build (ubuntu-24.04-arm)
 #                  every package built static (CGO_ENABLED=0) for linux/amd64 and linux/arm64, on a
 #                  runner of each architecture (go-qa-ci runs every reusable workflow on both by default)
+#   Project rules tests
+#                  the rules' own tests (go -C qa test ./rules/) on every push, in every mode
 #   actions-qa-ci  the workflows themselves, judged on a runner of each architecture (the judge job's
 #                  matrix) when something that judges them changed (the scope job decides; a skipped
 #                  judge passes the check, which fails for any other result of a leg)
@@ -72,6 +74,29 @@ jobs:
       commands: ./...
       tool-dir: qa
       cache-dependency-path: qa/go.sum
+
+  # The project rules' own tests, on every push (issue 149). go-qa's diff mode runs a package's
+  # tests only when the package or something it imports changed, and the rules' whole-table tests
+  # (the start-path scope table, the declared scopes, the rule count) read files of other packages,
+  # so a change to internal/ made a table stale unseen until a full run (a push to main) found it.
+  # They take well under a minute, so they run in every mode and a stale table is reported on the
+  # change that made it.
+  rules:
+    name: Project rules tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: qa/go.sum
+      - name: Test the project rules
+        run: go -C qa test ./rules/ -count=1
 
   # The scope gate (actions-qa scope, the standard of actionsqaci.scopedRun): the go-qa and
   # cross-build workflows scope themselves, so this answer decides the actions-qa-ci job, which a
@@ -172,7 +197,7 @@ jobs:
   # verdict, and is reported like a failure.
   main-red:
     name: Report a red main
-    needs: [go-qa, cross-build, actions-qa-ci]
+    needs: [go-qa, cross-build, rules, actions-qa-ci]
     if: ${{ always() && (github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
