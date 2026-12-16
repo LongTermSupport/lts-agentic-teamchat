@@ -123,7 +123,7 @@ func (m machine) system(digest string) (*admin.System, error) {
 			LXCOnlinePath: func(t paths.TeamID) string { return root + paths.LXCOnlineFile(t) },
 			GID:           gid,
 			// Plan 00002: the coordinator failover, given only while the host's switch is on.
-			Failover: seam.Failover, Boot: seam.Boot, Period: seam.Period, FailoverPath: seam.Path,
+			Failover: seam.Failover, Boot: seam.Boot, Period: seam.Period, FailoverPath: seam.Path, FailoverGuard: seam.Guard,
 		})
 	})
 	sys := &admin.System{

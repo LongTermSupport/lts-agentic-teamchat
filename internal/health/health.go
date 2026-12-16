@@ -162,6 +162,10 @@ type Config struct {
 	Boot         BootClock
 	Period       time.Duration
 	FailoverPath func(paths.TeamID) string
+	// FailoverGuard is asked under the team lock before the failover step acts, and refuses while
+	// a restore, a carry or a drill import is recorded; it is given with the rest. A guard that
+	// cannot tell is a refusal.
+	FailoverGuard func(paths.TeamID) error
 }
 
 // Tick is the health tick.

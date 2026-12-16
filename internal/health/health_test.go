@@ -273,6 +273,8 @@ type world struct {
 	// failover, when set, is the failover seam, and boot the host's boot clock it is judged by.
 	failover Failover
 	boot     *boot
+	// guard, when set, is the failover step's guard; the default admits every team.
+	guard func(paths.TeamID) error
 	// primed is the failover runs file after the priming tick.
 	primed []byte
 }
@@ -350,6 +352,10 @@ func (w *world) tick(t *testing.T) *Tick {
 	if w.failover != nil {
 		cfg.Failover, cfg.Boot, cfg.Period = w.failover, w.boot.read, time.Minute
 		cfg.FailoverPath = func(team paths.TeamID) string { return filepath.Join(w.dir, team.String(), "failover.json") }
+		cfg.FailoverGuard = func(paths.TeamID) error { return nil }
+		if w.guard != nil {
+			cfg.FailoverGuard = w.guard
+		}
 	}
 	tick, err := New(cfg)
 	if err != nil {
