@@ -106,10 +106,16 @@ func TestTheAnnounceIsPostedAgainEachPeriod(t *testing.T) {
 			}
 		}
 	}()
-	w.announceTo(t, 1, maxBackoff)
+	// The first announce is posted when the meta room is joined, with the clock still, so the wait
+	// it arms next is due exactly one period from now, and each advance below is of the wait the
+	// announce itself armed, never of the time a post takes.
+	leakcheck.Poll(t, func() bool { return w.announcePuts() >= 1 })
 	for n := 2; n <= 4; n++ {
-		w.announceTo(t, n, proto.KitAnnouncePeriod)
+		check(t, w.clk.AwaitDueFrom(t.Context(), proto.KitAnnouncePeriod, "announce"))
+		w.clk.Advance(proto.KitAnnouncePeriod)
+		leakcheck.Poll(t, func() bool { return w.announcePuts() >= n })
 	}
+	leakcheck.Poll(t, func() bool { return len(w.announces()) >= 4 })
 	if got := w.announces(); len(got) < 4 {
 		t.Fatalf("announces = %v, want one each period", got)
 	}
@@ -121,6 +127,9 @@ func TestANewRunAnnouncesAgain(t *testing.T) {
 	w := newWorld(t)
 	w.joinedOwedTeam(newFakeReceipts())
 	w.announceTo(t, 1, maxBackoff)
+	// A run's first announce is under a transaction ID taken from the wall clock when it starts, so
+	// the second run starts a wall later, as one never starts in the same millisecond as the first.
+	w.clk.StepWall(1000)
 	tm := w.newTeam(withReceipts(newFakeReceipts()))
 	w.startTeam(tm)
 	waitMetaJoined(t, tm)
