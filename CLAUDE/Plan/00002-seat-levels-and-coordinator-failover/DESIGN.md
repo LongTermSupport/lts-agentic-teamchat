@@ -116,6 +116,11 @@ Role assignment from the declaration appears in three places (`internal/apply/ap
 | `coordinator` changed to a third seat                  | allowed; it becomes the primary through the hand-back rows    |
 | a non-acting standby is removed or replaced            | allowed                                                       |
 
+The declaration (`declare`, Task 1.1) decides alone the first and third rows, and it consumes the
+standbys entry in the first. It cannot tell an acting stand-in from a non-acting one, so the second
+row's refusal, and the fourth's allowance, belong to the host tick (Task 1.5): until then a standby
+is removed or replaced whenever the declaration is approved so.
+
 ## 4. Open questions
 
 Recommended answer first. OQ1 and OQ7 were answered yes by the owner (Task 0.1), and the owner is
