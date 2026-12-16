@@ -80,6 +80,7 @@ Each task: test first, seen failing, then the code. No Go toolchain is needed to
 - [ ] ⬜ **Task 1.11**: The coordinator skill, both copies: the "standing in" section, the hand-back step, the reworded rule on a change of coordinator, the stand-in's limits; within the skill size cap.
 - [ ] ⬜ **Task 1.12**: End-to-end test over the fake homeserver and fake clock (DESIGN.md section 5).
 - [ ] ⬜ **Task 1.13**: Documentation for a team's owner: declaring a standby, putting the homeserver on the machine that stays up, what to expect; and the contract for the external declaration and launch tool.
+- [ ] ⬜ **Task 1.14**: After Phase 1, the CI gap of issue 149: a whole-table test of the project rules runs whenever a file in its scope changes, or on every merge, so a stale table is reported on the change that made it. Task 1.4's change met it once: a table test over the link's start-path files was not run on a change to those files.
 
 ### Phase 2: a smoother takeover
 

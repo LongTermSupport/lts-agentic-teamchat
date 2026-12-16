@@ -58,6 +58,11 @@ func TestAnswerCarriesAViewANoticeAndTheMainRoom(t *testing.T) {
 				`{"handle":"` + sampleHandle + `","kind":"podman","role":"worker","state":"enrolled","rooms":{},"last_active_ms":1760000000000}],` +
 				`"humans":[],"problems":[]}}`,
 		},
+		"seats' presence": {
+			Answer{OK: true, View: &health.View{Presence: map[string]string{sampleHandle: "online", "myrepo.5+desk.podman": "offline"}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
+				`"presence":{"` + sampleHandle + `":"online","myrepo.5+desk.podman":"offline"}}}`,
+		},
 		"posted":     {Answer{OK: true, Notice: &health.Notice{Posted: true}}, `{"v":1,"ok":true,"changed":[],"notice":{"posted":true,"why":""}}`},
 		"not posted": {Answer{OK: true, Notice: &health.Notice{Why: "the member has no token copy"}}, `{"v":1,"ok":true,"changed":[],"notice":{"posted":false,"why":"the member has no token copy"}}`},
 	}
@@ -98,6 +103,8 @@ func TestEncodeAnswerRefusesABadViewOrNotice(t *testing.T) {
 		"handle":               {OK: true, View: with(func(v *health.View) { v.Members[0].Handle = "x y" })},
 		"online":               {OK: true, View: with(func(v *health.View) { v.Members[1].Online = &online })},
 		"no rooms":             {OK: true, View: with(func(v *health.View) { v.Members[0].Rooms = nil })},
+		"presence word":        {OK: true, View: with(func(v *health.View) { v.Presence = map[string]string{sampleHandle: "away"} })},
+		"presence handle":      {OK: true, View: with(func(v *health.View) { v.Presence = map[string]string{"x y": "online"} })},
 		"human name":           {OK: true, View: with(func(v *health.View) { v.Humans[0].Name = "Alice!" })},
 		"devices":              {OK: true, View: with(func(v *health.View) { v.Humans[0].Devices = -1 })},
 		"problem lines":        {OK: true, View: with(func(v *health.View) { v.Problems[0].Fix = "a\nb" })},

@@ -54,11 +54,13 @@ type Teams interface {
 }
 
 // View is the child's read of a team (section 4 of the spec): its members (online unset), its
-// humans, and the problems it found.
+// humans, the problems it found, and, for a team that declares a standby, the presence state of the
+// declared coordinator and of the standby by handle (a seat the homeserver has none for is left out).
 type View struct {
 	Members  []status.Member
 	Humans   []status.Human
 	Problems []status.Problem
+	Presence map[string]string
 }
 
 // Viewer starts the child's read-only view of a team. A failure wraps ErrViewFiles when the
