@@ -44,7 +44,7 @@ func namesIn(t *testing.T, dir string) []string {
 func TestMediaIsFetchedToTheMembersOwnDirectory(t *testing.T) {
 	w := newWorld(t)
 	tm := w.newTeam()
-	data := []byte("\x89PNG not really a picture")
+	data := append([]byte("\x89PNG\r\n\x1a\n"), "not really a picture"...)
 	info := map[string]any{"mimetype": "image/png", "size": len(data)}
 	id := w.say(alice, mediaContent("m.image", "../../etc/passwd.sh", w.srv.StoreMedia(data), info))
 	got, err := tm.Media(t.Context(), id, nil, nil)
@@ -84,6 +84,76 @@ func TestMediaWithNoDeclaredTypeOrSize(t *testing.T) {
 	check(t, err)
 	if got.Mime != nil || got.Size != 1 || got.Path != w.seat.Dir()+"/media/"+sumOf(data) {
 		t.Errorf("media = %+v", got)
+	}
+}
+
+// The first bytes of each image type media accepts.
+var (
+	pngBytes  = append([]byte("\x89PNG\r\n\x1a\n"), "png body"...)
+	jpegBytes = append([]byte("\xff\xd8\xff\xe0\x00\x10JFIF\x00"), "jpeg body"...)
+	gifBytes  = append([]byte("GIF89a"), "gif body"...)
+	webpBytes = append([]byte("RIFF\x20\x00\x00\x00WEBPVP8 "), "webp body"...)
+)
+
+// Issue 151: an image's type and its file's extension come from its bytes (png, jpeg, webp, gif),
+// never from the declared type or the file name: the declared type is the sender's word.
+func TestMediaOfAnImageIsTypedByItsBytes(t *testing.T) {
+	for name, tc := range map[string]struct {
+		msgtype string
+		info    map[string]any
+		data    []byte
+		ext     string
+		mime    string
+	}{
+		"declared png, a gif":    {"m.image", map[string]any{"mimetype": "image/png"}, gifBytes, ".gif", "image/gif"},
+		"no declared type":       {"m.image", nil, jpegBytes, ".jpg", "image/jpeg"},
+		"a wrong declared type":  {"m.image", map[string]any{"mimetype": "text/plain"}, pngBytes, ".png", "image/png"},
+		"an image sent as file":  {"m.file", map[string]any{"mimetype": "image/webp"}, webpBytes, ".webp", "image/webp"},
+		"a file that is an image": {"m.file", nil, pngBytes, ".png", "image/png"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			tm := w.newTeam()
+			id := w.say(alice, mediaContent(tc.msgtype, "whatever.sh", w.srv.StoreMedia(tc.data), tc.info))
+			got, err := tm.Media(t.Context(), id, nil, nil)
+			check(t, err)
+			if want := w.seat.Dir() + "/media/" + sumOf(tc.data) + tc.ext; got.Path != want {
+				t.Errorf("path %q, want %q", got.Path, want)
+			}
+			if got.Mime == nil || *got.Mime != tc.mime {
+				t.Errorf("type %v, want %q", got.Mime, tc.mime)
+			}
+		})
+	}
+}
+
+// Issue 151: a message that says it is an image, by its type or by its declared mimetype, and whose
+// bytes are not a png, jpeg, webp or gif is refused by name, and nothing is kept: a vector image,
+// a page, a script and an executable are never written as an image.
+func TestMediaDeclaredAnImageButNotOneIsRefusedAndNothingIsKept(t *testing.T) {
+	for name, tc := range map[string]struct {
+		msgtype string
+		info    map[string]any
+		data    []byte
+	}{
+		"text as an image":         {"m.image", nil, []byte("just words")},
+		"a vector image":           {"m.image", map[string]any{"mimetype": "image/svg+xml"}, []byte("<svg xmlns='http://www.w3.org/2000/svg'><script>x</script></svg>")},
+		"a page declared png":      {"m.file", map[string]any{"mimetype": "image/png"}, []byte("<!DOCTYPE html><html></html>")},
+		"an executable as an image": {"m.image", map[string]any{"mimetype": "image/jpeg"}, []byte("\x7fELF\x02\x01\x01\x00")},
+		"an empty image":           {"m.image", nil, []byte{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			tm := w.newTeam()
+			id := w.say(alice, mediaContent(tc.msgtype, "a.png", w.srv.StoreMedia(tc.data), tc.info))
+			_, err := tm.Media(t.Context(), id, nil, nil)
+			if !isCode(err, exits.CodeSchema) || !strings.Contains(err.Error(), "png, jpeg, webp or gif") {
+				t.Errorf("not an image: %v, want a refusal naming the allowed types", err)
+			}
+			if names := namesIn(t, w.seat.Dir()+"/media"); len(names) != 0 {
+				t.Errorf("the media directory holds %v", names)
+			}
+		})
 	}
 }
 

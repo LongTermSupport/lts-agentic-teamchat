@@ -3,9 +3,12 @@ package teamsync
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
@@ -20,6 +23,7 @@ const (
 	mediaGone         exits.Template = "the homeserver holds no media for event {}"
 	mediaTooBig       exits.Template = "the media of event {} is over the {}-byte limit; nothing was kept"
 	mediaSizeMismatch exits.Template = "the media of event {} is not the size its event declared; nothing was kept"
+	mediaNotImage     exits.Template = "event {} says it is an image, but its bytes are not a png, jpeg, webp or gif; nothing was kept"
 	mediaDirFailed    exits.Template = "the member's own media directory could not be made; tell a human"
 	mediaOutRelative  exits.Template = "media --out {} is not an absolute path"
 	mediaOutExists    exits.Template = "{} already exists, and media never overwrites a file: name another --out"
@@ -41,6 +45,8 @@ type mediaRef struct {
 	size int64
 	// mime is the declared type, nil when none reads as `type/subtype`.
 	mime *string
+	// image is whether the sender says it is an image: an image message, or an image type.
+	image bool
 }
 
 // Media is the file of a human's media event, downloaded through the member's own token: the
@@ -85,6 +91,9 @@ func (t *Team) media(ctx context.Context, id string, room, out *string) (records
 	if err != nil {
 		return records.Media{}, dst.discard(t.mediaFailure(id, err))
 	}
+	if err := t.typeByBytes(id, dst, &ref); err != nil {
+		return records.Media{}, dst.discard(err)
+	}
 	path, err := t.placeMedia(dst, got.SHA256)
 	if err != nil {
 		return records.Media{}, err
@@ -119,7 +128,46 @@ func (t *Team) refOf(f found) (mediaRef, error) {
 	if mime := str(info, "mimetype"); proto.IsMimeType(mime) {
 		ref.mime = &mime
 	}
+	ref.image = str(content, "msgtype") == "m.image" || ref.mime != nil && strings.HasPrefix(*ref.mime, "image/")
 	return ref, nil
+}
+
+// sniffLen is how many leading bytes judge an image's type.
+const sniffLen = 512
+
+// sniffImage is the type and extension of an image of an allowed type (png, jpeg, webp or gif) by
+// its leading bytes alone, never by a declared type or a name.
+func sniffImage(head []byte) (mime, ext string, ok bool) {
+	switch mime = http.DetectContentType(head); mime {
+	case "image/png":
+		return mime, ".png", true
+	case "image/jpeg":
+		return mime, ".jpg", true
+	case "image/gif":
+		return mime, ".gif", true
+	case "image/webp":
+		return mime, ".webp", true
+	}
+	return "", "", false
+}
+
+// typeByBytes judges the downloaded file by its leading bytes: a file of an allowed image type
+// is that type, with the extension of it, whatever the sender declared; a message that says it is
+// an image and is not one is refused by name, so no such file is ever named as an image.
+func (t *Team) typeByBytes(id string, dst *mediaFile, ref *mediaRef) error {
+	head := make([]byte, sniffLen)
+	n, err := dst.f.ReadAt(head, 0)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	mime, ext, ok := sniffImage(head[:n])
+	switch {
+	case ok:
+		ref.mime, dst.ext = &mime, ext
+	case ref.image:
+		return exits.New(exits.CodeSchema, &t.cfg.Team, mediaNotImage, exits.Name(id))
+	}
+	return nil
 }
 
 // mediaFailure is a download's failure as the exit that names it; any other failure is as it was.
@@ -209,22 +257,11 @@ func (t *Team) placeMedia(m *mediaFile, sum string) (string, error) {
 	return m.dest, nil
 }
 
-// mediaExtension is the extension of a file of the declared type: one of a short fixed list, none
-// for any other, so the name never holds text of the sender's.
+// mediaExtension is the extension of a file that is not an image, by its declared type: a pdf, none
+// for any other, so the name never holds text of the sender's. An image takes its extension from
+// its bytes (typeByBytes).
 func mediaExtension(mime *string) string {
-	if mime == nil {
-		return ""
-	}
-	switch *mime {
-	case "image/png":
-		return ".png"
-	case "image/jpeg":
-		return ".jpg"
-	case "image/gif":
-		return ".gif"
-	case "image/webp":
-		return ".webp"
-	case "application/pdf":
+	if mime != nil && *mime == "application/pdf" {
 		return ".pdf"
 	}
 	return ""
