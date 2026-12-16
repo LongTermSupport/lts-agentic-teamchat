@@ -94,8 +94,25 @@ func (t *Team) roomFound(sr *sideRoom) team.ReportsRoom {
 func (t *Team) setFound(sr *sideRoom, s sideSess, state, check string) {
 	t.mu.Lock()
 	sr.found.room, sr.found.rev, sr.found.state, sr.found.check = s.room, s.roster.Rev, state, check
+	if state == team.ReportsJoined && t.joinedWake != nil {
+		close(t.joinedWake)
+		t.joinedWake = nil
+	}
 	t.mu.Unlock()
 	t.onSideRoom(sr.purpose, team.ReportsRoom{State: state, Check: check})
+}
+
+// sideWake is a channel closed the next time a side room is found joined. A loop that posts in
+// the meta room takes it before its attempt, so a join that lands during the attempt is not
+// missed, and waits on it beside its backoff: the join is the event a post kept for an unjoined
+// room waits for, and the backoff is only its fallback (issue 143).
+func (t *Team) sideWake() <-chan struct{} {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.joinedWake == nil {
+		t.joinedWake = make(chan struct{})
+	}
+	return t.joinedWake
 }
 
 // kickSideRooms asks each side room's loop to look at its room again; force is a start's kick.

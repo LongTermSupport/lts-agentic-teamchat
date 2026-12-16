@@ -22,6 +22,7 @@ func (s *sess) announce(ctx context.Context) {
 	start := strconv.FormatInt(t.cfg.Clock.WallMS(), 10)
 	delay := time.Duration(0)
 	for n := 0; ; {
+		joined := t.sideWake()
 		err := s.sendAnnounce(ctx, "kitannounce"+start+"n"+strconv.Itoa(n))
 		wait := proto.KitAnnouncePeriod
 		switch {
@@ -37,9 +38,12 @@ func (s *sess) announce(ctx context.Context) {
 		default:
 			n++
 			delay = 0
+			joined = nil
 		}
 		wake, stop := t.cfg.Clock.Hold(wait)
 		select {
+		case <-joined:
+			stop()
 		case <-wake:
 			stop()
 		case <-ctx.Done():

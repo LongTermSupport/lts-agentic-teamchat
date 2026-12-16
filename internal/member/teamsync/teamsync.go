@@ -105,6 +105,9 @@ type Team struct {
 	qfloor floorMarker
 	// savedRev is the roster rev last given to the engine's roster cache (n3d-D3).
 	savedRev int64
+	// joinedWake is closed, and set nil, when a side room is next found joined; nil when no
+	// loop waits for it (sideWake), under mu.
+	joinedWake chan struct{}
 
 	// hmu guards health: the team goroutine sets it and noteForge, reached from the engine's
 	// worker goroutines (Refetch), sets ForgeLogin. Read it with healthNow, set it with setHealth.
