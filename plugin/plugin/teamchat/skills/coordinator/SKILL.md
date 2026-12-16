@@ -115,7 +115,7 @@ means and what to do next.
 
 - **Answer every human top-level post by opening a question thread for it, never by a direct
   reply.** A human's post that is in no question thread is answered with
-  `teamchat ask-human --re '<id>'`, which numbers a thread and links it to that post; `teamchat reply` to such a post is refused by name, pointing at that command. A message already in a
+  `teamchat ask-human --re '<id>'`, which numbers a thread and links it to that post; a direct reply to such a post is refused by name, pointing at that command. A message already in a
   question thread is answered with `teamchat reply '<id>'`: the answer lands in that message's
   thread and tells only that human, so you never ask which thread they meant. Never answer in
   another question's thread.
