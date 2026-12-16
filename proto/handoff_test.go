@@ -65,11 +65,11 @@ func TestTheHandoffTimeoutIsTheRostersLimit(t *testing.T) {
 	r := newQuestionRoom(t, 0)
 	liaison := withLiaison(testRoster(t))
 	liaison.Limits.LiaisonHandoffS = 600
-	r.post(qid('a'), coordID, 0, questionPost(1, goodQuestion, ""))
-	if wait, ok := DirectAllowed(liaison, r.index, testNow-1_000); ok || wait != 1 {
+	r.post(qid('a'), coordID, 599_000, questionPost(1, goodQuestion, ""))
+	if wait, ok := DirectAllowed(liaison, r.index, testNow); ok || wait != 1 {
 		t.Errorf("a second short of the limit: %d, %v, want 1, false", wait, ok)
 	}
-	if wait, ok := DirectAllowed(liaison, r.index, testNow); !ok || wait != 0 {
+	if wait, ok := DirectAllowed(liaison, r.index, testNow+1_000); !ok || wait != 0 {
 		t.Errorf("at the limit: %d, %v, want 0, true", wait, ok)
 	}
 }

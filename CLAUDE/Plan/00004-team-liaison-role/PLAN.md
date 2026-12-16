@@ -190,8 +190,16 @@ through its `ci/<topic>` branch.
 
 ### Phase 5: timers, display, review
 
-- [ ] ⬜ **Task 5.1**: Roster limits for the three timers (`proto/limits.go`) with D7 defaults,
-  decoded, bounded and shown by the health view.
+- [x] ✅ **Task 5.1** (the three limits `liaison_offline_s` 600 (60 to 3600), `liaison_relay_s` 900
+  (60 to 3600) and `liaison_handoff_s` 1800 (60 to 86400) are in `proto/limits.go`, decoded and
+  bounded with the other limits, written in the roster's `limits` object and pinned in the routing
+  corpus; the hand-off timeout `DirectAllowed` and `HandoffWait` use is now the roster's, the
+  constant is gone, seen red first. Said plainly: only the hand-off limit has a consumer today. The
+  offline limit waits for a rule that counts a liaison as absent by time (a parked liaison is
+  inactive today), the relay limit for the stale flag of Task 2.3, which has no carrier while the
+  relay is information only. The health view shows no team limit for any key, so none was added
+  for these three; the limits are visible in the roster's `limits` object): Roster limits for the
+  three timers (`proto/limits.go`) with D7 defaults, decoded and bounded.
 - [ ] ⬜ **Task 5.2**: Place the liaison in plan 00002's level model so no two plans define one role;
   the status line and board show liaison apart from workers.
 - [ ] ⬜ **Task 5.3**: End-to-end test over the fake homeserver and fake clock: coordinator hands off,
