@@ -91,7 +91,7 @@ Every verb prints JSON Lines on stdout, a record a line, kind first. In several 
 - `teamchat ask-human`, `teamchat thread Q<n>`, `teamchat close Q<n>`, `teamchat reopen Q<n>`, `teamchat retitle Q<n>`: `sent`
   (ask-human: 2 if its opener went), then `question`.
 - `teamchat questions`: `question`, and `unattached` for a human post no question holds and
-  no agent answered.
+  no question opened with `--re` answers.
 - `teamchat restart <name>`: coordinator: start a stopped seat; `sent`.
 - `teamchat bump Q<n>`: `sent` and `question` per question bumped, `bump` per one skipped.
 - `teamchat history`: recent room messages, oldest first, as `history`, others' too; a session
