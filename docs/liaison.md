@@ -19,7 +19,8 @@ The liaison is on the wire as the roster role `liaison`. Its member entry must k
 ## What the liaison may do
 
 - It reads the questions room, with the coordinator, and shows the human what is in it.
-- It posts in the questions room; a human's answer is confirmed there.
+- It posts one kind of thing in the questions room: a quiet note in a question's thread
+  (`thread Q<n> --note`). A human's answer is confirmed there, by the human's own post.
 - What a human types into the liaison's own terminal is information only. A decision that needs
   authority is confirmed in the questions room, so authority stays on the HUMAN and PEER rules.
 - It sends no agent verb, and a message from a liaison is dropped on receipt as an agent message.
@@ -51,5 +52,10 @@ liaison it must:
    forge credential, so this repository cannot prove it; the launcher does, and shows a write failing
    and no credential present.
 
-The relay itself (the hand-off of a question, the timers, the wake rule) is Plan 00004 Phase 2 and is
-not in this page's contract yet.
+## The hand-off
+
+With an active liaison (one that is not parked), the coordinator's `ask-human` hands the question to
+it by default; the post names the liaison. `ask-human --direct` is refused until a question has waited
+the roster limit `liaison_handoff_s` (1800 s by default), and is allowed at once when the liaison is
+parked. The wake rule for the liaison is not built yet: [Plan 00004](../CLAUDE/Plan/00004-team-liaison-role/PLAN.md)
+Task 3.2 holds it for the owner.

@@ -45,6 +45,7 @@ func TestDecide(t *testing.T) {
 		{"a liaison's commit", in(liaison, "Bash", "git commit -m x", false), false, toolguard.RuleCommand},
 		{"a liaison's push", in(liaison, "Bash", "git push", false), false, toolguard.RuleCommand},
 		{"a git option that writes", in(liaison, "Bash", "git diff --output=/tmp/x", false), false, toolguard.RuleCommand},
+		{"a git diff of any file outside the repository", in(liaison, "Bash", "git diff --no-index /dev/null /etc/hosts", false), false, toolguard.RuleCommand},
 		{"a git option before its verb", in(liaison, "Bash", "git -c core.pager=x log", false), false, toolguard.RuleCommand},
 		{"a liaison's ls", in(liaison, "Bash", "ls -la docs", false), true, ""},
 		{"a second command", in(liaison, "Bash", "ls; rm -rf x", false), false, toolguard.RuleCommand},

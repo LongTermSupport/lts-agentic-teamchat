@@ -40,8 +40,9 @@ var (
 	teamchatVerbs = []string{"recv", "status"}
 	gitVerbs      = []string{"status", "log", "diff", "show"}
 	plainCommands = []string{"ls", "pwd"}
-	// gitWriting are the option prefixes that make a read-only git verb write or run a program.
-	gitWriting = []string{"--output", "--ext-diff", "--open-files-in-pager", "--exec"}
+	// gitWriting are the option prefixes that make a read-only git verb write, run a program or
+	// read a file outside the repository (--no-index).
+	gitWriting = []string{"--output", "--ext-diff", "--open-files-in-pager", "--exec", "--no-index"}
 )
 
 // Input is what the guard judges.
