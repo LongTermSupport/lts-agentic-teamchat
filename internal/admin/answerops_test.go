@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/health"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/restore"
 	"github.com/LongTermSupport/lts-agentic-teamchat/status"
@@ -67,6 +68,12 @@ func TestAnswerCarriesAViewANoticeAndTheMainRoom(t *testing.T) {
 			Answer{OK: true, View: &health.View{Standby: &health.StandbyFacts{Primary: sampleHandle, Standby: "myrepo.5+desk.podman", Acting: "myrepo.5+desk.podman", StandbyGone: true}}},
 			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
 				`"standby":{"primary":"` + sampleHandle + `","standby":"myrepo.5+desk.podman","acting":"myrepo.5+desk.podman","primary_gone":false,"standby_gone":true}}}`,
+		},
+		"standby facts with a recorded switch": {
+			Answer{OK: true, View: &health.View{Standby: &health.StandbyFacts{Primary: sampleHandle, Standby: "myrepo.5+desk.podman", Acting: sampleHandle, Pending: failover.Switch{Demote: sampleHandle, Promote: "myrepo.5+desk.podman"}}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
+				`"standby":{"primary":"` + sampleHandle + `","standby":"myrepo.5+desk.podman","acting":"` + sampleHandle + `","primary_gone":false,"standby_gone":false,` +
+				`"pending":{"demote":"` + sampleHandle + `","promote":"myrepo.5+desk.podman"}}}}`,
 		},
 		"standby facts with no one acting": {
 			Answer{OK: true, View: &health.View{Standby: &health.StandbyFacts{Primary: sampleHandle, Standby: "myrepo.5+desk.podman"}}},

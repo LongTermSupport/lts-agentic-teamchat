@@ -21,6 +21,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/health"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/reissue"
 	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
@@ -137,10 +138,14 @@ func (r *reader) standbyFacts() *health.StandbyFacts {
 	}
 	gone := func(handle string) bool { return f.Members[handle].State != apply.MemberEnrolled }
 	standby := team.Standbys[0]
-	return &health.StandbyFacts{
+	facts := &health.StandbyFacts{
 		Primary: team.Coordinator, Standby: standby, Acting: f.Coordinator,
 		PrimaryGone: gone(team.Coordinator), StandbyGone: gone(standby),
 	}
+	if p := f.Pending; p != nil && p.Op == apply.OpFailoverSwitch && p.Switch != nil {
+		facts.Pending = failover.Switch{Demote: p.Switch.Demote, Promote: p.Switch.Promote}
+	}
+	return facts
 }
 
 func (r *reader) problem(what, fix string) {

@@ -83,6 +83,10 @@ func (t *Tick) failoverStep(ctx context.Context, team Team, f *facts) []status.P
 		Primary: failover.Seat{Handle: standby.Primary, Gone: standby.PrimaryGone},
 		Standby: failover.Seat{Handle: standby.Standby, Gone: standby.StandbyGone},
 	}
+	if standby.Pending.Promote != "" {
+		recorded := standby.Pending
+		facts.Pending = &recorded
+	}
 	decision, next := failover.Decide(facts, prev.State, reading)
 	var problems []status.Problem
 	if decision.Kind != failover.KindNone {
