@@ -205,7 +205,7 @@ through its `ci/<topic>` branch.
   relay is information only. The health view shows no team limit for any key, so none was added
   for these three; the limits are visible in the roster's `limits` object): Roster limits for the
   three timers (`proto/limits.go`) with D7 defaults, decoded and bounded.
-- [ ] ⬜ **Task 5.2**: Place the liaison in plan 00002's level model so no two plans define one role;
+- [x] ✅ **Task 5.2** (placed in Plan 00002's Task 3.4 as a role beside the levels, never a level. Shown apart: the status line letter `l` was built in Task 1.6, and `TestALiaisonIsShownApartFromWorkers` in `internal/health/view` now pins that the health view gives a declared liaison the role `liaison`, beside the coordinator and worker roles. Said plainly: that test passed on first run, because the behaviour came with Task 1.3, so it is a pin, not a red-first fix; the board is the health view, there is no other): Place the liaison in plan 00002's level model so no two plans define one role;
   the status line and board show liaison apart from workers.
 - [ ] ⬜ **Task 5.3**: End-to-end test over the fake homeserver and fake clock: coordinator hands off,
   liaison posts, human answers, coordinator receives the verified answer; then the liaison goes

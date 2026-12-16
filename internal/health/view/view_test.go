@@ -108,10 +108,15 @@ func newServer(t *testing.T) (*fakehs.Server, *matrix.Admin) {
 	return srv, a
 }
 
-func newWorld(t *testing.T) *world {
+func newWorld(t *testing.T) *world { return newWorldOf(t, nil, nil) }
+
+// newWorldOf is newWorld with the extra members enrolled as well and the team document tweaked
+// before it is decoded.
+func newWorldOf(t *testing.T, extra []string, tweak func(doc map[string]any)) *world {
 	t.Helper()
 	srv, a := newServer(t)
-	for _, h := range []string{coord, worker} {
+	handles := append([]string{coord, worker}, extra...)
+	for _, h := range handles {
 		srv.AddUser(h, pw, false)
 	}
 	raw, err := json.Marshal(teamDoc())
@@ -134,7 +139,25 @@ func newWorld(t *testing.T) *world {
 	w.editRoster(t, func(f *apply.RosterFile) {
 		f.Members[coord] = apply.Member{State: apply.MemberEnrolled, Kind: "podman", HumanText: true, Cred: "password"}
 		f.Members[worker] = apply.Member{State: apply.MemberEnrolled, Kind: "podman", HumanText: true, Cred: "password"}
+		for _, h := range extra {
+			f.Members[h] = apply.Member{State: apply.MemberEnrolled, Kind: "podman", HumanText: true, Cred: "password"}
+		}
 	})
+	if tweak != nil {
+		doc := teamDoc()
+		tweak(doc)
+		if raw, err = json.Marshal(doc); err != nil {
+			t.Fatal(err)
+		}
+		if in, err = declare.DecodeInput(raw); err != nil {
+			t.Fatal(err)
+		}
+		if g, err = declare.Approve(nil, in, nil); err != nil {
+			t.Fatal(err)
+		}
+		deps.Approvals = approvals{"alpha": &g}
+		w.in = in
+	}
 	res, err := apply.Run(t.Context(), deps, in)
 	if err != nil {
 		t.Fatalf("second apply: %v", err)
@@ -145,6 +168,9 @@ func newWorld(t *testing.T) *world {
 	}
 	w.join(t, coord, w.rooms.Main, w.rooms.Reports, w.rooms.Questions)
 	w.join(t, worker, w.rooms.Main, w.rooms.Reports, w.rooms.Questions)
+	for _, h := range extra {
+		w.join(t, h, w.rooms.Main, w.rooms.Reports, w.rooms.Questions)
+	}
 	return w
 }
 
@@ -275,6 +301,24 @@ func TestAConvergedTeamHasNoProblem(t *testing.T) {
 	}
 	if alice.Rooms["main"] != "invite" || alice.Rooms["questions"] != "invite" {
 		t.Fatalf("alice's rooms %v", alice.Rooms)
+	}
+}
+
+// Plan 00004 Task 5.2: the board gives a liaison its own role, apart from a worker, with the duty
+// the team declared for it.
+func TestALiaisonIsShownApartFromWorkers(t *testing.T) {
+	const liaison = "myrepo.3+desk.podman"
+	w := newWorldOf(t, []string{liaison}, func(doc map[string]any) {
+		doc["team"].(map[string]any)["duties"] = map[string]any{liaison: "liaison"}
+	})
+	v := w.read(t)
+	roles := map[string]string{}
+	for _, m := range v.Members {
+		roles[m.Handle] = m.Role
+	}
+	want := map[string]string{coord: proto.RoleCoordinator, worker: proto.RoleWorker, liaison: proto.RoleLiaison}
+	if !maps.Equal(roles, want) {
+		t.Fatalf("roles %v, want %v", roles, want)
 	}
 }
 

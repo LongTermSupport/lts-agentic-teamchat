@@ -93,7 +93,7 @@ Each task: test first, seen failing, then the code. No Go toolchain is needed to
 - [ ] ⬜ **Task 3.1**: The owner answers OQ3 (one stand-in for the team, or one lead per machine).
 - [ ] ⬜ **Task 3.2**: A standby order longer than one; the first present seat acts.
 - [ ] ⬜ **Task 3.3**: Site leads, one per site, leading their site's workers as OQ3 is answered; "report to" told to each worker.
-- [ ] ⬜ **Task 3.4**: Place the roles of issues 91 and 92 in the level model so no two plans define one role; settle OQ4 (role names) with them.
+- [ ] ⬜ **Task 3.4** (the liaison of [Plan 00004](../00004-team-liaison-role/PLAN.md) is placed: it is a role beside the levels, not a level. It is never a standby or a site lead, never holds the coordinator role, and a failover or a lead's report-to never counts or addresses it; the roster's `liaison` role stays the one definition): Place the roles of issues 91 and 92 in the level model so no two plans define one role; settle OQ4 (role names) with them.
 - [ ] ⬜ **Task 3.5**: Display of levels.
 
 ### Phase 4: review
