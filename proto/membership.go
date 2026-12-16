@@ -43,11 +43,20 @@ type MembershipLeft struct{ Team, Reason string }
 // changed, or whose coordinator changed, with its role there; Coordinator is the team's
 // coordinator for a worker, empty when it has none. Current is whether Role and Coordinator
 // come from a team record verified current; the zero value is not, so a line built without
-// one never states an absence.
+// one never states an absence. StandingFor is, for a coordinator that stands in, the declared
+// primary's handle, and Returning that the primary is returning; Was is what a worker was told it
+// was before (WasCoordinator, WasStandingIn), empty for a seat told nothing.
 type MembershipTeam struct {
 	Team, Handle, Role, Coordinator, Description string
-	Current                                      bool
+	StandingFor, Was                             string
+	Returning, Current                           bool
 }
+
+// The values of MembershipTeam.Was: the role a worker held when last told.
+const (
+	WasCoordinator = "coordinator"
+	WasStandingIn  = "standing-in"
+)
 
 // CoordinatorClaim is what a session may be told of its team's coordinator.
 type CoordinatorClaim int
@@ -215,11 +224,23 @@ func roleLine(t MembershipTeam) (string, error) {
 		return "", &SlotError{Slot: "role"}
 	case t.Coordinator != "" && (t.Role == RoleCoordinator || !validHandle(t.Coordinator)):
 		return "", &SlotError{Slot: slotCoordinator}
+	case t.StandingFor != "" && (t.Role != RoleCoordinator || !validHandle(t.StandingFor)), t.Returning && t.StandingFor == "":
+		return "", &SlotError{Slot: "standing"}
+	case t.Was != "" && (t.Role != RoleWorker || t.Was != WasCoordinator && t.Was != WasStandingIn):
+		return "", &SlotError{Slot: "was"}
+	case t.Role == RoleCoordinator && t.Returning:
+		return "teamchat: in team " + t.Team + " " + t.StandingFor + " is returning: you are still the coordinator, standing in for it, " +
+			"until you hand the team back as the standing-in section of the " + CoordinatorSkill + " skill says.", nil
 	case t.Role == RoleCoordinator:
-		return "teamchat: in team " + t.Team + " you are the coordinator: load the " + CoordinatorSkill + " skill, your procedure, now. " +
-			"Human posts made in the questions room while the coordinator changed may not have been delivered to you; to see the open ones, run teamchat questions --team " + t.Team + ".", nil
+		return standInLine(t), nil
 	}
 	worker := "teamchat: in team " + t.Team + " you are a worker; "
+	switch t.Was {
+	case WasCoordinator:
+		worker = "teamchat: in team " + t.Team + " you no longer lead: you are a worker; "
+	case WasStandingIn:
+		worker = "teamchat: in team " + t.Team + " your time standing in is over: you are a worker; "
+	}
 	switch ClaimCoordinator(t.Current, t.Coordinator) {
 	case CoordinatorNamed:
 		return worker + "the coordinator is " + t.Coordinator + ".", nil
@@ -228,6 +249,18 @@ func roleLine(t MembershipTeam) (string, error) {
 	case CoordinatorNotKnown:
 	}
 	return worker + "the coordinator is not known yet: run teamchat status --team " + t.Team + ".", nil
+}
+
+// standInLine is the line of a seat that is the coordinator now: the coordinator's, or, when it
+// stands in for the declared primary, the one that says so and where its limits are.
+func standInLine(t MembershipTeam) string {
+	posts := "Human posts made in the questions room while the coordinator changed may not have been delivered to you; " +
+		"to see the open ones, run teamchat questions --team " + t.Team + "."
+	if t.StandingFor == "" {
+		return "teamchat: in team " + t.Team + " you are the coordinator: load the " + CoordinatorSkill + " skill, your procedure, now. " + posts
+	}
+	return "teamchat: in team " + t.Team + " you are the coordinator, standing in for " + t.StandingFor + ": load the " + CoordinatorSkill +
+		" skill, your procedure, now; its standing-in section says what a stand-in may not do. " + posts
 }
 
 // coordinatorLine is a worker's line for its team's coordinator changed: the one named now, or

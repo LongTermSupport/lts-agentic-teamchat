@@ -1,15 +1,20 @@
 package teamsync
 
 import (
+	"slices"
+
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // roomFacts are what a verification reads of main besides the roster, each nil for none: the
 // admin's colour override (B27, n3e-D4), the team's description from main's topic (n3e-D5)
-// and the roster's non-parked coordinator's handle (15a).
+// and the roster's non-parked coordinator's handle (15a). standingFor is the declared primary's
+// handle when this seat leads as a declared standby, and returning is the roster's returning
+// marker, true only beside it (Plan 00002 Task 1.8a).
 type roomFacts struct {
-	colour, description, coordinator *string
+	colour, description, coordinator, standingFor *string
+	returning                                     bool
 }
 
 // readFacts is main's facts from its state and roster, and the one line a colour event that is
@@ -35,8 +40,25 @@ func readFacts(st []proto.StateEvent, r proto.Roster, a proto.Anchors) (roomFact
 			handle := h.String()
 			f.coordinator = &handle
 		}
+		f.standingFor, f.returning = standingFacts(r, id, a)
 	}
 	return f, note
+}
+
+// standingFacts is whom this seat stands in for and whether that primary is returning: only a seat
+// that leads, is not the declared primary and is one of the declared standbys stands in, and the
+// returning marker means something only beside it.
+func standingFacts(r proto.Roster, leader string, a proto.Anchors) (*string, bool) {
+	fo := r.Failover
+	if leader != a.Self || fo.Primary == "" || fo.Primary == a.Self || !slices.Contains(fo.Standbys, a.Self) {
+		return nil, false
+	}
+	h, isAgent := proto.AgentHandle(fo.Primary, a.Server)
+	if !isAgent {
+		return nil, false
+	}
+	primary := h.String()
+	return &primary, fo.Returning
 }
 
 // foreignColour is a colour event in main that MainColour does not read.
@@ -60,11 +82,13 @@ func (t *Team) setFacts(role string, f roomFacts, note string) {
 		}
 	}
 	h := t.healthNow()
-	if h.Verified && h.Role == role && same(h.Colour, f.colour) && same(h.Description, f.description) && same(h.Coordinator, f.coordinator) {
+	if h.Verified && h.Role == role && same(h.Colour, f.colour) && same(h.Description, f.description) && same(h.Coordinator, f.coordinator) &&
+		same(h.StandingFor, f.standingFor) && h.Returning == f.returning {
 		return
 	}
 	t.setHealth(func(h *team.Health) {
 		h.Role, h.Colour, h.Description, h.Coordinator, h.Verified = role, f.colour, f.description, f.coordinator, true
+		h.StandingFor, h.Returning = f.standingFor, f.returning
 	})
 }
 

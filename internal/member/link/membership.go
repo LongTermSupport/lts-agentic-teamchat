@@ -106,7 +106,7 @@ func (l *link) changeNow() change {
 	}
 	m, told, tell := diffMembership(f.Told, teams, farewells)
 	told.Generation = gen
-	same := maps.Equal(told.Roles, f.Told.Roles) && maps.Equal(told.Coordinators, f.Told.Coordinators)
+	same := maps.Equal(told.Roles, f.Told.Roles) && maps.Equal(told.Coordinators, f.Told.Coordinators) && maps.Equal(told.Standing, f.Told.Standing)
 	return change{notice: m, told: told, tell: tell, quiet: !tell && !same}
 }
 
@@ -237,7 +237,8 @@ func (l *link) tellFrame(v engine.HookView) error {
 
 // newTold is an empty told at generation gen.
 func newTold(gen int64) state.Told {
-	return state.Told{Generation: gen, Roles: map[paths.TeamID]string{}, Coordinators: map[paths.TeamID]string{}, NotKnown: []paths.TeamID{}}
+	return state.Told{Generation: gen, Roles: map[paths.TeamID]string{}, Coordinators: map[paths.TeamID]string{}, NotKnown: []paths.TeamID{},
+		Standing: map[paths.TeamID]state.ToldStanding{}}
 }
 
 // keepTold copies team t's told role and coordinator, or its being told as not known, from
@@ -250,6 +251,9 @@ func keepTold(next, told state.Told, t paths.TeamID) {
 	next.Roles[t] = told.Roles[t]
 	if c, ok := told.Coordinators[t]; ok {
 		next.Coordinators[t] = c
+	}
+	if s, ok := told.Standing[t]; ok {
+		next.Standing[t] = s
 	}
 }
 
@@ -298,13 +302,29 @@ func tellTeam(m *proto.Membership, next, told state.Told, t engine.TeamRole, inS
 		mt.Coordinator = t.Coordinator
 		next.Coordinators[t.Team] = t.Coordinator
 	}
+	standing := state.ToldStanding{}
+	if role == proto.RoleCoordinator && t.StandingFor != "" {
+		standing = state.ToldStanding{For: t.StandingFor, Returning: t.Returning}
+		mt.StandingFor, mt.Returning = standing.For, standing.Returning
+		next.Standing[t.Team] = standing
+	}
+	wasStanding := told.Standing[t.Team]
 	switch {
 	case role == proto.RoleProbe:
 	case inSession && told.Roles[t.Team] == role:
 		if c, ok := told.Coordinators[t.Team]; teamroles.IsWorker(role) && (!ok || c != t.Coordinator) {
 			m.Coordinators = append(m.Coordinators, mt)
 		}
+		if role == proto.RoleCoordinator && standing != wasStanding {
+			m.Roles = append(m.Roles, mt)
+		}
 	case inSession:
+		switch {
+		case teamroles.IsWorker(role) && wasStanding.For != "":
+			mt.Was = proto.WasStandingIn
+		case teamroles.IsWorker(role) && told.Roles[t.Team] == proto.RoleCoordinator:
+			mt.Was = proto.WasCoordinator
+		}
 		m.Roles = append(m.Roles, mt)
 	default:
 		m.Joined = append(m.Joined, mt)

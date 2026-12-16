@@ -225,6 +225,11 @@ type Health struct {
 	Colour      *string
 	Description *string
 	Coordinator *string
+	// StandingFor is, for a seat that leads as a declared standby, the declared primary's handle,
+	// and Returning is the roster's returning marker beside it; they are read at the same
+	// verification as the facts above (Plan 00002 Task 1.8a).
+	StandingFor *string
+	Returning   bool
 	// Verified is whether Role and the facts above come from a verification of main this team
 	// goroutine made since it last stopped: written with them in one SetHealth, false from a
 	// stop until the next verification (issue 192). A reader states the role or the

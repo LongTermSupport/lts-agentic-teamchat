@@ -225,6 +225,40 @@ func TestOnTeamsIsToldEachChange(t *testing.T) {
 	}
 }
 
+// Plan 00002 Task 1.8a: whom a seat stands in for, and that the primary is returning, reach OnTeams
+// beside the role, each change told once, and the hook view's team carries them for the frame.
+func TestOnTeamsIsToldWhoASeatStandsInFor(t *testing.T) {
+	seen := &teamsSeen{}
+	w := newWorldWith(t, state.DeliveryWait, func(c *Config) { c.OnTeams = seen.record }, func(*Engine) {})
+	a := tid(t, "alpha")
+	w.held(a)
+	primary := "repo.2+site.podman"
+	lead := team.Health{Role: proto.RoleCoordinator, Verified: true}
+	w.e.SetHealth(a, lead)
+	lead.StandingFor = &primary
+	w.e.SetHealth(a, lead)
+	lead.Returning = true
+	w.e.SetHealth(a, lead)
+	got := seen.all()
+	role := TeamRole{Team: a, Role: proto.RoleCoordinator, Handle: "repo.1+site.podman", Current: true}
+	standing := role
+	standing.StandingFor = primary
+	returning := standing
+	returning.Returning = true
+	want := [][]TeamRole{{}, {{Team: a, Handle: "repo.1+site.podman"}}, {role}, {standing}, {returning}}
+	if len(got) != len(want) {
+		t.Fatalf("told %+v", got)
+	}
+	for i := range want {
+		if !slices.Equal(got[i], want[i]) {
+			t.Fatalf("told %d: %+v, want %+v", i, got[i], want[i])
+		}
+	}
+	if ht := w.hookView().Teams[0]; ht.StandingFor != primary || !ht.Returning {
+		t.Fatalf("the hook view's team %+v", ht)
+	}
+}
+
 // 15a major 3: the hook-stdin count reaches status.json and status's runtime record.
 func TestTheUnusableCountsReachStatus(t *testing.T) {
 	first := state.UnusableHook{Event: state.HookStop, Reason: state.UnusableJSON, Bytes: 7}
