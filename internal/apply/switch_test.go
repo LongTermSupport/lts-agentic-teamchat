@@ -105,6 +105,28 @@ func TestRunSwitchRecordsBeforeAnyWrite(t *testing.T) {
 	}
 }
 
+// A recorded switch whose target the decision has since found ineligible is finished to the seat the
+// decision now names: the record is pointed at it, and the old target is never promoted.
+func TestRunSwitchPointsARecordedSwitchAtTheTargetItNowNames(t *testing.T) {
+	w, team := switchWorld(t)
+	s := w.file(t)
+	s.roster.Coordinator = ""
+	s.roster.Pending = &Pending{Op: OpFailoverSwitch, Step: StepRole + " " + RoleDemoted + " " + coord, SinceMS: 5, Switch: &Switch{Demote: coord, Promote: other}}
+	if err := s.saveRoster(); err != nil {
+		t.Fatal(err)
+	}
+	res, err := runSwitch(t, w, team, Switch{Promote: coord})
+	if err != nil {
+		t.Fatalf("RunSwitch: %v", err)
+	}
+	if got := w.file(t).roster; got.Coordinator != coord || got.Pending != nil {
+		t.Fatalf("acting %q, pending %+v, want %q and none", got.Coordinator, got.Pending, coord)
+	}
+	if slices.Contains(res.Roles, RoleChange{other, RolePromoted}) {
+		t.Fatalf("roles %v promote the old target", res.Roles)
+	}
+}
+
 // A run asked again for a switch already recorded finishes that record and makes no second one.
 func TestRunSwitchAgainFinishesTheRecordedSwitch(t *testing.T) {
 	w, team := switchWorld(t)

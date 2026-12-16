@@ -26,7 +26,16 @@ func (r *run) switchTo(ctx context.Context, sw Switch) error {
 		return err
 	}
 	f := &r.files.roster
-	if f.Pending != nil {
+	if p := f.Pending; p != nil {
+		if p.Op == OpFailoverSwitch && p.Switch != nil && sw.Promote != "" && sw.Promote != p.Switch.Promote {
+			if err := r.allowTarget(sw.Promote); err != nil {
+				return err
+			}
+			p.Switch.Promote = sw.Promote
+			if err := r.save(p.Step); err != nil {
+				return err
+			}
+		}
 		return r.rollForward(ctx)
 	}
 	if err := r.allowSwitch(sw); err != nil {
@@ -44,7 +53,6 @@ func (r *run) switchTo(ctx context.Context, sw Switch) error {
 // that the declaration names the coordinator or a standby.
 func (r *run) allowSwitch(sw Switch) error {
 	f := r.files.roster
-	m, member := f.Members[sw.Promote]
 	switch {
 	case sw.Promote == "":
 		return refused(StepRoles, fmt.Errorf("the coordinator switch names no seat to promote"))
@@ -52,10 +60,19 @@ func (r *run) allowSwitch(sw Switch) error {
 		return refused(StepRoles, fmt.Errorf("the coordinator switch demotes %q, and the acting coordinator is %q", sw.Demote, f.Coordinator))
 	case sw.Promote == f.Coordinator:
 		return refused(StepRoles, fmt.Errorf("the coordinator switch promotes the acting coordinator %s", sw.Promote))
-	case sw.Promote != r.team.Coordinator && !slices.Contains(r.team.Standbys, sw.Promote):
-		return refused(StepRoles, fmt.Errorf("the coordinator switch promotes %s, which the declaration names neither coordinator nor standby", sw.Promote))
+	}
+	return r.allowTarget(sw.Promote)
+}
+
+// allowTarget refuses a seat to promote that the declaration does not name the coordinator or a
+// standby, or that is not an enrolled seat reading human text.
+func (r *run) allowTarget(to string) error {
+	m, member := r.files.roster.Members[to]
+	switch {
+	case to != r.team.Coordinator && !slices.Contains(r.team.Standbys, to):
+		return refused(StepRoles, fmt.Errorf("the coordinator switch promotes %s, which the declaration names neither coordinator nor standby", to))
 	case !member || m.State != MemberEnrolled || !m.HumanText:
-		return refused(StepRoles, fmt.Errorf("the coordinator switch promotes %s, which is not an enrolled seat that reads human text", sw.Promote))
+		return refused(StepRoles, fmt.Errorf("the coordinator switch promotes %s, which is not an enrolled seat that reads human text", to))
 	}
 	return nil
 }
