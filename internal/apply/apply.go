@@ -457,6 +457,32 @@ func (rec recorder) Record(purpose, roomID string) error {
 // placeholderRoom is a room ID of A's grammar, for validating a roster before its rooms exist.
 func placeholderRoom(c string) string { return "!" + strings.Repeat(c, 43) }
 
+// deriveFailover is the roster's optional `failover` key (Plan 00002): the declared coordinator and
+// the declared standbys, in declaration order, that are members reading human text. A team with no
+// standby, or whose coordinator or every standby is not such a member, names none.
+func deriveFailover(team declare.Team, members map[string]proto.RosterMember) proto.Failover {
+	server := team.ServerName
+	eligible := func(handle string) (string, bool) {
+		id := proto.UserID(handle, server)
+		m, ok := members[id]
+		return id, ok && m.HumanText
+	}
+	primary, ok := eligible(team.Coordinator)
+	if !ok {
+		return proto.Failover{}
+	}
+	var standbys []string
+	for _, handle := range team.Standbys {
+		if id, ok := eligible(handle); ok && id != primary && !slices.Contains(standbys, id) && len(standbys) < proto.MaxStandbys {
+			standbys = append(standbys, id)
+		}
+	}
+	if len(standbys) == 0 {
+		return proto.Failover{}
+	}
+	return proto.Failover{Primary: primary, Standbys: standbys}
+}
+
 // DeriveRoster is A's roster from the roster file and the applied team (AP4): the enrolled
 // declared humans, every enrolled or parked member, A's default limits. It is validated by A's
 // rules, with placeholder rooms, before the rooms step uses it.
@@ -478,6 +504,7 @@ func DeriveRoster(f RosterFile, team declare.Team) (proto.Roster, error) {
 		role := teamroles.ForDuty(handle == f.Coordinator, team.DutyOf(handle))
 		r.Members[proto.UserID(handle, server)] = proto.RosterMember{Role: role, HumanText: m.HumanText, Parked: m.State == MemberParked}
 	}
+	r.Failover = deriveFailover(team, r.Members)
 	check := r
 	check.Rev = max(r.Rev, 1)
 	check.Rooms = proto.SideRooms{Reports: placeholderRoom("r"), Questions: placeholderRoom("q"), Meta: placeholderRoom("a")}
