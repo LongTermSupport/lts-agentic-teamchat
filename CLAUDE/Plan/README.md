@@ -40,7 +40,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00017-per-seat-token-board](00017-per-seat-token-board/PLAN.md) — Not Started: a coordinator command gathers every seat's token name and usage windows, never a value (issue 120)
 
-- [00018-failed-delivery-record](00018-failed-delivery-record/PLAN.md) — In Progress: built and on main, review and release remain: one record per bounced or no-receipt delivery, read through a `teamchat failures` verb (issue 131)
+- [00018-failed-delivery-record](00018-failed-delivery-record/PLAN.md) — In Progress: built, reviewed and ticked on main, release remains: one record per bounced or no-receipt delivery, read through a `teamchat failures` verb (issue 131)
 
 - [00019-host-side-notice-verb](00019-host-side-notice-verb/PLAN.md) — Not Started: design note for a host-only `teamchat notice` verb: a fact from a host process, never an instruction (issue 132)
 
