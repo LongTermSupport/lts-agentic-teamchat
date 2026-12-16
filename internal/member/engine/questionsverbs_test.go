@@ -120,8 +120,6 @@ func (s sentEv) mentioned() []string {
 	return s.Mentions.UserIDs
 }
 
-func (s sentEv) fallingBack() bool { return s.Rel.FallingBack != nil && *s.Rel.FallingBack }
-
 // sentContent is the i-th content the team's homeserver was sent.
 func sentContent(t *testing.T, f *fakeTeam, i int) sentEv {
 	t.Helper()
