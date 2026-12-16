@@ -390,6 +390,11 @@ func (s *sess) buildPage(ctx context.Context, r *buildRun, events []json.RawMess
 		}
 		owes, passed := r.owed(events)
 		s.qtake(&j, jr, idx, r.floor, owes)
+		if head && t.qget().resume {
+			if err := s.resumeUnanswered(ctx, &j, r.room, idx); err != nil {
+				return err
+			}
+		}
 		fresh, past := r.redactions(events, jr)
 		key := r.key(idx, events, token, passed, head)
 		if len(fresh) > 0 {
@@ -413,6 +418,53 @@ func (s *sess) buildPage(ctx context.Context, r *buildRun, events []json.RawMess
 		s.paged(r, b, idx, passed, head)
 		return nil
 	})
+}
+
+// resumeUnanswered takes as items the human posts the head's index holds that no agent answered
+// (Plan 00002 Task 1.7), each fetched, judged as the coordinator's replay and taken like any post
+// of the room: a post this member already holds or delivered is ignored by the judge as seen. A
+// post the room no longer holds, and the posts a question counts but no longer names, are said
+// in the log, with the verb that lists them.
+func (s *sess) resumeUnanswered(ctx context.Context, j *judged, room string, idx *proto.QuestionIndex) error {
+	t := s.t
+	ids, beyond := idx.UnansweredPosts()
+	taken := map[string]bool{}
+	for _, it := range j.batch.Items {
+		taken[it.Pending.ID] = true
+	}
+	var events []json.RawMessage
+	var gone []string
+	for _, id := range ids {
+		if taken[id] {
+			continue
+		}
+		raw, err := s.c.GetEvent(ctx, room, id)
+		switch {
+		case errors.Is(err, matrix.ErrNotFound):
+			gone = append(gone, id)
+		case err != nil:
+			return err
+		default:
+			events = append(events, raw)
+		}
+	}
+	jr, err := s.judgeRoom(ctx, j, roomJudge{
+		room: room, purpose: proto.PurposeQuestions, events: events, res: t.qres,
+		replayed: func(int64, string) bool { return true },
+	})
+	if err != nil {
+		return err
+	}
+	counted := map[string]bool{}
+	for i, e := range jr.evs {
+		if v := jr.vs[i]; v.Outcome == proto.Deliver {
+			s.take(j, v, e.id, nil, jr, counted, proto.PurposeQuestions)
+		}
+	}
+	if len(gone) > 0 || beyond > 0 {
+		t.log.Printf("promoted: %d unanswered questions posts are gone from the room and %d more are not named by the index; teamchat questions lists what is left", len(gone), beyond)
+	}
+	return nil
 }
 
 // redactions are the admin redactions of a page that are new to the run (QX7), and whether the
@@ -490,6 +542,7 @@ func (s *sess) paged(r *buildRun, b team.Batch, idx *proto.QuestionIndex, passed
 	}
 	if head {
 		r.done = true
+		s.t.qset(r.room, func(q *qstate) { q.resume = false })
 		s.t.IndexAtHead(idx, r.last)
 	}
 }

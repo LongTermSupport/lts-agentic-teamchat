@@ -62,7 +62,7 @@ const (
 	tmplUncountedUnknown template = "teamchat: in team {} {} of your questions posts were not counted: another question holds each number, so no answer attaches to them; run teamchat questions --team {}, then ask again."
 	tmplFloor            template = "This session's role is {}, whose floor is {} at {} effort: a launch below either is refused, and the model and effort are held at the floor unless you name higher."
 	tmplFloorUnread      template = "teamchat: the floor record of this launch could not be read; tell a human."
-	tmplHandover         template = "teamchat: in team {} the questions room is ready for you as coordinator. To see its open questions and the human posts made while the coordinator changed, which were not delivered to you, run teamchat questions --team {}."
+	tmplHandover         template = "teamchat: in team {} the questions room is ready for you as coordinator. To see its open questions and the human posts made while the coordinator changed, any of which may not have been delivered to you, run teamchat questions --team {}."
 	tmplWorkHead         template = "teamchat: team {}: your open work ({}), from teamchat work list --team {}; it outlives compaction, so trust it over any summary, and keep it current with its add, update and done:"
 	tmplWorkRow          template = "- {} [{}] {}"
 	tmplWorkOwner        template = "; owner {}"

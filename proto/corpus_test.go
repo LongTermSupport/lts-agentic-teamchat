@@ -279,7 +279,7 @@ func membershipTemplates(team, handle string) []string {
 		`teamchat: you joined team ` + team + ` as ` + handle + `\.`,
 		`teamchat: team ` + team + ` is for: ` + description,
 		`teamchat: in team ` + team + ` you are the coordinator: load the teamchat:coordinator skill, your procedure, now\. ` +
-			`Human posts made in the questions room while the coordinator changed are not delivered to you; to see them, run teamchat questions --team ` + team + `\.`,
+			`Human posts made in the questions room while the coordinator changed may not have been delivered to you; to see the open ones, run teamchat questions --team ` + team + `\.`,
 		`teamchat: in team ` + team + ` you are a worker; the coordinator is ` + handle + `\.`,
 		`teamchat: in team ` + team + ` you are a worker; the team has no coordinator now\.`,
 		`teamchat: in team ` + team + ` you are a worker; the coordinator is not known yet: run teamchat status --team ` + team + `\.`,
