@@ -95,6 +95,22 @@ func (h *held) pending() int64 {
 	return n
 }
 
+// awaiting is how many items the store holds that were written to the session's socket and await
+// a delivery's proof: the items pending leaves out (issue 97).
+func (h *held) awaiting() int64 {
+	if h.store == nil {
+		return 0
+	}
+	ids := awaitingIDs(h.store)
+	n := int64(0)
+	for _, p := range h.store.Pending {
+		if ids[p.ID] {
+			n++
+		}
+	}
+	return n
+}
+
 // seatHolds is what the link holds the seat by, on the state goroutine (issue 112).
 func (e *Engine) seatHolds() []SeatHold {
 	if e.cfg.SeatHolds == nil {
@@ -191,7 +207,7 @@ func sameState(a, b wire.State) bool {
 }
 
 func (e *Engine) statusRow(h *held, owed bool) state.StatusTeam {
-	row := state.StatusTeam{Team: h.id, Down: h.health.Down || owed, Delivery: e.cfg.Delivery, Live: e.liveLocked(), Pending: h.pending()}
+	row := state.StatusTeam{Team: h.id, Down: h.health.Down || owed, Delivery: e.cfg.Delivery, Live: e.liveLocked(), Pending: h.pending(), Awaiting: h.awaiting()}
 	row.LiveGap = e.socketGapLocked()
 	row.Stalled = e.stall.stalled && row.Pending > 0
 	row.Member, row.Colour = h.member(), teamColour(h.id, h.health.Colour)
@@ -277,6 +293,8 @@ type teamView struct {
 	health  team.Health
 	counts  team.Counts
 	pending int64
+	// awaiting is the items written to the socket and awaiting a delivery's proof (issue 97).
+	awaiting int64
 	// mainRoom is the seat's main room id, "" while seat.json could not be read.
 	mainRoom string
 
@@ -404,7 +422,7 @@ func (e *Engine) snapshot(only *paths.TeamID) ([]teamView, []paths.TeamID) {
 		v := teamView{
 			holds: e.seatHolds(), bundleErr: h.bundleErr,
 			id: id, tm: h.team, userID: h.userID, handle: h.handle(), mainRoom: h.anchors.MainRoom, health: h.shown(),
-			counts: h.counts, pending: h.pending(), pings: pings, answers: answers, unsent: h.unsent,
+			counts: h.counts, pending: h.pending(), awaiting: h.awaiting(), pings: pings, answers: answers, unsent: h.unsent,
 			seenTwice: h.seenTwice, deliveries: h.deliveries, deliveredItems: h.deliveredItems,
 		}
 		if h.store != nil {
@@ -439,7 +457,7 @@ func teamRecords(v teamView, delivery string, live bool, liveGap string) []recor
 	}
 	tr := records.Team{
 		Team: v.id, Name: v.id.String(), Handle: v.handle, Role: v.health.Role, Trust: trustUnverified,
-		Delivery: delivery, Live: live, LiveGap: liveGap, Pending: v.pending, Down: v.health.Down || v.health.Stopped != "" || len(v.holds) > 0,
+		Delivery: delivery, Live: live, LiveGap: liveGap, Pending: v.pending, Awaiting: v.awaiting, Down: v.health.Down || v.health.Stopped != "" || len(v.holds) > 0,
 		Counts: records.TeamCounts{
 			Ignored: v.counts.Ignored, Dropped: v.counts.Dropped, DroppedBy: droppedBy(v.counts), Unheard: v.counts.Unheard,
 			Gaps: v.counts.Gaps, Redacted: v.counts.Redacted, Unsent: v.unsent,
