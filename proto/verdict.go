@@ -305,7 +305,7 @@ func (j Judge) meta(v Verdict) Verdict {
 		// DecodeContent.
 		return drop(v, ReasonRole)
 	case restart, announce:
-	case !receipt ||v.Class != SenderCoordinator && v.Class != SenderWorker:
+	case !receipt || v.Class != SenderCoordinator && v.Class != SenderWorker:
 		return v
 	}
 	c, reason := DecodeContent(v.Event.Content, MetaKeys)

@@ -340,7 +340,7 @@ var objectDecoders = map[string]func(c *Content, obj Value) string{
 	KeyRestart:        decodeRestartObject,
 	KeyRestartReceipt: decodeRestartReceiptObject,
 	KeyKitAnnounce:    decodeKitAnnounceObject,
-	KeyTokens:        decodeTokensObject,
+	KeyTokens:         decodeTokensObject,
 }
 
 // DecodeContent decodes an agent event's content under A 7.1, given the typed keys its room and
