@@ -333,10 +333,12 @@ func (w *world) receiptsIn(room string) []map[string]any {
 	return out
 }
 
-// owedSendFault answers the next post in the meta room with status and errcode.
+// owedSendFault answers the next receipt post in the meta room with status and errcode. It is
+// scoped to a receipt's transaction ID ("tc" and a hash), so the kit announce the team posts
+// when it joins the room, under a transaction ID of its own, never takes it (issue 143).
 func (w *world) owedSendFault(status int, errcode string) {
 	w.srv.Inject(fakehs.Fault{
-		Method: http.MethodPut, Path: url.PathEscape(w.ids.Meta) + "/send/", Status: status,
+		Method: http.MethodPut, Path: url.PathEscape(w.ids.Meta) + "/send/" + proto.MessageType + "/tc", Status: status,
 		Body: []byte(`{"errcode":"` + errcode + `","error":"x"}`),
 	})
 }
