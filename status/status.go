@@ -361,7 +361,7 @@ func (r Record) checkMembers() error {
 			return invalid("member %s", m.Handle)
 		}
 		if m.Duty != nil && (!m.Duty.Valid() || m.Role == proto.RoleProbe) {
-			return invalid("member %s: a duty is coordinator, worker, host or liaison, and the probe has none", m.Handle)
+			return invalid("member %s: a duty is coordinator, worker, host, liaison or standby, and the probe has none", m.Handle)
 		}
 		if m.LastActiveMS != nil && *m.LastActiveMS <= 0 {
 			return invalid("member %s: last_active_ms is above zero", m.Handle)

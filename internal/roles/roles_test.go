@@ -172,6 +172,9 @@ func TestTheRolesAgreeWithTheWireAndTheDuties(t *testing.T) {
 	if roles.OfDuty(duty.Liaison) != roles.Liaison || roles.OfDuty(duty.Host) != roles.Worker {
 		t.Error("the liaison duty is the liaison role and a host seat is a worker")
 	}
+	if roles.OfDuty(duty.Standby) != roles.Worker {
+		t.Error("a standby is a worker on the wire until the host tick makes it the coordinator")
+	}
 }
 
 // Plan 00004 Task 1.3: one function gives the wire role of a seat from whether it is the team's
@@ -190,6 +193,9 @@ func TestForDuty(t *testing.T) {
 		{false, duty.Worker, proto.RoleWorker},
 		{false, duty.Host, proto.RoleWorker},
 		{false, duty.Liaison, proto.RoleLiaison},
+		{false, duty.Standby, proto.RoleWorker},
+		// A standby the roster has made the coordinator is the coordinator.
+		{true, duty.Standby, proto.RoleCoordinator},
 		{false, duty.Duty(""), proto.RoleWorker},
 	}
 	for _, c := range cases {

@@ -3,7 +3,7 @@ package duty
 import "testing"
 
 func TestParseIsTheClosedSet(t *testing.T) {
-	for _, s := range []string{"coordinator", "worker", "host", "liaison"} {
+	for _, s := range []string{"coordinator", "worker", "host", "liaison", "standby"} {
 		if d, ok := Parse(s); !ok || string(d) != s {
 			t.Errorf("Parse(%q) = %q, %v", s, d, ok)
 		}

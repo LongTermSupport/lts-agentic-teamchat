@@ -52,6 +52,7 @@ func sample(t *testing.T) []Msg {
 		{Kind: KindAdd, Add: &Add{Team: ops, Seat: "2", RemovedUserIDs: []string{agentID(ops)}}},
 		{Kind: KindAdd, Add: &Add{Team: ops, Seat: "2", RemovedUserIDs: []string{}}},
 		{Kind: KindAdd, Add: &Add{Team: ops, Seat: "2", RemovedUserIDs: []string{}, Duty: duty.Host}},
+		{Kind: KindAdd, Add: &Add{Team: ops, Seat: "2", RemovedUserIDs: []string{}, Duty: duty.Standby}},
 		{Kind: KindRemove, Remove: &Remove{Team: ops, Farewell: new(state.FarewellParked), Txn: txn}},
 		{Kind: KindRemove, Remove: &Remove{Team: ops, Txn: txn}},
 		{Kind: KindOwed, Owed: &Owed{Team: ops, Txn: txn}},
