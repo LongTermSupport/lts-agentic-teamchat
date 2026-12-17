@@ -7,14 +7,16 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-// actingCoordinatorFields are the roster file's fields that name who acts as coordinator.
-var actingCoordinatorFields = []string{"Coordinator", "CoordinatorWanted"}
+// actingCoordinatorFields are the roster file's fields that name who acts as coordinator, and
+// Returning, the marker that the primary is back and a stand-in is to hand back to it.
+var actingCoordinatorFields = []string{"Coordinator", "CoordinatorWanted", "Returning"}
 
 // actingCoordinatorWriters are where those fields may be written: the functions of a package
-// ("*" is every function of it). internal/apply's assignActing is the one assigner, its decoder reads
-// the file, and internal/restore copies a whole record from a backup.
+// ("*" is every function of it). internal/apply's assignActing is the one assigner, setReturning the
+// one writer of the marker, its decoder reads the file, and internal/restore copies a whole record
+// from a backup.
 var actingCoordinatorWriters = map[string][]string{
-	"internal/apply":   {"run.assignActing", "DecodeRosterFile"},
+	"internal/apply":   {"run.assignActing", "run.setReturning", "DecodeRosterFile"},
 	"internal/restore": {"*"},
 }
 
@@ -26,9 +28,11 @@ const actingCoordinatorMessage = "the roster's acting coordinator written outsid
 var ActingCoordinatorWrite = &analysis.Analyzer{
 	Name: "project_acting_coordinator_write",
 	Doc: `project_acting_coordinator_write flags, in a non-test file of teamchat's module, an assignment to
-the Coordinator or CoordinatorWanted field of internal/apply's RosterFile, and a composite literal
-that sets one, outside internal/apply's run.assignActing and DecodeRosterFile and outside
-internal/restore.
+the Coordinator, CoordinatorWanted or Returning field of internal/apply's RosterFile, and a composite
+literal that sets one, outside internal/apply's run.assignActing, run.setReturning and
+DecodeRosterFile and outside internal/restore. The returning marker is the authority to hand the
+role back to the primary: only the health tick's decision, made through the child's returning verb,
+sets or withdraws it, and the hand-back clears it.
 
 With a standby declared, the seat that acts as coordinator is not always the one the declaration
 names, so who acts is decided from presence by one function and recorded before any write. A

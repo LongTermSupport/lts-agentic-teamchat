@@ -79,7 +79,7 @@ func TestChildFailoverFailuresAreErrors(t *testing.T) {
 		"refused":                      {&stubChild{a: failedWith(ClassRefused)}, w.root, d},
 		"unreachable":                  {&stubChild{a: failedWith(ClassUnreachable)}, w.root, d},
 		"no team.json":                 {&stubChild{a: Answer{OK: true}}, t.TempDir(), d},
-		"a decision that is no switch": {&stubChild{a: Answer{OK: true}}, w.root, failover.Decision{Kind: failover.KindSetReturning}},
+		"a decision that is no switch": {&stubChild{a: Answer{OK: true}}, w.root, failover.Decision{Kind: failover.KindNone}},
 	}
 	for name, c := range cases {
 		if err := (ChildFailover{Child: c.child, Root: c.root}).Apply(t.Context(), alpha(t), c.d); err == nil {
@@ -90,5 +90,56 @@ func TestChildFailoverFailuresAreErrors(t *testing.T) {
 	err := ChildFailover{Child: &stubChild{a: failedWith(ClassRefused)}, Root: w.root}.Apply(t.Context(), alpha(t), d)
 	if !errors.As(err, &ce) || ce.Class != ClassRefused {
 		t.Fatalf("err %v", err)
+	}
+}
+
+// The child serves the returning marker with exactly the team file and a true or false.
+func TestServeFailoverReturningDecodesItsArgsStrictly(t *testing.T) {
+	w := newWorld(t)
+	w.applied(t)
+	tf := w.teamFileArg(t)
+	keys, mark := len(w.regKeys), len(w.srv.Requests())
+	good := []proto.Member{tf, proto.M(keyOn, proto.Bool(true))}
+	for i, m := range good {
+		args := append(append([]proto.Member{}, good[:i]...), good[i+1:]...)
+		if a := w.serve(t, apply.OpFailoverReturning, args...); a.OK || a.Error.Class != ClassFailed {
+			t.Errorf("without %s: %+v", m.Key, a)
+		}
+	}
+	if a := w.serve(t, apply.OpFailoverReturning, tf, proto.M(keyOn, proto.Str("yes"))); a.OK || a.Error.Class != ClassFailed {
+		t.Errorf("with on a string: %+v", a)
+	}
+	if len(w.regKeys) != keys || len(w.srv.Requests()) != mark {
+		t.Fatal("a bad request reached the team")
+	}
+}
+
+// A marker the roster does not allow is the child's refusal: no stand-in acts.
+func TestServeFailoverReturningRefusesWhileNoStandInActs(t *testing.T) {
+	w := withMember(t)
+	a := w.serve(t, apply.OpFailoverReturning, w.teamFileArg(t), proto.M(keyOn, proto.Bool(true)))
+	if a.OK || a.Error.Class != ClassRefused {
+		t.Fatalf("answer %+v", a)
+	}
+}
+
+// The tick's seam makes the two returning decisions as the returning op, with the marker they name.
+func TestChildFailoverMakesTheReturningDecisions(t *testing.T) {
+	w := newWorld(t)
+	w.applied(t)
+	stub := &stubChild{a: Answer{OK: true}}
+	f := ChildFailover{Child: stub, Root: w.root}
+	for kind, on := range map[failover.Kind]bool{failover.KindSetReturning: true, failover.KindWithdrawReturning: false} {
+		stub.reqs = nil
+		if err := f.Apply(t.Context(), alpha(t), failover.Decision{Kind: kind}); err != nil {
+			t.Fatalf("%s: %v", kind, err)
+		}
+		if len(stub.reqs) != 1 || stub.reqs[0].Op != apply.OpFailoverReturning || arg(t, stub.reqs[0], keyOn).Bool() != on {
+			t.Fatalf("%s: requests %+v, want one returning op with on=%v", kind, stub.reqs, on)
+		}
+	}
+	bad := ChildFailover{Child: &stubChild{a: failedWith(ClassRefused)}, Root: w.root}
+	if err := bad.Apply(t.Context(), alpha(t), failover.Decision{Kind: failover.KindSetReturning}); err == nil {
+		t.Fatal("a refusal is no error")
 	}
 }

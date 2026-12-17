@@ -11,5 +11,9 @@ func Literal(handle string) apply.RosterFile {
 	return apply.RosterFile{CoordinatorWanted: handle} // want `the roster's acting coordinator written outside the one function that assigns it \(project_acting_coordinator_write\)`
 }
 
+func Mark(f *apply.RosterFile) {
+	f.Returning = true // want `the roster's acting coordinator written outside the one function that assigns it \(project_acting_coordinator_write\)`
+}
+
 // Reading it is fine.
 func Read(f apply.RosterFile) string { return f.Coordinator }

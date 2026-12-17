@@ -143,7 +143,7 @@ func (r *reader) standbyFacts() *health.StandbyFacts {
 	standby := team.Standbys[0]
 	facts := &health.StandbyFacts{
 		Primary: team.Coordinator, Standby: standby, Acting: f.Coordinator,
-		PrimaryGone: gone(team.Coordinator), StandbyGone: gone(standby), Resting: r.rests,
+		PrimaryGone: gone(team.Coordinator), StandbyGone: gone(standby), Resting: r.rests, Returning: f.Returning,
 	}
 	if p := f.Pending; p != nil && p.Op == apply.OpFailoverSwitch && p.Switch != nil {
 		facts.Pending = failover.Switch{Demote: p.Switch.Demote, Promote: p.Switch.Promote}

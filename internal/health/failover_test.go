@@ -433,3 +433,31 @@ func TestAGuardIsGivenWithTheSeam(t *testing.T) {
 		t.Fatal("a guard alone was accepted")
 	}
 }
+
+// Plan 00002 Task 1.12a: the recorded returning marker is a fact the decision reads. With a stand-in
+// acting and the primary present for PresentAfter readings, the marker is set, and the hand-back is
+// decided only once the marker is recorded and the primary has been present HandBackAfter readings.
+func TestThePrimaryBackSetsTheMarkerAndTheMarkedWaitEndsInTheHandBack(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.viewer.view.Standby = &StandbyFacts{Primary: primarySeat, Standby: standbySeat, Acting: standbySeat}
+	w.presence(t, "online")
+	for i := 1; i < failover.PresentAfter; i++ {
+		w.tick1(t, b)
+		if len(sw.got) != 0 {
+			t.Fatalf("decisions %+v after %d readings, want none yet", sw.got, i)
+		}
+	}
+	w.tick1(t, b)
+	if len(sw.got) != 1 || sw.got[0].Kind != failover.KindSetReturning {
+		t.Fatalf("decisions %+v, want the marker set once", sw.got)
+	}
+	// The roster now records it: the next readings are the wait.
+	w.viewer.view.Standby = &StandbyFacts{Primary: primarySeat, Standby: standbySeat, Acting: standbySeat, Returning: true}
+	for i := failover.PresentAfter + 1; i <= failover.HandBackAfter; i++ {
+		w.tick1(t, b)
+	}
+	last := sw.got[len(sw.got)-1]
+	if last.Kind != failover.KindSwitch || last.Reason != failover.ReasonPrimaryBack || last.Switch.Promote != primarySeat {
+		t.Fatalf("decisions %+v, want the hand-back to the primary at the end", sw.got)
+	}
+}

@@ -373,6 +373,7 @@ func (r *run) assignActing(ctx context.Context) error {
 	want := r.actingTarget(eligible)
 	if cur := f.Coordinator; cur != "" && (cur != want || !eligible(cur)) {
 		f.Coordinator = ""
+		r.setReturning(false)
 		if err := r.role(ctx, cur, RoleDemoted); err != nil {
 			return err
 		}
@@ -506,6 +507,7 @@ func DeriveRoster(f RosterFile, team declare.Team) (proto.Roster, error) {
 		r.Members[proto.UserID(handle, server)] = proto.RosterMember{Role: role, HumanText: m.HumanText, Parked: m.State == MemberParked}
 	}
 	r.Failover = deriveFailover(team, r.Members)
+	r.Failover.Returning = r.Failover.Returning || (f.Returning && r.Failover.Primary != "")
 	check := r
 	check.Rev = max(r.Rev, 1)
 	check.Rooms = proto.SideRooms{Reports: placeholderRoom("r"), Questions: placeholderRoom("q"), Meta: placeholderRoom("a")}

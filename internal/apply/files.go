@@ -77,7 +77,10 @@ type RosterFile struct {
 	// Coordinator and CoordinatorWanted are handles, empty for none.
 	Coordinator       string
 	CoordinatorWanted string
-	Pending           *Pending
+	// Returning is the failover's returning marker (Plan 00002): the primary is back and the acting
+	// stand-in hands back after the wait. Only internal/apply's returning writer sets or clears it.
+	Returning bool
+	Pending   *Pending
 }
 
 // Member is one agent of the roster file; Cred and Needs are empty for null.
@@ -148,15 +151,18 @@ func (f RosterFile) Encode() []byte {
 		}
 		pending = proto.Obj(members...)
 	}
-	return proto.Obj(
+	top := []proto.Member{
 		proto.M("v", proto.Int(fileVersion)), proto.M("team", proto.Str(f.Team.String())),
 		proto.M("seq", proto.Int(f.Seq)), proto.M("rev", proto.Int(f.Rev)), proto.M("restore_epoch", proto.Int(f.RestoreEpoch)),
 		proto.M("counters", proto.Obj(sortedMembers(f.Counters, proto.Int)...)),
 		proto.M("members", proto.Obj(sortedMembers(f.Members, Member.encode)...)),
 		proto.M("humans", proto.Obj(sortedMembers(f.Humans, Human.encode)...)),
 		proto.M("coordinator", nullable(f.Coordinator)), proto.M("coordinator_wanted", nullable(f.CoordinatorWanted)),
-		proto.M("pending", pending),
-	).Compact()
+	}
+	if f.Returning {
+		top = append(top, proto.M("returning", proto.Bool(true)))
+	}
+	return proto.Obj(append(top, proto.M("pending", pending))...).Compact()
 }
 
 func (m Member) encode() proto.Value {
@@ -281,7 +287,7 @@ func DecodeRosterFile(raw []byte, team paths.TeamID) (RosterFile, error) {
 		return RosterFile{}, err
 	}
 	r := &reader{file: "roster.json"}
-	top := r.object(v, "roster", rosterKeys)
+	top := r.object(v, "roster", rosterKeys, "returning")
 	r.header(top, team)
 	f := NewRosterFile(team)
 	f.Seq, f.Rev, f.RestoreEpoch = r.integer(top["seq"], "seq"), r.integer(top["rev"], "rev"), r.integer(top["restore_epoch"], "restore_epoch")
@@ -296,6 +302,12 @@ func DecodeRosterFile(raw []byte, team paths.TeamID) (RosterFile, error) {
 	}
 	f.Coordinator = r.str(top["coordinator"], "coordinator", true, validHandle)
 	f.CoordinatorWanted = r.str(top["coordinator_wanted"], "coordinator_wanted", true, validHandle)
+	if mark, present := top["returning"]; present {
+		if mark.Kind() != proto.KindBool || !mark.Bool() {
+			r.fail("returning", "is not true, and is written only when it is")
+		}
+		f.Returning = true
+	}
 	if p := top["pending"]; p.Kind() != proto.KindNull {
 		f.Pending = r.pending(p)
 	}
