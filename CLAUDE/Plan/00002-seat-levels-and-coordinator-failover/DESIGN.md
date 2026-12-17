@@ -97,7 +97,7 @@ human post in the index that no coordinator has answered.
 | The tick can tell the homeserver restarted                            | Not proven; unit state code exists (`internal/units`), a start-time change needs a fake-systemd test                                                        |
 | A declaration writer for hot edits                                    | Outside this repository; so are launch, duty hand-off to a seat on another machine, and the board display                                                   |
 | Declared crons attach to a seat                                       | Not in this repository; the skill can only say the acting seat runs them                                                                                    |
-| Wind-down state                                                       | Only a verb (`proto/verbs.go`); no host-side "resting" fact exists                                                                                          |
+| Wind-down state                                                       | Only a verb (`proto/verbs.go`); no stored "resting" fact exists, and none is added: resting is derived from the main room (OQ5)                             |
 
 Nothing for levels, standby, failover or a controller exists in code today. Reusable: the single
 coordinator invariant and demote-before-promote (`proto/roster.go:467`, `internal/apply/apply.go:331`),
@@ -136,6 +136,14 @@ told of each switch; OQ3 gates Phase 3 only.
   humans and cross-machine work cannot be split. The issue says one lead per machine, so this is the owner's.
 - **OQ4, role names.** Keep `coordinator`, add `standby`; settle level names when levels are built.
 - **OQ5, a wound-down team.** No takeover for a resting team; it starts when a coordinator next works.
+  A resting team is derived, never stored, so there is no new write path to forge or to forget
+  (Task 0.3). A team rests when the newest post in its main room that is not a receipt, a notice or
+  the tick's own is a coordinator's `wind-down` or `shut-down` ping. Any later post ends the rest: a
+  human's, because a human speaking means someone is there, and an agent's, because work resumed. A
+  team never wound down never rests. The tick reads that room as the control user, a read it does
+  not make today (the view reads presence and room state, never a room's messages). If the read fails the tick cannot say whether the
+  team rests, so it makes no switch and puts a problem in the status record: unknown is never
+  "not resting".
 - **OQ6, what a stand-in may do.** Everything a coordinator may, on and off the bus, but it does not
   change the primary's plans unless told.
 - **OQ7, may the online indicator decide a takeover.** Yes, for this one use, at 10 readings. Reverses
