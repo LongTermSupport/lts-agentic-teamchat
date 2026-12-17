@@ -166,7 +166,7 @@ func TestAStandbyWithNoFreshAnnounceIsNotPromoted(t *testing.T) {
 // Plan 00002 Task 4.4: a declared standby the tick cannot use is a problem of the team's record, not
 // a silence the owner reads as protection. It clears when the standby can be used.
 const (
-	noAnnounceProblem = "the declared standby has no fresh kit announce, so it will not be promoted"
+	noAnnounceProblem  = "the declared standby has no fresh kit announce, so it will not be promoted"
 	goneStandbyProblem = "the declared standby is not an enrolled seat, so it cannot be promoted"
 )
 
