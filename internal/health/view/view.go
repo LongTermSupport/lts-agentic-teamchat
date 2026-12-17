@@ -39,7 +39,7 @@ type Admin interface {
 	matrix.Pager
 	Account(ctx context.Context, userID string) (matrix.Account, bool, error)
 	Devices(ctx context.Context, userID string) ([]matrix.Device, error)
-	LastActiveAgo(ctx context.Context, userID string) (time.Duration, bool, error)
+	Activity(ctx context.Context, userID string) (matrix.Activity, bool, error)
 	Presence(ctx context.Context, userID string) (string, bool, error)
 }
 
@@ -250,22 +250,31 @@ func (r *reader) memberList() []status.Member {
 	return out
 }
 
-// lastActive dates each enrolled member's last activity (decision 3.1-a): its presence's
-// last_active_ago, which the homeserver refreshes while the member's link syncs, before the
-// view's clock. A member with none recorded keeps none; a failed read is the view's error.
+// lastActive says each enrolled member's activity (decision 3.1-a, issue 157). The homeserver
+// gives no last_active_ago while a member is active, so a member syncing now is active now and
+// has no last time; one gone idle has its presence's last_active_ago dated before the view's
+// clock; one with neither, or with none recorded, keeps neither. A failed read is the view's error.
 func (r *reader) lastActive(ctx context.Context) error {
 	nowMS := r.in.Now().UnixMilli()
 	for i, m := range r.view.Members {
 		if m.State != apply.MemberEnrolled {
 			continue
 		}
-		ago, found, err := r.a.LastActiveAgo(ctx, proto.UserID(m.Handle, r.server))
+		act, found, err := r.a.Activity(ctx, proto.UserID(m.Handle, r.server))
 		if err != nil {
 			return fmt.Errorf("view: the presence of member %s: %w", m.Handle, err)
 		}
 		if !found {
 			continue
 		}
+		if act.Now {
+			r.view.Members[i].ActiveNow = true
+			continue
+		}
+		if !act.AgoKnown {
+			continue
+		}
+		ago := act.Ago
 		at := nowMS - ago.Milliseconds()
 		if at <= 0 {
 			return fmt.Errorf("view: the presence of member %s says it was last active %s ago, before the epoch", m.Handle, ago)

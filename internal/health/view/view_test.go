@@ -391,6 +391,39 @@ func TestAMembersLastActivityIsItsPresence(t *testing.T) {
 	}
 }
 
+// VW1 (issue 157): the homeserver gives no last_active_ago while a member is active, so a member
+// that is syncing is active now and has no last time, a member never seen has neither, and a
+// member gone idle has a last time and is not active now.
+func TestAnActiveMemberIsActiveNowNotUnknown(t *testing.T) {
+	w := newWorld(t)
+	if _, err := w.seat(t, worker).Sync(t.Context(), matrix.SyncRequest{}); err != nil {
+		t.Fatalf("%s syncs: %v", worker, err)
+	}
+	w.editRoster(t, func(f *apply.RosterFile) {
+		f.Members["myrepo.3+desk.podman"] = apply.Member{State: apply.MemberEnrolled, Kind: "podman", HumanText: true, Cred: "password"}
+	})
+	w.srv.AddUser("myrepo.3+desk.podman", pw, false)
+	seen := map[string]status.Member{}
+	for _, m := range w.read(t).Members {
+		seen[m.Handle] = m
+	}
+	if m := seen[worker]; !m.ActiveNow || m.LastActiveMS != nil {
+		t.Fatalf("a member syncing now: active_now %v, last active %v; want active now and no last time", m.ActiveNow, m.LastActiveMS)
+	}
+	if m := seen["myrepo.3+desk.podman"]; m.ActiveNow || m.LastActiveMS != nil {
+		t.Fatalf("a member never seen: active_now %v, last active %v; want neither", m.ActiveNow, m.LastActiveMS)
+	}
+	w.srv.Inject(fakehs.Fault{
+		Method: http.MethodGet, Path: "/presence/%40myrepo.2", Status: http.StatusOK,
+		Body: []byte(`{"presence":"unavailable","currently_active":false,"last_active_ago":4000}`),
+	})
+	for _, m := range w.read(t).Members {
+		if m.Handle == worker && (m.ActiveNow || m.LastActiveMS == nil) {
+			t.Fatalf("an idle member: active_now %v, last active %v; want a last time and not active now", m.ActiveNow, m.LastActiveMS)
+		}
+	}
+}
+
 // VW1: a last_active_ago reaching back before the epoch is no time; the view refuses it as the
 // client refuses a negative one, never dropping it unsaid.
 func TestALastActivityBeforeTheEpochIsAnError(t *testing.T) {

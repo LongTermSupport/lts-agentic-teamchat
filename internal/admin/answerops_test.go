@@ -59,6 +59,14 @@ func TestAnswerCarriesAViewANoticeAndTheMainRoom(t *testing.T) {
 				`{"handle":"` + sampleHandle + `","kind":"podman","role":"worker","state":"enrolled","rooms":{},"last_active_ms":1760000000000}],` +
 				`"humans":[],"problems":[]}}`,
 		},
+		"member active now": {
+			Answer{OK: true, View: &health.View{Members: []status.Member{{
+				Handle: sampleHandle, Kind: "podman", Role: "worker", State: "enrolled", Rooms: map[string]string{}, ActiveNow: true,
+			}}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[` +
+				`{"handle":"` + sampleHandle + `","kind":"podman","role":"worker","state":"enrolled","rooms":{},"active_now":true}],` +
+				`"humans":[],"problems":[]}}`,
+		},
 		"seats' presence": {
 			Answer{OK: true, View: &health.View{Presence: map[string]string{sampleHandle: "online", "myrepo.5+desk.podman": "offline"}}},
 			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
@@ -184,6 +192,9 @@ func TestDecodeAnswerReadsAViewStrictly(t *testing.T) {
 		"member room value":     view(`{"handle":"`+sampleHandle+`","kind":"podman","role":"worker","state":"enrolled","rooms":{"main":1}}`, "", ""),
 		"member active string":  view(`{"handle":"`+sampleHandle+`","kind":"podman","role":"worker","state":"enrolled","rooms":{},"last_active_ms":"1"}`, "", ""),
 		"member active zero":    view(`{"handle":"`+sampleHandle+`","kind":"podman","role":"worker","state":"enrolled","rooms":{},"last_active_ms":0}`, "", ""),
+		"member now false":      view(`{"handle":"`+sampleHandle+`","kind":"podman","role":"worker","state":"enrolled","rooms":{},"active_now":false}`, "", ""),
+		"member now string":     view(`{"handle":"`+sampleHandle+`","kind":"podman","role":"worker","state":"enrolled","rooms":{},"active_now":"true"}`, "", ""),
+		"member now and a time": view(`{"handle":"`+sampleHandle+`","kind":"podman","role":"worker","state":"enrolled","rooms":{},"active_now":true,"last_active_ms":1}`, "", ""),
 		"member active null":    view(`{"handle":"`+sampleHandle+`","kind":"podman","role":"worker","state":"enrolled","rooms":{},"last_active_ms":null}`, "", ""),
 		"human extra key":       view(member, `{"name":"alice","state":"enrolled","rooms":{},"devices":0,"last_seen_ms":0,"x":1}`, ""),
 		"human devices string":  view(member, `{"name":"alice","state":"enrolled","rooms":{},"devices":"0","last_seen_ms":0}`, ""),

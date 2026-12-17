@@ -118,6 +118,10 @@ type Member struct {
 	// LastActiveMS is when the member was last active on the homeserver (its presence's
 	// last_active_ago at the view, decision 3.1-a), absent where none was read.
 	LastActiveMS *int64 `json:"last_active_ms,omitempty"`
+	// ActiveNow is that the member is active on the homeserver now (issue 157): the homeserver
+	// gives no time of last activity while a member is active, so this and LastActiveMS are
+	// never both set, and neither set is a member the view knows nothing of.
+	ActiveNow bool `json:"active_now,omitempty"`
 }
 
 // Human is one human.
@@ -365,6 +369,9 @@ func (r Record) checkMembers() error {
 		}
 		if m.LastActiveMS != nil && *m.LastActiveMS <= 0 {
 			return invalid("member %s: last_active_ms is above zero", m.Handle)
+		}
+		if m.ActiveNow && m.LastActiveMS != nil {
+			return invalid("member %s: active_now and last_active_ms are never both given", m.Handle)
 		}
 		if (m.Kind == KindLXC) != (m.Online != nil) {
 			return invalid("member %s: online is on an LXC member's entry only, and always there", m.Handle)

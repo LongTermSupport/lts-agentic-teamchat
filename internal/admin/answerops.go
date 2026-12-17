@@ -350,6 +350,9 @@ func encodeView(v health.View) proto.Value {
 		if m.LastActiveMS != nil {
 			fields = append(fields, proto.M(keyLastActive, proto.Int(*m.LastActiveMS)))
 		}
+		if m.ActiveNow {
+			fields = append(fields, proto.M(keyActiveNow, proto.Bool(true)))
+		}
 		members = append(members, proto.Obj(fields...))
 	}
 	humans := make([]proto.Value, 0, len(v.Humans))
@@ -625,6 +628,10 @@ func (f *fields) err() error { return errors.Join(f.errs...) }
 // keyLastActive is a view member's last activity, there only when the view read one.
 const keyLastActive = "last_active_ms"
 
+// keyActiveNow is that a view member is active now (issue 157), there only when true: the
+// homeserver gives no time of last activity for an active member, so it never goes with one.
+const keyActiveNow = "active_now"
+
 // keyPresence is the view's presence state by handle, there only for a team that declares a standby.
 const keyPresence = "presence"
 
@@ -641,7 +648,7 @@ const keyPending = "pending"
 // decodeMember is one member; its last activity, when there, is an integer that validView then
 // requires above zero.
 func decodeMember(v proto.Value) (status.Member, error) {
-	obj, err := keys(v, []string{"handle", "kind", "role", "state", "rooms"}, keyLastActive)
+	obj, err := keys(v, []string{"handle", "kind", "role", "state", "rooms"}, keyLastActive, keyActiveNow)
 	if err != nil {
 		return status.Member{}, fmt.Errorf("a member: %w", err)
 	}
@@ -650,6 +657,11 @@ func decodeMember(v proto.Value) (status.Member, error) {
 	if _, given := obj[keyLastActive]; given {
 		at := f.int(keyLastActive)
 		m.LastActiveMS = &at
+	}
+	if _, given := obj[keyActiveNow]; given {
+		if m.ActiveNow = f.bool(keyActiveNow); !m.ActiveNow {
+			f.errs = append(f.errs, errors.New(keyActiveNow+" is there only when true"))
+		}
 	}
 	return m, f.err()
 }

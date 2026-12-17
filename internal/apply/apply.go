@@ -34,7 +34,7 @@ type Admin interface {
 	SetLocked(ctx context.Context, userID string, locked bool) error
 	ResetPassword(ctx context.Context, userID, password string) error
 	Devices(ctx context.Context, userID string) ([]matrix.Device, error)
-	LastActiveAgo(ctx context.Context, userID string) (time.Duration, bool, error)
+	Activity(ctx context.Context, userID string) (matrix.Activity, bool, error)
 	Presence(ctx context.Context, userID string) (string, bool, error)
 	SetDeactivated(ctx context.Context, userID string, deactivated bool) error
 	LoginDevice(ctx context.Context, userName, password, deviceID string) (matrix.Session, error)
