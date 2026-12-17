@@ -125,6 +125,12 @@ func (t *Tick) failoverStep(ctx context.Context, team Team, f *facts) []status.P
 	}
 	decision, next := failover.Decide(facts, prev.State, reading)
 	problems := unusableStandby(standby, f.view.Announced)
+	if failover.Uncovered(facts, next) {
+		problems = append(problems, status.Problem{
+			What: "the acting coordinator is absent and the declared standby cannot take over",
+			Fix:  "restart the acting coordinator's seat, or make the declared standby usable (see the standby problem beside this one)",
+		})
+	}
 	if decision.Kind != failover.KindNone {
 		if err := t.cfg.Failover.Apply(ctx, team.ID, decision); err != nil {
 			// The runs are kept as they were, so the next tick decides the same again.

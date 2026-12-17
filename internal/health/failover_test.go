@@ -197,6 +197,37 @@ func TestAStandbyThatIsNotAnEnrolledSeatIsAProblem(t *testing.T) {
 	}
 }
 
+// Plan 00002 Task 4.5: an acting coordinator that is absent with no declared seat able to take over
+// is a problem of the team's record from the reading that makes it absent, and it clears with it.
+const uncoveredProblem = "the acting coordinator is absent and the declared standby cannot take over"
+
+func TestAnAbsentCoordinatorWithNoStandbyToTakeOverIsAProblem(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.viewer.view.Standby.StandbyGone = true
+	w.presence(t, "offline")
+	for range failover.AbsentAfter - 1 {
+		w.tick1(t, b)
+	}
+	if hasProblem(w.record(t, "alpha"), uncoveredProblem) {
+		t.Fatalf("a coordinator not yet absent is a problem: %v", whats(w.record(t, "alpha").Problems))
+	}
+	w.tick1(t, b)
+	if !hasProblem(w.record(t, "alpha"), uncoveredProblem) || len(sw.got) != 0 {
+		t.Fatalf("decisions %+v, problems %v, want the uncovered team named and no switch", sw.got, whats(w.record(t, "alpha").Problems))
+	}
+}
+
+func TestAnAbsentCoordinatorWithAStandbyToTakeOverIsNoProblem(t *testing.T) {
+	w, _, b := standbyWorld(t)
+	w.presence(t, "offline")
+	for range failover.AbsentAfter + 1 {
+		w.tick1(t, b)
+	}
+	if hasProblem(w.record(t, "alpha"), uncoveredProblem) {
+		t.Fatalf("a coordinator the standby takes over from is a problem: %v", whats(w.record(t, "alpha").Problems))
+	}
+}
+
 func TestAnActingStandbyWithNoAnnounceIsNoProblem(t *testing.T) {
 	w, _, b := standbyWorld(t)
 	w.viewer.view.Standby.Acting = standbySeat
