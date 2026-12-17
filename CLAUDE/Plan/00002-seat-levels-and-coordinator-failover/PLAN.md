@@ -126,7 +126,17 @@ Each task: test first, seen failing, then the code. No Go toolchain is needed to
 
 ### Phase 4: review
 
-- [ ] ⬜ **Task 4.1**: An independent review of the whole diff as the final step. Its scope names, for the reviewer to judge explicitly: the bounded window in which a stale kit announce is believed (`proto.KitAnnounceFresh`, 30 minutes, then the level is unknown and a switch is refused); the failover step's guard against a restore, a carry, a drill import and a seal; the recorded switch finished by any later run with no new reading; and that `TEAMCHAT_FAILOVER` ships off until the owner approves it.
+- [ ] ⬜ **Task 4.1** (first review done, journalled as "Task 4.1 first review: findings": no scope item a clean pass; the findings are Tasks 4.2 to 4.8; this task is ticked when the review is repeated on their result and passes): An independent review of the whole diff as the final step. Its scope names, for the reviewer to judge explicitly: the bounded window in which a stale kit announce is believed (`proto.KitAnnounceFresh`, 30 minutes, then the level is unknown and a switch is refused); the failover step's guard against a restore, a carry, a drill import and a seal; the recorded switch finished by any later run with no new reading; and that `TEAMCHAT_FAILOVER` ships off until the owner approves it.
+
+Tasks 4.2 to 4.8 are the first review's findings (detail in the journal entry "Task 4.1 first review: findings").
+
+- [ ] ⬜ **Task 4.2** (issue 154): a promotion's replay never drops a human post beyond the index's 16 ids silently: read the room for them, or raise a problem.
+- [ ] ⬜ **Task 4.3**: a recorded switch finishes only to a seat `allowTarget` accepts (not a parked one): one rule, one test.
+- [ ] ⬜ **Task 4.4**: the tick raises a problem for a standby it cannot use; the owner page stops saying it changes nothing.
+- [ ] ⬜ **Task 4.5**: an absent acting coordinator with no usable standby is a raised problem, also after the stand-in is retired.
+- [ ] ⬜ **Task 4.6** (owner decision, recommendation put to the coordinator): the child verbs refuse while `TEAMCHAT_FAILOVER` is off; the page states what a declared standby does with it off.
+- [ ] ⬜ **Task 4.7**: the child verbs make their own guard check; the restore code is traced for the acting fields.
+- [ ] ⬜ **Task 4.8**: the smaller findings; then repeat Task 4.1.
 
 ## Success Criteria
 
