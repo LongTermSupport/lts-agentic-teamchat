@@ -36,6 +36,19 @@ func TestReadFactsSaysWhoASeatStandsInFor(t *testing.T) {
 			r.Members[user(me)] = proto.RosterMember{Role: proto.RoleWorker, HumanText: true}
 		}, "", false},
 		{"a team that declares no standby", func(r *proto.Roster) { r.Failover = proto.Failover{} }, "", false},
+		{"a worker whose coordinator is the declared standby", func(r *proto.Roster) {
+			r.Members[user(me)] = proto.RosterMember{Role: proto.RoleWorker, HumanText: true}
+			r.Members[user(peer)] = proto.RosterMember{Role: proto.RoleCoordinator, HumanText: true}
+			r.Failover.Standbys = []string{user(peer)}
+		}, primary.String(), false},
+		{"a worker whose coordinator is the declared primary", func(r *proto.Roster) {
+			r.Members[user(me)] = proto.RosterMember{Role: proto.RoleWorker, HumanText: true}
+			r.Members[user(coord)] = proto.RosterMember{Role: proto.RoleCoordinator, HumanText: true}
+		}, "", false},
+		{"a worker whose coordinator is no declared standby", func(r *proto.Roster) {
+			r.Members[user(me)] = proto.RosterMember{Role: proto.RoleWorker, HumanText: true}
+			r.Members[user(peer)] = proto.RosterMember{Role: proto.RoleCoordinator, HumanText: true}
+		}, "", false},
 	} {
 		f, note := readFacts(nil, standing(c.mutate), a)
 		if note != "" {

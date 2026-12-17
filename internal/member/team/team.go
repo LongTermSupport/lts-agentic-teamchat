@@ -225,9 +225,10 @@ type Health struct {
 	Colour      *string
 	Description *string
 	Coordinator *string
-	// StandingFor is, for a seat that leads as a declared standby, the declared primary's handle,
-	// and Returning is the roster's returning marker beside it; they are read at the same
-	// verification as the facts above (Plan 00002 Task 1.8a).
+	// StandingFor is, when the team's coordinator leads as a declared standby, the declared
+	// primary's handle, for a worker's frame as for the stand-in's own, and Returning is the
+	// roster's returning marker beside it; they are read at the same verification as the facts
+	// above (Plan 00002 Tasks 1.8a, 1.9b).
 	StandingFor *string
 	Returning   bool
 	// StandbyDeclared is whether the roster declares a standby, read with the facts above. Fenced

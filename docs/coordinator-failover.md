@@ -51,7 +51,9 @@ switched on it. A switch is recorded before any of it is written, so a tick that
 finished by the next run with no new reading. The team may have no coordinator for a moment in
 between; only the humans post then.
 
-A stand-in is told who it stands in for, in its session frame and in the questions room topic. The
+A stand-in is told who it stands in for, in its session frame and in the questions room topic. A
+worker's session frame says the same of its coordinator ("coordinator: S, standing in for P"), read
+at the frame's own verification of the roster. The
 primary, when it returns after a takeover, learns it is no longer the coordinator the first time one
 of its coordinator-only messages is dropped. A primary that is alive but cut off from the bus is
 told by its link, after a bound well inside the takeover time, to treat itself as not the

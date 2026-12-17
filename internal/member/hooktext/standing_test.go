@@ -12,7 +12,7 @@ import (
 // current; every other frame is as it was.
 func TestTheFrameOfAStandInNamesItsPrimary(t *testing.T) {
 	alpha := team(t, "alpha")
-	const me, primary = "myrepo.3+desk.podman", "myrepo.1+desk.podman"
+	const me, primary, standIn = "myrepo.3+desk.podman", "myrepo.1+desk.podman", "myrepo.2+desk.podman"
 	for _, c := range []struct {
 		name    string
 		current bool
@@ -30,8 +30,13 @@ func TestTheFrameOfAStandInNamesItsPrimary(t *testing.T) {
 			"team alpha: you are " + me + "; your role and the team's coordinator are not known yet: run teamchat status --team alpha.",
 		},
 		{
-			"not leading", true,
-			FrameTeam{Team: alpha, Handle: me, Role: proto.RoleWorker, Coordinator: primary, StandingFor: primary},
+			"a worker whose coordinator is the stand-in", true,
+			FrameTeam{Team: alpha, Handle: me, Role: proto.RoleWorker, Coordinator: standIn, StandingFor: primary},
+			"team alpha: you are " + me + ", the worker (coordinator: " + standIn + ", standing in for " + primary + ").",
+		},
+		{
+			"a worker whose coordinator is the primary", true,
+			FrameTeam{Team: alpha, Handle: me, Role: proto.RoleWorker, Coordinator: primary},
 			"team alpha: you are " + me + ", the worker (coordinator: " + primary + ").",
 		},
 		{

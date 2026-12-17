@@ -186,8 +186,8 @@ type FrameTeam struct {
 	Role        string
 	Coordinator string
 	Description string
-	// StandingFor is the declared primary's handle when this session leads as its standby ("" for
-	// none): the coordinator clause then says so.
+	// StandingFor is the declared primary's handle when the team's coordinator, this session or
+	// another seat, leads as its standby ("" for none): the coordinator clause then says so.
 	StandingFor string
 	Current     bool
 }
@@ -228,7 +228,7 @@ func teamLines(t FrameTeam) []string {
 		head = fill(tmplTeamNoCoordinator, id, handle(t.Handle), role)
 	case proto.CoordinatorNamed:
 		head = fill(tmplTeam, id, handle(t.Handle), role, handle(t.Coordinator))
-		if teamroles.IsCoordinator(role) && t.StandingFor != "" {
+		if t.StandingFor != "" {
 			head = fill(tmplTeamStandingIn, id, handle(t.Handle), role, handle(t.Coordinator), handle(t.StandingFor))
 		}
 	}
