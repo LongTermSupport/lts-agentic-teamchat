@@ -2,6 +2,7 @@ package admin
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
@@ -20,7 +21,7 @@ func TestServeFailoverSwitchDecodesItsArgsStrictly(t *testing.T) {
 	w.applied(t)
 	tf := w.teamFileArg(t)
 	keys, mark := len(w.regKeys), len(w.srv.Requests())
-	good := []proto.Member{tf, proto.M(keyDemote, proto.Str(switchFrom)), proto.M(keyPromote, proto.Str(switchTo))}
+	good := []proto.Member{tf, proto.M(keyDemote, proto.Str(switchFrom)), proto.M(keyPromote, proto.Str(switchTo)), proto.M(keyArmed, proto.Bool(true))}
 	for i, m := range good {
 		args := append(append([]proto.Member{}, good[:i]...), good[i+1:]...)
 		if a := w.serve(t, apply.OpFailoverSwitch, args...); a.OK || a.Error.Class != ClassFailed {
@@ -39,12 +40,40 @@ func TestServeFailoverSwitchDecodesItsArgsStrictly(t *testing.T) {
 func TestServeFailoverSwitchRefusesWhatTheRosterDoesNotAllow(t *testing.T) {
 	w := withMember(t)
 	mark := len(w.srv.Requests())
-	a := w.serve(t, apply.OpFailoverSwitch, w.teamFileArg(t), proto.M(keyDemote, proto.Str(switchFrom)), proto.M(keyPromote, proto.Str(switchTo)))
+	a := w.serve(t, apply.OpFailoverSwitch, w.teamFileArg(t), proto.M(keyDemote, proto.Str(switchFrom)), proto.M(keyPromote, proto.Str(switchTo)), proto.M(keyArmed, proto.Bool(true)))
 	if a.OK || a.Error.Class != ClassRefused {
 		t.Fatalf("answer %+v", a)
 	}
 	if got := len(w.srv.Requests()); got != mark {
 		t.Fatalf("%d requests after the refusal", got-mark)
+	}
+}
+
+// Plan 00002 Task 4.6: while the host's switch is off the child verbs refuse, whatever the roster
+// would allow, and touch nothing. The tick's seam exists only while the switch is on, and says so.
+func TestTheFailoverVerbsRefuseWhileTheSwitchIsOff(t *testing.T) {
+	w := withMember(t)
+	mark := len(w.srv.Requests())
+	tf := w.teamFileArg(t)
+	off := proto.M(keyArmed, proto.Bool(false))
+	for op, args := range map[string][]proto.Member{
+		apply.OpFailoverSwitch:    {tf, proto.M(keyDemote, proto.Str(switchFrom)), proto.M(keyPromote, proto.Str(switchTo)), off},
+		apply.OpFailoverReturning: {tf, proto.M(keyOn, proto.Bool(true)), off},
+	} {
+		a := w.serve(t, op, args...)
+		if a.OK || a.Error.Class != ClassRefused || !strings.Contains(a.Error.Message, "switch is off") {
+			t.Errorf("%s: answer %+v, want a refusal that names the switch", op, a)
+		}
+	}
+	if got := len(w.srv.Requests()); got != mark {
+		t.Fatalf("%d requests after the refusals", got-mark)
+	}
+	stub := &stubChild{a: Answer{OK: true}}
+	if err := (ChildFailover{Child: stub, Root: w.root}).Apply(t.Context(), alpha(t), failover.Decision{Kind: failover.KindSetReturning}); err != nil {
+		t.Fatal(err)
+	}
+	if !arg(t, stub.reqs[0], keyArmed).Bool() {
+		t.Fatalf("the seam, which exists only while the switch is on, asked unarmed: %+v", stub.reqs[0])
 	}
 }
 
@@ -99,14 +128,14 @@ func TestServeFailoverReturningDecodesItsArgsStrictly(t *testing.T) {
 	w.applied(t)
 	tf := w.teamFileArg(t)
 	keys, mark := len(w.regKeys), len(w.srv.Requests())
-	good := []proto.Member{tf, proto.M(keyOn, proto.Bool(true))}
+	good := []proto.Member{tf, proto.M(keyOn, proto.Bool(true)), proto.M(keyArmed, proto.Bool(true))}
 	for i, m := range good {
 		args := append(append([]proto.Member{}, good[:i]...), good[i+1:]...)
 		if a := w.serve(t, apply.OpFailoverReturning, args...); a.OK || a.Error.Class != ClassFailed {
 			t.Errorf("without %s: %+v", m.Key, a)
 		}
 	}
-	if a := w.serve(t, apply.OpFailoverReturning, tf, proto.M(keyOn, proto.Str("yes"))); a.OK || a.Error.Class != ClassFailed {
+	if a := w.serve(t, apply.OpFailoverReturning, tf, proto.M(keyOn, proto.Str("yes")), proto.M(keyArmed, proto.Bool(true))); a.OK || a.Error.Class != ClassFailed {
 		t.Errorf("with on a string: %+v", a)
 	}
 	if len(w.regKeys) != keys || len(w.srv.Requests()) != mark {
@@ -117,7 +146,7 @@ func TestServeFailoverReturningDecodesItsArgsStrictly(t *testing.T) {
 // A marker the roster does not allow is the child's refusal: no stand-in acts.
 func TestServeFailoverReturningRefusesWhileNoStandInActs(t *testing.T) {
 	w := withMember(t)
-	a := w.serve(t, apply.OpFailoverReturning, w.teamFileArg(t), proto.M(keyOn, proto.Bool(true)))
+	a := w.serve(t, apply.OpFailoverReturning, w.teamFileArg(t), proto.M(keyOn, proto.Bool(true)), proto.M(keyArmed, proto.Bool(true)))
 	if a.OK || a.Error.Class != ClassRefused {
 		t.Fatalf("answer %+v", a)
 	}
