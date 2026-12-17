@@ -45,7 +45,7 @@ The tick takes one reading of each seat's presence a minute.
 | the coordinator has been present for 10 readings          | the role is handed back, the stand-in is a worker again                                      |
 | the stand-in goes absent while the coordinator is present | the role is handed back at once                                                              |
 | the coordinator keeps coming and going                    | after two hand-backs in a window the next needs 60 readings, and the status record warns     |
-| both seats are absent                                     | nothing is switched                                                                          |
+| both seats are absent, or the standby cannot be used      | nothing is switched, and the status record says the acting coordinator is absent             |
 | the team is resting (a wind-down was the last real post)  | nothing is switched, and the readings start again after the rest                             |
 | a restore, a carry or a drill import is recorded          | nothing is switched until it is finished or removed                                          |
 
