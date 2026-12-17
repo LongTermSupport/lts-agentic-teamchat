@@ -50,6 +50,27 @@ func readingOf(presence map[string]string, handle string) failover.Presence {
 	return failover.Unknown
 }
 
+// unusableStandby is the problem of a declared standby that could not take over now, so that a team
+// is not left believing it is covered (Plan 00002 Task 4.4): it is not an enrolled seat, or it has
+// no fresh kit announce. A standby that is already acting is not asked.
+func unusableStandby(standby *StandbyFacts, announced []string) []status.Problem {
+	switch {
+	case standby.Acting == standby.Standby:
+		return nil
+	case standby.StandbyGone:
+		return []status.Problem{{
+			What: "the declared standby is not an enrolled seat, so it cannot be promoted",
+			Fix:  "enrol the standby seat again, or declare another standby",
+		}}
+	case !slices.Contains(announced, standby.Standby):
+		return []status.Problem{{
+			What: "the declared standby has no fresh kit announce, so it will not be promoted",
+			Fix:  "start the standby seat on a kit that posts an announce; it posts one soon after it starts",
+		}}
+	}
+	return nil
+}
+
 // failoverStep is the coordinator switch decision for one tick, taken under the team lock: the
 // problems it adds to the team's record. It decides nothing without a view, with a restore
 // recorded, or for a team that declares no standby, and it keeps no runs then either.
@@ -103,7 +124,7 @@ func (t *Tick) failoverStep(ctx context.Context, team Team, f *facts) []status.P
 		facts.Pending = &recorded
 	}
 	decision, next := failover.Decide(facts, prev.State, reading)
-	var problems []status.Problem
+	problems := unusableStandby(standby, f.view.Announced)
 	if decision.Kind != failover.KindNone {
 		if err := t.cfg.Failover.Apply(ctx, team.ID, decision); err != nil {
 			// The runs are kept as they were, so the next tick decides the same again.

@@ -347,18 +347,15 @@ func (r *run) actingTarget(eligible func(string) bool) string {
 }
 
 // recordedTarget is the seat a recorded failover.switch promotes, "" when none is recorded or the
-// declaration no longer names it the coordinator or a standby: a switch is made only to a seat the
-// declaration still allows.
+// seat is not one allowTarget accepts now (the declaration names it the coordinator or a standby,
+// and it is an enrolled seat that reads human text): a switch is finished only to a seat a new one
+// could be made to.
 func (r *run) recordedTarget() string {
 	p := r.files.roster.Pending
-	if p == nil || p.Op != OpFailoverSwitch || p.Switch == nil {
+	if p == nil || p.Op != OpFailoverSwitch || p.Switch == nil || r.allowTarget(p.Switch.Promote) != nil {
 		return ""
 	}
-	to := p.Switch.Promote
-	if to != r.team.Coordinator && !slices.Contains(r.team.Standbys, to) {
-		return ""
-	}
-	return to
+	return p.Switch.Promote
 }
 
 // assignActing is the one function that assigns the roster's acting coordinator (AP9): the old one

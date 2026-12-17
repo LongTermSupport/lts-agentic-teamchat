@@ -2,6 +2,7 @@ package apply
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
@@ -124,6 +125,33 @@ func TestRunSwitchPointsARecordedSwitchAtTheTargetItNowNames(t *testing.T) {
 	}
 	if slices.Contains(res.Roles, RoleChange{other, RolePromoted}) {
 		t.Fatalf("roles %v promote the old target", res.Roles)
+	}
+}
+
+// Plan 00002 Task 4.3: a recorded switch is finished only to a seat a new switch would be allowed to
+// promote. A standby parked after the switch was recorded is not promoted by the run that finishes it.
+func TestARecordedSwitchIsNotMadeToASeatParkedSinceItWasRecorded(t *testing.T) {
+	w, team := switchWorld(t)
+	s := w.file(t)
+	s.roster.Pending = &Pending{Op: OpFailoverSwitch, Step: StepRecord, SinceMS: 5, Switch: &Switch{Demote: coord, Promote: other}}
+	m := s.roster.Members[other]
+	m.State = MemberParked
+	s.roster.Members[other] = m
+	if err := s.saveRoster(); err != nil {
+		t.Fatal(err)
+	}
+	res, err := runSwitch(t, w, team, Switch{Demote: coord, Promote: other})
+	if err != nil {
+		t.Fatalf("RunSwitch: %v", err)
+	}
+	if got := w.file(t).roster; got.Coordinator == other || got.Pending != nil {
+		t.Fatalf("acting %q, pending %+v: the parked seat was promoted or the record was kept", got.Coordinator, got.Pending)
+	}
+	if slices.Contains(res.Roles, RoleChange{other, RolePromoted}) {
+		t.Fatalf("roles %v promote the parked seat", res.Roles)
+	}
+	if !slices.ContainsFunc(res.Notes, func(n string) bool { return strings.Contains(n, "was not made") }) {
+		t.Fatalf("notes %q say nothing of the switch not made", res.Notes)
 	}
 }
 

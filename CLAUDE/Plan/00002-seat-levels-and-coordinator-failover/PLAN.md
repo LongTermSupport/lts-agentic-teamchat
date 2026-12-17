@@ -131,8 +131,8 @@ Each task: test first, seen failing, then the code. No Go toolchain is needed to
 Tasks 4.2 to 4.8 are the first review's findings (detail in the journal entry "Task 4.1 first review: findings").
 
 - [x] ✅ **Task 4.2** (issue 154; seen red first, 16 of 21 posts delivered; built as `readBeyond` in `internal/member/teamsync/beyond.go` and `QuestionIndex.UnansweredBeyond`: while a question's last named post is unanswered every later post attached to it is, so the replay reads the room back from its head to that post and takes those; a read that fails, ends or reaches its 100-page cap first is the error, a count the room did not meet is logged; the index's own bound stays, and the issue stays open for it): a promotion's replay never drops a human post beyond the index's 16 ids silently.
-- [ ] ⬜ **Task 4.3**: a recorded switch finishes only to a seat `allowTarget` accepts (not a parked one): one rule, one test.
-- [ ] ⬜ **Task 4.4**: the tick raises a problem for a standby it cannot use; the owner page stops saying it changes nothing.
+- [x] ✅ **Task 4.3** (seen red first: the parked standby was promoted; `recordedTarget` in `internal/apply/apply.go` now asks `allowTarget`, so the one rule is in one place, and the "not made" note says why): a recorded switch finishes only to a seat `allowTarget` accepts (not a parked one).
+- [x] ✅ **Task 4.4** (seen red first; `unusableStandby` in `internal/health/failover.go`, raised while the switch is on and the standby is not already acting; the owner page now says what declaring a standby does): the tick raises a problem for a standby it cannot use.
 - [ ] ⬜ **Task 4.5**: an absent acting coordinator with no usable standby is a raised problem, also after the stand-in is retired.
 - [ ] ⬜ **Task 4.6** (owner decision, recommendation put to the coordinator): the child verbs refuse while `TEAMCHAT_FAILOVER` is off; the page states what a declared standby does with it off.
 - [ ] ⬜ **Task 4.7**: the child verbs make their own guard check; the restore code is traced for the acting fields.

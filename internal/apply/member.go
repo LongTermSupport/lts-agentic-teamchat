@@ -494,7 +494,7 @@ func (r *run) finishSwitch(ctx context.Context, p *Pending) error {
 		return refusedf("the pending failover.switch has a step %q this build did not write", p.Step)
 	}
 	if r.recordedTarget() == "" {
-		r.res.Notes = append(r.res.Notes, "the recorded switch to "+p.Switch.Promote+" was not made: the declaration no longer names it")
+		r.res.Notes = append(r.res.Notes, "the recorded switch to "+p.Switch.Promote+" was not made: it is not an enrolled seat that reads human text and that the declaration names")
 	}
 	if err := r.assignActing(ctx); err != nil {
 		return err
