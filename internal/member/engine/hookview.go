@@ -38,8 +38,8 @@ type HookTeam struct {
 	Failed                                 *string
 	Down                                   bool
 	Current                                bool
-	// StandingFor and Returning are the TeamRole's: whom this seat stands in for and whether that
-	// primary is returning.
+	// StandingFor and Returning are the TeamRole's: whom the team's coordinator stands in for and
+	// whether that primary is returning.
 	StandingFor string
 	Returning   bool
 	// Fenced is the TeamRole's: the seat's sync has failed past proto.FenceAfter while it leads.
@@ -66,8 +66,9 @@ type HookTeam struct {
 type TeamRole struct {
 	Team                                   paths.TeamID
 	Role, Handle, Coordinator, Description string
-	// StandingFor is the declared primary's handle for a seat that leads as its standby, and
-	// Returning that the primary is returning (Plan 00002 Task 1.8a).
+	// StandingFor is the declared primary's handle when the team's coordinator leads as its
+	// standby, and Returning that the primary is returning (Plan 00002 Tasks 1.8a, 1.9b); the
+	// membership notice tells it to the coordinator only.
 	StandingFor   string
 	Returning     bool
 	Current, Down bool

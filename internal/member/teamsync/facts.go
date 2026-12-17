@@ -10,8 +10,8 @@ import (
 // roomFacts are what a verification reads of main besides the roster, each nil for none: the
 // admin's colour override (B27, n3e-D4), the team's description from main's topic (n3e-D5)
 // and the roster's non-parked coordinator's handle (15a). standingFor is the declared primary's
-// handle when this seat leads as a declared standby, and returning is the roster's returning
-// marker, true only beside it (Plan 00002 Task 1.8a).
+// handle when the team's coordinator leads as a declared standby, whichever seat this is, and
+// returning is the roster's returning marker, true only beside it (Plan 00002 Tasks 1.8a, 1.9b).
 type roomFacts struct {
 	colour, description, coordinator, standingFor *string
 	returning, standby                            bool
@@ -45,12 +45,13 @@ func readFacts(st []proto.StateEvent, r proto.Roster, a proto.Anchors) (roomFact
 	return f, note
 }
 
-// standingFacts is whom this seat stands in for and whether that primary is returning: only a seat
-// that leads, is not the declared primary and is one of the declared standbys stands in, and the
-// returning marker means something only beside it.
+// standingFacts is whom the team's coordinator stands in for and whether that primary is returning,
+// read by every seat, for the coordinator's own frame and its workers': only a leader that is not
+// the declared primary and is one of the declared standbys stands in, and the returning marker
+// means something only beside it.
 func standingFacts(r proto.Roster, leader string, a proto.Anchors) (*string, bool) {
 	fo := r.Failover
-	if leader != a.Self || fo.Primary == "" || fo.Primary == a.Self || !slices.Contains(fo.Standbys, a.Self) {
+	if fo.Primary == "" || fo.Primary == leader || !slices.Contains(fo.Standbys, leader) {
 		return nil, false
 	}
 	h, isAgent := proto.AgentHandle(fo.Primary, a.Server)
