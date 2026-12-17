@@ -80,7 +80,12 @@ type RosterFile struct {
 	// Returning is the failover's returning marker (Plan 00002): the primary is back and the acting
 	// stand-in hands back after the wait. Only internal/apply's returning writer sets or clears it.
 	Returning bool
-	Pending   *Pending
+	// StandingFor is the declared coordinator a standby acts for, "" when the acting seat is the
+	// declared coordinator (Plan 00002 Task 1.15). Only the one function that assigns the acting seat
+	// writes it, and an edit that would remove the acting stand-in from the declaration is refused
+	// while it is set.
+	StandingFor string
+	Pending     *Pending
 }
 
 // Member is one agent of the roster file; Cred and Needs are empty for null.
@@ -161,6 +166,9 @@ func (f RosterFile) Encode() []byte {
 	}
 	if f.Returning {
 		top = append(top, proto.M("returning", proto.Bool(true)))
+	}
+	if f.StandingFor != "" {
+		top = append(top, proto.M("standing_for", proto.Str(f.StandingFor)))
 	}
 	return proto.Obj(append(top, proto.M("pending", pending))...).Compact()
 }
@@ -287,7 +295,7 @@ func DecodeRosterFile(raw []byte, team paths.TeamID) (RosterFile, error) {
 		return RosterFile{}, err
 	}
 	r := &reader{file: "roster.json"}
-	top := r.object(v, "roster", rosterKeys, "returning")
+	top := r.object(v, "roster", rosterKeys, "returning", "standing_for")
 	r.header(top, team)
 	f := NewRosterFile(team)
 	f.Seq, f.Rev, f.RestoreEpoch = r.integer(top["seq"], "seq"), r.integer(top["rev"], "rev"), r.integer(top["restore_epoch"], "restore_epoch")
@@ -307,6 +315,9 @@ func DecodeRosterFile(raw []byte, team paths.TeamID) (RosterFile, error) {
 			r.fail("returning", "is not true, and is written only when it is")
 		}
 		f.Returning = true
+	}
+	if _, present := top["standing_for"]; present {
+		f.StandingFor = r.str(top["standing_for"], "standing_for", false, validHandle)
 	}
 	if p := top["pending"]; p.Kind() != proto.KindNull {
 		f.Pending = r.pending(p)

@@ -15,5 +15,9 @@ func Mark(f *apply.RosterFile) {
 	f.Returning = true // want `the roster's acting coordinator written outside the one function that assigns it \(project_acting_coordinator_write\)`
 }
 
+func StandFor(f *apply.RosterFile, handle string) {
+	f.StandingFor = handle // want `the roster's acting coordinator written outside the one function that assigns it \(project_acting_coordinator_write\)`
+}
+
 // Reading it is fine.
 func Read(f apply.RosterFile) string { return f.Coordinator }

@@ -141,7 +141,7 @@ func Run(ctx context.Context, d Deps, in declare.Input) (Result, error) {
 	}
 	r := newRun(d, asApproved(in.Team, *approved), OpTeamApply)
 	r.res.TeamFile = r.team.Canonical()
-	for _, step := range []func(context.Context) error{r.admins, r.load, r.checkRoles, r.humans, r.rooms, r.lockRemoved, r.assignActing, r.finish} {
+	for _, step := range []func(context.Context) error{r.admins, r.load, r.checkRoles, r.checkStandIn, r.humans, r.rooms, r.lockRemoved, r.assignActing, r.finish} {
 		if err = step(ctx); err != nil {
 			break
 		}
@@ -383,13 +383,18 @@ func (r *run) assignActing(ctx context.Context) error {
 	case want == "" || f.Coordinator == want:
 	case eligible(want):
 		f.Coordinator, f.CoordinatorWanted = want, ""
+		f.StandingFor = r.standingFor()
 		if err := r.role(ctx, want, RolePromoted); err != nil {
 			return err
 		}
 	default:
 		wanted = want
 	}
-	if f.CoordinatorWanted == wanted {
+	// The mark follows the declaration: a stand-in made the declared coordinator stands in for none,
+	// and one that stays acts for the coordinator now declared.
+	if standing := r.standingFor(); f.StandingFor != "" && f.StandingFor != standing {
+		f.StandingFor = standing
+	} else if f.CoordinatorWanted == wanted {
 		return nil
 	}
 	f.CoordinatorWanted = wanted
