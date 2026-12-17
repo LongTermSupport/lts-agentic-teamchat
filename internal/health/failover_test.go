@@ -163,6 +163,50 @@ func TestAStandbyWithNoFreshAnnounceIsNotPromoted(t *testing.T) {
 	}
 }
 
+// Plan 00002 Task 4.4: a declared standby the tick cannot use is a problem of the team's record, not
+// a silence the owner reads as protection. It clears when the standby can be used.
+const (
+	noAnnounceProblem  = "the declared standby has no fresh kit announce, so it will not be promoted"
+	goneStandbyProblem = "the declared standby is not an enrolled seat, so it cannot be promoted"
+)
+
+func TestAStandbyWithNoFreshAnnounceIsAProblemUntilItAnnounces(t *testing.T) {
+	w, _, b := standbyWorld(t)
+	w.tick1(t, b)
+	if hasProblem(w.record(t, "alpha"), noAnnounceProblem) {
+		t.Fatalf("a standby that announced is a problem: %v", whats(w.record(t, "alpha").Problems))
+	}
+	w.viewer.view.Announced = nil
+	w.tick1(t, b)
+	if !hasProblem(w.record(t, "alpha"), noAnnounceProblem) {
+		t.Fatalf("problems %v, want the missing announce named", whats(w.record(t, "alpha").Problems))
+	}
+	w.viewer.view.Announced = []string{standbySeat}
+	w.tick1(t, b)
+	if hasProblem(w.record(t, "alpha"), noAnnounceProblem) {
+		t.Fatalf("the problem stayed after the standby announced: %v", whats(w.record(t, "alpha").Problems))
+	}
+}
+
+func TestAStandbyThatIsNotAnEnrolledSeatIsAProblem(t *testing.T) {
+	w, _, b := standbyWorld(t)
+	w.viewer.view.Standby.StandbyGone = true
+	w.tick1(t, b)
+	if !hasProblem(w.record(t, "alpha"), goneStandbyProblem) {
+		t.Fatalf("problems %v, want the unusable standby named", whats(w.record(t, "alpha").Problems))
+	}
+}
+
+func TestAnActingStandbyWithNoAnnounceIsNoProblem(t *testing.T) {
+	w, _, b := standbyWorld(t)
+	w.viewer.view.Standby.Acting = standbySeat
+	w.viewer.view.Announced = nil
+	w.tick1(t, b)
+	if hasProblem(w.record(t, "alpha"), noAnnounceProblem) {
+		t.Fatalf("a standby already acting is a problem for its announce: %v", whats(w.record(t, "alpha").Problems))
+	}
+}
+
 // An announce of the primary alone is no announce of the standby.
 func TestTheStandbyIsNotPromotedOnThePrimarysAnnounce(t *testing.T) {
 	w, sw, b := standbyWorld(t)

@@ -18,10 +18,13 @@ A team's `standbys` key names the stand-in. It holds none or one agent handle, a
 The key is gated like `coordinator`: a team's approval records it, and an approval written before
 the key existed approves no standby. The standby is a worker until it acts. It must keep `human_text`
 on (the default), as the coordinator must, and its kit must be recent enough to announce itself: a
-standby whose kit has posted no announce in the last 30 minutes is never promoted, and the team's
-status record says so.
+standby whose kit has posted no announce in the last 30 minutes is never promoted. While the host's
+switch is on, the team's status record names a declared standby that has no fresh announce or is
+not an enrolled seat as a problem, until it can be used.
 
-Declaring a standby changes nothing by itself. Nothing is switched until the host's switch is on.
+Nothing is switched until the host's switch is on. Declaring a standby does change things beside the
+switch: the published roster carries the declaration, members arm the fence and the replay of
+unanswered posts for a promotion, and the health tick reads the announces.
 
 ## Where the homeserver must run
 
