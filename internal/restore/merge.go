@@ -96,6 +96,7 @@ func Merge(current, backup apply.RosterFile, o MergeOptions) (Merged, error) {
 		resolve(p, current, backup, &m)
 	}
 	r.Coordinator, r.CoordinatorWanted = current.Coordinator, current.CoordinatorWanted
+	r.StandingFor, r.Returning = current.StandingFor, current.Returning
 	r.Seq, r.Rev = max(current.Seq, b)+1, current.Rev+1
 	r.RestoreEpoch = max(current.RestoreEpoch, o.High) + 1
 	if r.RestoreEpoch > MaxEpoch {
@@ -233,6 +234,7 @@ func MergeFromBackup(backup apply.RosterFile, members []status.Member, o MergeOp
 		l.RevokeHumans, l.Password = append(l.RevokeHumans, name), append(l.Password, name)
 	}
 	r.Coordinator, r.CoordinatorWanted = backup.Coordinator, backup.CoordinatorWanted
+	r.StandingFor, r.Returning = backup.StandingFor, backup.Returning
 	r.Seq, r.Rev = backup.Seq+1, backup.Rev+1
 	epoch, err := drawEpoch(o, max(o.High, backup.RestoreEpoch), random)
 	if err != nil {
