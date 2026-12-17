@@ -109,6 +109,8 @@ type reader struct {
 	rooms  map[string]map[string]string
 	roster *proto.Roster
 	view   health.View
+	// rests is that the team is resting (resting.go), for a team that declares a standby.
+	rests bool
 }
 
 // Read is the team's view (VW1-VW6). Only a read the homeserver fails is an error.
@@ -117,7 +119,7 @@ func Read(ctx context.Context, a Admin, in Input) (health.View, error) {
 		return health.View{}, errors.New("view: no clock to date a member's last activity by")
 	}
 	r := &reader{a: a, in: in, server: in.Team.ServerName, rooms: map[string]map[string]string{}}
-	steps := []func(context.Context) error{r.memberships, r.lastActive, r.presences, r.announces, r.humans, r.watch, r.drift, r.questions}
+	steps := []func(context.Context) error{r.memberships, r.lastActive, r.presences, r.announces, r.resting, r.humans, r.watch, r.drift, r.questions}
 	for _, step := range steps {
 		if err := step(ctx); err != nil {
 			return health.View{}, err
@@ -141,7 +143,7 @@ func (r *reader) standbyFacts() *health.StandbyFacts {
 	standby := team.Standbys[0]
 	facts := &health.StandbyFacts{
 		Primary: team.Coordinator, Standby: standby, Acting: f.Coordinator,
-		PrimaryGone: gone(team.Coordinator), StandbyGone: gone(standby),
+		PrimaryGone: gone(team.Coordinator), StandbyGone: gone(standby), Resting: r.rests,
 	}
 	if p := f.Pending; p != nil && p.Op == apply.OpFailoverSwitch && p.Switch != nil {
 		facts.Pending = failover.Switch{Demote: p.Switch.Demote, Promote: p.Switch.Promote}

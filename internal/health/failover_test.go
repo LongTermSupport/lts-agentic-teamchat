@@ -363,6 +363,47 @@ func TestARecordedSwitchIsFinishedWhateverThePresenceSays(t *testing.T) {
 	}
 }
 
+// A resting team (Plan 00002 Task 0.3, DESIGN.md OQ5) gets no switch, however long the primary is
+// absent, and keeps the runs as they were; when the rest ends the readings start again, so the
+// takeover comes a full ten readings after, not at once.
+func TestARestingTeamMakesNoSwitchAndTheReadingsStartAgainAfterIt(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.viewer.view.Standby.Resting = true
+	w.presence(t, "offline")
+	for range failover.AbsentAfter + 5 {
+		w.tick1(t, b)
+	}
+	if len(sw.got) != 0 {
+		t.Fatalf("a switch for a resting team: %+v", sw.got)
+	}
+	w.keptAsPrimed(t, "while the team rests")
+	w.viewer.view.Standby.Resting = false
+	// The first tick after the rest finds the runs broken by the gap and starts none, as the
+	// priming tick does; the ten readings follow it.
+	for i := 1; i <= failover.AbsentAfter; i++ {
+		w.tick1(t, b)
+		if len(sw.got) != 0 {
+			t.Fatalf("a switch %d ticks after the rest ended: %+v", i, sw.got)
+		}
+	}
+	w.tick1(t, b)
+	if len(sw.got) != 1 || sw.got[0].Kind != failover.KindSwitch {
+		t.Fatalf("decisions %+v, want the takeover once ten readings have been taken", sw.got)
+	}
+}
+
+// A switch the roster records is half made, so a resting team still finishes it.
+func TestARestingTeamStillFinishesARecordedSwitch(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	rec := failover.Switch{Demote: primarySeat, Promote: standbySeat}
+	w.viewer.view.Standby = &StandbyFacts{Primary: primarySeat, Standby: standbySeat, Acting: primarySeat, Pending: rec, Resting: true}
+	w.tick1(t, b)
+	want := failover.Decision{Kind: failover.KindFinish, Switch: rec}
+	if len(sw.got) != 1 || sw.got[0] != want {
+		t.Fatalf("decisions %+v, want one: %+v", sw.got, want)
+	}
+}
+
 // The step asks its guard under the held lock before it acts: a carry, a drill import or a restore
 // the guard names makes no switch and keeps the runs, and a guard that cannot judge is the same.
 func TestAGuardThatRefusesMakesNoSwitch(t *testing.T) {

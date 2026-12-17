@@ -58,6 +58,12 @@ func (t *Tick) failoverStep(ctx context.Context, team Team, f *facts) []status.P
 	if !t.failoverOn || f.viewFailed || f.restore != nil || standby == nil {
 		return nil
 	}
+	// A resting team gets no switch (Plan 00002 Task 0.3, DESIGN.md OQ5) and keeps its runs as they
+	// were, so the readings start again once someone posts; a switch the roster records is half
+	// made and is still finished.
+	if standby.Resting && standby.Pending.Promote == "" {
+		return nil
+	}
 	path := t.cfg.FailoverPath(team.ID)
 	// A problem names its cause as a fixed class and never carries an error's own text.
 	bad := func(what, fix string) []status.Problem {

@@ -76,6 +76,9 @@ type View struct {
 type StandbyFacts struct {
 	Primary, Standby, Acting string
 	PrimaryGone, StandbyGone bool
+	// Resting is that the team is resting (Plan 00002 Task 0.3): its main room's newest real post
+	// is a coordinator's wind-down or shut-down. A resting team gets no coordinator switch.
+	Resting bool
 	// Pending is the coordinator switch the roster records and has not finished; its Promote is
 	// empty when none is.
 	Pending failover.Switch

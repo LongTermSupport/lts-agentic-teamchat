@@ -143,7 +143,9 @@ told of each switch; OQ3 gates Phase 3 only.
   team never wound down never rests. The tick reads that room as the control user, a read it does
   not make today (the view reads presence and room state, never a room's messages). If the read fails the tick cannot say whether the
   team rests, so it makes no switch and puts a problem in the status record: unknown is never
-  "not resting".
+  "not resting". A resting team gets no switch, and its runs are kept as they were, so the readings
+  start again once someone posts; a switch the roster already records is half made and is still
+  finished.
 - **OQ6, what a stand-in may do.** Everything a coordinator may, on and off the bus, but it does not
   change the primary's plans unless told.
 - **OQ7, may the online indicator decide a takeover.** Yes, for this one use, at 10 readings. Reverses

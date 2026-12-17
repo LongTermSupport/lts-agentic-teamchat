@@ -391,6 +391,9 @@ func encodeView(v health.View) proto.Value {
 				proto.M(keyDemote, proto.Str(s.Pending.Demote)), proto.M(keyPromote, proto.Str(s.Pending.Promote)),
 			)))
 		}
+		if s.Resting {
+			facts = append(facts, proto.M(keyResting, proto.Bool(true)))
+		}
 		out = append(out, proto.M(keyStandby, proto.Obj(facts...)))
 	}
 	return proto.Obj(out...)
@@ -522,6 +525,10 @@ func decodeStandby(v proto.Value) (health.StandbyFacts, error) {
 	if recorded {
 		want = append(want, keyPending)
 	}
+	resting := slices.ContainsFunc(v.Members(), func(m proto.Member) bool { return m.Key == keyResting })
+	if resting {
+		want = append(want, keyResting)
+	}
 	f, err := newFields(v, want...)
 	if err != nil {
 		return health.StandbyFacts{}, fmt.Errorf("standby: %w", err)
@@ -529,6 +536,11 @@ func decodeStandby(v proto.Value) (health.StandbyFacts, error) {
 	s := health.StandbyFacts{
 		Primary: f.str("primary"), Standby: f.str("standby"), Acting: f.str("acting"),
 		PrimaryGone: f.bool("primary_gone"), StandbyGone: f.bool("standby_gone"),
+	}
+	if resting {
+		if s.Resting = f.bool(keyResting); !s.Resting {
+			f.errs = append(f.errs, errors.New(keyResting+" is there only when true"))
+		}
 	}
 	if recorded {
 		p, perr := newFields(f.obj[keyPending], keyDemote, keyPromote)
@@ -641,6 +653,9 @@ const keyAnnounced = "announced"
 
 // keyStandby is the view's standby facts, there only for a team that declares a standby.
 const keyStandby = "standby"
+
+// keyResting is the standby facts' resting team (Plan 00002 Task 0.3), there only when true.
+const keyResting = "resting"
 
 // keyPending is the standby facts' recorded coordinator switch, there only when one is recorded.
 const keyPending = "pending"

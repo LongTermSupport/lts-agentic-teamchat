@@ -88,6 +88,12 @@ func TestAnswerCarriesAViewANoticeAndTheMainRoom(t *testing.T) {
 				`"standby":{"primary":"` + sampleHandle + `","standby":"myrepo.5+desk.podman","acting":"` + sampleHandle + `","primary_gone":false,"standby_gone":false,` +
 				`"pending":{"demote":"` + sampleHandle + `","promote":"myrepo.5+desk.podman"}}}}`,
 		},
+		"standby facts of a resting team": {
+			Answer{OK: true, View: &health.View{Standby: &health.StandbyFacts{Primary: sampleHandle, Standby: "myrepo.5+desk.podman", Acting: sampleHandle, Resting: true}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
+				`"standby":{"primary":"` + sampleHandle + `","standby":"myrepo.5+desk.podman","acting":"` + sampleHandle + `","primary_gone":false,"standby_gone":false,` +
+				`"resting":true}}}`,
+		},
 		"standby facts with no one acting": {
 			Answer{OK: true, View: &health.View{Standby: &health.StandbyFacts{Primary: sampleHandle, Standby: "myrepo.5+desk.podman"}}},
 			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
