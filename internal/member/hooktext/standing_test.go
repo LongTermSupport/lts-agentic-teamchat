@@ -19,18 +19,26 @@ func TestTheFrameOfAStandInNamesItsPrimary(t *testing.T) {
 		tm      FrameTeam
 		head    string
 	}{
-		{"leading as the standby", true,
+		{
+			"leading as the standby", true,
 			FrameTeam{Team: alpha, Handle: me, Role: proto.RoleCoordinator, Coordinator: me, StandingFor: primary},
-			"team alpha: you are " + me + ", the coordinator (coordinator: " + me + ", standing in for " + primary + ")."},
-		{"a record not current", false,
+			"team alpha: you are " + me + ", the coordinator (coordinator: " + me + ", standing in for " + primary + ").",
+		},
+		{
+			"a record not current", false,
 			FrameTeam{Team: alpha, Handle: me, Role: proto.RoleCoordinator, Coordinator: me, StandingFor: primary},
-			"team alpha: you are " + me + "; your role and the team's coordinator are not known yet: run teamchat status --team alpha."},
-		{"not leading", true,
+			"team alpha: you are " + me + "; your role and the team's coordinator are not known yet: run teamchat status --team alpha.",
+		},
+		{
+			"not leading", true,
 			FrameTeam{Team: alpha, Handle: me, Role: proto.RoleWorker, Coordinator: primary, StandingFor: primary},
-			"team alpha: you are " + me + ", the worker (coordinator: " + primary + ")."},
-		{"no stand-in", true,
+			"team alpha: you are " + me + ", the worker (coordinator: " + primary + ").",
+		},
+		{
+			"no stand-in", true,
 			FrameTeam{Team: alpha, Handle: me, Role: proto.RoleCoordinator, Coordinator: me},
-			"team alpha: you are " + me + ", the coordinator (coordinator: " + me + ")."},
+			"team alpha: you are " + me + ", the coordinator (coordinator: " + me + ").",
+		},
 	} {
 		c.tm.Current = c.current
 		got := Frame([]FrameTeam{c.tm}, state.DeliverySocket)
