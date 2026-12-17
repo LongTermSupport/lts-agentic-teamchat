@@ -366,7 +366,8 @@ func frameTeams(v engine.HookView) []hooktext.FrameTeam {
 	teams := make([]hooktext.FrameTeam, 0, len(v.Teams))
 	for _, t := range v.Teams {
 		teams = append(teams, hooktext.FrameTeam{
-			Team: t.Team, Handle: t.Handle, Role: t.Role, Coordinator: t.Coordinator, Description: t.Description, Current: framedCurrent(t),
+			Team: t.Team, Handle: t.Handle, Role: t.Role, Coordinator: t.Coordinator, Description: t.Description,
+			StandingFor: t.StandingFor, Current: framedCurrent(t),
 		})
 	}
 	return teams
@@ -382,7 +383,7 @@ func (l *link) bareFrame() (hooktext.Answer, error) {
 	for _, r := range l.mem.teams {
 		v.Teams = append(v.Teams, engine.HookTeam{
 			Team: r.Team, Handle: r.Handle, Role: r.Role, Coordinator: r.Coordinator, Description: r.Description,
-			Current: r.Current, Down: r.Down,
+			StandingFor: r.StandingFor, Current: r.Current, Down: r.Down,
 		})
 	}
 	l.mem.mu.Unlock()

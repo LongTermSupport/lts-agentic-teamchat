@@ -8,9 +8,11 @@ import (
 	"strings"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/duty"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/colour"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/lock"
+	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/client"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -146,20 +148,44 @@ func verdictNote(root *homefs.Root, run paths.Run) string {
 	return ""
 }
 
+// roleForm is the role letter of a team's piece and, for a failover, the mark that follows it: a
+// standby that is not leading is (s); the standby leading in the primary's place is (c) with
+// "standing in"; the primary a stand-in has replaced is (w) with "away" (Plan 00002 Task 1.9). The
+// letter is "role?" while the role is not known, and a duty that fits its role has no mark.
+func roleForm(t state.StatusTeam) (string, string) {
+	if t.Role == nil {
+		return "role?", ""
+	}
+	letter, ok := letters[*t.Role]
+	if !ok {
+		letter = "role?"
+	}
+	if t.Duty == nil {
+		return letter, ""
+	}
+	switch {
+	case *t.Duty == duty.Standby && teamroles.IsWorker(*t.Role):
+		return "s", ""
+	case *t.Duty == duty.Standby && teamroles.IsCoordinator(*t.Role):
+		return letter, "(standing in)"
+	case *t.Duty == duty.Coordinator && teamroles.IsWorker(*t.Role):
+		return letter, "(away)"
+	}
+	return letter, ""
+}
+
 // piece is one team's text: `<team>: <member> (<r>)` and its marks.
 func piece(t state.StatusTeam) string {
 	member := "member?"
 	if t.Member != nil {
 		member = *t.Member
 	}
-	role := "role?"
-	if t.Role != nil {
-		if l, ok := letters[*t.Role]; ok {
-			role = l
-		}
-	}
+	role, roleMark := roleForm(t)
 	var b strings.Builder
 	b.WriteString(t.Team.String() + ": " + member + " (" + role + ")")
+	if roleMark != "" {
+		b.WriteString(" " + roleMark)
+	}
 	for _, m := range []struct {
 		on   bool
 		mark string

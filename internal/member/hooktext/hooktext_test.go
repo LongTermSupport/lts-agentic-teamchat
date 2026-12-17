@@ -301,7 +301,7 @@ func TestAllCoversEveryTemplate(t *testing.T) {
 			}
 		}
 	}
-	if len(templates) != 35 || len(All()) != 24 {
+	if len(templates) != 36 || len(All()) != 24 {
 		t.Fatalf("%d templates, %d samples", len(templates), len(All()))
 	}
 }

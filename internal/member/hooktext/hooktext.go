@@ -34,6 +34,7 @@ const unshown = "?"
 // spells them.
 const (
 	tmplTeam              template = "team {}: you are {}, the {} (coordinator: {})."
+	tmplTeamStandingIn    template = "team {}: you are {}, the {} (coordinator: {}, standing in for {})."
 	tmplTeamNoCoordinator template = "team {}: you are {}, the {}; the team has no coordinator now."
 	tmplTeamNotKnown      template = "team {}: you are {}; your role and the team's coordinator are not known yet: run teamchat status --team {}."
 	tmplRoleCoordinator   template = "In team {} you direct the team's agents: load the " + proto.CoordinatorSkill + " skill, your procedure, now and at every launch; ask the humans with teamchat ask-human --team {}, and follow up with teamchat questions --team {}."
@@ -185,6 +186,9 @@ type FrameTeam struct {
 	Role        string
 	Coordinator string
 	Description string
+	// StandingFor is the declared primary's handle when this session leads as its standby ("" for
+	// none): the coordinator clause then says so.
+	StandingFor string
 	Current     bool
 }
 
@@ -224,6 +228,9 @@ func teamLines(t FrameTeam) []string {
 		head = fill(tmplTeamNoCoordinator, id, handle(t.Handle), role)
 	case proto.CoordinatorNamed:
 		head = fill(tmplTeam, id, handle(t.Handle), role, handle(t.Coordinator))
+		if teamroles.IsCoordinator(role) && t.StandingFor != "" {
+			head = fill(tmplTeamStandingIn, id, handle(t.Handle), role, handle(t.Coordinator), handle(t.StandingFor))
+		}
 	}
 	if proto.ValidDescription(t.Description) && t.Description != "" {
 		head += " " + t.Description
@@ -435,8 +442,12 @@ func All() []string {
 		{Team: beta, Handle: "repo.2+desk.podman"},
 	}
 	liaison := FrameTeam{Team: sampleTeam("delta"), Handle: "repo.3+desk.podman", Role: proto.RoleLiaison, Coordinator: coordinator, Current: true}
+	standingIn := FrameTeam{
+		Team: sampleTeam("epsilon"), Handle: "repo.4+desk.podman", Role: proto.RoleCoordinator,
+		Coordinator: "repo.4+desk.podman", StandingFor: coordinator, Current: true,
+	}
 	return []string{
-		Frame([]FrameTeam{teams[0], teams[1], teams[2], liaison}, state.DeliverySocket), Frame(teams[1:2], state.DeliveryWait), Frame(nil, state.DeliveryNone), Frame(teams[3:], state.DeliverySocket),
+		Frame([]FrameTeam{teams[0], teams[1], teams[2], liaison, standingIn}, state.DeliverySocket), Frame(teams[1:2], state.DeliveryWait), Frame(nil, state.DeliveryNone), Frame(teams[3:], state.DeliverySocket),
 		Pending(c), Missing(1), Missing(3), Stalled(c), StopPending(c), StopNoWaker(),
 		TeamFailed(alpha, state.FailedUnauthorized), TeamDown(beta), DesiredRefused("schema"), AddRefused(gamma),
 		Membership([]string{"MEMBERSHIP sample"}), Recovery(""),
