@@ -203,13 +203,18 @@ func (s *Server) Presence(userID string) string {
 }
 
 // getPresence is any account's presence as the specification answers it, 404 M_NOT_FOUND while
-// neither a sync nor PUT /presence has set it, with last_active_ago since the last of either
-// (the specification's field; that the pinned Tuwunel answers it is checked in tuwunel_test.go).
+// neither a sync nor PUT /presence has set it. As Tuwunel answers (issue 157), an account that
+// is online is currently_active and has no last_active_ago; any other presence is not
+// currently_active and gives last_active_ago since the last sync or PUT.
 func (s *Server) getPresence(_ *request, args []string) (any, error) {
 	if s.presence[args[0]] == "" {
 		return nil, notFound("Presence state for this user was not found")
 	}
-	return map[string]any{"presence": s.effective(args[0]), "last_active_ago": max(0, s.nowMS()-s.activeMS[args[0]])}, nil
+	state := s.effective(args[0])
+	if state == "online" {
+		return map[string]any{"presence": state, "currently_active": true}, nil
+	}
+	return map[string]any{"presence": state, "currently_active": false, "last_active_ago": max(0, s.nowMS()-s.activeMS[args[0]])}, nil
 }
 
 // setPresence records value as the account's presence, active now.
