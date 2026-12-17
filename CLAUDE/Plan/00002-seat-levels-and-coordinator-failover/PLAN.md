@@ -134,7 +134,7 @@ Tasks 4.2 to 4.8 are the first review's findings (detail in the journal entry "T
 - [x] ✅ **Task 4.3** (seen red first: the parked standby was promoted; `recordedTarget` in `internal/apply/apply.go` now asks `allowTarget`, so the one rule is in one place, and the "not made" note says why): a recorded switch finishes only to a seat `allowTarget` accepts (not a parked one).
 - [x] ✅ **Task 4.4** (seen red first; `unusableStandby` in `internal/health/failover.go`, raised while the switch is on and the standby is not already acting; the owner page now says what declaring a standby does): the tick raises a problem for a standby it cannot use.
 - [x] ✅ **Task 4.5** (pure rule `failover.Uncovered` in `internal/failover/uncovered.go`, seen red as a compile failure; raised by `failoverStep`, so also for a stand-in retired or acting from before `standing_for` existed, once the acting coordinator reads absent; it names the team and switches nothing): an absent acting coordinator with no usable standby is a raised problem.
-- [ ] ⬜ **Task 4.6** (owner decision, recommendation put to the coordinator): the child verbs refuse while `TEAMCHAT_FAILOVER` is off; the page states what a declared standby does with it off.
+- [x] ✅ **Task 4.6** (decided by the coordinator; the child's environment is `PATH` alone, so the tick's seam, built only while the switch is on, sends `armed`; a verb without it true refuses): the child verbs refuse while `TEAMCHAT_FAILOVER` is off; the page states what a declared standby does with it off.
 - [ ] ⬜ **Task 4.7**: the child verbs make their own guard check; the restore code is traced for the acting fields.
 - [ ] ⬜ **Task 4.8**: the smaller findings; then repeat Task 4.1.
 

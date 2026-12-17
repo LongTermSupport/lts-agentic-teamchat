@@ -22,9 +22,11 @@ standby whose kit has posted no announce in the last 30 minutes is never promote
 switch is on, the team's status record names a declared standby that has no fresh announce or is
 not an enrolled seat as a problem, until it can be used.
 
-Nothing is switched until the host's switch is on. Declaring a standby does change things beside the
-switch: the published roster carries the declaration, members arm the fence and the replay of
-unanswered posts for a promotion, and the health tick reads the announces.
+With the host's switch off, declaring a standby makes no takeover, ever: the tick decides
+nothing, and the two verbs that make a switch or set the returning marker refuse a request
+that does not say the switch is on, and only the tick sends one that does. It still changes things beside the switch: the published roster carries the declaration, and
+members arm the fence and the replay of unanswered posts for a promotion. The announce and
+absent-coordinator problems above are named only while the switch is on.
 
 ## Where the homeserver must run
 
