@@ -8,8 +8,9 @@ import (
 )
 
 // actingCoordinatorFields are the roster file's fields that name who acts as coordinator, and
-// Returning, the marker that the primary is back and a stand-in is to hand back to it.
-var actingCoordinatorFields = []string{"Coordinator", "CoordinatorWanted", "Returning"}
+// Returning, the marker that the primary is back and a stand-in is to hand back to it, and
+// StandingFor, whom the acting standby stands in for.
+var actingCoordinatorFields = []string{"Coordinator", "CoordinatorWanted", "Returning", "StandingFor"}
 
 // actingCoordinatorWriters are where those fields may be written: the functions of a package
 // ("*" is every function of it). internal/apply's assignActing is the one assigner, setReturning the
@@ -28,7 +29,7 @@ const actingCoordinatorMessage = "the roster's acting coordinator written outsid
 var ActingCoordinatorWrite = &analysis.Analyzer{
 	Name: "project_acting_coordinator_write",
 	Doc: `project_acting_coordinator_write flags, in a non-test file of teamchat's module, an assignment to
-the Coordinator, CoordinatorWanted or Returning field of internal/apply's RosterFile, and a composite
+the Coordinator, CoordinatorWanted, Returning or StandingFor field of internal/apply's RosterFile, and a composite
 literal that sets one, outside internal/apply's run.assignActing, run.setReturning and
 DecodeRosterFile and outside internal/restore. The returning marker is the authority to hand the
 role back to the primary: only the health tick's decision, made through the child's returning verb,

@@ -46,5 +46,27 @@ func (r *run) returning(ctx context.Context, on bool) error {
 	return r.converge(ctx, StepRooms)
 }
 
+// checkStandIn refuses, before any write, a declaration that omits the seat acting as a stand-in: the
+// declared coordinator may be away, and handing the role back at once would leave an absent seat as
+// the coordinator. The stand-in stays named until it is the declared coordinator or the health tick
+// hands the role back after the primary has returned.
+func (r *run) checkStandIn(context.Context) error {
+	f := r.files.roster
+	acting := f.Coordinator
+	if f.StandingFor == "" || acting == "" || acting == r.team.Coordinator || slices.Contains(r.team.Standbys, acting) {
+		return nil
+	}
+	return refused(StepRoles, fmt.Errorf("%s is acting as the coordinator, standing in for %s: keep it in standbys until the coordinator has returned, or declare it the coordinator", acting, f.StandingFor))
+}
+
+// standingFor is whom the acting seat stands in for: the declared coordinator, or "" when the acting
+// seat is the declared coordinator. It only reads; assignActing writes the roster file's mark.
+func (r *run) standingFor() string {
+	if r.files.roster.Coordinator == r.team.Coordinator {
+		return ""
+	}
+	return r.team.Coordinator
+}
+
 // setReturning is the one place the roster file's returning marker is written.
 func (r *run) setReturning(on bool) { r.files.roster.Returning = on }

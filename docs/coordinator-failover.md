@@ -62,10 +62,11 @@ window of two seats acting and cannot close it.
 
 - Making the acting stand-in the declared `coordinator` is allowed. It is the way out when the
   primary is gone.
-- Removing the acting stand-in from `standbys` alone is not refused yet: the design says it should
-  be, and the refusal is not built. Today the next run hands the role back to the declared
-  `coordinator`, present or not. Do not remove an acting stand-in while the coordinator is away.
-- Naming a third seat the `coordinator` is allowed; it becomes the primary through the hand-back.
+- Removing the acting stand-in from `standbys` is refused, before anything is written, so the role is
+  never handed to a coordinator that may be away. Keep it named until the coordinator has returned
+  and the hand-back has happened.
+- Naming a third seat the `coordinator` is allowed while the stand-in stays in `standbys`; the third
+  seat becomes the primary through the hand-back.
 - Removing or replacing a standby that is not acting is allowed.
 
 ## Switching it on

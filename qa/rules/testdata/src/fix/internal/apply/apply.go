@@ -7,6 +7,7 @@ type RosterFile struct {
 	Coordinator       string
 	CoordinatorWanted string
 	Returning         bool
+	StandingFor       string
 	Rev               int
 }
 
@@ -19,6 +20,7 @@ type run struct{ f RosterFile }
 func (r *run) assignActing(want string) {
 	r.f.Coordinator = want
 	r.f.CoordinatorWanted = ""
+	r.f.StandingFor = ""
 }
 
 // DecodeRosterFile reads the record from its file.
@@ -33,6 +35,7 @@ func (r *run) roles(want string) {
 	r.f.Coordinator = "" // want `the roster's acting coordinator written outside the one function that assigns it \(project_acting_coordinator_write\)`
 	r.f.Coordinator, r.f.Rev = want, 1 // want `the roster's acting coordinator written outside the one function that assigns it \(project_acting_coordinator_write\)`
 	r.f.CoordinatorWanted = want // want `the roster's acting coordinator written outside the one function that assigns it \(project_acting_coordinator_write\)`
+	r.f.StandingFor = want       // want `the roster's acting coordinator written outside the one function that assigns it \(project_acting_coordinator_write\)`
 	r.f.Returning = true         // want `the roster's acting coordinator written outside the one function that assigns it \(project_acting_coordinator_write\)`
 }
 
