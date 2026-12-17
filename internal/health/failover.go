@@ -91,7 +91,7 @@ func (t *Tick) failoverStep(ctx context.Context, team Team, f *facts) []status.P
 		Break: !found || failover.Broken(prev.Stamp, now, t.cfg.Period),
 	}
 	facts := failover.Facts{
-		Declared: failover.Declared{Primary: standby.Primary, Standby: standby.Standby}, Acting: standby.Acting,
+		Declared: failover.Declared{Primary: standby.Primary, Standby: standby.Standby}, Acting: standby.Acting, Returning: standby.Returning,
 		Primary: failover.Seat{Handle: standby.Primary, Gone: standby.PrimaryGone},
 		// A standby with no fresh kit announce is not promoted (Plan 00002 Task 1.6a): its kit may
 		// predate the key, or it may have restarted onto one that posts none. The primary's kit is

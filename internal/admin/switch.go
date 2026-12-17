@@ -25,9 +25,22 @@ func serveSwitch(ctx context.Context, open Opener, team declare.Team, args map[s
 	return answerOf(apply.RunSwitch(ctx, o.Deps, team, apply.Switch{Demote: demote.Str(), Promote: promote.Str()}))
 }
 
-// ChildFailover is the health tick's health.Failover: the decision's switch made by the child over
-// the applied team.json root reads under Root. A decision that is no switch is an error, never
-// passed over.
+// serveReturning sets or withdraws the returning marker the health tick decided, in the child.
+func serveReturning(ctx context.Context, open Opener, team declare.Team, args map[string]proto.Value) Answer {
+	on := args[keyOn]
+	if on.Kind() != proto.KindBool {
+		return failure(ClassFailed, "op "+apply.OpFailoverReturning+" args: on is true or false")
+	}
+	o, err := open(ctx, team.ID, team.Port, "")
+	if err != nil {
+		return openFailure(err)
+	}
+	return answerOf(apply.RunReturning(ctx, o.Deps, team, on.Bool()))
+}
+
+// ChildFailover is the health tick's health.Failover: the decision made by the child over the
+// applied team.json root reads under Root, a coordinator switch or the returning marker. A decision
+// that is neither is an error, never passed over.
 type ChildFailover struct {
 	Child Child
 	Root  string
@@ -35,19 +48,28 @@ type ChildFailover struct {
 
 // Apply implements health.Failover.
 func (f ChildFailover) Apply(ctx context.Context, team paths.TeamID, d failover.Decision) error {
-	if d.Kind != failover.KindSwitch && d.Kind != failover.KindFinish {
-		return fmt.Errorf("a %q decision is not a coordinator switch", d.Kind)
+	var op string
+	var made []proto.Member
+	switch d.Kind {
+	case failover.KindSwitch, failover.KindFinish:
+		op = apply.OpFailoverSwitch
+		made = []proto.Member{proto.M(keyDemote, proto.Str(d.Switch.Demote)), proto.M(keyPromote, proto.Str(d.Switch.Promote))}
+	case failover.KindSetReturning, failover.KindWithdrawReturning:
+		op = apply.OpFailoverReturning
+		made = []proto.Member{proto.M(keyOn, proto.Bool(d.Kind == failover.KindSetReturning))}
+	case failover.KindNone:
+		return fmt.Errorf("a %q decision is nothing to make", d.Kind)
+	default:
+		return fmt.Errorf("a %q decision is not one this build makes", d.Kind)
 	}
 	_, tf, err := readTeamFile(f.Root, team)
 	if err != nil {
 		return err
 	}
-	args := proto.Obj(
-		proto.M(keyTeamFile, tf), proto.M(keyDemote, proto.Str(d.Switch.Demote)), proto.M(keyPromote, proto.Str(d.Switch.Promote)),
-	)
-	a, err := f.Child.Ask(ctx, Request{Op: apply.OpFailoverSwitch, Team: team, Args: args})
+	args := proto.Obj(append([]proto.Member{proto.M(keyTeamFile, tf)}, made...)...)
+	a, err := f.Child.Ask(ctx, Request{Op: op, Team: team, Args: args})
 	if err == nil {
-		err = answerFits(apply.OpFailoverSwitch, a)
+		err = answerFits(op, a)
 	}
 	if err != nil {
 		return fmt.Errorf("the %s child: %w", paths.CtlUser, err)

@@ -394,6 +394,9 @@ func encodeView(v health.View) proto.Value {
 		if s.Resting {
 			facts = append(facts, proto.M(keyResting, proto.Bool(true)))
 		}
+		if s.Returning {
+			facts = append(facts, proto.M(keyReturning, proto.Bool(true)))
+		}
 		out = append(out, proto.M(keyStandby, proto.Obj(facts...)))
 	}
 	return proto.Obj(out...)
@@ -529,6 +532,10 @@ func decodeStandby(v proto.Value) (health.StandbyFacts, error) {
 	if resting {
 		want = append(want, keyResting)
 	}
+	returning := slices.ContainsFunc(v.Members(), func(m proto.Member) bool { return m.Key == keyReturning })
+	if returning {
+		want = append(want, keyReturning)
+	}
 	f, err := newFields(v, want...)
 	if err != nil {
 		return health.StandbyFacts{}, fmt.Errorf("standby: %w", err)
@@ -540,6 +547,11 @@ func decodeStandby(v proto.Value) (health.StandbyFacts, error) {
 	if resting {
 		if s.Resting = f.bool(keyResting); !s.Resting {
 			f.errs = append(f.errs, errors.New(keyResting+" is there only when true"))
+		}
+	}
+	if returning {
+		if s.Returning = f.bool(keyReturning); !s.Returning {
+			f.errs = append(f.errs, errors.New(keyReturning+" is there only when true"))
 		}
 	}
 	if recorded {
@@ -656,6 +668,9 @@ const keyStandby = "standby"
 
 // keyResting is the standby facts' resting team (Plan 00002 Task 0.3), there only when true.
 const keyResting = "resting"
+
+// keyReturning is the standby facts' returning marker (Plan 00002 Task 1.12a), there only when true.
+const keyReturning = "returning"
 
 // keyPending is the standby facts' recorded coordinator switch, there only when one is recorded.
 const keyPending = "pending"

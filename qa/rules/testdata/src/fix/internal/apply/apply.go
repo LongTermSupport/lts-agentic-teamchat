@@ -6,8 +6,12 @@ package apply
 type RosterFile struct {
 	Coordinator       string
 	CoordinatorWanted string
+	Returning         bool
 	Rev               int
 }
+
+// setReturning is the one function that writes the returning marker.
+func (r *run) setReturning(on bool) { r.f.Returning = on }
 
 type run struct{ f RosterFile }
 
@@ -29,6 +33,12 @@ func (r *run) roles(want string) {
 	r.f.Coordinator = "" // want `the roster's acting coordinator written outside the one function that assigns it \(project_acting_coordinator_write\)`
 	r.f.Coordinator, r.f.Rev = want, 1 // want `the roster's acting coordinator written outside the one function that assigns it \(project_acting_coordinator_write\)`
 	r.f.CoordinatorWanted = want // want `the roster's acting coordinator written outside the one function that assigns it \(project_acting_coordinator_write\)`
+	r.f.Returning = true         // want `the roster's acting coordinator written outside the one function that assigns it \(project_acting_coordinator_write\)`
+}
+
+// marked builds a record with the marker set, which is a write too.
+func marked() RosterFile {
+	return RosterFile{Returning: true} // want `the roster's acting coordinator written outside the one function that assigns it \(project_acting_coordinator_write\)`
 }
 
 // fresh builds a record naming a coordinator, which is a write too.

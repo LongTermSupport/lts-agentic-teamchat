@@ -79,6 +79,9 @@ type StandbyFacts struct {
 	// Resting is that the team is resting (Plan 00002 Task 0.3): its main room's newest real post
 	// is a coordinator's wind-down or shut-down. A resting team gets no coordinator switch.
 	Resting bool
+	// Returning is the roster's returning marker (Plan 00002 Task 1.12a): the primary is back, and
+	// the stand-in acting hands back after the wait.
+	Returning bool
 	// Pending is the coordinator switch the roster records and has not finished; its Promote is
 	// empty when none is.
 	Pending failover.Switch
