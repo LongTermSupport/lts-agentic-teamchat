@@ -429,9 +429,10 @@ func (s *sess) resumeAtHead(ctx context.Context, j *judged, room string, idx *pr
 
 // resumeUnanswered takes as items the human posts the head's index holds that no agent answered
 // (Plan 00002 Task 1.7), each fetched, judged as the coordinator's replay and taken like any post
-// of the room: a post this member already holds or delivered is ignored by the judge as seen. A
-// post the room no longer holds, and the posts a question counts but no longer names, are said
-// in the log, with the verb that lists them.
+// of the room: a post this member already holds or delivered is ignored by the judge as seen. The
+// posts a question counts but names no id for are read from the room (readBeyond), and a read that
+// cannot finish is the error; a post the room no longer holds, and a count the room did not meet,
+// are said in the log.
 func (s *sess) resumeUnanswered(ctx context.Context, j *judged, room string, idx *proto.QuestionIndex) error {
 	t := s.t
 	ids, beyond := idx.UnansweredPosts()
@@ -455,21 +456,34 @@ func (s *sess) resumeUnanswered(ctx context.Context, j *judged, room string, idx
 			events = append(events, raw)
 		}
 	}
+	more, err := s.readBeyond(ctx, room, idx)
+	if err != nil {
+		return err
+	}
 	jr, err := s.judgeRoom(ctx, j, roomJudge{
-		room: room, purpose: proto.PurposeQuestions, events: events, res: t.qres,
+		room: room, purpose: proto.PurposeQuestions, events: append(events, more.events...), res: t.qres,
 		replayed: func(int64, string) bool { return true },
 	})
 	if err != nil {
 		return err
 	}
 	counted := map[string]bool{}
+	var found int64
 	for i, e := range jr.evs {
-		if v := jr.vs[i]; v.Outcome == proto.Deliver {
-			s.take(j, v, e.id, nil, jr, counted, proto.PurposeQuestions)
+		v := jr.vs[i]
+		if v.Outcome != proto.Deliver || more.after[e.id] != nil && !more.wanted(idx, e.id, v) {
+			continue
+		}
+		s.take(j, v, e.id, nil, jr, counted, proto.PurposeQuestions)
+		if more.after[e.id] != nil {
+			found++
 		}
 	}
-	if len(gone) > 0 || beyond > 0 {
-		t.log.Printf("promoted: %d unanswered questions posts are gone from the room and %d more are not named by the index; teamchat questions lists what is left", len(gone), beyond)
+	if len(gone) > 0 {
+		t.log.Printf("promoted: %d unanswered questions posts are gone from the room", len(gone))
+	}
+	if found != beyond {
+		t.log.Printf("promoted: the index counts %d unanswered posts it names no id for and the room gave %d", beyond, found)
 	}
 	return nil
 }
