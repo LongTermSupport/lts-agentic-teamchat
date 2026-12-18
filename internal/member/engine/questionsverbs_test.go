@@ -411,26 +411,54 @@ func TestThreadNotifiesByDefaultAndNoteIsQuiet(t *testing.T) {
 	refusedCode(t, "blank", firstOf(w.q(wire.OpThread, wire.ThreadArgs{Q: "Q1"}, new("  "))), exits.CodeBody)
 }
 
-// reply to a human post attached to Q<n> at the top level: the answer in Q<n>'s thread, then the
-// link-back, a top-level reply naming the answer's permalink and mentioning the human.
-func TestReplyToATopLevelAttachedPostLinksBack(t *testing.T) {
+// Issue 159: the only thing under a human's top-level post is a link-only message teamchat writes
+// itself from question numbers: the agent names the threads, never writes there.
+func TestReplyToATopLevelPostWithQuestionNamesPostsOnlyLinks(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
 	ops := tid(t, "ops")
 	f := w.coordinating(ops, qHumanTopEv)
 	countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall)
 	humanPost(t, f, ops, evID(qHumanTopEv), "Q1: MIT", "", startWall+1)
-	a := w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv)}, new("MIT it is."))
-	if a.d.Error != nil || a.out.kinds() != "sent,sent" {
+	a := w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv)}, new("Q1"))
+	if a.d.Error != nil || a.out.kinds() != "sent" {
 		t.Fatalf("reply = %v, records %s", a.d.Error, a.out.kinds())
 	}
-	answer, link := sentContent(t, f, 0), sentContent(t, f, 1)
-	if answer.Rel.EventID != evID(qOwnEv) || answer.Rel.InReplyTo.EventID != evID(qHumanTopEv) || !slices.Equal(answer.mentioned(), []string{alice(ops)}) {
-		t.Errorf("the answer = %v", answer)
+	link := sentContent(t, f, 0)
+	if link.Rel.InReplyTo.EventID != evID(qHumanTopEv) || link.Rel.RelType != "" || link.Thread.Link != evID(qOwnEv) ||
+		!strings.Contains(link.Body, proto.Permalink(qRoom, evID(qOwnEv))) || !slices.Equal(link.mentioned(), []string{alice(ops)}) {
+		t.Errorf("the links = %v", link)
 	}
-	answerID := *recordsOf[records.Sent](a)[0].ID
-	if link.Rel.InReplyTo.EventID != evID(qHumanTopEv) || link.Rel.RelType != "" || link.Thread.Link != answerID ||
-		!strings.Contains(link.Body, proto.Permalink(qRoom, answerID)) || !slices.Equal(link.mentioned(), []string{alice(ops)}) {
-		t.Errorf("the link-back = %v", link)
+}
+
+// Under a human's top-level post nothing else is posted: free text, names with words, a question
+// that is not kept and a question twice are each refused before anything is sent, and the
+// refusal names the route.
+func TestReplyToATopLevelPostWithAnythingElseIsRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"free text":              "MIT it is.",
+		"a name with words":      "Q1 is done",
+		"a question not kept":    "Q9",
+		"a question named twice": "Q1 Q1",
+	} {
+		w := newWorld(t, state.DeliverySocket)
+		ops := tid(t, "ops")
+		f := w.coordinating(ops, qHumanTopEv)
+		countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall)
+		humanPost(t, f, ops, evID(qHumanTopEv), "Q1: MIT", "", startWall+1)
+		d := firstOf(w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv)}, &text))
+		if d.Error == nil {
+			t.Errorf("%s: the reply was accepted", name)
+			continue
+		}
+		if name == "free text" || name == "a name with words" {
+			refusedCode(t, name, d, exits.CodeUsage)
+			if m := d.Error.Message; !strings.Contains(m, "teamchat ask-human --re "+evID(qHumanTopEv)) || !strings.Contains(m, "teamchat thread") {
+				t.Errorf("%s: the refusal = %q, want it to name the route", name, m)
+			}
+		}
+		if sent := f.notices.sent(); len(sent) != 0 {
+			t.Errorf("%s: a refused reply sent %d posts", name, len(sent))
+		}
 	}
 }
 
@@ -557,12 +585,12 @@ func TestR68ACoordinatorsReplyFindsAQuestionsPostItsLedgerLacks(t *testing.T) {
 	countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall)
 	humanPost(t, f, ops, evID(qHumanTopEv), "Q1: MIT", "", startWall+1)
 	f.holdIn(evID(qHumanTopEv), proto.PurposeQuestions)
-	a := w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv)}, new("MIT it is."))
-	if a.d.Error != nil || a.out.kinds() != "sent,sent" {
+	a := w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv)}, new("Q1"))
+	if a.d.Error != nil || a.out.kinds() != "sent" {
 		t.Fatalf("reply = %v, records %s", a.d.Error, a.out.kinds())
 	}
-	if answer := sentContent(t, f, 0); answer.Rel.EventID != evID(qOwnEv) || answer.Rel.InReplyTo.EventID != evID(qHumanTopEv) {
-		t.Errorf("the answer = %+v, want it in Q1's thread replying to the post", answer.Rel)
+	if links := sentContent(t, f, 0); links.Thread.Link != evID(qOwnEv) || links.Rel.InReplyTo.EventID != evID(qHumanTopEv) {
+		t.Errorf("the links = %+v, want them under the post, naming Q1", links.Rel)
 	}
 	if got, want := f.refetchRooms(), []string{proto.PurposeMain, proto.PurposeQuestions}; !slices.Equal(got, want) {
 		t.Errorf("fetched from %v, want %v", got, want)
@@ -638,13 +666,12 @@ func TestReplyToAnEditAnswersTheOriginal(t *testing.T) {
 			t.Errorf("the refusal = %q, want it to name the original %s", m, evID(original))
 		}
 	}
-	a := w.reply(wire.ReplyArgs{ID: evID(qHumanTopEditEv)}, new("MIT it is."))
-	if a.d.Error != nil || a.out.kinds() != "sent,sent" {
+	a := w.reply(wire.ReplyArgs{ID: evID(qHumanTopEditEv)}, new("Q1"))
+	if a.d.Error != nil || a.out.kinds() != "sent" {
 		t.Fatalf("reply to an attached post's edit = %v, records %s", a.d.Error, a.out.kinds())
 	}
-	answer, link := sentContent(t, f, 0), sentContent(t, f, 1)
-	if answer.Rel.EventID != evID(qOwnEv) || answer.Rel.InReplyTo.EventID != evID(qHumanTopEv) || link.Rel.InReplyTo.EventID != evID(qHumanTopEv) {
-		t.Errorf("the answer %+v and link-back %+v, want both to the original", answer.Rel, link.Rel)
+	if links := sentContent(t, f, 0); links.Rel.InReplyTo.EventID != evID(qHumanTopEv) {
+		t.Errorf("the links %+v, want them under the original", links.Rel)
 	}
 }
 

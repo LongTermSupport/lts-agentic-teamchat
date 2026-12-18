@@ -31,6 +31,28 @@ func TestTheFailoverSeamIsOffByDefault(t *testing.T) {
 	}
 }
 
+// The machine the binary runs is switched off unless the host sets the variable to its on value:
+// unset, empty and any other value leave the failover off.
+func TestTheProductionMachineIsOffUnlessTheHostSwitchesItOn(t *testing.T) {
+	t.Setenv(FailoverEnv, "")
+	if err := os.Unsetenv(FailoverEnv); err != nil {
+		t.Fatal(err)
+	}
+	if production().failover {
+		t.Fatal("the failover is on with the variable unset")
+	}
+	for _, v := range []string{"", "0", "true", "yes", "on"} {
+		t.Setenv(FailoverEnv, v)
+		if production().failover {
+			t.Fatalf("the failover is on with the variable %q", v)
+		}
+	}
+	t.Setenv(FailoverEnv, FailoverOn)
+	if !production().failover {
+		t.Fatal("the failover is off with the host's switch on")
+	}
+}
+
 func TestTheFailoverSeamWhenSwitchedOn(t *testing.T) {
 	f := &fakeMachine{root: t.TempDir()}
 	f.writeProc(t, "sys/kernel/random/boot_id", "3f1c0a52-aaaa-bbbb-cccc-0123456789ab\n")

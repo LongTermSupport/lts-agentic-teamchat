@@ -573,28 +573,20 @@ func (e *Engine) unkeptQuestion(ctx context.Context, st sendTeam, id, root strin
 	return rv.Content.Question.N, nil
 }
 
-// replyQuestions is QR1 with the link-back (2.3): a human post attached to Q<n> is answered in
-// Q<n>'s thread, then, when the post is not in that thread, linked back to at the top level; an
-// unattached post is answered in its own thread, or in a new one rooted at it. fetched is the
+// replyQuestions is QR1 with the link-back (2.3): a human's top-level post is answered by links
+// to question threads alone (replyTopLevel); a human post in a thread attached to Q<n> is
+// answered in Q<n>'s thread, then, when the post is not in that thread, linked back to at the
+// top level; one in another human thread is answered in a new thread rooted at it. fetched is the
 // post as reply's lookup already fetched it, nil when the store held the id.
 func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fetched *proto.Verdict, text string, quiet bool, out RecordWriter) wire.Done {
-	v, err := questionsPost(ctx, st, id, fetched)
+	id, v, err := answeredHumanPost(ctx, st, id, fetched)
 	if err != nil {
 		return doneOf(err)
 	}
-	// An edit answers as the post it revises (R10): the homeserver refuses a thread rooted at
-	// an edit, and the human's thread is the original's (A 7.5 accepts an edit only of a post
-	// of the same sender in this room).
-	if original := v.Human.Revises; v.Class == proto.SenderHuman && original != "" {
-		id = original
-		if v, err = st.tm.Refetch(ctx, proto.PurposeQuestions, id); err != nil {
-			return doneOf(fetchErr(ctx, st.id, id, err))
-		}
-	}
-	if v.Class != proto.SenderHuman || v.Event.Sender == "" {
-		return doneOf(exits.New(exits.CodeNotFound, &st.id, msgQNotHuman, exits.Team(st.id), exits.Name(id)))
-	}
 	human := v.Event.Sender
+	if v.Human.ThreadRoot == "" {
+		return e.replyTopLevel(ctx, st, id, human, text, quiet, out)
+	}
 	unkept, err := e.unkeptQuestion(ctx, st, id, v.Human.ThreadRoot)
 	if err != nil {
 		return doneOf(err)
@@ -638,6 +630,63 @@ func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fet
 		return doneOf(err)
 	}
 	return writeRecords(out, append(recs, sentRecord(st.id, link))...)
+}
+
+// answeredHumanPost is the human post a questions reply answers, as a verdict, and its id: the post
+// itself, or for an edit the original it revises (R10: the homeserver refuses a thread rooted at an
+// edit, and the human's thread is the original's; A 7.5 accepts an edit only of a post of the same
+// sender in this room). A post that is not a human's is refused.
+func answeredHumanPost(ctx context.Context, st sendTeam, id string, fetched *proto.Verdict) (string, proto.Verdict, error) {
+	v, err := questionsPost(ctx, st, id, fetched)
+	if err != nil {
+		return "", proto.Verdict{}, err
+	}
+	if original := v.Human.Revises; v.Class == proto.SenderHuman && original != "" {
+		id = original
+		if v, err = st.tm.Refetch(ctx, proto.PurposeQuestions, id); err != nil {
+			return "", proto.Verdict{}, fetchErr(ctx, st.id, id, err)
+		}
+	}
+	if v.Class != proto.SenderHuman || v.Event.Sender == "" {
+		return "", proto.Verdict{}, exits.New(exits.CodeNotFound, &st.id, msgQNotHuman, exits.Team(st.id), exits.Name(id))
+	}
+	return id, v, nil
+}
+
+// replyTopLevel is the one answer to a human's top-level post (issue 159): the text names question
+// threads and nothing else, and teamchat writes the link-only message itself once each is kept.
+// Any other text is refused, the refusal naming how a thread is opened and named.
+func (e *Engine) replyTopLevel(ctx context.Context, st sendTeam, id, human, text string, quiet bool, out RecordWriter) wire.Done {
+	qs, ok := questionNames(text)
+	if !ok {
+		return doneOf(exits.New(exits.CodeUsage, &st.id, msgReplyTopLevel, exits.Name(id), exits.Name(id), exits.Name(id)))
+	}
+	s, _, err := e.qpost(ctx, st, state.SendThread, false, func(c proto.Composer, qv team.QuestionsView) (proto.Outgoing, error) {
+		return c.ThreadLinks(proto.ThreadLinksPost{Post: id, To: human, Room: qv.Room, Qs: qs, Quiet: quiet})
+	})
+	if err != nil {
+		return doneOf(err)
+	}
+	return writeRecords(out, sentRecord(st.id, s))
+}
+
+// questionNames is the question numbers a text names and nothing else: `Q12`, `Q12 Q15`,
+// `Q12,Q15`. Any other word, a number written another way, or no name at all is not a naming.
+func questionNames(text string) ([]int64, bool) {
+	fields := strings.FieldsFunc(text, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' || r == '\t' || r == '\r' })
+	if len(fields) == 0 {
+		return nil, false
+	}
+	qs := make([]int64, 0, len(fields))
+	for _, f := range fields {
+		digits, found := strings.CutPrefix(f, "Q")
+		n, err := strconv.ParseInt(digits, 10, 64)
+		if !found || err != nil || n < 1 || digits != strconv.FormatInt(n, 10) {
+			return nil, false
+		}
+		qs = append(qs, n)
+	}
+	return qs, true
 }
 
 // closeQuestions is 2.4: each named question closed by a quiet post, then retitled when this
