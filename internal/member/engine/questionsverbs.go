@@ -49,13 +49,13 @@ const (
 	// msgQCloseTooLong is a close refused before any post (issue 162): the closed marker the retitle
 	// prefixes would take the headline past its limit.
 	msgQCloseTooLong exits.Template = "{} has a headline too long for the closed marker, so it is not closed: shorten it first with teamchat retitle {}, then close it"
-	msgQClosed            exits.Template = "{} is closed already"
-	msgQNotClosed         exits.Template = "{} is not closed; only a closed question is reopened"
-	msgQOtherSeat         exits.Template = "{} was asked by another seat; only its sender can edit it"
-	msgQUnposted          exits.Template = "{} is not posted yet; retitle it once it is"
-	msgQNotHuman          exits.Template = "team {} has no human post {} in questions"
-	msgQBumpUsage         exits.Template = "bump takes question names or --waiting, and a --min-age of 0 or more"
-	msgQPartial           exits.Template = "questions answered for some teams only; read the team-failed records"
+	msgQClosed       exits.Template = "{} is closed already"
+	msgQNotClosed    exits.Template = "{} is not closed; only a closed question is reopened"
+	msgQOtherSeat    exits.Template = "{} was asked by another seat; only its sender can edit it"
+	msgQUnposted     exits.Template = "{} is not posted yet; retitle it once it is"
+	msgQNotHuman     exits.Template = "team {} has no human post {} in questions"
+	msgQBumpUsage    exits.Template = "bump takes question names or --waiting, and a --min-age of 0 or more"
+	msgQPartial      exits.Template = "questions answered for some teams only; read the team-failed records"
 )
 
 // questionsTeam is the team a questions verb acts on (2.x): resolved as a report's, and only a
