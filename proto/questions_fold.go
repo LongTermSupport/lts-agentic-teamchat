@@ -343,6 +343,8 @@ func (x *QuestionIndex) attachedAfter(q *IndexedQuestion, id string, listed bool
 // from that list (issue 159: the links teamchat writes name threads opened for any post).
 func (x *QuestionIndex) linkBack(v Verdict, q *IndexedQuestion) foldResult {
 	if e, ok := x.posts.get(v.Content.Relation.InReplyTo); !ok || e.Q != q.N {
+		// The index is role-blind by design: an agent's post folds whatever its role, as a plain
+		// reply to an unattached post does, so a link clears it the same way.
 		return x.unlist(v.Content.Relation.InReplyTo)
 	}
 	x.agents.add(AgentPost{ID: v.Event.ID, Q: q.N})
