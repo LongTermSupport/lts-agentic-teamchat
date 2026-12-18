@@ -182,6 +182,21 @@ func TestComposeThreadLinks(t *testing.T) {
 	}
 }
 
+// Issue 159: the links message answers a human post that was attached to no question (or to
+// another), so it clears that post from the unattached list; a post left there would keep
+// showing as unanswered after the human was answered.
+func TestThreadLinksClearAnUnattachedPost(t *testing.T) {
+	r := linked(t)
+	r.post(qid('s'), aliceID, 6000, humanPost("cheers", ""))
+	if got := r.index.Unattached(); len(got) != 1 || got[0].ID != qid('s') {
+		t.Fatalf("Unattached() before = %+v", got)
+	}
+	r.post(qid('m'), coordID, 5000, linkBack(qid('a'), qid('s')))
+	if got := r.index.Unattached(); len(got) != 0 {
+		t.Errorf("Unattached() after the links = %+v, want none", got)
+	}
+}
+
 func TestLinkBackFold(t *testing.T) {
 	r := linked(t)
 	r.post(qid('h'), aliceID, 6000, humanPost("and the logo?", threadRel(qid('a'))))

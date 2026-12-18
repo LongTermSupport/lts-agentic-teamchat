@@ -573,9 +573,10 @@ func (e *Engine) unkeptQuestion(ctx context.Context, st sendTeam, id, root strin
 	return rv.Content.Question.N, nil
 }
 
-// replyQuestions is QR1 with the link-back (2.3): a human post attached to Q<n> is answered in
-// Q<n>'s thread, then, when the post is not in that thread, linked back to at the top level; an
-// unattached post is answered in its own thread, or in a new one rooted at it. fetched is the
+// replyQuestions is QR1 with the link-back (2.3): a human's top-level post is answered by links
+// to question threads alone (replyTopLevel); a human post in a thread attached to Q<n> is
+// answered in Q<n>'s thread, then, when the post is not in that thread, linked back to at the
+// top level; one in another human thread is answered in a new thread rooted at it. fetched is the
 // post as reply's lookup already fetched it, nil when the store held the id.
 func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fetched *proto.Verdict, text string, quiet bool, out RecordWriter) wire.Done {
 	v, err := questionsPost(ctx, st, id, fetched)

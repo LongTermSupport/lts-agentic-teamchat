@@ -134,7 +134,7 @@ means and what to do next.
   reply.** A human's post that is in no question thread is answered with
   `teamchat ask-human --re '<id>'`, which numbers a thread and links it to that post. Text under
   a top-level post is refused by name: the only thing `teamchat reply '<id>'` takes for one is the
-  question numbers, `echo 'Q12 Q15' | teamchat reply '<id>'`, and teamchat checks that each is a
+  question numbers, `echo 'Q12 Q15' | teamchat reply '<id>'`; the binary checks that each is a
   question of the team and posts the link message under the post itself. A message already in a
   question thread is answered with `teamchat reply '<id>'` and your text: the answer lands in that
   message's thread and tells only that human, so you never ask which thread they meant. Never
