@@ -44,6 +44,7 @@ const (
 	msgQHeadline          exits.Template = "the headline is one line of 1 to 120 characters"
 	msgQName              exits.Template = "{} is not a question name; name one as Q<n>"
 	msgQNotKept           exits.Template = "team {} keeps no question {}; run teamchat questions --all"
+	msgQNamedTwice        exits.Template = "{} is named twice; name each question once"
 	msgQClosed            exits.Template = "{} is closed already"
 	msgQNotClosed         exits.Template = "{} is not closed; only a closed question is reopened"
 	msgQOtherSeat         exits.Template = "{} was asked by another seat; only its sender can edit it"
@@ -661,7 +662,17 @@ func (e *Engine) replyTopLevel(ctx context.Context, st sendTeam, id, human, text
 	if !ok {
 		return doneOf(exits.New(exits.CodeUsage, &st.id, msgReplyTopLevel, exits.Name(id), exits.Name(id), exits.Name(id)))
 	}
+	for i := 1; i < len(qs); i++ { // sorted, so a question named twice is next to itself
+		if qs[i] == qs[i-1] {
+			return doneOf(exits.New(exits.CodeUsage, &st.id, msgQNamedTwice, exits.Name(proto.QuestionName(int(qs[i])))))
+		}
+	}
 	s, _, err := e.qpost(ctx, st, state.SendThread, false, func(c proto.Composer, qv team.QuestionsView) (proto.Outgoing, error) {
+		for _, n := range qs {
+			if _, kept := qv.Index.Question(n); !kept {
+				return proto.Outgoing{}, exits.New(exits.CodeNotFound, &st.id, msgQNotKept, exits.Team(st.id), exits.Name(proto.QuestionName(int(n))))
+			}
+		}
 		return c.ThreadLinks(proto.ThreadLinksPost{Post: id, To: human, Room: qv.Room, Qs: qs, Quiet: quiet})
 	})
 	if err != nil {
@@ -686,6 +697,7 @@ func questionNames(text string) ([]int64, bool) {
 		}
 		qs = append(qs, n)
 	}
+	slices.Sort(qs)
 	return qs, true
 }
 

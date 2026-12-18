@@ -450,14 +450,44 @@ func TestReplyToATopLevelPostWithAnythingElseIsRefused(t *testing.T) {
 			t.Errorf("%s: the reply was accepted", name)
 			continue
 		}
-		if name == "free text" || name == "a name with words" {
+		switch name {
+		case "free text", "a name with words":
 			refusedCode(t, name, d, exits.CodeUsage)
 			if m := d.Error.Message; !strings.Contains(m, "teamchat ask-human --re "+evID(qHumanTopEv)) || !strings.Contains(m, "teamchat thread") {
 				t.Errorf("%s: the refusal = %q, want it to name the route", name, m)
 			}
+		case "a question not kept":
+			if m := d.Error.Message; !strings.Contains(m, "keeps no question Q9") {
+				t.Errorf("%s: the refusal = %q, want it to name Q9", name, m)
+			}
+		case "a question named twice":
+			if m := d.Error.Message; !strings.Contains(m, "Q1 is named twice") {
+				t.Errorf("%s: the refusal = %q, want it to name Q1", name, m)
+			}
 		}
 		if sent := f.notices.sent(); len(sent) != 0 {
 			t.Errorf("%s: a refused reply sent %d posts", name, len(sent))
+		}
+	}
+}
+
+// The same questions in another order are the same answer: the names are read as a sorted set,
+// so the links message, and the duplicate key built from its body, do not differ by order.
+func TestQuestionNamesAreASortedSet(t *testing.T) {
+	for text, want := range map[string][]int64{
+		"Q12 Q15":    {12, 15},
+		"Q15,Q12":    {12, 15},
+		"Q15\nQ12\t": {12, 15},
+		"Q3":         {3},
+	} {
+		got, ok := questionNames(text)
+		if !ok || !slices.Equal(got, want) {
+			t.Errorf("questionNames(%q) = %v %v, want %v", text, got, ok, want)
+		}
+	}
+	for _, text := range []string{"", "Q12;Q15", "Q12 and Q15", "q12", "Q012", "Q0", "Q+1", "12"} {
+		if got, ok := questionNames(text); ok {
+			t.Errorf("questionNames(%q) = %v, want a refusal", text, got)
 		}
 	}
 }

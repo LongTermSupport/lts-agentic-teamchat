@@ -197,6 +197,18 @@ func TestThreadLinksClearAnUnattachedPost(t *testing.T) {
 	}
 }
 
+// The index is role-blind: an agent's plain reply to an unattached post clears it whatever the
+// agent's role, and a link does the same, so a link adds no way to clear a post that a plain reply
+// does not already give. A human's post, which is no agent's, clears nothing.
+func TestAHumanLinkLikePostClearsNoUnattachedPost(t *testing.T) {
+	r := linked(t)
+	r.post(qid('s'), aliceID, 6000, humanPost("cheers", ""))
+	r.post(qid('m'), aliceID, 5000, linkBack(qid('a'), qid('s')))
+	if got := r.index.Unattached(); len(got) != 1 || got[0].ID != qid('s') {
+		t.Errorf("Unattached() after a human's link-shaped post = %+v, want the post still listed", got)
+	}
+}
+
 func TestLinkBackFold(t *testing.T) {
 	r := linked(t)
 	r.post(qid('h'), aliceID, 6000, humanPost("and the logo?", threadRel(qid('a'))))
