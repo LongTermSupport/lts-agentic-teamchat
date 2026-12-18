@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
@@ -45,6 +46,9 @@ const (
 	msgQName              exits.Template = "{} is not a question name; name one as Q<n>"
 	msgQNotKept           exits.Template = "team {} keeps no question {}; run teamchat questions --all"
 	msgQNamedTwice        exits.Template = "{} is named twice; name each question once"
+	// msgQCloseTooLong is a close refused before any post (issue 162): the closed marker the retitle
+	// prefixes would take the headline past its limit.
+	msgQCloseTooLong exits.Template = "{} has a headline too long for the closed marker, so it is not closed: shorten it first with teamchat retitle {}, then close it"
 	msgQClosed            exits.Template = "{} is closed already"
 	msgQNotClosed         exits.Template = "{} is not closed; only a closed question is reopened"
 	msgQOtherSeat         exits.Template = "{} was asked by another seat; only its sender can edit it"
@@ -727,6 +731,9 @@ func (e *Engine) closeQuestions(ctx context.Context, a wire.CloseArgs, stdin *st
 			if err != nil {
 				return nil, err
 			}
+			if err := closeFits(st, q, n); err != nil {
+				return nil, err
+			}
 			if q.Closed {
 				closed = append(closed, n)
 			}
@@ -744,6 +751,18 @@ func (e *Engine) closeQuestions(ctx context.Context, a wire.CloseArgs, stdin *st
 		return doneOf(err)
 	}
 	return writeRecords(out, recs...)
+}
+
+// closeFits is whether the closed marker fits the headline of a question this seat posted: the
+// retitle after the closing post is refused past proto.MaxHeadline, which left a question closed
+// in state and open in its title (issue 162), so the close is refused before any post. A question
+// already closed has its marker, and one of another seat's is not retitled.
+func closeFits(st sendTeam, q proto.IndexedQuestion, n int64) error {
+	if q.Closed || q.From != st.self || q.EventID == "" ||
+		utf8.RuneCountInString(q.Headline)+utf8.RuneCountInString(proto.ClosedTitle) <= proto.MaxHeadline {
+		return nil
+	}
+	return exits.New(exits.CodeBody, &st.id, msgQCloseTooLong, exits.Name(proto.QuestionName(int(n))), exits.Name(proto.QuestionName(int(n))))
 }
 
 // closeEach closes each question in ns in turn; one whose closing post is still queued (in queued)
