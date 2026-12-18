@@ -1,0 +1,29 @@
+# Fact check: PLAN 00002 Task 1.3
+
+Checkout: `/workspace/untracked/scratch/s-20261208T174051Z-17dddbb4/w151`. The diff was checked against the working tree, which is uncommitted: `fakehs.go` and `session.go` are modified, and `presenceage_test.go` is untracked.
+
+## REFUTED claims
+
+None.
+
+## Table
+
+| #   | Claim                                                                                        | Verdict  | Evidence                                                                                                                                                                                                                                                                            |
+| --- | -------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `Options` gained `PresenceIdle` and `PresenceOffline`                                        | VERIFIED | `fakehs.go` diff: `PresenceIdle, PresenceOffline time.Duration` in `Options`, wired in `New` as `presenceAging: presenceTimers{...}`.                                                                                                                                               |
+| 2   | A read of presence by the route (`getPresence`) ages it on the fake clock                    | VERIFIED | `session.go` `getPresence` answers `s.effective(args[0])`. `effective` uses `s.nowMS()`, which comes from `Options.Now`.                                                                                                                                                            |
+| 3   | A read by `Server.Presence` ages it                                                          | VERIFIED | `Presence()` returns `s.effective(userID)`. `presenceRead` in the test cross-checks the route against `Presence`.                                                                                                                                                                   |
+| 4   | Online turns unavailable once the idle time has passed since the last sync or presence write | VERIFIED | `effective`: if stored is online and `idle > 0`, a silent time under idle returns online. Otherwise it becomes unavailable. `setPresence` (called from `syncPresence` and `putPresence`) is the only writer of `activeMS`. The test steps are idle-1s online, then +1s unavailable. |
+| 5   | Online turns offline once the offline time has passed after that                             | VERIFIED | `effective` subtracts idle from silent, then returns offline when `silent >= offline`. The test steps are offline-1s unavailable, then +1s offline.                                                                                                                                 |
+| 6   | Unavailable turns offline after the offline time                                             | VERIFIED | The `stored == unavailable && offline > 0 && silent >= offline` branch. `TestAnUnavailablePresenceAgesToOffline` covers it.                                                                                                                                                         |
+| 7   | Offline stays offline                                                                        | VERIFIED | No branch changes an offline value. `TestAnOfflinePresenceStaysOffline` covers it, though only for 1s, so it is a weak check.                                                                                                                                                       |
+| 8   | Each account ages on its own activity                                                        | VERIFIED | `activeMS` is keyed by user ID. `TestPresenceAgesPerAccount` covers it.                                                                                                                                                                                                             |
+| 9   | With neither timer set a presence stays as last set                                          | VERIFIED | Both `idle` and `offline` branches are guarded by `> 0`. `TestPresenceDoesNotAgeWithoutTimers` covers it with a 24h wait.                                                                                                                                                           |
+| 10  | The test is `internal/matrix/fakehs/presenceage_test.go`                                     | VERIFIED | The file exists. It holds 4 tests (`...WithTheFakeClock`, `AnUnavailable...`, `AnOffline...`, `...WithoutTimers`) plus `...PerAccount`, so 5.                                                                                                                                       |
+| 11  | Task 0.2 (the tagged test against the real server) is still open                             | VERIFIED | `PLAN.md:63` reads `- [ ] ⬜ **Task 0.2**`.                                                                                                                                                                                                                                         |
+
+## Non-claim observations
+
+- The ageing is applied only at read time. The stored value is never rewritten. This matches "a read ... ages it".
+- An unavailable presence that was set by a sync, and not by a PUT, ages from the sync time. That is the same activity clock, so it is consistent with claim 6.
+- `fakehs.go` diff: the `regKey:` line appears mis-indented, with one tab fewer than its neighbours. This looks like a gofmt problem and may fail the Go gate, which I did not run.
