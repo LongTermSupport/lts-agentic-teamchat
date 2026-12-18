@@ -46,7 +46,7 @@ func (m machine) failoverSeam(child admin.Child) failoverSeam {
 	}
 	root := m.root
 	return failoverSeam{
-		Failover: admin.ChildFailover{Child: child, Root: root},
+		Failover: admin.ChildFailover{Child: child, Root: root, OwnerUID: m.stateOwnerUID},
 		Boot:     m.bootClock, Period: tickPeriod,
 		Path: func(team paths.TeamID) string { return root + paths.FailoverFile(team) },
 		// The step makes no switch while a restore, a carry or a drill import is recorded, as
