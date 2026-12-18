@@ -579,21 +579,9 @@ func (e *Engine) unkeptQuestion(ctx context.Context, st sendTeam, id, root strin
 // top level; one in another human thread is answered in a new thread rooted at it. fetched is the
 // post as reply's lookup already fetched it, nil when the store held the id.
 func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fetched *proto.Verdict, text string, quiet bool, out RecordWriter) wire.Done {
-	v, err := questionsPost(ctx, st, id, fetched)
+	id, v, err := answeredHumanPost(ctx, st, id, fetched)
 	if err != nil {
 		return doneOf(err)
-	}
-	// An edit answers as the post it revises (R10): the homeserver refuses a thread rooted at
-	// an edit, and the human's thread is the original's (A 7.5 accepts an edit only of a post
-	// of the same sender in this room).
-	if original := v.Human.Revises; v.Class == proto.SenderHuman && original != "" {
-		id = original
-		if v, err = st.tm.Refetch(ctx, proto.PurposeQuestions, id); err != nil {
-			return doneOf(fetchErr(ctx, st.id, id, err))
-		}
-	}
-	if v.Class != proto.SenderHuman || v.Event.Sender == "" {
-		return doneOf(exits.New(exits.CodeNotFound, &st.id, msgQNotHuman, exits.Team(st.id), exits.Name(id)))
 	}
 	human := v.Event.Sender
 	if v.Human.ThreadRoot == "" {
@@ -642,6 +630,27 @@ func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fet
 		return doneOf(err)
 	}
 	return writeRecords(out, append(recs, sentRecord(st.id, link))...)
+}
+
+// answeredHumanPost is the human post a questions reply answers, as a verdict, and its id: the post
+// itself, or for an edit the original it revises (R10: the homeserver refuses a thread rooted at an
+// edit, and the human's thread is the original's; A 7.5 accepts an edit only of a post of the same
+// sender in this room). A post that is not a human's is refused.
+func answeredHumanPost(ctx context.Context, st sendTeam, id string, fetched *proto.Verdict) (string, proto.Verdict, error) {
+	v, err := questionsPost(ctx, st, id, fetched)
+	if err != nil {
+		return "", proto.Verdict{}, err
+	}
+	if original := v.Human.Revises; v.Class == proto.SenderHuman && original != "" {
+		id = original
+		if v, err = st.tm.Refetch(ctx, proto.PurposeQuestions, id); err != nil {
+			return "", proto.Verdict{}, fetchErr(ctx, st.id, id, err)
+		}
+	}
+	if v.Class != proto.SenderHuman || v.Event.Sender == "" {
+		return "", proto.Verdict{}, exits.New(exits.CodeNotFound, &st.id, msgQNotHuman, exits.Team(st.id), exits.Name(id))
+	}
+	return id, v, nil
 }
 
 // replyTopLevel is the one answer to a human's top-level post (issue 159): the text names question
