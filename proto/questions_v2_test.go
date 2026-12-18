@@ -147,6 +147,41 @@ func TestComposeLinkBack(t *testing.T) {
 	}
 }
 
+// Issue 159: the only thing an agent posts under a human's top-level post is a message teamchat
+// writes itself, after it has checked that each named question exists: the existing link form
+// (a question number and an event), so a seat on an older kit reads it as it reads any link.
+func TestComposeThreadLinks(t *testing.T) {
+	r := linked(t)
+	r.post(qid('b'), coordID, 6500, questionPost(2, goodQuestion, ""))
+	c := composer(t, coordID)
+	c.Questions = r.index
+	out := mustSend(t)(c.ThreadLinks(ThreadLinksPost{Post: qid('t'), Qs: []int64{1, 2}, To: aliceID, Room: questionsRoom}))
+	if !at(t, out.Content, keyRelatesTo).Equal(ReplyTo(qid('t')).Encode()) || at(t, out.Content, KeyThread, "n").Int() != 1 || at(t, out.Content, KeyThread, "link").Str() != qid('a') {
+		t.Errorf("the links' relation, question and event: %s", out.Content.Compact())
+	}
+	want := "Q1, Q2: answered in their threads: " + Permalink(questionsRoom, qid('a')) + " " + Permalink(questionsRoom, qid('b'))
+	if at(t, out.Content, "body").Str() != want || at(t, out.Content, "msgtype").Str() != MsgText ||
+		!slices.Equal(userIDs(t, out.Content), []string{aliceID}) {
+		t.Errorf("the links' body and mentions: %s", out.Content.Compact())
+	}
+	for name, bad := range map[string]ThreadLinksPost{
+		"no question":         {Post: qid('t'), To: aliceID, Room: questionsRoom},
+		"a question not kept": {Post: qid('t'), Qs: []int64{1, 9}, To: aliceID, Room: questionsRoom},
+		"a question twice":    {Post: qid('t'), Qs: []int64{1, 1}, To: aliceID, Room: questionsRoom},
+		"a post not held":     {Post: qid('z'), Qs: []int64{1}, To: aliceID, Room: questionsRoom},
+		"to an agent":         {Post: qid('t'), Qs: []int64{1}, To: workerID, Room: questionsRoom},
+	} {
+		if _, err := c.ThreadLinks(bad); refusalOf(err) == "" {
+			t.Errorf("%s: composed (%v)", name, err)
+		}
+	}
+	w := composer(t, workerID)
+	w.Questions = r.index
+	if _, err := w.ThreadLinks(ThreadLinksPost{Post: qid('t'), Qs: []int64{1}, To: aliceID, Room: questionsRoom}); refusalOf(err) == "" {
+		t.Errorf("a worker composed the links (%v)", err)
+	}
+}
+
 func TestLinkBackFold(t *testing.T) {
 	r := linked(t)
 	r.post(qid('h'), aliceID, 6000, humanPost("and the logo?", threadRel(qid('a'))))

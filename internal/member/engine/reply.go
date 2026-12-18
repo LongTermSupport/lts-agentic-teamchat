@@ -36,6 +36,9 @@ const (
 	// question thread opened for it, never by a direct reply (issue 150).
 	msgReplyNoThread exits.Template = "post {} is in no question thread, so it is not answered by a reply: open one with teamchat ask-human --re {}"
 	msgReplyRoom     exits.Template = "{} is a post in a room reply does not answer in; reply answers in main or questions"
+	// msgReplyTopLevel is the rule that nothing but links to question threads goes under a human's
+	// top-level post, and teamchat writes those from question numbers alone (issue 159).
+	msgReplyTopLevel exits.Template = "post {} is a human's top-level post: it is answered in question threads, never by text under it; open one with teamchat ask-human --re {}, or add to one with teamchat thread Q<n>, then name the threads: echo 'Q12 Q15' | teamchat reply {}"
 )
 
 // replied is what a reply knows of the item it answers, from the store or from a fetch: its

@@ -595,6 +595,9 @@ func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fet
 		return doneOf(exits.New(exits.CodeNotFound, &st.id, msgQNotHuman, exits.Team(st.id), exits.Name(id)))
 	}
 	human := v.Event.Sender
+	if v.Human.ThreadRoot == "" {
+		return e.replyTopLevel(ctx, st, id, human, text, quiet, out)
+	}
 	unkept, err := e.unkeptQuestion(ctx, st, id, v.Human.ThreadRoot)
 	if err != nil {
 		return doneOf(err)
@@ -638,6 +641,42 @@ func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fet
 		return doneOf(err)
 	}
 	return writeRecords(out, append(recs, sentRecord(st.id, link))...)
+}
+
+// replyTopLevel is the one answer to a human's top-level post (issue 159): the text names question
+// threads and nothing else, and teamchat writes the link-only message itself once each is kept.
+// Any other text is refused, the refusal naming how a thread is opened and named.
+func (e *Engine) replyTopLevel(ctx context.Context, st sendTeam, id, human, text string, quiet bool, out RecordWriter) wire.Done {
+	qs, ok := questionNames(text)
+	if !ok {
+		return doneOf(exits.New(exits.CodeUsage, &st.id, msgReplyTopLevel, exits.Name(id), exits.Name(id), exits.Name(id)))
+	}
+	s, _, err := e.qpost(ctx, st, state.SendThread, false, func(c proto.Composer, qv team.QuestionsView) (proto.Outgoing, error) {
+		return c.ThreadLinks(proto.ThreadLinksPost{Post: id, To: human, Room: qv.Room, Qs: qs, Quiet: quiet})
+	})
+	if err != nil {
+		return doneOf(err)
+	}
+	return writeRecords(out, sentRecord(st.id, s))
+}
+
+// questionNames is the question numbers a text names and nothing else: `Q12`, `Q12 Q15`,
+// `Q12,Q15`. Any other word, a number written another way, or no name at all is not a naming.
+func questionNames(text string) ([]int64, bool) {
+	fields := strings.FieldsFunc(text, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' || r == '\t' || r == '\r' })
+	if len(fields) == 0 {
+		return nil, false
+	}
+	qs := make([]int64, 0, len(fields))
+	for _, f := range fields {
+		digits, found := strings.CutPrefix(f, "Q")
+		n, err := strconv.ParseInt(digits, 10, 64)
+		if !found || err != nil || n < 1 || digits != strconv.FormatInt(n, 10) {
+			return nil, false
+		}
+		qs = append(qs, n)
+	}
+	return qs, true
 }
 
 // closeQuestions is 2.4: each named question closed by a quiet post, then retitled when this

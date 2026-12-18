@@ -33,18 +33,12 @@ func TestReplyQuietPostsNoMention(t *testing.T) {
 	f := w.coordinating(ops, qHumanTopEv)
 	countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall)
 	humanPost(t, f, ops, evID(qHumanTopEv), "Q1: MIT", "", startWall+1)
-	a := w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv), Quiet: true}, new("MIT it is."))
-	if a.d.Error != nil || a.out.kinds() != "sent,sent" {
+	a := w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv), Quiet: true}, new("Q1"))
+	if a.d.Error != nil || a.out.kinds() != "sent" {
 		t.Fatalf("reply --quiet = %v, records %s", a.d.Error, a.out.kinds())
 	}
-	for i := range 2 {
-		c := sentContent(t, f, i)
-		if len(c.mentioned()) != 0 || strings.Contains(c.Formatted, `href="https://matrix.to/#/`+alice(ops)) {
-			t.Errorf("send %d notifies: %v", i, c)
-		}
-	}
-	if c := sentContent(t, f, 0); c.Rel.EventID != evID(qOwnEv) {
-		t.Errorf("a quiet answer leaves the thread: %v", c)
+	if c := sentContent(t, f, 0); len(c.mentioned()) != 0 || strings.Contains(c.Formatted, `href="https://matrix.to/#/`+alice(ops)) {
+		t.Errorf("the quiet links notify: %v", c)
 	}
 }
 
