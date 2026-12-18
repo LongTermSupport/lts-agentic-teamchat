@@ -38,7 +38,9 @@ func (w *world) fencedTeam(t *testing.T, asCoordinator bool, times int) *running
 
 // Plan 00002 Task 1.8c: a coordinator whose sync has failed for proto.FenceAfter, on a team that
 // declares a standby, is fenced; the fence ends when a sync answer is handled; a seat that is not
-// the coordinator is never fenced.
+// the coordinator is never fenced. The host's failover switch is no input of the fence: a member
+// never sees it, so the fence arms on the declaration alone, as docs/coordinator-failover.md warns,
+// and this test pins that until the fence is gated on the switch.
 func TestACoordinatorWhoseSyncFailsPastTheFenceIsFenced(t *testing.T) {
 	w := newWorld(t)
 	r := w.fencedTeam(t, true, 40)

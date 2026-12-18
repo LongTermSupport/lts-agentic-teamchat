@@ -28,6 +28,13 @@ that does not say the switch is on, and only the tick sends one that does. It st
 members arm the fence and the replay of unanswered posts for a promotion. The announce and
 absent-coordinator problems above are named only while the switch is on.
 
+**Warning: do not declare a standby while the switch is off.** The fence arms on the declaration
+alone. With a standby declared and the switch off, three minutes of failed syncs make the
+coordinator's session treat itself as not the coordinator, and no takeover follows: the team is
+left with a coordinator that stood itself down and nobody acting. Declare a standby only on a host
+that will run with the switch on. Making the fence arm only while the switch is on is a blocking
+item of the failover plan: `TEAMCHAT_FAILOVER` may not be turned on anywhere until it is done.
+
 ## Where the homeserver must run
 
 The decision is taken by the health tick on the homeserver's machine, which is the only writer of
