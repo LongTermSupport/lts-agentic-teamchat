@@ -68,8 +68,8 @@ var argKeys = map[string][]string{
 	apply.OpHumanLogout:   {keyTeamFile, keyName},
 	apply.OpHumanDevices:  {keyTeamFile, keyName},
 
-	apply.OpFailoverSwitch:    {keyTeamFile, keyDemote, keyPromote, keyArmed},
-	apply.OpFailoverReturning: {keyTeamFile, keyOn, keyArmed},
+	apply.OpFailoverSwitch:    {keyTeamFile, keyDemote, keyPromote, keyArmed, keyRoot, keyOwner},
+	apply.OpFailoverReturning: {keyTeamFile, keyOn, keyArmed, keyRoot, keyOwner},
 }
 
 // optionalArgKeys are the args an op takes beside argKeys' only when given: an add of the next
@@ -96,6 +96,8 @@ const (
 	keyPromote    = "promote"
 	keyOn         = "on"
 	keyArmed      = "armed"
+	keyRoot       = "root"
+	keyOwner      = "owner"
 )
 
 // Serve runs one request in the child and answers it (CV1, CV2).

@@ -2,11 +2,15 @@ package admin
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
@@ -21,7 +25,7 @@ func TestServeFailoverSwitchDecodesItsArgsStrictly(t *testing.T) {
 	w.applied(t)
 	tf := w.teamFileArg(t)
 	keys, mark := len(w.regKeys), len(w.srv.Requests())
-	good := []proto.Member{tf, proto.M(keyDemote, proto.Str(switchFrom)), proto.M(keyPromote, proto.Str(switchTo)), proto.M(keyArmed, proto.Bool(true))}
+	good := append([]proto.Member{tf, proto.M(keyDemote, proto.Str(switchFrom)), proto.M(keyPromote, proto.Str(switchTo)), proto.M(keyArmed, proto.Bool(true))}, guardArgs(w)...)
 	for i, m := range good {
 		args := append(append([]proto.Member{}, good[:i]...), good[i+1:]...)
 		if a := w.serve(t, apply.OpFailoverSwitch, args...); a.OK || a.Error.Class != ClassFailed {
@@ -40,7 +44,7 @@ func TestServeFailoverSwitchDecodesItsArgsStrictly(t *testing.T) {
 func TestServeFailoverSwitchRefusesWhatTheRosterDoesNotAllow(t *testing.T) {
 	w := withMember(t)
 	mark := len(w.srv.Requests())
-	a := w.serve(t, apply.OpFailoverSwitch, w.teamFileArg(t), proto.M(keyDemote, proto.Str(switchFrom)), proto.M(keyPromote, proto.Str(switchTo)), proto.M(keyArmed, proto.Bool(true)))
+	a := w.serve(t, apply.OpFailoverSwitch, append([]proto.Member{w.teamFileArg(t), proto.M(keyDemote, proto.Str(switchFrom)), proto.M(keyPromote, proto.Str(switchTo)), proto.M(keyArmed, proto.Bool(true))}, guardArgs(w)...)...)
 	if a.OK || a.Error.Class != ClassRefused {
 		t.Fatalf("answer %+v", a)
 	}
@@ -60,7 +64,7 @@ func TestTheFailoverVerbsRefuseWhileTheSwitchIsOff(t *testing.T) {
 		apply.OpFailoverSwitch:    {tf, proto.M(keyDemote, proto.Str(switchFrom)), proto.M(keyPromote, proto.Str(switchTo)), off},
 		apply.OpFailoverReturning: {tf, proto.M(keyOn, proto.Bool(true)), off},
 	} {
-		a := w.serve(t, op, args...)
+		a := w.serve(t, op, append(args, guardArgs(w)...)...)
 		if a.OK || a.Error.Class != ClassRefused || !strings.Contains(a.Error.Message, "switch is off") {
 			t.Errorf("%s: answer %+v, want a refusal that names the switch", op, a)
 		}
@@ -74,6 +78,47 @@ func TestTheFailoverVerbsRefuseWhileTheSwitchIsOff(t *testing.T) {
 	}
 	if !arg(t, stub.reqs[0], keyArmed).Bool() {
 		t.Fatalf("the seam, which exists only while the switch is on, asked unarmed: %+v", stub.reqs[0])
+	}
+}
+
+// guardArgs are the state root and its owner the tick hands the child so it runs the same guards.
+func guardArgs(w *world) []proto.Member {
+	return []proto.Member{proto.M(keyRoot, proto.Str(w.root)), proto.M(keyOwner, proto.Str(strconv.FormatUint(uint64(selfUID(w.t)), 10)))}
+}
+
+// Plan 00002 Task 4.7: the child verbs run the guard against a restore, a carry and a drill import
+// themselves, not only the tick before it asks: a recorded restore makes both refuse with nothing
+// touched, and the seam hands the child what it needs to run them.
+func TestTheFailoverVerbsRefuseWhileARestoreIsRecorded(t *testing.T) {
+	w := withMember(t)
+	mark := len(w.srv.Requests())
+	tf := w.teamFileArg(t)
+	record := w.root + paths.RestoreRecord(alpha(t))
+	if err := os.MkdirAll(filepath.Dir(record), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(record, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	armed := proto.M(keyArmed, proto.Bool(true))
+	for op, args := range map[string][]proto.Member{
+		apply.OpFailoverSwitch:    {tf, proto.M(keyDemote, proto.Str(switchFrom)), proto.M(keyPromote, proto.Str(switchTo)), armed},
+		apply.OpFailoverReturning: {tf, proto.M(keyOn, proto.Bool(true)), armed},
+	} {
+		a := w.serve(t, op, append(args, guardArgs(w)...)...)
+		if a.OK || a.Error.Class != ClassRefused || !strings.Contains(a.Error.Message, "restore") {
+			t.Errorf("%s: answer %+v, want a refusal that names the restore", op, a)
+		}
+	}
+	if got := len(w.srv.Requests()); got != mark {
+		t.Fatalf("%d requests after the refusals", got-mark)
+	}
+	stub := &stubChild{a: Answer{OK: true}}
+	if err := (ChildFailover{Child: stub, Root: w.root, OwnerUID: selfUID(t)}).Apply(t.Context(), alpha(t), failover.Decision{Kind: failover.KindSetReturning}); err != nil {
+		t.Fatal(err)
+	}
+	if arg(t, stub.reqs[0], keyRoot).Str() != w.root || arg(t, stub.reqs[0], keyOwner).Str() != strconv.FormatUint(uint64(selfUID(t)), 10) {
+		t.Fatalf("the seam did not hand the child its state root and owner: %+v", stub.reqs[0])
 	}
 }
 
@@ -128,7 +173,7 @@ func TestServeFailoverReturningDecodesItsArgsStrictly(t *testing.T) {
 	w.applied(t)
 	tf := w.teamFileArg(t)
 	keys, mark := len(w.regKeys), len(w.srv.Requests())
-	good := []proto.Member{tf, proto.M(keyOn, proto.Bool(true)), proto.M(keyArmed, proto.Bool(true))}
+	good := append([]proto.Member{tf, proto.M(keyOn, proto.Bool(true)), proto.M(keyArmed, proto.Bool(true))}, guardArgs(w)...)
 	for i, m := range good {
 		args := append(append([]proto.Member{}, good[:i]...), good[i+1:]...)
 		if a := w.serve(t, apply.OpFailoverReturning, args...); a.OK || a.Error.Class != ClassFailed {
@@ -146,7 +191,7 @@ func TestServeFailoverReturningDecodesItsArgsStrictly(t *testing.T) {
 // A marker the roster does not allow is the child's refusal: no stand-in acts.
 func TestServeFailoverReturningRefusesWhileNoStandInActs(t *testing.T) {
 	w := withMember(t)
-	a := w.serve(t, apply.OpFailoverReturning, w.teamFileArg(t), proto.M(keyOn, proto.Bool(true)), proto.M(keyArmed, proto.Bool(true)))
+	a := w.serve(t, apply.OpFailoverReturning, append([]proto.Member{w.teamFileArg(t), proto.M(keyOn, proto.Bool(true)), proto.M(keyArmed, proto.Bool(true))}, guardArgs(w)...)...)
 	if a.OK || a.Error.Class != ClassRefused {
 		t.Fatalf("answer %+v", a)
 	}
