@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -82,7 +83,7 @@ func TestTheFailoverVerbsRefuseWhileTheSwitchIsOff(t *testing.T) {
 
 // guardArgs are the state root and its owner the tick hands the child so it runs the same guards.
 func guardArgs(w *world) []proto.Member {
-	return []proto.Member{proto.M(keyRoot, proto.Str(w.root)), proto.M(keyOwner, proto.Int(int64(os.Getuid())))}
+	return []proto.Member{proto.M(keyRoot, proto.Str(w.root)), proto.M(keyOwner, proto.Str(strconv.FormatUint(uint64(selfUID(w.t)), 10)))}
 }
 
 // Plan 00002 Task 4.7: the child verbs run the guard against a restore, a carry and a drill import
@@ -113,10 +114,10 @@ func TestTheFailoverVerbsRefuseWhileARestoreIsRecorded(t *testing.T) {
 		t.Fatalf("%d requests after the refusals", got-mark)
 	}
 	stub := &stubChild{a: Answer{OK: true}}
-	if err := (ChildFailover{Child: stub, Root: w.root, OwnerUID: uint32(os.Getuid())}).Apply(t.Context(), alpha(t), failover.Decision{Kind: failover.KindSetReturning}); err != nil {
+	if err := (ChildFailover{Child: stub, Root: w.root, OwnerUID: selfUID(t)}).Apply(t.Context(), alpha(t), failover.Decision{Kind: failover.KindSetReturning}); err != nil {
 		t.Fatal(err)
 	}
-	if arg(t, stub.reqs[0], keyRoot).Str() != w.root || arg(t, stub.reqs[0], keyOwner).Int() != int64(os.Getuid()) {
+	if arg(t, stub.reqs[0], keyRoot).Str() != w.root || arg(t, stub.reqs[0], keyOwner).Str() != strconv.FormatUint(uint64(selfUID(t)), 10) {
 		t.Fatalf("the seam did not hand the child its state root and owner: %+v", stub.reqs[0])
 	}
 }

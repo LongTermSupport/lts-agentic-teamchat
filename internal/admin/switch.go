@@ -3,7 +3,7 @@ package admin
 import (
 	"context"
 	"fmt"
-	"math"
+	"strconv"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
@@ -55,11 +55,15 @@ func switchOff(op string, args map[string]proto.Value) (Answer, bool) {
 // child's environment is PATH alone.
 func guardHeld(op string, team paths.TeamID, args map[string]proto.Value) (Answer, bool) {
 	root, owner := args[keyRoot], args[keyOwner]
-	if root.Kind() != proto.KindString || owner.Kind() != proto.KindInt || owner.Int() < 0 || owner.Int() > math.MaxUint32 {
-		return failure(ClassFailed, "op "+op+" args: root is a string and owner a user id"), true
+	if root.Kind() != proto.KindString || owner.Kind() != proto.KindString {
+		return failure(ClassFailed, "op "+op+" args: root and owner are strings"), true
+	}
+	uid, err := strconv.ParseUint(owner.Str(), 10, 32)
+	if err != nil {
+		return failure(ClassFailed, "op "+op+" args: owner is a user id"), true
 	}
 	r := root.Str()
-	if err := teamlock.All(restore.Guard(r), carry.Guard(r), carry.DrillImportGuard(r, uint32(owner.Int())))(team); err != nil {
+	if err := teamlock.All(restore.Guard(r), carry.Guard(r), carry.DrillImportGuard(r, uint32(uid)))(team); err != nil {
 		return failure(ClassRefused, "op "+op+" is refused: "+err.Error()), true
 	}
 	return Answer{}, false
@@ -114,7 +118,7 @@ func (f ChildFailover) Apply(ctx context.Context, team paths.TeamID, d failover.
 	if err != nil {
 		return err
 	}
-	made = append(made, proto.M(keyArmed, proto.Bool(true)), proto.M(keyRoot, proto.Str(f.Root)), proto.M(keyOwner, proto.Int(int64(f.OwnerUID))))
+	made = append(made, proto.M(keyArmed, proto.Bool(true)), proto.M(keyRoot, proto.Str(f.Root)), proto.M(keyOwner, proto.Str(strconv.FormatUint(uint64(f.OwnerUID), 10))))
 	args := proto.Obj(append([]proto.Member{proto.M(keyTeamFile, tf)}, made...)...)
 	a, err := f.Child.Ask(ctx, Request{Op: op, Team: team, Args: args})
 	if err == nil {
