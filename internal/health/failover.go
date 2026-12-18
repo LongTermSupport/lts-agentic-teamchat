@@ -95,6 +95,11 @@ func (t *Tick) failoverStep(ctx context.Context, team Team, f *facts) []status.P
 	if err := t.cfg.FailoverGuard(team.ID); err != nil {
 		return bad("the coordinator switch is held while a restore, a carry or a drill import is recorded", "finish or remove that record; the switch is decided again at the next tick")
 	}
+	// A start time that cannot be read would be stored as zero, and a restart of the homeserver would
+	// not show against it (Plan 00002 Task 4.8): the step decides nothing and says so.
+	if f.unit.ActiveSince.IsZero() {
+		return bad("the homeserver's start time cannot be read, so a restart of it would not be seen", "check that the homeserver's unit state can be read")
+	}
 	prev, found, err := failover.Load(path)
 	if err != nil {
 		return bad("the failover record cannot be read", "inspect the team's failover.json in the status directory, and remove it once it is understood")
@@ -103,10 +108,7 @@ func (t *Tick) failoverStep(ctx context.Context, team Team, f *facts) []status.P
 	if err != nil {
 		return bad("the failover step cannot read the boot clock", "check that the host's boot id and boot clock can be read")
 	}
-	now := failover.Stamp{BootID: bootID, BootMS: bootMS}
-	if !f.unit.ActiveSince.IsZero() {
-		now.HomeserverSinceMS = f.unit.ActiveSince.UnixMilli()
-	}
+	now := failover.Stamp{BootID: bootID, BootMS: bootMS, HomeserverSinceMS: f.unit.ActiveSince.UnixMilli()}
 	reading := failover.Reading{
 		Primary: readingOf(f.view.Presence, standby.Primary), Standby: readingOf(f.view.Presence, standby.Standby),
 		Break: !found || failover.Broken(prev.Stamp, now, t.cfg.Period),

@@ -63,7 +63,11 @@ primary, when it returns after a takeover, learns it is no longer the coordinato
 of its coordinator-only messages is dropped. A primary that is alive but cut off from the bus is
 told by its link, after a bound well inside the takeover time, to treat itself as not the
 coordinator until the roster is verified again. That is an instruction, not a lock: it narrows the
-window of two seats acting and cannot close it.
+window of two seats acting and cannot close it. The same holds for a primary that is hung rather
+than gone: its session on a live link still looks present, and no takeover is made for it.
+
+A homeserver start time the tick cannot read is named as a problem and nothing is decided on it,
+since a restart of the homeserver would not show against a stored zero.
 
 ## Declaration edits while a stand-in acts
 

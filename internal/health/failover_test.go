@@ -316,6 +316,27 @@ func TestARestartedHomeserverEndsTheRuns(t *testing.T) {
 	}
 }
 
+const noStartProblem = "the homeserver's start time cannot be read, so a restart of it would not be seen"
+
+// Plan 00002 Task 4.8: a homeserver start the tick cannot read is a problem and decides nothing, as
+// it would be stored as zero, and a restart would not show against it.
+func TestAnUnreadableHomeserverStartIsAProblemAndMakesNoSwitch(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.presence(t, "offline")
+	w.units.states = []UnitState{{Active: "active", Sub: "running", InvocationID: "inv1"}}
+	for range failover.AbsentAfter + 2 {
+		w.tick1(t, b)
+	}
+	if !hasProblem(w.record(t, "alpha"), noStartProblem) || len(sw.got) != 0 {
+		t.Fatalf("decisions %+v, problems %v, want the unreadable start named and no switch", sw.got, whats(w.record(t, "alpha").Problems))
+	}
+	w.units.states = []UnitState{{Active: "active", Sub: "running", InvocationID: "inv1", ActiveSince: w.clock.Now()}}
+	w.tick1(t, b)
+	if hasProblem(w.record(t, "alpha"), noStartProblem) {
+		t.Fatalf("a readable start is still a problem: %v", whats(w.record(t, "alpha").Problems))
+	}
+}
+
 func TestARecordedRestoreMakesNoSwitch(t *testing.T) {
 	w, sw, b := standbyWorld(t)
 	w.restores.state = RestoreState{Restore: &status.Restore{}, Problem: status.Problem{What: "a restore is recorded", Fix: "x"}}
