@@ -177,6 +177,30 @@ func TestMergeKeepsTheCurrentAndRaises(t *testing.T) {
 	}
 }
 
+// Plan 00002 Task 4.7: the acting coordinator is the roster's Coordinator with the two fields that say
+// it is a stand-in, so a merge that keeps the one keeps the others, from the current roster and from a
+// backup alike.
+func TestMergeKeepsTheActingStandInWithTheCoordinator(t *testing.T) {
+	acting := func(f apply.RosterFile) apply.RosterFile {
+		f.Coordinator, f.CoordinatorWanted, f.StandingFor, f.Returning = h2, h2, h1, true
+		return f
+	}
+	current := acting(roster(t, 20, 5, 3, map[string]apply.Member{h1: token(apply.MemberEnrolled, 2), h2: token(apply.MemberEnrolled, 2)}, nil))
+	backup := roster(t, 10, 4, 1, map[string]apply.Member{h1: token(apply.MemberEnrolled, 2), h2: token(apply.MemberEnrolled, 2)}, nil)
+	r := merge(t, current, backup, 0).Roster
+	if r.Coordinator != h2 || r.StandingFor != h1 || !r.Returning {
+		t.Errorf("merge: coordinator %q standing for %q returning %v, want the current's %q %q true", r.Coordinator, r.StandingFor, r.Returning, h2, h1)
+	}
+	members := []status.Member{{Handle: h1, Kind: "podman"}, {Handle: h2, Kind: "podman"}}
+	m, err := MergeFromBackup(acting(backup), members, MergeOptions{Team: opsTeam(t), High: 40}, bytes.NewReader(make([]byte, 64)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := m.Roster; r.Coordinator != h2 || r.StandingFor != h1 || !r.Returning {
+		t.Errorf("from backup: coordinator %q standing for %q returning %v, want the backup's %q %q true", r.Coordinator, r.StandingFor, r.Returning, h2, h1)
+	}
+}
+
 func withSeq(f apply.RosterFile, seq int64) apply.RosterFile {
 	f.Seq = seq
 	return f
