@@ -34,8 +34,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00014-skill-repository-with-signed-stable-tags](00014-skill-repository-with-signed-stable-tags/PLAN.md) — Not Started: the skills move to their own repository with signed stable tags that teamchat verifies, fetches and rolls out (issue 116)
 
-- [00015-a-post-notifies-a-human-only-by-choice](00015-a-post-notifies-a-human-only-by-choice/PLAN.md) — Not Started: whether a post notifies a human is chosen per message, `--quiet` (issue 117)
-
 - [00016-idle-seats-go-on-standby-and-wake-on-message](00016-idle-seats-go-on-standby-and-wake-on-message/PLAN.md) — Not Started: idle seats are compacted and exit, a message wakes them; design only (issue 119)
 
 - [00017-per-seat-token-board](00017-per-seat-token-board/PLAN.md) — Not Started: a coordinator command gathers every seat's token name and usage windows, never a value (issue 120)
@@ -56,8 +54,10 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00012-start-up-steps-are-retried-or-surfaced](Completed/00012-start-up-steps-are-retried-or-surfaced/PLAN.md) — Complete: a start-up step that fails is shown as a seat hold or ends the link, never only logged (issue 112)
 
+- [00015-a-post-notifies-a-human-only-by-choice](Completed/00015-a-post-notifies-a-human-only-by-choice/PLAN.md) — Complete: whether a post notifies a human is chosen per message, `--quiet` (issue 117)
+
 ## Statistics
 
 - **Total**: 22
-- **Active**: 20
-- **Completed**: 2
+- **Active**: 19
+- **Completed**: 3
