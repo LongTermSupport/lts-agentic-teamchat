@@ -67,7 +67,12 @@ lists what the bus side needs from the mail server.
   sends, so the split above needs either two credentials from the mail side or the owner's
   acceptance of one credential in one bridge process; and the bus host has no network path to the
   mail server, so making it a credential holder is the owner's call. IMAP over implicit TLS with
-  the host name verified is the only read route.
+  the host name verified is the only read route. If the mail side cannot split the password,
+  one read-and-send credential in one process would let a parser compromise send mail directly,
+  past the allow-list and the approval check; so Tasks 1.3 and 1.4 then need either two
+  credentials, or a parser with no route to the submission port (egress limited to IMAP,
+  enforced outside the process) and the credential held where the parser cannot read it. The
+  owner decides knowing this.
 - **Inbound.** There is no verdict header the bridge can trust and DMARC is not enforced, so
   every mail is marked "sender unverified" whatever its headers say: a verdict header is shown
   only as the sender's own claim, and DKIM checked by the parser on the raw message is an
@@ -98,8 +103,9 @@ lists what the bus side needs from the mail server.
   the operator's submission service, which signs.
 - **Spam and spoofing.** Filtering is the mail side's (its spam header is not yet named), and
   DMARC is not enforced there, so the bridge cannot refuse on a verdict. It treats every sender
-  as unverified, caps rate per sender and per inbox, and drops loops; spoofing is why mail has no
-  authority at all.
+  as unverified, so a cap keyed on the sender address is bypassed by varying `From`: it caps rate
+  per inbox and globally, independent of the sender, and keeps loop guards on `Message-Id` and
+  thread, never on `From`. Spoofing is why mail has no authority at all.
 - **Secrets.** Mail credentials are per team, in the admin state, 0600, never in argv or logs.
   Outbound text matching a secret pattern is refused. Inbound mail is retained only as long as
   the delivery needs it.
@@ -141,7 +147,10 @@ declared credential holder with a network path. Tasks 1.3 and 1.4 wait on all fo
 
 ### Phase 1: one address per team, shared inboxes
 
-- [ ] ⬜ **Task 1.1**: the `mail` team key, its validation and apply step, test first.
+- [ ] ⬜ **Task 1.1**: the `mail` team key, its validation and apply step, test first. The key
+  refuses an account that is also a roster member, a human or the admin, and one account in
+  both bridge roles, else a seat or the admin handle could be declared a bridge; each refusal is
+  a test.
 - [ ] ⬜ **Task 1.2**: the `MAIL` kind does not exist yet and the judge drops a post from an
   account it does not know, so this is new protocol work: a roster sender class for the declared
   bridge accounts (named under the `mail` key), a content key only that class may post, a
@@ -164,7 +173,9 @@ declared credential holder with a network path. Tasks 1.3 and 1.4 wait on all fo
 
 ## Success Criteria
 
-- [ ] A mail to the team address reaches the coordinator as a `MAIL` envelope with no authority.
+- [ ] A mail to the team address reaches the coordinator as a `MAIL` envelope with no authority,
+  and a mail to a shared inbox reaches the mail-room seat, the coordinator getting only a count
+  (Decisions 1).
 - [ ] A forged sender, a mail with instructions in it and an oversize mail are each seen refused
   or reduced in a test.
 - [ ] No seat directory, argument list or log holds a mail credential.
