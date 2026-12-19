@@ -47,10 +47,14 @@ func Armed(path string) (bool, error) {
 }
 
 // SetArmed records at path whether the host's switch is on, and writes nothing when the marker
-// already says so. The marker is mode 0644: it holds one boolean, and the child verbs, which run as
+// already says so. A marker it cannot read is an error, never overwritten: the owner removes it. The marker is mode 0644: it holds one boolean, and the child verbs, which run as
 // another user, read it.
 func SetArmed(path string, on bool) error {
-	if was, err := Armed(path); err == nil && was == on {
+	was, err := Armed(path)
+	if err != nil {
+		return err
+	}
+	if was == on {
 		return nil
 	}
 	raw, err := json.Marshal(armedFile{V: armedVersion, Armed: &on})

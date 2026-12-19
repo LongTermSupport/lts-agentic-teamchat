@@ -54,9 +54,10 @@ func TestTheProductionMachineIsOffUnlessTheHostSwitchesItOn(t *testing.T) {
 	}
 }
 
-// Plan 00002 Task 4.9: the child verbs run with a bare environment, so the parent records the host's
-// switch where every roster derivation reads it, each time it builds the system.
-func TestTheParentRecordsTheHostSwitchWhereTheChildrenRead(t *testing.T) {
+// Plan 00002 Task 4.9: the child verbs run with a bare environment, so the timer's run records the
+// host's switch where every roster derivation reads it; building the system for any other verb
+// writes nothing, so an operator's verb in another environment cannot flip it.
+func TestTheTimersRunRecordsTheHostSwitchWhereTheChildrenRead(t *testing.T) {
 	for _, on := range []bool{true, false} {
 		f := &fakeMachine{root: t.TempDir()}
 		if err := os.MkdirAll(f.root+paths.StatusRoot, 0o755); err != nil {
@@ -64,13 +65,42 @@ func TestTheParentRecordsTheHostSwitchWhereTheChildrenRead(t *testing.T) {
 		}
 		m := f.machine()
 		m.failover = on
-		if _, err := m.system(digest); err != nil {
+		sys, err := m.system(digest)
+		if err != nil {
 			t.Fatalf("switch %v: %v", on, err)
 		}
-		got, err := failover.Armed(f.root + paths.FailoverArmedFile)
+		marker := f.root + paths.FailoverArmedFile
+		if _, err := os.Stat(marker); err == nil {
+			t.Fatalf("switch %v: building the system for a verb wrote the marker", on)
+		}
+		tick, err := sys.Health()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tick.RunAll(t.Context()); err != nil {
+			t.Fatalf("switch %v: RunAll: %v", on, err)
+		}
+		got, err := failover.Armed(marker)
 		if err != nil || got != on {
 			t.Fatalf("host switch %v recorded as %v, %v", on, got, err)
 		}
+	}
+}
+
+func TestTheTimersRunFailsWhereTheSwitchCannotBeRecorded(t *testing.T) {
+	f := &fakeMachine{root: t.TempDir()} // no status directory: a fresh host
+	m := f.machine()
+	m.failover = true
+	sys, err := m.system(digest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tick, err := sys.Health()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tick.RunAll(t.Context()); err == nil {
+		t.Fatal("RunAll went on with a switch it could not record")
 	}
 }
 

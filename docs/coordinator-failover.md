@@ -27,12 +27,17 @@ nothing, and the two verbs that make a switch or set the returning marker refuse
 that does not say the switch is on, and only the tick sends one that does. The announce and
 absent-coordinator problems above are named only while the switch is on.
 
-The roster carries the switch. The admin records the host's switch where every roster derivation
-reads it, and the roster names the declared coordinator and standbys only while the switch is on.
-A member sees only the roster, so with the switch off a declared standby arms neither the fence nor
-the replay of unanswered posts, and a declaration changes nothing for the team. Turn the switch on
-and the next apply or restore publishes the declaration; turn it off and the next one withdraws it.
-A marker the admin cannot read is a refusal, never "off".
+The roster carries the switch. The timer's run (`health --all`, with the unit's environment) records
+the host's switch where every roster derivation reads it, and no other verb writes it, so run
+`health --all` by hand only with the same environment as the unit. The roster names the declared
+coordinator and standbys only while the switch is on. A member sees only the roster, so with the
+switch off a declared standby arms neither the fence nor the replay of unanswered posts, and a
+declaration changes nothing for the team. The marker follows the switch within one tick; the roster
+follows the marker at the next apply or restore of each team. **After turning the switch off, apply
+each team that declares a standby before relying on it:** until then the published roster still names
+the standby and the members keep the fence armed. The status record names that team as drifted, with
+`team apply` as the fix. A marker the admin cannot read, or cannot write because the status
+directory is missing, is a refusal that fails the run, never "off".
 
 ## Where the homeserver must run
 

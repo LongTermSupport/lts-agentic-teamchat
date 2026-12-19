@@ -56,6 +56,20 @@ func TestSetArmedIsReadableByTheChildVerbsAndWritesOnlyAChange(t *testing.T) {
 	}
 }
 
+func TestSetArmedNeverOverwritesAMarkerItCannotRead(t *testing.T) {
+	path := armedPath(t)
+	if err := os.WriteFile(path, []byte("not a marker"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetArmed(path, true); err == nil {
+		t.Fatal("a marker that could not be read was overwritten")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil || string(raw) != "not a marker" {
+		t.Fatalf("the unreadable marker was changed: %q, %v", raw, err)
+	}
+}
+
 func TestArmedRefusesARecordItDidNotWrite(t *testing.T) {
 	for name, body := range map[string]string{
 		"not json":      "armed",

@@ -93,10 +93,6 @@ func (m machine) system(digest string) (*admin.System, error) {
 	}
 	clock := systemClock{}
 	root, run, stateOwnerUID := m.root, m.root+paths.AdminRunDir, m.stateOwnerUID
-	// The child verbs cannot read the switch: record it where every roster derivation does.
-	if err := failover.SetArmed(root+paths.FailoverArmedFile, m.failover); err != nil {
-		return nil, fmt.Errorf("recording the host's failover switch: %w", err)
-	}
 	// The team CA is read from the host's files at each issue (Plan 00246 X15, S16).
 	teamCA := func(team paths.TeamID) (string, error) { return host.CAPEM(root, team, stateOwnerUID) }
 	// X5: an LXC seat is given the team's address on the bridge, read from the applied files.
@@ -129,6 +125,9 @@ func (m machine) system(digest string) (*admin.System, error) {
 			GID:           gid,
 			// Plan 00002: the coordinator failover, given only while the host's switch is on.
 			Failover: seam.Failover, Boot: seam.Boot, Period: seam.Period, FailoverPath: seam.Path, FailoverGuard: seam.Guard,
+			// The child verbs cannot read the switch: the timer's run records it where every roster
+			// derivation does, and no other verb writes it.
+			RecordSwitch: func() error { return failover.SetArmed(root+paths.FailoverArmedFile, m.failover) },
 		})
 	})
 	sys := &admin.System{
