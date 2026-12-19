@@ -145,6 +145,9 @@ var HookEvents = []string{"session-start", "user-prompt-submit", "stop", "sessio
 // The history rooms.
 var historyRooms = []string{"main", roomQuestions}
 
+// roomMailOut is the comms out-room, which only verify names.
+const roomMailOut = "mail-out"
+
 var (
 	checkTeam      = &checker{validTeam, "--{} takes a team id"}
 	checkUser      = &checker{validUser, "--{} takes a user name"}
@@ -159,6 +162,9 @@ var (
 	checkList      = &checker{validList, "--{} takes a comma-separated list with no empty item"}
 	checkKind      = &checker{func(s string) bool { return slices.Contains(Kinds, Kind(s)) }, "--{} is one of ccy, lxc, host, other"}
 	checkRoom      = &checker{oneOf(historyRooms...), "--{} is main or questions"}
+	// checkVerifyRoom is verify's own: the sender of a declared mail channel verifies approvals in
+	// mail-out (Plan 00024), a room media and history do not read.
+	checkVerifyRoom = &checker{oneOf(append([]string{roomMailOut}, historyRooms...)...), "--{} is main, questions or mail-out"}
 	checkHistRoom  = &checker{oneOf(append([]string{"reports"}, historyRooms...)...), "--{} is main, questions or reports"}
 	checkAnswer    = &checker{proto.IsAnswerVerb, "--{} is one of ack, nack, done, blocked"}
 	checkBranch    = &checker{proto.ValidBranch, "--{} takes a branch name"}
@@ -347,7 +353,7 @@ var table = []Verb{
 			"--since (and --until, else now) is the coordinator's read of every message in that window, the oldest --limit (100, at most 1000) closed by a window record naming the next page's --since; " +
 			"--shape gives each event of any type without its body: type, time, sender and role, relation, size",
 	},
-	{Name: "verify", Team: TeamOne, Agent: true, Args: []Arg{eventArg}, Flags: []Flag{{Name: "room", Value: "main|questions", check: checkRoom}}, Does: "re-fetches one event from the homeserver: its verified kind, sender, team, room, full text and SHA-256"},
+	{Name: "verify", Team: TeamOne, Agent: true, Args: []Arg{eventArg}, Flags: []Flag{{Name: "room", Value: "main|questions|mail-out", check: checkVerifyRoom}}, Does: "re-fetches one event from the homeserver: its verified kind, sender, team, room, full text and SHA-256"},
 	{
 		Name: verbPermalink, Team: TeamOne, Agent: true, Args: []Arg{eventArg},
 		Does: "the matrix.to link, for a human to open, of a message this member holds a record of: delivered to it, pending or dropped, a say or ping it sent to an agent, or a question it coordinates; its room from that record, the team's server as via",
