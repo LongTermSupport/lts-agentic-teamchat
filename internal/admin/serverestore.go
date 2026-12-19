@@ -240,7 +240,7 @@ func decodeArgFile[T any](v proto.Value, decode func([]byte) (T, error)) (T, err
 // serveSecure is RC1 on the staged server: the rev checked, then retire, revoke and lock, and
 // the roster event last.
 func serveSecure(ctx context.Context, o Opened, team declare.Team, a restoreArgs) Answer {
-	armed, err := o.Deps.Armed()
+	armed, err := o.Armed()
 	if err != nil {
 		return failure(ClassFailed, "the host's failover switch: "+err.Error())
 	}
