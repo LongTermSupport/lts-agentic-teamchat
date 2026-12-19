@@ -76,6 +76,20 @@ What it may say in the rooms it is in is not a room's membership but the member 
 rule: it posts only closed-form values, has no `say` or direct message to another seat, and its
 tool list is named when the seat is built. That command rule is Task 1.6, not yet written.
 
+## The declaration, and a refusal after approval
+
+`comms` is an approved field: adding it, changing any one handle and removing it are each a
+difference the owner approves, by the exact value. It is checked before approval is asked for for
+what the declaration alone shows (three distinct agent handles, none the coordinator, a standby or
+the liaison). That each account is an enrolled worker, not parked and not a failover seat is the
+roster's rule, which only `apply` can meet, since only it reads the team's members. So a
+declaration can be valid, be approved, and then be refused at apply, on every run, naming the
+account and the reason and writing no roster. That is a wasted approval and not a hole: the owner
+approved a value that was valid, and what must change is the account (enrol it, unpark it, or name
+another), not the approval. The test of it reaches the roster derivation, which comes before any
+room is made in `apply`; the refusal leaving no earlier write at all (no human created before it)
+is not shown by a run-level test yet, and is not claimed.
+
 ## The roster mirror
 
 Neither mail account is in main, so neither can read the roster event. The admin writes the fields

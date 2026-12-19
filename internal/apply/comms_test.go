@@ -1,6 +1,8 @@
 package apply
 
 import (
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -75,5 +77,70 @@ func TestDeriveRosterRefusesACommsAccountThatIsNotEnrolled(t *testing.T) {
 	f.Members[mailSender] = parked
 	if _, err := DeriveRoster(f, team, true); err == nil {
 		t.Fatal("a roster naming a parked sender was derived")
+	}
+}
+
+// go-qa-ci's check: a declaration that sets comms and was not approved changes nothing. The run
+// is refused at the gate, naming the field, before any call to the homeserver, so no room is made
+// and no mirror is written.
+func TestACommsDeclarationNotApprovedIsRefusedBeforeAnyCall(t *testing.T) {
+	w := newWorld(t)
+	w.applied(t, teamDoc())
+	doc := teamDoc()
+	docTeam(doc)["comms"] = map[string]any{"reader": mailReader, "sender": mailSender, "room_seat": mailSeat}
+	mark := w.mark()
+	_, err := Run(t.Context(), w.deps(), input(t, doc))
+	e, ok := errors.AsType[*Error](err)
+	if !ok || e.Step != StepGate || !e.Drift {
+		t.Fatalf("err = %v", err)
+	}
+	want := "SECURITY\talpha\tcomms\t- -> " + mailReader + "," + mailSender + "," + mailSeat
+	if !strings.Contains(err.Error(), want) || w.mark() != mark {
+		t.Fatalf("refusal %v after %d requests, want the line %q and none", err, w.mark()-mark, want)
+	}
+}
+
+// Removing an approved comms is a change too: it is refused until approved, so it is no
+// unapproved way to put the reader back into main.
+func TestRemovingAnApprovedCommsIsRefusedBeforeAnyCall(t *testing.T) {
+	w := newWorld(t)
+	w.applied(t, teamDoc())
+	with := teamDoc()
+	docTeam(with)["comms"] = map[string]any{"reader": mailReader, "sender": mailSender, "room_seat": mailSeat}
+	w.approve(t, input(t, with))
+	mark := w.mark()
+	_, err := Run(t.Context(), w.deps(), input(t, teamDoc()))
+	e, ok := errors.AsType[*Error](err)
+	if !ok || e.Step != StepGate || !e.Drift {
+		t.Fatalf("err = %v", err)
+	}
+	want := "SECURITY\talpha\tcomms\t" + mailReader + "," + mailSender + "," + mailSeat + " -> -"
+	if !strings.Contains(err.Error(), want) || w.mark() != mark {
+		t.Fatalf("refusal %v after %d requests, want the line %q and none", err, w.mark()-mark, want)
+	}
+}
+
+// go-qa-ci's (a) and (b): a declaration that names an account the roster cannot hold as a mail
+// account, here one that is parked, is valid to approve and is refused at apply, on every run, with
+// the account and the reason named and nothing written. The approval is the owner's and is not
+// withdrawn by the refusal; the account is what must change.
+func TestAnApprovedCommsNamingAParkedAccountIsRefusedAtApplyEveryTime(t *testing.T) {
+	w := newWorld(t)
+	doc := teamDoc()
+	docTeam(doc)["comms"] = map[string]any{"reader": mailReader, "sender": mailSender, "room_seat": mailSeat}
+	in := input(t, doc)
+	w.approve(t, in)
+	f := commsFile(true)
+	parked := f.Members[mailSender]
+	parked.State = MemberParked
+	f.Members[mailSender] = parked
+	for run := 1; run <= 2; run++ {
+		_, err := DeriveRoster(f, in.Team, true)
+		if err == nil {
+			t.Fatalf("run %d: a roster naming a parked sender was derived", run)
+		}
+		if !strings.Contains(err.Error(), "comms") {
+			t.Errorf("run %d: the refusal does not name the comms rule: %v", run, err)
+		}
 	}
 }
