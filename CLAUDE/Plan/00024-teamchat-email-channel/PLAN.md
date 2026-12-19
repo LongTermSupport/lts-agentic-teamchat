@@ -55,8 +55,10 @@ say "bridge" the adapter is meant).
   The adapter hands raw mail only to a proxy job and takes back a closed-schema summary. The
   coordinator and the seats see only the checked summary ([ADAPTER-CONTRACT.md](ADAPTER-CONTRACT.md)).
 - **The adapter is a separate process and repository.** It is not in this module and not on the
-  bus host. Where it runs is an open point for the infrastructure owner (a host that owner runs,
-  with a network path to the mail server and to the bus), not a choice made here. It is a bus
+  bus host. Provisional, on the infrastructure side's view and until its own plan confirms it:
+  it runs on its own small dedicated guest, built by the infrastructure side, holding only the
+  adapter and its credentials (not the bus host, not a development VM, not an operations VM),
+  with a network path to the mail server and to the bus. It is a bus
   client with one declared account and holds the channel credentials in its own state, never in
   argv or logs.
 - **What teamchat holds.** Only the adapter's declared account: an ordinary roster member whose
@@ -148,8 +150,11 @@ Decided by the owner. To reverse any of them: the owner says so, and the named p
   send-only, set up on the mail side. (Reversal: the adapter then needs the egress and holder
   limits the earlier plan listed, with the reading part unable to reach the submission port.)
 
-Open, with the infrastructure owner: the host the adapter runs on, and who creates its
-repository. Task 1.3 also waits on the ccy job runner.
+Provisional, from the infrastructure side's view (to be confirmed by its own plan): the adapter
+runs on a dedicated guest the infrastructure side builds; this project writes and owns the
+adapter repository (its code, with independent reviews) while the infrastructure side deploys it
+and issues the split credentials. Creating the repository waits for the build and goes to the
+owner then. Task 1.3 also waits on the ccy job runner.
 
 ## Later phases (outline)
 
@@ -166,7 +171,8 @@ repository. Task 1.3 also waits on the ccy job runner.
 - [x] ✅ **Task 0.1**: [MAIL-SIDE-QUESTIONS.md](MAIL-SIDE-QUESTIONS.md) sent; the answers are in
   [MAIL-SIDE-ANSWERS.md](MAIL-SIDE-ANSWERS.md).
 - [x] ✅ **Task 0.2**: the owner's decisions (Q162 to Q165) are recorded above; the adapter's host
-  is an open point for the infrastructure owner, not an owner decision of this plan.
+  and the repository's ownership are provisional answers from the infrastructure side, not owner
+  decisions of this plan.
 - [ ] ⬜ **Task 0.3**: independent security review of this plan before any build.
 
 ### Phase 1: one address per team, shared inboxes
