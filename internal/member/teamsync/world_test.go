@@ -67,9 +67,17 @@ type world struct {
 	ends   *fakeEnds
 	log    *syncBuffer
 	watch  *fakeWatcher
+	// comms is whether the team declares the comms channel (Plan 00024): peer is the reader, me the
+	// sender and deaf the room seat, and the two comms rooms exist.
+	comms bool
 }
 
-func newWorld(t *testing.T) *world {
+func newWorld(t *testing.T) *world { return buildWorld(t, false) }
+
+// newCommsWorld is newWorld for a team that declares the comms channel.
+func newCommsWorld(t *testing.T) *world { return buildWorld(t, true) }
+
+func buildWorld(t *testing.T, comms bool) *world {
 	t.Helper()
 	clk := clock.NewFake(time.Hour, startMS)
 	srv := fakehs.New(fakehs.Options{
@@ -93,7 +101,7 @@ func newWorld(t *testing.T) *world {
 		}
 	})
 	w := emptyWorld(t, srv.URL())
-	w.clk, w.srv = clk, srv
+	w.clk, w.srv, w.comms = clk, srv, comms
 	srv.AddUser(proto.AdminLocalpart, "pw", true)
 	for _, local := range accounts {
 		srv.AddUser(local, "pw", false)
@@ -116,6 +124,9 @@ func (w *world) populate(mint func(userID string) (string, error)) {
 	t := w.t
 	t.Helper()
 	w.roster = baseRoster()
+	if w.comms {
+		w.roster.Comms = proto.Comms{Reader: user(peer), Sender: user(me), RoomSeat: user(deaf)}
+	}
 	rec := &recorder{}
 	if _, err := rooms.Converge(t.Context(), w.admin(), rec, rooms.Team{Server: server, Team: teamName, Roster: w.roster}, proto.RoomIDs{}); err != nil {
 		t.Fatalf("Converge: %v", err)
@@ -126,6 +137,11 @@ func (w *world) populate(mint func(userID string) (string, error)) {
 		token, err := mint(user(local))
 		check(t, err)
 		w.tokens[local] = token
+		// The reader and the sender of a declared channel are in no room but their own (Plan 00024):
+		// the converge rule does not invite them to main, so they do not join it.
+		if w.comms && (local == peer || local == me) {
+			continue
+		}
 		if _, err := w.client(local).Join(t.Context(), w.main); err != nil {
 			t.Fatalf("%s joins main: %v", local, err)
 		}
