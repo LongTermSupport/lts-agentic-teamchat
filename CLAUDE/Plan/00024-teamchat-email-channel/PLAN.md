@@ -93,6 +93,21 @@ lists what the bus side needs from the mail server.
   Outbound text matching a secret pattern is refused. Inbound mail is retained only as long as
   the delivery needs it.
 
+## Decisions (Task 0.2)
+
+Decided by the coordinator, on the owner's standing rule that mail is data. Each is reversed by an
+edit to this plan and its tasks before any build starts; none is built yet.
+
+1. Shared-inbox summaries go to a mail room read by a seat with no shell, git or push; the
+   coordinator gets only a count.
+2. Mail never triggers an action; a request in a mail is a question put to a human on the bus.
+3. Phase 1 is the team address plus shared inboxes, off by default with a per-team switch.
+4. The independent security review is by another agent family, filed in the plan before Task 1.1.
+
+Put to the owner and open: Q162 (outbound mail: who approves a new recipient, the allow-list,
+and whether Phase 1 is inbound only) and Q163 (the quarantined reader model on its own account).
+Tasks 1.3 and 1.4 wait on their answers.
+
 ## Later phases (outline)
 
 - Per-seat addresses, off by default, outbound-less.
