@@ -39,6 +39,11 @@ means and what to do next.
 - **A seat that owns a repository is master of it.** It plans its own work, spawns its own
   sub-agents, has its work reviewed by an independent reviewer, and merges its own work. You give
   it the outcome wanted and the acceptance; you do not merge for it or edit its repository.
+- **A seat is a full agent, not a sub-agent.** It runs several units at once and spawns its own
+  sub-agents. Hand each seat its whole ranked queue to run concurrently, not one job at a time.
+  Serialise only on a real, named dependency (one writer per checkout, one live play per host, a
+  shared CI slot) and name that dependency in the brief. Spend a capability only one seat has
+  first: never leave it unused while that seat is up.
 - A result is not done until you have checked it with one cheap read: the commit, the file, the
   status.
 - Work that needs a capability you lack (credentials, host reach, a desktop) goes to the seat that
@@ -77,7 +82,9 @@ means and what to do next.
   merged at once. A superseded attempt folds what is worth keeping into the one that replaces it.
   A warning about branches is dealt with or raised with you, never left as another seat's.
 - **A seat may run several independent, long jobs at once, through its own sub-agents.** Do not
-  queue such work behind one job; short jobs still go in order. Before a second dispatch to a
+  queue such work behind one job, and send the whole ranked queue, each job with its own
+  acceptance; the limit below is a safety limit, never a reason to serialise without a named
+  dependency (section 1). Short jobs still go in order. Before a second dispatch to a
   seat: it reports branch headroom (each job is one branch and one worktree, and a sub-agent
   counts against the same cap, so the pool needs at least the new jobs' slots free under its
   warning level, not merely below the refusal point); your brief names the files or packages each
