@@ -752,7 +752,11 @@ func (r *run) roleApply(ctx context.Context) error {
 // written, and posts it to main under a transaction ID derived from p, so a re-post is stored
 // once (MO7).
 func (r *run) notice(ctx context.Context, p *Pending, event, handle, role string) error {
-	roster, err := DeriveRoster(r.files.roster, r.team)
+	armed, err := r.d.Armed()
+	if err != nil {
+		return refused(p.Step, err)
+	}
+	roster, err := DeriveRoster(r.files.roster, r.team, armed)
 	if err != nil {
 		return refused(p.Step, err)
 	}

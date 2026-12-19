@@ -105,6 +105,7 @@ func (v viewer) View(ctx context.Context, team paths.TeamID) (health.View, error
 		return health.View{}, err
 	}
 	in.Now = v.clk.Now
+	in.Armed = true // the failover end-to-end runs with the host's switch on
 	return Read(ctx, v.w.admin, in)
 }
 
@@ -153,9 +154,10 @@ func newRig(t *testing.T) *rig {
 	}
 	clk := &tickClock{now: fixedNow()}
 	r := &rig{w: w, clk: clk, ms: 600_000, dir: dir}
+	armedPath := w.path(armedName) // the world's host has its switch on: the roster names the failover
 	r.sw = &switcher{
 		team: team,
-		deps: apply.Deps{Admin: w.admin, Approvals: approvals{"alpha": &g}, Now: clk.Now, RosterPath: w.path(rosterName), RoomsPath: w.path(roomsName)},
+		deps: apply.Deps{Admin: w.admin, Approvals: approvals{"alpha": &g}, Now: clk.Now, RosterPath: w.path(rosterName), RoomsPath: w.path(roomsName), ArmedPath: armedPath},
 	}
 	id := alphaID(t)
 	if err := os.MkdirAll(filepath.Join(dir, "status", id.String()), 0o700); err != nil {

@@ -50,6 +50,9 @@ type Input struct {
 	Roster apply.RosterFile
 	Rooms  proto.RoomIDs
 	Now    func() time.Time
+	// Armed is the host's failover switch (Plan 00002 Task 4.9): the roster the view derives names
+	// the failover only while it is on, as the roster the host serves does.
+	Armed bool
 }
 
 // maxFile caps each of the three files.
@@ -450,7 +453,7 @@ func (r *reader) drift(ctx context.Context) error {
 
 // derived is A's roster from the two files, nil when they do not make one.
 func (r *reader) derived() *proto.Roster {
-	roster, err := apply.DeriveRoster(r.in.Roster, r.in.Team)
+	roster, err := apply.DeriveRoster(r.in.Roster, r.in.Team, r.in.Armed)
 	if err != nil {
 		return nil
 	}

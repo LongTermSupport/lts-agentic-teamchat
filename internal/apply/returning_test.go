@@ -29,7 +29,7 @@ func TestRunReturningSetsAndWithdrawsTheMarkerWhileAStandInActs(t *testing.T) {
 	if !f.Returning || f.Pending != nil {
 		t.Fatalf("returning %v, pending %+v, want it set and none pending", f.Returning, f.Pending)
 	}
-	got, err := DeriveRoster(f, team)
+	got, err := DeriveRoster(f, team, true)
 	if err != nil {
 		t.Fatal(err)
 	}

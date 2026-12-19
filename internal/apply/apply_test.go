@@ -529,7 +529,7 @@ func TestDeriveRosterWritesTheLiaison(t *testing.T) {
 	f.Humans["alice"] = Human{State: HumanEnrolled}
 	f.Members[coord] = enrolled()
 	f.Members[other] = enrolled()
-	r, err := DeriveRoster(f, team)
+	r, err := DeriveRoster(f, team, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -557,7 +557,7 @@ func TestDeriveRoster(t *testing.T) {
 		m.State = s
 		f.Members["gone."+string(rune('1'+i))+"+desk.podman"] = m
 	}
-	r, err := DeriveRoster(f, team)
+	r, err := DeriveRoster(f, team, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -571,7 +571,7 @@ func TestDeriveRoster(t *testing.T) {
 		t.Fatalf("derived %+v", r)
 	}
 	f.Humans["alice"] = Human{State: HumanRemoved}
-	if _, err := DeriveRoster(f, team); err == nil {
+	if _, err := DeriveRoster(f, team, true); err == nil {
 		t.Fatal("a roster with no human was accepted")
 	}
 }
