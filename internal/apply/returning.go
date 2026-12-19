@@ -56,7 +56,9 @@ func (r *run) returning(ctx context.Context, on bool) error {
 // primaryOnline refuses, before any write, a returning marker while the declared coordinator is not
 // seen online: the tick that asked read the presence a moment ago, and the marker starts the
 // stand-in's hand-back, so the child verb reads it again. A presence that cannot be read, or that
-// the homeserver has never recorded, is no verdict that the primary is back, so it refuses too.
+// the homeserver has never recorded, is no verdict that the primary is back, so it refuses too. A
+// primary read as not online is a refusal (drift); a read that failed is a plain failure, so the
+// tick treats it as an error to try again from a new reading, not as a decision about the primary.
 func (r *run) primaryOnline(ctx context.Context) error {
 	primary := r.team.Coordinator
 	state, found, err := r.d.Admin.Presence(ctx, r.userID(primary))

@@ -2,6 +2,7 @@ package apply
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -19,12 +20,13 @@ type presenceAdmin struct {
 	Admin
 	state string
 	found bool
+	fail  error
 	asked []string
 }
 
 func (p *presenceAdmin) Presence(_ context.Context, userID string) (string, bool, error) {
 	p.asked = append(p.asked, userID)
-	return p.state, p.found, nil
+	return p.state, p.found, p.fail
 }
 
 func runReturning(t *testing.T, w *world, team declare.Team, on bool) error {
@@ -72,6 +74,30 @@ func TestRunReturningSetsTheMarkerOnlyWhileThePrimaryIsOnline(t *testing.T) {
 				t.Fatalf("asked about %v, want the declared primary %v", a.asked, want)
 			}
 		})
+	}
+}
+
+func TestRunReturningLeavesTheMarkerUnsetWhenThePresenceCannotBeRead(t *testing.T) {
+	w, team := switchWorld(t)
+	if _, err := runSwitch(t, w, team, Switch{Demote: coord, Promote: other}); err != nil {
+		t.Fatal(err)
+	}
+	before, mark := w.file(t).roster, w.mark()
+	cause := errors.New("the homeserver did not answer")
+	a := &presenceAdmin{Admin: w.admin, state: "online", found: true, fail: cause}
+	err := runReturningSeeing(t, w, team, true, a)
+	if !errors.Is(err, cause) || !strings.Contains(err.Error(), coord) {
+		t.Fatalf("err %v, want the failed read returned by name and naming the primary", err)
+	}
+	var ae *Error
+	if errors.As(err, &ae) && ae.Drift {
+		t.Fatalf("err %v: a failed read is a failure the tick tries again, not a refusal (Drift)", err)
+	}
+	if got := w.file(t).roster; got.Returning || got.Rev != before.Rev {
+		t.Fatalf("roster changed: %+v", got)
+	}
+	if wrote := w.writes(mark); len(wrote) != 0 {
+		t.Fatalf("wrote %v", wrote)
 	}
 }
 
