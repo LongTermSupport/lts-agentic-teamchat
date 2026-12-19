@@ -544,7 +544,10 @@ func memberRecords(v teamView, roster proto.Roster, server string) []records.Rec
 		if !found {
 			p = presenceUnknown
 		}
-		m := records.Member{Team: v.id, Handle: hd.String(), Role: roster.Members[id].Role, Present: p == presenceOnline, Presence: p}
+		m := records.Member{
+			Team: v.id, Handle: hd.String(), Role: roster.Members[id].Role, Present: p == presenceOnline, Presence: p,
+			Nickname: roster.Members[id].Nickname,
+		}
 		if kit, seen := v.kits[id]; seen {
 			m.Kit = &kit
 		}

@@ -48,6 +48,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00022-a-queued-post-is-not-a-settled-one](00022-a-queued-post-is-not-a-settled-one/PLAN.md) — In Progress: a retry of a close or reopen whose post is still queued answers queued, never settled (issue 98)
 
+- [00023-seat-nicknames](00023-seat-nicknames/PLAN.md) — In Progress: a team declares a short label for a seat, shown wherever a human sees it; the handle stays the identity (issue 160)
+
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
@@ -58,6 +60,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Statistics
 
-- **Total**: 22
-- **Active**: 19
+- **Total**: 23
+- **Active**: 20
 - **Completed**: 3
