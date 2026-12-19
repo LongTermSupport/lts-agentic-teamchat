@@ -90,6 +90,17 @@ another), not the approval. The test of it reaches the roster derivation, which 
 room is made in `apply`; the refusal leaving no earlier write at all (no human created before it)
 is not shown by a run-level test yet, and is not claimed.
 
+## The mail rooms in the records that list rooms
+
+Three records listed the rooms of a team by purpose and read back only the four every team has: the
+rooms record apply keeps, the status file's memberships, and the carry tail's rooms. The first
+wrote the mail rooms it then refused to read, so a team with the channel could not be applied a
+second time; the other two refused a row for a mail room. All three now accept `proto.AllPurposes`,
+and a test per record holds each to it. One consequence reaches outside this repository: a status
+file that carries a `mail-in` or `mail-out` membership is refused by a reader built before this, so
+a program that reads the status file (the ccy team board does) must be upgraded before a team
+declares the channel, as for the nickname. A team that declares none writes no such row.
+
 ## The roster mirror
 
 Neither mail account is in main, so neither can read the roster event. The admin writes the fields

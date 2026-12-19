@@ -315,3 +315,23 @@ func TestTheReaderAndTheSenderAreInNoRoomButTheirOwn(t *testing.T) {
 		t.Error("a worker of a team with no comms key left main")
 	}
 }
+
+// AllPurposes is every purpose a team's rooms can have, the two mail rooms included, so a reader
+// that must accept each room a record or a status lists is held to one list, and a room added to
+// RoomIDs.Known without it is caught here.
+func TestAllPurposesNamesEveryRoomAThatTeamCanHave(t *testing.T) {
+	ids := RoomIDs{Main: "!a:x", Reports: "!b:x", Questions: "!c:x", Meta: "!d:x", MailIn: "!e:x", MailOut: "!f:x"}
+	var known []string
+	for _, room := range ids.Known() {
+		known = append(known, room.Purpose)
+		if !slices.Contains(AllPurposes(), room.Purpose) {
+			t.Errorf("AllPurposes lacks %s, a room a team can have", room.Purpose)
+		}
+	}
+	if len(AllPurposes()) != len(known) {
+		t.Errorf("AllPurposes %v is not exactly the rooms a team can have %v", AllPurposes(), known)
+	}
+	if slices.Contains(Purposes(), PurposeMailIn) {
+		t.Error("Purposes, the four rooms every team has, names a mail room")
+	}
+}

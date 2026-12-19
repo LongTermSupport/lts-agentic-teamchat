@@ -424,10 +424,10 @@ func DecodeRooms(raw []byte, team paths.TeamID) (proto.RoomIDs, error) {
 		return proto.RoomIDs{}, err
 	}
 	r := &reader{file: "rooms.json"}
-	top := r.object(v, "rooms", []string{"v", "team"}, proto.Purposes()...)
+	top := r.object(v, "rooms", []string{"v", "team"}, proto.AllPurposes()...)
 	r.header(top, team)
 	var ids proto.RoomIDs
-	for _, key := range proto.Purposes() {
+	for _, key := range proto.AllPurposes() {
 		if val, ok := top[key]; ok {
 			*ids.Slot(key) = r.str(val, key, false, proto.ValidRoomID)
 		}

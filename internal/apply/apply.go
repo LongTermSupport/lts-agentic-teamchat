@@ -359,6 +359,13 @@ func (r *run) converge(ctx context.Context, step string) error {
 	if err != nil {
 		return failed(step, err)
 	}
+	// The mail rooms' copy of the roster (Plan 00024), written in the same run that wrote the
+	// roster, and only after a converge that finished: a mirror of a roster that was not written
+	// would be a copy of nothing.
+	t.Roster.Rev = max(t.Roster.Rev, r.files.roster.Rev)
+	if err = rooms.WriteMirror(ctx, r.d.Admin, t, res.Rooms, r.now()); err != nil {
+		return failed(step, err)
+	}
 	return nil
 }
 

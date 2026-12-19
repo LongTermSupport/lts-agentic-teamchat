@@ -2,6 +2,7 @@ package apply
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -166,5 +167,113 @@ func TestARefusedRosterOfATeamWithCommsSaysNotApplied(t *testing.T) {
 	plain := input(t, teamDoc()).Team
 	if got := refusedRoster(StepGate, plain, cause); strings.Contains(got.Error(), "not applied") {
 		t.Errorf("a team with no comms is refused with %q", got)
+	}
+}
+
+// mirrorIn is the roster mirror a room holds, found by its state event type.
+func (w *world) mirrorIn(t *testing.T, room string) (proto.Mirror, bool) {
+	t.Helper()
+	raw, err := w.admin.RoomState(t.Context(), room)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range parseState(t, raw) {
+		if e.Type != proto.MirrorType {
+			continue
+		}
+		m, err := proto.DecodeMirror(e.Content)
+		if err != nil {
+			t.Fatalf("the mirror in %s: %v", room, err)
+		}
+		return m, true
+	}
+	return proto.Mirror{}, false
+}
+
+// commsDoc is the team document declaring the channel.
+func commsDoc() map[string]any {
+	doc := teamDoc()
+	docTeam(doc)["comms"] = map[string]any{"reader": mailReader, "sender": mailSender, "room_seat": mailSeat}
+	return doc
+}
+
+// Plan 00024: a run that converges a team with a channel writes the roster mirror into the two mail
+// rooms, with the acting coordinator and the enrolled humans, and into no other room, so the reader
+// and the sender, who cannot read the roster in main, can judge whom to believe.
+func TestApplyWritesTheMirrorInTheTwoMailRooms(t *testing.T) {
+	w := newWorld(t)
+	w.applied(t, teamDoc())
+	w.addMember(t, coord, enrolled())
+	for _, h := range []string{mailReader, mailSender, mailSeat} {
+		w.srv.AddUser(h, "pw", false)
+		w.addMember(t, h, enrolled())
+	}
+	s := w.file(t)
+	s.roster.Coordinator = coord
+	if err := s.saveRoster(); err != nil {
+		t.Fatal(err)
+	}
+	in := input(t, commsDoc())
+	w.approve(t, in)
+	res := w.run(t, in)
+	if res.Rooms.MailIn == "" || res.Rooms.MailOut == "" {
+		t.Fatalf("rooms %+v: the mail rooms were not made", res.Rooms)
+	}
+	for name, room := range map[string]string{"mail-in": res.Rooms.MailIn, "mail-out": res.Rooms.MailOut} {
+		m, ok := w.mirrorIn(t, room)
+		if !ok {
+			t.Fatalf("%s holds no roster mirror", name)
+		}
+		if m.Coordinator != user(coord) || !slices.Equal(m.Humans, []string{user("alice"), user("bob")}) {
+			t.Errorf("%s mirror = %+v, want the coordinator %s and alice, bob", name, m, user(coord))
+		}
+		if stored := w.file(t).roster.Rev; m.Rev != stored || stored == 0 {
+			t.Errorf("%s mirror rev %d is not the stored roster's %d", name, m.Rev, stored)
+		}
+	}
+	for name, room := range map[string]string{"main": res.Rooms.Main, "reports": res.Rooms.Reports, "questions": res.Rooms.Questions, "meta": res.Rooms.Meta} {
+		if _, ok := w.mirrorIn(t, room); ok {
+			t.Errorf("the mirror is in %s", name)
+		}
+	}
+}
+
+// A team that declares no channel writes no mirror: its run is as before.
+func TestApplyWritesNoMirrorForATeamWithNoChannel(t *testing.T) {
+	w := newWorld(t)
+	mark := w.mark()
+	res := w.applied(t, teamDoc())
+	for _, line := range w.writes(mark) {
+		if strings.Contains(line, proto.MirrorType) {
+			t.Errorf("a team with no channel wrote %s", line)
+		}
+	}
+	for name, room := range map[string]string{"main": res.Rooms.Main, "reports": res.Rooms.Reports, "questions": res.Rooms.Questions, "meta": res.Rooms.Meta} {
+		if _, ok := w.mirrorIn(t, room); ok {
+			t.Errorf("the mirror is in %s", name)
+		}
+	}
+}
+
+// A rooms record is read back as it was written, for every room a team can have, the two mail rooms
+// included: a record that writes a room it then refuses to read stops the team's next apply.
+func TestTheRoomsRecordReadsBackEveryRoomItWrites(t *testing.T) {
+	id := func(c string) string { return "!" + strings.Repeat(c, 43) }
+	ids := proto.RoomIDs{Main: id("a"), Reports: id("b"), Questions: id("c"), Meta: id("d"), MailIn: id("e"), MailOut: id("f")}
+	for _, room := range ids.List() {
+		if room.ID == "" {
+			t.Fatalf("the fixture leaves %s empty", room.Purpose)
+		}
+	}
+	got, err := DecodeRooms(EncodeRooms(alphaID(), ids), alphaID())
+	if err != nil {
+		t.Fatalf("DecodeRooms of what EncodeRooms wrote: %v", err)
+	}
+	if got != ids {
+		t.Errorf("read back %+v, wrote %+v", got, ids)
+	}
+	plain := proto.RoomIDs{Main: ids.Main, Reports: ids.Reports, Questions: ids.Questions, Meta: ids.Meta}
+	if got, err = DecodeRooms(EncodeRooms(alphaID(), plain), alphaID()); err != nil || got != plain {
+		t.Errorf("a team with no channel reads back %+v, %v, wrote %+v", got, err, plain)
 	}
 }

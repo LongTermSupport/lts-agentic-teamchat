@@ -34,6 +34,11 @@ var (
 // Purposes is every room purpose, in A 5.2's creation order.
 func Purposes() []string { return slices.Concat(HumanPurposes, AgentPurposes) }
 
+// AllPurposes is every purpose a team's rooms can have: the four every team has, then the two comms
+// rooms of a team that declares the channel. A record or a status that lists the rooms a team has
+// is held to this list, since RoomIDs.Known may include the comms rooms.
+func AllPurposes() []string { return append(Purposes(), PurposeMailIn, PurposeMailOut) }
+
 // HumanPurpose is whether purpose is one of the human rooms'.
 func HumanPurpose(purpose string) bool { return slices.Contains(HumanPurposes, purpose) }
 
