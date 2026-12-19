@@ -89,8 +89,9 @@ be sent (the canonical recipient, the subject, the body and every header the ada
 edit to any after approval voids it), and re-checks the requester's roster role. It checks by
 running the `teamchat verify` command as an enrolled account with member state, never by
 re-implementing the human-versus-peer judgement on the homeserver, which would drift; verify
-reads the event in a room, so the adapter is in the two rooms where requests and approvals
-happen and nowhere else: **mail-in** (the adapter posts its checked summaries; the mail-room seat
+reads the event in a room, and today it reads only the main and questions rooms (its `--room`
+choice), so extending it to the mail-out room is new teamchat work (Task 1.2). The adapter is
+in the two rooms where requests and approvals happen and nowhere else: **mail-in** (the adapter posts its checked summaries; the mail-room seat
 and humans read; the coordinator gets a count) and **mail-out** (the coordinator posts send
 requests, the adapter posts drafts and results, humans approve; no summaries).
 

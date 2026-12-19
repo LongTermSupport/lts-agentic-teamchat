@@ -218,7 +218,10 @@ owner then. Task 1.3 also waits on the ccy job runner.
   the reader in mail-in and the sender in mail-out, each in its one room) is settled, and the
   approval check is the `teamchat verify` command run as an enrolled account that sees the room
   where a human approves.
-- [ ] ⬜ **Task 1.2**: teamchat's side, test first: the two mail rooms in the roster; the reader
+- [ ] ⬜ **Task 1.2**: teamchat's side, test first: `teamchat verify` reads the mail-out room
+  too (today its `--room` is main or questions only: the room check, the event lookup and the
+  engine and wire layers each learn the room), as an enrolled account that is in that room and
+  no other, seen red first; the two mail rooms in the roster; the reader
   and sender accounts as ordinary workers in the members list, the adapter class in a separate
   roster key, converged into their one room each (and the declared humans into mail-out); tests
   against the homeserver (joins and power levels) that neither can join or post to any other

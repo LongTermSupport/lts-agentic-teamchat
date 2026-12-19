@@ -38,7 +38,7 @@ wiring). `cmd/teamchat` is the member binary, whose verb list must not carry it,
 accepted trust boundary, and the supervisor is the only intended caller. The notice is posted as
 the team's machine-alert account (Decision 6), never as a seat and never as the admin. The host
 user holds no token for it: the verb asks the admin's serve path, which holds the alert token in
-the admin state and posts it, with that path's caller check as the gate. The rate-limit state
+the admin state and posts it, with that path's caller class (root) as the gate. The rate-limit state
 is in the admin state too, under no seat directory, or a member could reset its own limits.
 
 ### 2. How a reader tells it from a member message
@@ -199,8 +199,13 @@ Task 1.4 before any build:
 - **The token cannot be scoped.** A Matrix token is not limited to one verb, so a token in the
   host state directory would let any host-user process post anything as the alert, past the
   verb's checks. So the host user holds no token: the verb asks the admin's serve path, which
-  holds the alert token in the admin state and posts it, with the serve path's caller check as
-  the gate (this also answers the open question of where the verb's credential is read from). The
+  holds the alert token in the admin state and posts it (this also answers the open question of
+  where the verb's credential is read from). The gate is the admin's caller class, which today is
+  the OS user: `member serve` is a root-class verb (`internal/admin/run.go`), so only root
+  reaches it, and its operations carry fixed field sets with none for an alert. The alert
+  operation is therefore a new fixed-field operation on that path, run by the verb as root; a
+  caller that is not root (a host user, `ClassOther`) is refused, and giving such a caller a
+  narrower class is a new design decision that goes to review and the owner before any code. The
   serve path takes the closed fields only (the kind, the seat, the keyed values), never free
   text, and validates the key table and the rate windows itself; the verb is only a client of it,
   so a host-user process that reaches the serve path cannot post arbitrary text as the alert. And
@@ -259,8 +264,9 @@ Task 1.4 before any build:
   goes there too (a new file, never in a seat directory). The verb runs as the host's OS user and
   the admin state is owned by the admin user, so the verb cannot read a token: it reaches the
   admin through the path the admin already serves (the `internal/admin` serve path), whose caller
-  check is the real "who may run it" gate. The build plan must read that path first and, if it
-  has no caller check that a container cannot satisfy, stop and say so before any code.
+  class is the real "who may run it" gate: today root only (Decision 6). The build must confirm
+  the supervisor's host side runs the verb as root, and if it cannot, stop and say so before any
+  code, because a narrower caller class is a design decision for review and the owner.
 - [ ] ⬜ **Task 1.2**: first independent read (go-qa-ci seat) done; its two MUSTs (rate windows
   matching the consumer, the digest body) and its SHOULDs and NITs are addressed in this
   revision. A second read of the revision is the remaining step, and the task stays open until
