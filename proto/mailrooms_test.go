@@ -1,6 +1,8 @@
 package proto
 
 import (
+	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -24,7 +26,7 @@ func TestRosterMailRoomsAreOptional(t *testing.T) {
 	if r.Rooms.MailIn != "" || r.Rooms.MailOut != "" || strings.Contains(wire, "mail") {
 		t.Fatalf("a record without mail rooms: %+v %s", r.Rooms, wire)
 	}
-	back, err := DecodeRoster(withMailRooms(r).Encode(), testServer, testTeam, mainRoom)
+	back, err := DecodeRoster(withComms(r).Encode(), testServer, testTeam, mainRoom)
 	if err != nil || back.Rooms.MailIn != mailInRoom || back.Rooms.MailOut != mailOutRoom {
 		t.Fatalf("a record with mail rooms: %v %+v", err, back.Rooms)
 	}
@@ -38,15 +40,15 @@ func TestRosterMailRoomsAreOptional(t *testing.T) {
 func TestRosterMailRoomsAreDistinctAndPaired(t *testing.T) {
 	r := testRoster(t)
 	cases := map[string]func(*Roster){
-		"in is main":        func(x *Roster) { *x = withMailRooms(*x); x.Rooms.MailIn = mainRoom },
-		"in is reports":     func(x *Roster) { *x = withMailRooms(*x); x.Rooms.MailIn = reportsRoom },
-		"out is questions":  func(x *Roster) { *x = withMailRooms(*x); x.Rooms.MailOut = questionsRoom },
-		"out is meta":       func(x *Roster) { *x = withMailRooms(*x); x.Rooms.Meta = metaRoom; x.Rooms.MailOut = metaRoom },
-		"in is out":         func(x *Roster) { *x = withMailRooms(*x); x.Rooms.MailOut = mailInRoom },
-		"in is not a room":  func(x *Roster) { *x = withMailRooms(*x); x.Rooms.MailIn = "!short" },
+		"in is main":        func(x *Roster) { *x = withComms(*x); x.Rooms.MailIn = mainRoom },
+		"in is reports":     func(x *Roster) { *x = withComms(*x); x.Rooms.MailIn = reportsRoom },
+		"out is questions":  func(x *Roster) { *x = withComms(*x); x.Rooms.MailOut = questionsRoom },
+		"out is meta":       func(x *Roster) { *x = withComms(*x); x.Rooms.Meta = metaRoom; x.Rooms.MailOut = metaRoom },
+		"in is out":         func(x *Roster) { *x = withComms(*x); x.Rooms.MailOut = mailInRoom },
+		"in is not a room":  func(x *Roster) { *x = withComms(*x); x.Rooms.MailIn = "!short" },
 		"only in":           func(x *Roster) { x.Rooms.MailIn = mailInRoom },
 		"only out":          func(x *Roster) { x.Rooms.MailOut = mailOutRoom },
-		"out is not a room": func(x *Roster) { *x = withMailRooms(*x); x.Rooms.MailOut = "not a room" },
+		"out is not a room": func(x *Roster) { *x = withComms(*x); x.Rooms.MailOut = "not a room" },
 	}
 	for name, mutate := range cases {
 		bad := r
@@ -55,7 +57,7 @@ func TestRosterMailRoomsAreDistinctAndPaired(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if err := withMailRooms(r).Validate(testServer, testTeam, mainRoom); err != nil {
+	if err := withComms(r).Validate(testServer, testTeam, mainRoom); err != nil {
 		t.Fatalf("a valid pair: %v", err)
 	}
 }
@@ -95,5 +97,148 @@ func TestDesiredKeepsTheMailRoomsThatExist(t *testing.T) {
 	}
 	if got := ids.Known(); len(got) != 6 {
 		t.Fatalf("the rooms that exist: %v", got)
+	}
+}
+
+// A team declares the channel with a roster `comms` key naming its two accounts, the reader and the
+// sender: ordinary workers in the members list, so a reader from before the key sees plain workers
+// with authority none and ignores the key. The key and the two rooms go together: a record with one
+// and not the other cannot work.
+func withComms(r Roster) Roster {
+	r = withMailRooms(r)
+	r.Comms = Comms{Reader: workerID, Sender: lxcWorkerID}
+	return r
+}
+
+func TestRosterCommsRoundTripsAndIsAbsentByDefault(t *testing.T) {
+	r := testRoster(t)
+	if r.Comms.set() || strings.Contains(string(r.Encode().Compact()), "comms") {
+		t.Fatalf("a record without comms: %+v", r.Comms)
+	}
+	back, err := DecodeRoster(withComms(r).Encode(), testServer, testTeam, mainRoom)
+	if err != nil || back.Comms.Reader != workerID || back.Comms.Sender != lxcWorkerID {
+		t.Fatalf("a record with comms: %v %+v", err, back.Comms)
+	}
+	if got, ok := withComms(r).Encode().Get("comms"); !ok || !got.Equal(Comms{Reader: workerID, Sender: lxcWorkerID}.Encode()) {
+		t.Fatalf("the key as written: %s", got.Compact())
+	}
+}
+
+func TestRosterCommsRefusesWhatCannotWork(t *testing.T) {
+	r := testRoster(t)
+	cases := map[string]func(*Roster){
+		"comms without the rooms":  func(x *Roster) { x.Comms = Comms{Reader: workerID, Sender: lxcWorkerID} },
+		"the rooms without comms":  func(x *Roster) { *x = withMailRooms(*x) },
+		"no sender":                func(x *Roster) { *x = withComms(*x); x.Comms.Sender = "" },
+		"no reader":                func(x *Roster) { *x = withComms(*x); x.Comms.Reader = "" },
+		"one account for both":     func(x *Roster) { *x = withComms(*x); x.Comms.Sender = workerID },
+		"the reader is no member":  func(x *Roster) { *x = withComms(*x); x.Comms.Reader = "@nobody:" + testServer },
+		"the sender is no member":  func(x *Roster) { *x = withComms(*x); x.Comms.Sender = "@nobody:" + testServer },
+		"the reader coordinates":   func(x *Roster) { *x = withComms(*x); x.Comms.Reader = coordID },
+		"the sender coordinates":   func(x *Roster) { *x = withComms(*x); x.Comms.Sender = coordID },
+		"the reader is a probe":    func(x *Roster) { *x = withComms(*x); x.Comms.Reader = probeID },
+		"the reader is parked":     func(x *Roster) { *x = withComms(*x); x.Comms.Reader = parkedID },
+		"the sender is a probe":    func(x *Roster) { *x = withComms(*x); x.Comms.Sender = probeID },
+		"the reader is the sender": func(x *Roster) { *x = withComms(*x); x.Comms.Reader = lxcWorkerID },
+	}
+	for name, mutate := range cases {
+		bad := r
+		mutate(&bad)
+		if err := bad.Validate(testServer, testTeam, mainRoom); rosterRule(err) != "comms" && rosterRule(err) != "rooms" {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := withComms(r).Validate(testServer, testTeam, mainRoom); err != nil {
+		t.Fatalf("a valid declaration: %v", err)
+	}
+}
+
+// postsAs is whether user can post a message in the room whose power levels are power: their level
+// (their own entry, else users_default) is at least the level messages need.
+func postsAs(t *testing.T, power Value, user string) bool {
+	t.Helper()
+	var p struct {
+		Users        map[string]int `json:"users"`
+		UsersDefault int            `json:"users_default"`
+		StateDefault int            `json:"state_default"`
+		Events       map[string]int `json:"events"`
+	}
+	if err := json.Unmarshal(power.Compact(), &p); err != nil {
+		t.Fatalf("power levels %s: %v", power.Compact(), err)
+	}
+	level, ok := p.Users[user]
+	if !ok {
+		level = p.UsersDefault
+	}
+	need, ok := p.Events[MessageType]
+	if !ok {
+		t.Fatalf("no level for messages in %s", power.Compact())
+	}
+	if p.StateDefault != 100 || level >= 100 {
+		t.Fatalf("a state event is not held by the admin alone: %s", power.Compact())
+	}
+	return level >= need
+}
+
+// Plan 00024 ROOMS-DESIGN: a team that declares the channel gets the two comms rooms after the four
+// it has, and its roster is written only once all six exist.
+func TestDesiredMakesTheMailRoomsAfterTheFourAndHoldsTheRosterForThem(t *testing.T) {
+	r := testRoster(t)
+	r.Comms = Comms{Reader: workerID, Sender: lxcWorkerID}
+	specs := Desired(testServer, r, allRooms(), "", "")
+	in := specFor(t, specs, PurposeMailIn)
+	if in.RoomID != "" || len(specs) != 5 {
+		t.Fatalf("after the four: mail-in is %q of %d specs", in.RoomID, len(specs))
+	}
+	if hasState(specFor(t, specs, PurposeMain), RosterType) {
+		t.Fatal("the roster was written before the mail rooms exist")
+	}
+	ids := allRooms()
+	ids.MailIn = mailInRoom
+	specs = Desired(testServer, r, ids, "", "")
+	if out := specFor(t, specs, PurposeMailOut); out.RoomID != "" || len(specs) != 6 {
+		t.Fatalf("after mail-in: mail-out is %q of %d specs", out.RoomID, len(specs))
+	}
+	ids.MailOut = mailOutRoom
+	specs = Desired(testServer, r, ids, "", "")
+	if !hasState(specFor(t, specs, PurposeMain), RosterType) {
+		t.Fatal("the roster was not written with all six rooms")
+	}
+	if specFor(t, specs, PurposeMain).Invite == nil {
+		t.Fatal("no invites once the roster exists")
+	}
+}
+
+func TestTheMailRoomsMembershipAndWhoPosts(t *testing.T) {
+	r := testRoster(t)
+	r.Comms = Comms{Reader: workerID, Sender: lxcWorkerID}
+	ids := allRooms()
+	ids.MailIn, ids.MailOut = mailInRoom, mailOutRoom
+	specs := Desired(testServer, r, ids, "", "")
+	in, out := specFor(t, specs, PurposeMailIn), specFor(t, specs, PurposeMailOut)
+	wantIn := []string{aliceID, workerID}
+	wantOut := []string{aliceID, coordID, lxcWorkerID}
+	slices.Sort(wantIn)
+	slices.Sort(wantOut)
+	if !slices.Equal(in.Members, wantIn) || !slices.Equal(in.Invite, wantIn) {
+		t.Errorf("mail-in members %v invite %v, want %v: the reader and the humans, never the coordinator", in.Members, in.Invite, wantIn)
+	}
+	if !slices.Equal(out.Members, wantOut) || !slices.Equal(out.Invite, wantOut) {
+		t.Errorf("mail-out members %v invite %v, want %v: the coordinator, the sender and the humans, never the reader", out.Members, out.Invite, wantOut)
+	}
+	for _, room := range []RoomSpec{in, out} {
+		if got := string(stateOf(t, room, JoinRulesType).Compact()); got != `{"join_rule":"invite"}` {
+			t.Errorf("%s join rule %s", room.Purpose, got)
+		}
+	}
+	inPower, outPower := stateOf(t, in, PowerLevelsType), stateOf(t, out, PowerLevelsType)
+	everyone := []string{aliceID, coordID, workerID, lxcWorkerID, probeID, parkedID, AdminID(testServer), "@stranger:" + testServer}
+	for _, user := range everyone {
+		if got, want := postsAs(t, inPower, user), user == workerID; got != want {
+			t.Errorf("mail-in: %s posts = %v, want %v (only the reader)", user, got, want)
+		}
+		if got, want := postsAs(t, outPower, user), slices.Contains(wantOut, user); got != want {
+			t.Errorf("mail-out: %s posts = %v, want %v (the coordinator, the sender and the humans)", user, got, want)
+		}
 	}
 }

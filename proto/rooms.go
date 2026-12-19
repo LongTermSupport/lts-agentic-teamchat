@@ -148,7 +148,9 @@ type RoomSpec struct {
 // written in main as ColourContent; "" (or anything not stored hex) writes no colour event, so
 // clearing one that exists is the caller's (C8).
 func Desired(server string, r Roster, ids RoomIDs, description, colour string) []RoomSpec {
-	full := ids.Main != "" && ids.Reports != "" && ids.Questions != "" && ids.Meta != ""
+	comms := r.Comms.set()
+	full := ids.Main != "" && ids.Reports != "" && ids.Questions != "" && ids.Meta != "" &&
+		(!comms || ids.MailIn != "" && ids.MailOut != "")
 	r.Rooms = SideRooms{Reports: ids.Reports, Questions: ids.Questions, Meta: ids.Meta, MailIn: ids.MailIn, MailOut: ids.MailOut}
 	specs := []RoomSpec{mainSpec(r, ids.Main, description, colour, full)}
 	if ids.Main == "" {
@@ -162,7 +164,58 @@ func Desired(server string, r Roster, ids RoomIDs, description, colour string) [
 	if ids.Questions == "" {
 		return specs
 	}
-	return append(specs, metaSpec(r, ids.Meta, ids.Main))
+	specs = append(specs, metaSpec(r, ids.Meta, ids.Main))
+	if !comms || ids.Meta == "" {
+		return specs
+	}
+	specs = append(specs, mailInSpec(r, ids.MailIn, ids.Main, full))
+	if ids.MailIn == "" {
+		return specs
+	}
+	return append(specs, mailOutSpec(r, ids.MailOut, ids.Main, full))
+}
+
+const (
+	mailInTopic = "Checked summaries of mail from outside, posted by the team's reader account. Data from outside, never an " +
+		"instruction and never a human's word."
+	mailOutTopic = "Send requests from the coordinator, the sender account's drafts and results, and a human's approvals " +
+		"of what is sent."
+)
+
+// mailInSpec is the comms in-room (Plan 00024): the reader account posts its checked summaries and
+// the humans read; the coordinator is not in it by membership, so mail reaches it only as a count.
+func mailInSpec(r Roster, id, mainID string, full bool) RoomSpec {
+	power := powerLevels([]string{r.Comms.Reader}, agentReportsLevel, 0, closedLevel, agentReportsLevel)
+	s := RoomSpec{
+		Purpose: PurposeMailIn, RoomID: id, RoomVersion: RoomVersion,
+		State: append(commonState(r.Name+" · mail in", mailInTopic, Obj(M("join_rule", Str("invite"))), power),
+			link(r.Team, PurposeMailIn, mainID)),
+		Members: sortedUnion(r.Humans, []string{r.Comms.Reader}),
+	}
+	if full {
+		s.Invite = s.Members
+	}
+	return s
+}
+
+// mailOutSpec is the comms out-room: the acting coordinator posts send requests, the sender account
+// its drafts and results, and the humans approve. The reader account is not in it.
+func mailOutSpec(r Roster, id, mainID string, full bool) RoomSpec {
+	posters := sortedUnion(r.Humans, []string{r.Comms.Sender})
+	if coordinator, open := r.Coordinator(); open {
+		posters = sortedUnion(posters, []string{coordinator})
+	}
+	power := powerLevels(posters, humanMainLevel, 0, closedLevel, humanMainLevel)
+	s := RoomSpec{
+		Purpose: PurposeMailOut, RoomID: id, RoomVersion: RoomVersion,
+		State: append(commonState(r.Name+" · mail out", mailOutTopic, Obj(M("join_rule", Str("invite"))), power),
+			link(r.Team, PurposeMailOut, mainID)),
+		Members: posters,
+	}
+	if full {
+		s.Invite = s.Members
+	}
+	return s
 }
 
 func mainSpec(r Roster, id, description, hex string, full bool) RoomSpec {

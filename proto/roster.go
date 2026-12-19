@@ -59,6 +59,54 @@ type Roster struct {
 	Forge         Forge
 	Limits        Limits
 	Failover      Failover
+	Comms         Comms
+}
+
+// Comms is the roster's optional `comms` key (Plan 00024): the two accounts of a team's comms
+// adapter, the reader that posts checked summaries in mail-in and the sender that acts in
+// mail-out. Both are ordinary workers in the members list, so a reader from before the key sees
+// plain workers with authority none and ignores the key. The zero value is a team that declares
+// none, written as no key; the key and the two comms rooms go together.
+type Comms struct {
+	Reader, Sender string
+}
+
+func (c Comms) set() bool { return c.Reader != "" || c.Sender != "" }
+
+// Encode is the comms key's object.
+func (c Comms) Encode() Value {
+	return Obj(M("reader", Str(c.Reader)), M("sender", Str(c.Sender)))
+}
+
+func decodeComms(f *fields) Comms {
+	obj, ok := f.object("comms", true, "comms")
+	if !ok {
+		return Comms{}
+	}
+	cf := readFields(obj, "comms")
+	c := Comms{Reader: cf.str("reader", true, "comms"), Sender: cf.str("sender", true, "comms")}
+	f.fail(cf.rule)
+	return c
+}
+
+// validComms is whether the key is absent with no mail room, or names two distinct member
+// workers, not parked and not a failover seat, with both mail rooms present.
+func (r Roster) validComms() bool {
+	c := r.Comms
+	if !c.set() {
+		return r.Rooms.MailIn == "" && r.Rooms.MailOut == ""
+	}
+	if c.Reader == "" || c.Sender == "" || c.Reader == c.Sender || r.Rooms.MailIn == "" || r.Rooms.MailOut == "" {
+		return false
+	}
+	fo := append([]string{r.Failover.Primary}, r.Failover.Standbys...)
+	for _, id := range []string{c.Reader, c.Sender} {
+		m, ok := r.Members[id]
+		if !ok || m.Role != RoleWorker || m.Parked || slices.Contains(fo, id) {
+			return false
+		}
+	}
+	return true
 }
 
 // Failover is the roster's optional `failover` key (Plan 00002): the declared primary coordinator,
@@ -160,6 +208,9 @@ func DecodeRoster(v Value, server, team, mainRoom string) (Roster, error) {
 	}
 	if f.has("failover") {
 		r.Failover = decodeFailover(f)
+	}
+	if f.has("comms") {
+		r.Comms = decodeComms(f)
 	}
 	if f.rule != "" {
 		return Roster{}, &RosterError{Rule: f.rule}
@@ -338,6 +389,7 @@ func (r Roster) Validate(server, team, mainRoom string) error {
 		{r.validNicknames(), "nickname"},
 		{r.validFailover(), "failover"},
 		{validSideRooms(r.Rooms, mainRoom), "rooms"},
+		{r.validComms(), "comms"},
 	}
 	for _, c := range checks {
 		if !c.ok {
@@ -467,6 +519,9 @@ func (r Roster) Encode() Value {
 	}
 	if r.Failover.set() {
 		out = append(out, M("failover", r.Failover.Encode()))
+	}
+	if r.Comms.set() {
+		out = append(out, M("comms", r.Comms.Encode()))
 	}
 	return Obj(out...)
 }
