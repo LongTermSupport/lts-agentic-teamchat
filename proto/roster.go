@@ -69,13 +69,16 @@ type Roster struct {
 // none, written as no key; the key and the two comms rooms go together.
 type Comms struct {
 	Reader, Sender string
+	// RoomSeat is the one seat that reads the proxy's short strings in mail-in. It is a member of
+	// mail-in and of no other room the coordinator reads but main, and never of mail-out.
+	RoomSeat string
 }
 
-func (c Comms) set() bool { return c.Reader != "" || c.Sender != "" }
+func (c Comms) set() bool { return c.Reader != "" || c.Sender != "" || c.RoomSeat != "" }
 
 // Encode is the comms key's object.
 func (c Comms) Encode() Value {
-	return Obj(M("reader", Str(c.Reader)), M("sender", Str(c.Sender)))
+	return Obj(M("reader", Str(c.Reader)), M("sender", Str(c.Sender)), M("room_seat", Str(c.RoomSeat)))
 }
 
 func decodeComms(f *fields) Comms {
@@ -84,23 +87,25 @@ func decodeComms(f *fields) Comms {
 		return Comms{}
 	}
 	cf := readFields(obj, "comms")
-	c := Comms{Reader: cf.str("reader", true, "comms"), Sender: cf.str("sender", true, "comms")}
+	c := Comms{Reader: cf.str("reader", true, "comms"), Sender: cf.str("sender", true, "comms"), RoomSeat: cf.str("room_seat", true, "comms")}
 	f.fail(cf.rule)
 	return c
 }
 
-// validComms is whether the key is absent with no mail room, or names two distinct member
-// workers, not parked and not a failover seat, with both mail rooms present.
+// validComms is whether the key is absent with no mail room, or names three distinct member
+// workers (reader, sender, room seat), not parked and not a failover seat, with both mail rooms
+// present.
 func (r Roster) validComms() bool {
 	c := r.Comms
 	if !c.set() {
 		return r.Rooms.MailIn == "" && r.Rooms.MailOut == ""
 	}
-	if c.Reader == "" || c.Sender == "" || c.Reader == c.Sender || r.Rooms.MailIn == "" || r.Rooms.MailOut == "" {
+	seats := []string{c.Reader, c.Sender, c.RoomSeat}
+	if slices.Contains(seats, "") || r.Rooms.MailIn == "" || r.Rooms.MailOut == "" || len(sortedUnion(seats, nil)) != len(seats) {
 		return false
 	}
 	fo := append([]string{r.Failover.Primary}, r.Failover.Standbys...)
-	for _, id := range []string{c.Reader, c.Sender} {
+	for _, id := range seats {
 		m, ok := r.Members[id]
 		if !ok || m.Role != RoleWorker || m.Parked || slices.Contains(fo, id) {
 			return false

@@ -190,7 +190,7 @@ func mailInSpec(r Roster, id, mainID string, full bool) RoomSpec {
 		Purpose: PurposeMailIn, RoomID: id, RoomVersion: RoomVersion,
 		State: append(commonState(r.Name+" · mail in", mailInTopic, Obj(M("join_rule", Str("invite"))), power),
 			link(r.Team, PurposeMailIn, mainID)),
-		Members: sortedUnion(r.Humans, []string{r.Comms.Reader}),
+		Members: sortedUnion(r.Humans, []string{r.Comms.Reader, r.Comms.RoomSeat}),
 	}
 	if full {
 		s.Invite = s.Members
@@ -314,7 +314,9 @@ func questionsSpec(server string, r Roster, id, mainID string, full bool) RoomSp
 	}
 	var readers []string
 	for member, m := range r.Members {
-		if !m.Parked {
+		// The comms room seat reads attacker-steered text, so no room the coordinator reads but main
+		// holds it (Plan 00024).
+		if !m.Parked && (!r.Comms.set() || member != r.Comms.RoomSeat) {
 			readers = append(readers, member)
 		}
 	}

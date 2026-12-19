@@ -2,6 +2,7 @@ package proto
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +11,8 @@ import (
 var (
 	mailInRoom  = "!" + strings.Repeat("I", 43)
 	mailOutRoom = "!" + strings.Repeat("O", 43)
+	// roomSeatID is the seat that reads the proxy's short strings in mail-in.
+	roomSeatID = UserID("myrepo.5+desk.podman", testServer)
 )
 
 func withMailRooms(r Roster) Roster {
@@ -106,7 +109,10 @@ func TestDesiredKeepsTheMailRoomsThatExist(t *testing.T) {
 // and not the other cannot work.
 func withComms(r Roster) Roster {
 	r = withMailRooms(r)
-	r.Comms = Comms{Reader: workerID, Sender: lxcWorkerID}
+	members := maps.Clone(r.Members)
+	members[roomSeatID] = RosterMember{Role: RoleWorker, HumanText: true}
+	r.Members = members
+	r.Comms = Comms{Reader: workerID, Sender: lxcWorkerID, RoomSeat: roomSeatID}
 	return r
 }
 
@@ -119,7 +125,7 @@ func TestRosterCommsRoundTripsAndIsAbsentByDefault(t *testing.T) {
 	if err != nil || back.Comms.Reader != workerID || back.Comms.Sender != lxcWorkerID {
 		t.Fatalf("a record with comms: %v %+v", err, back.Comms)
 	}
-	if got, ok := withComms(r).Encode().Get("comms"); !ok || !got.Equal(Comms{Reader: workerID, Sender: lxcWorkerID}.Encode()) {
+	if got, ok := withComms(r).Encode().Get("comms"); !ok || !got.Equal(Comms{Reader: workerID, Sender: lxcWorkerID, RoomSeat: roomSeatID}.Encode()) {
 		t.Fatalf("the key as written: %s", got.Compact())
 	}
 }
@@ -127,7 +133,7 @@ func TestRosterCommsRoundTripsAndIsAbsentByDefault(t *testing.T) {
 func TestRosterCommsRefusesWhatCannotWork(t *testing.T) {
 	r := testRoster(t)
 	cases := map[string]func(*Roster){
-		"comms without the rooms":  func(x *Roster) { x.Comms = Comms{Reader: workerID, Sender: lxcWorkerID} },
+		"comms without the rooms":  func(x *Roster) { x.Comms = Comms{Reader: workerID, Sender: lxcWorkerID, RoomSeat: roomSeatID} },
 		"the rooms without comms":  func(x *Roster) { *x = withMailRooms(*x) },
 		"no sender":                func(x *Roster) { *x = withComms(*x); x.Comms.Sender = "" },
 		"no reader":                func(x *Roster) { *x = withComms(*x); x.Comms.Reader = "" },
@@ -140,6 +146,12 @@ func TestRosterCommsRefusesWhatCannotWork(t *testing.T) {
 		"the reader is parked":     func(x *Roster) { *x = withComms(*x); x.Comms.Reader = parkedID },
 		"the sender is a probe":    func(x *Roster) { *x = withComms(*x); x.Comms.Sender = probeID },
 		"the reader is the sender": func(x *Roster) { *x = withComms(*x); x.Comms.Reader = lxcWorkerID },
+		"no room seat":             func(x *Roster) { *x = withComms(*x); x.Comms.RoomSeat = "" },
+		"the room seat is no member": func(x *Roster) { *x = withComms(*x); x.Comms.RoomSeat = "@nobody:" + testServer },
+		"the room seat coordinates":  func(x *Roster) { *x = withComms(*x); x.Comms.RoomSeat = coordID },
+		"the room seat is parked":    func(x *Roster) { *x = withComms(*x); x.Comms.RoomSeat = parkedID },
+		"the room seat is the reader": func(x *Roster) { *x = withComms(*x); x.Comms.RoomSeat = workerID },
+		"the room seat is the sender": func(x *Roster) { *x = withComms(*x); x.Comms.RoomSeat = lxcWorkerID },
 	}
 	for name, mutate := range cases {
 		bad := r
@@ -184,7 +196,7 @@ func postsAs(t *testing.T, power Value, user string) bool {
 // it has, and its roster is written only once all six exist.
 func TestDesiredMakesTheMailRoomsAfterTheFourAndHoldsTheRosterForThem(t *testing.T) {
 	r := testRoster(t)
-	r.Comms = Comms{Reader: workerID, Sender: lxcWorkerID}
+	r.Comms = Comms{Reader: workerID, Sender: lxcWorkerID, RoomSeat: roomSeatID}
 	specs := Desired(testServer, r, allRooms(), "", "")
 	in := specFor(t, specs, PurposeMailIn)
 	if in.RoomID != "" || len(specs) != 5 {
@@ -211,12 +223,12 @@ func TestDesiredMakesTheMailRoomsAfterTheFourAndHoldsTheRosterForThem(t *testing
 
 func TestTheMailRoomsMembershipAndWhoPosts(t *testing.T) {
 	r := testRoster(t)
-	r.Comms = Comms{Reader: workerID, Sender: lxcWorkerID}
+	r.Comms = Comms{Reader: workerID, Sender: lxcWorkerID, RoomSeat: roomSeatID}
 	ids := allRooms()
 	ids.MailIn, ids.MailOut = mailInRoom, mailOutRoom
 	specs := Desired(testServer, r, ids, "", "")
 	in, out := specFor(t, specs, PurposeMailIn), specFor(t, specs, PurposeMailOut)
-	wantIn := []string{aliceID, workerID}
+	wantIn := []string{aliceID, workerID, roomSeatID}
 	wantOut := []string{aliceID, coordID, lxcWorkerID}
 	slices.Sort(wantIn)
 	slices.Sort(wantOut)
@@ -232,7 +244,7 @@ func TestTheMailRoomsMembershipAndWhoPosts(t *testing.T) {
 		}
 	}
 	inPower, outPower := stateOf(t, in, PowerLevelsType), stateOf(t, out, PowerLevelsType)
-	everyone := []string{aliceID, coordID, workerID, lxcWorkerID, probeID, parkedID, AdminID(testServer), "@stranger:" + testServer}
+	everyone := []string{aliceID, coordID, workerID, lxcWorkerID, roomSeatID, probeID, parkedID, AdminID(testServer), "@stranger:" + testServer}
 	for _, user := range everyone {
 		if got, want := postsAs(t, inPower, user), user == workerID; got != want {
 			t.Errorf("mail-in: %s posts = %v, want %v (only the reader)", user, got, want)
@@ -240,5 +252,29 @@ func TestTheMailRoomsMembershipAndWhoPosts(t *testing.T) {
 		if got, want := postsAs(t, outPower, user), slices.Contains(wantOut, user); got != want {
 			t.Errorf("mail-out: %s posts = %v, want %v (the coordinator, the sender and the humans)", user, got, want)
 		}
+	}
+}
+
+// The room seat reads attacker-steered strings, so it is a path to the coordinator and is bounded
+// by membership: it is in mail-in and no other room the coordinator reads (the questions room), and
+// never in mail-out. It stays in main with every member; what it may say there is the member kit's
+// command rule, not a room's membership.
+func TestTheRoomSeatIsInMailInAndInNoRoomTheCoordinatorReadsButMain(t *testing.T) {
+	r := withComms(testRoster(t))
+	r.Rooms = SideRooms{}
+	ids := allRooms()
+	ids.MailIn, ids.MailOut = mailInRoom, mailOutRoom
+	specs := Desired(testServer, r, ids, "", "")
+	for purpose, want := range map[string]bool{
+		PurposeMailIn: true, PurposeMailOut: false, PurposeQuestions: false, PurposeMain: true,
+	} {
+		if got := slices.Contains(specFor(t, specs, purpose).Members, roomSeatID); got != want {
+			t.Errorf("the room seat is in %s = %v, want %v", purpose, got, want)
+		}
+	}
+	other := UserID("myrepo.6+desk.podman", testServer)
+	r.Members[other] = RosterMember{Role: RoleWorker, HumanText: true}
+	if !slices.Contains(specFor(t, Desired(testServer, r, ids, "", ""), PurposeQuestions).Members, other) {
+		t.Error("an ordinary worker is no longer in the questions room")
 	}
 }

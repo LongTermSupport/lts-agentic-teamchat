@@ -24,18 +24,30 @@ subject; only the coordinator seat may call it, read-only.
 Matrix lets a user post when their level is at least the room's `events_default` (or a per-event
 override). Stated so that it can hold:
 
-- **mail-in**: `events_default` is N and only the reader account is at N. Every other member sits
-  below N. No human posts there.
-- **mail-out**: `events_default` N; the coordinator and the sender account are at N; the humans
-  sit below N for ordinary events, and the approval event type has its own override at 50 with
-  every human at 50 (a human is trusted to approve, not to send a request). Any other account is
-  below N and cannot post.
+- **mail-in**: messages need level 10; only the reader account is at 10; every other member,
+  the room seat and the humans included, is at 0 and cannot post.
+- **mail-out**: messages need level 50; the acting coordinator, the sender account and the
+  declared humans are at 50; every other account is at 0 and cannot post. An approval is an
+  ordinary `m.room.message` from a human, so it has no event type of its own and no level of its
+  own; what separates a request from an approval is **who** posted it (the sender acts on a
+  request only from the current coordinator, and counts an approval only from a listed human,
+  both checked by the adapter and by verify), never a level.
 - Every state-changing event (name, power levels, join rules, history visibility, invites,
   kicks, bans) is at 100 and held only by the admin, in both rooms.
 
-Tests, per room and per role against the converge rule's output: each role posts what it may and
-no more; **an unlisted account cannot post**; a human cannot send a request; the coordinator
-cannot post in mail-in or be in it; nobody but the admin changes state.
+Tests, per room and per account against the converge rule's output: each account posts what it
+may and no more; **an unlisted account cannot post**; the coordinator is not in mail-in and the
+reader is not in mail-out; nobody but the admin changes state.
+
+## The room seat
+
+`comms.room_seat` names the one seat that reads the proxy's short strings in mail-in. It is a
+worker, not parked, not a failover seat and neither the reader nor the sender. By membership it
+is in mail-in and in no room the coordinator reads except main (it is left out of questions, and
+never in mail-out), which a test holds. It stays in main with every member, so what it may say
+there is not a room's membership but the member kit's command rule: it posts only closed-form
+values, has no `say` or direct message to another seat, and its tool list is named when the seat
+is built. That command rule is the next piece of Task 1.2, not yet written.
 
 ## Reading
 
