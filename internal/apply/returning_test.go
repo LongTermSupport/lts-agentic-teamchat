@@ -1,6 +1,9 @@
 package apply
 
 import (
+	"context"
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,10 +14,108 @@ import (
 // stand-in acting for it is to hand back after the wait. Only the run that RunReturning starts sets
 // or withdraws it, and the hand-back that ends the stand-in's time clears it.
 
+// presenceAdmin answers every presence read as one fixed reading, and records whose it was asked
+// for, so a test can say what the primary's presence is without a sync from the seat.
+type presenceAdmin struct {
+	Admin
+	state string
+	found bool
+	fail  error
+	asked []string
+}
+
+func (p *presenceAdmin) Presence(_ context.Context, userID string) (string, bool, error) {
+	p.asked = append(p.asked, userID)
+	return p.state, p.found, p.fail
+}
+
 func runReturning(t *testing.T, w *world, team declare.Team, on bool) error {
 	t.Helper()
-	_, err := RunReturning(t.Context(), w.memberDeps(nil), team, on)
+	return runReturningSeeing(t, w, team, on, &presenceAdmin{Admin: w.admin, state: "online", found: true})
+}
+
+func runReturningSeeing(t *testing.T, w *world, team declare.Team, on bool, a *presenceAdmin) error {
+	t.Helper()
+	_, err := RunReturning(t.Context(), w.memberDeps(a), team, on)
 	return err
+}
+
+// Plan 00002 Task 4.8: the child verb checks the primary is back before it sets the marker, so a
+// reading the tick took a moment ago is not the only evidence; a seat that is not online, or whose
+// presence cannot be read, leaves the marker unset and writes nothing.
+func TestRunReturningSetsTheMarkerOnlyWhileThePrimaryIsOnline(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		state string
+		found bool
+	}{
+		{"idle", "unavailable", true},
+		{"offline", "offline", true},
+		{"never seen", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, team := switchWorld(t)
+			if _, err := runSwitch(t, w, team, Switch{Demote: coord, Promote: other}); err != nil {
+				t.Fatal(err)
+			}
+			before, mark := w.file(t).roster, w.mark()
+			a := &presenceAdmin{Admin: w.admin, state: tc.state, found: tc.found}
+			err := runReturningSeeing(t, w, team, true, a)
+			if err == nil || !strings.Contains(err.Error(), "not online") {
+				t.Fatalf("err %v, want a refusal that the primary is not online", err)
+			}
+			if got := w.file(t).roster; got.Returning || got.Rev != before.Rev {
+				t.Fatalf("roster changed: %+v", got)
+			}
+			if wrote := w.writes(mark); len(wrote) != 0 {
+				t.Fatalf("wrote %v", wrote)
+			}
+			if want := []string{user(coord)}; !slices.Equal(a.asked, want) {
+				t.Fatalf("asked about %v, want the declared primary %v", a.asked, want)
+			}
+		})
+	}
+}
+
+func TestRunReturningLeavesTheMarkerUnsetWhenThePresenceCannotBeRead(t *testing.T) {
+	w, team := switchWorld(t)
+	if _, err := runSwitch(t, w, team, Switch{Demote: coord, Promote: other}); err != nil {
+		t.Fatal(err)
+	}
+	before, mark := w.file(t).roster, w.mark()
+	cause := errors.New("the homeserver did not answer")
+	a := &presenceAdmin{Admin: w.admin, state: "online", found: true, fail: cause}
+	err := runReturningSeeing(t, w, team, true, a)
+	if !errors.Is(err, cause) || !strings.Contains(err.Error(), coord) {
+		t.Fatalf("err %v, want the failed read returned by name and naming the primary", err)
+	}
+	var ae *Error
+	if errors.As(err, &ae) && ae.Drift {
+		t.Fatalf("err %v: a failed read is a failure the tick tries again, not a refusal (Drift)", err)
+	}
+	if got := w.file(t).roster; got.Returning || got.Rev != before.Rev {
+		t.Fatalf("roster changed: %+v", got)
+	}
+	if wrote := w.writes(mark); len(wrote) != 0 {
+		t.Fatalf("wrote %v", wrote)
+	}
+}
+
+func TestRunReturningWithdrawsTheMarkerWhateverTheReading(t *testing.T) {
+	w, team := switchWorld(t)
+	if _, err := runSwitch(t, w, team, Switch{Demote: coord, Promote: other}); err != nil {
+		t.Fatal(err)
+	}
+	if err := runReturning(t, w, team, true); err != nil {
+		t.Fatal(err)
+	}
+	a := &presenceAdmin{Admin: w.admin, state: "offline", found: true}
+	if err := runReturningSeeing(t, w, team, false, a); err != nil {
+		t.Fatalf("withdraw with the primary gone again: %v", err)
+	}
+	if w.file(t).roster.Returning || len(a.asked) != 0 {
+		t.Fatalf("returning %v, asked %v: a withdrawal reads no presence", w.file(t).roster.Returning, a.asked)
+	}
 }
 
 func TestRunReturningSetsAndWithdrawsTheMarkerWhileAStandInActs(t *testing.T) {
