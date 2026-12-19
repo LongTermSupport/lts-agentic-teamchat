@@ -40,8 +40,8 @@ means and what to do next.
   sub-agents, has its work reviewed by an independent reviewer, and merges its own work. You give
   it the outcome wanted and the acceptance; you do not merge for it or edit its repository.
 - **A seat is a full agent, not a sub-agent.** It runs several units at once and spawns its own
-  sub-agents. Hand each seat its whole ranked queue to run concurrently, not one job at a time.
-  Serialise only on a real, named dependency (one writer per checkout, one live play per host, a
+  sub-agents. Hand each seat its whole ranked queue in the brief: it runs up to its limit at once
+  (section 2) and starts the next as each lands. Serialise only on a real, named dependency (one writer per checkout, one live play per host, a
   shared CI slot) and name that dependency in the brief. Spend a capability only one seat has
   first: never leave it unused while that seat is up.
 - A result is not done until you have checked it with one cheap read: the commit, the file, the
@@ -83,8 +83,8 @@ means and what to do next.
   A warning about branches is dealt with or raised with you, never left as another seat's.
 - **A seat may run several independent, long jobs at once, through its own sub-agents.** Do not
   queue such work behind one job, and send the whole ranked queue, each job with its own
-  acceptance; the limit below is a safety limit, never a reason to serialise without a named
-  dependency (section 1). Short jobs still go in order. Before a second dispatch to a
+  acceptance; the limit below caps what runs at once, not what is queued, and a job beyond it
+  waits for the limit or a named dependency (section 1), never for an unnamed reason. Short jobs still go in order. Before a second dispatch to a
   seat: it reports branch headroom (each job is one branch and one worktree, and a sub-agent
   counts against the same cap, so the pool needs at least the new jobs' slots free under its
   warning level, not merely below the refusal point); your brief names the files or packages each
@@ -108,11 +108,14 @@ means and what to do next.
   one session, with the condition that ends it named. A delete the tooling refuses goes to the
   human, in one batch.
 - **Keep history accurate and honest; never rewrite pushed work by default.** Pushed work keeps
-  its ancestry: a fix goes forward as a new commit on top, and lands by merge commit as usual.
+  its ancestry: a fix goes forward as a new commit on top, and lands as the repository's rule says
+  (by merge commit where it requires one).
   Rebuilding, re-authoring or rebasing pushed work as fresh commits is very expensive and can lock
   branches: the old line is stranded as unmerged, removal votes keep it, scans that read every ref
   stay red, and only a human can break the loop. Reach for a rewrite only when it is judged worth
-  it, and say why in the brief. A leaked name or a wrong commit message is not worth it.
+  it, and say why in the brief; a rewrite of a protected branch is the owner's call, and a guard
+  still refuses a force-push. A leaked name or a wrong commit message is not worth it. A leaked
+  secret is rotated first, and a rewrite then is the owner's decision.
 - **fetch, sync, halt, wind-down and shut-down are the coordinator's pings**; review and run-qa
   any member may send.
 - **Winding the team down.** Only when the owner asks. `teamchat ping wind-down --to N,N` asks
