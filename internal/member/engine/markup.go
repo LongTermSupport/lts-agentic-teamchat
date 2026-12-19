@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	msgMarkupToken exits.Template = "the text holds {}, which cannot be expanded: {}; nothing was sent"
+	msgMarkupRefused exits.Template = "the text holds {}, which cannot be expanded: {}; nothing was sent"
 
 	reasonNoQuestion  = "there is no such question"
 	reasonNotPosted   = "the question is not posted yet"
@@ -57,6 +57,15 @@ func (e *Engine) expandForHumans(ctx context.Context, st sendTeam, to []string, 
 	return text, nil
 }
 
+// expandOptional is the note of a verb that may carry none: no note is the empty string, and a
+// given one is expanded as expandMarkup does.
+func (e *Engine) expandOptional(ctx context.Context, st sendTeam, text *string) (string, error) {
+	if text == nil {
+		return "", nil
+	}
+	return e.expandMarkup(ctx, st, *text)
+}
+
 // expandMarkup is text with its markup tokens expanded, for a send a human reads. A text with no
 // token is returned as written, without reading the question index; a token that cannot be
 // resolved refuses the whole send, naming it, before anything is composed.
@@ -71,7 +80,7 @@ func (e *Engine) expandMarkup(ctx context.Context, st sendTeam, text string) (st
 	out, err := markup.Expand(text, threadLinks{st: st, x: view.Index})
 	var te *markup.TokenError
 	if errors.As(err, &te) {
-		return "", exits.New(exits.CodeBody, &st.id, msgMarkupToken, exits.Said(te.Token), exits.Said(te.Reason))
+		return "", exits.New(exits.CodeBody, &st.id, msgMarkupRefused,exits.Said(te.Token), exits.Said(te.Reason))
 	}
 	return out, err
 }

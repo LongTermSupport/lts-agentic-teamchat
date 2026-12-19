@@ -726,11 +726,9 @@ func (e *Engine) closeQuestions(ctx context.Context, a wire.CloseArgs, stdin *st
 	if err != nil {
 		return doneOf(err)
 	}
-	note := ""
-	if stdin != nil {
-		if note, err = e.expandMarkup(ctx, st, *stdin); err != nil {
-			return doneOf(err)
-		}
+	note, err := e.expandOptional(ctx, st, stdin)
+	if err != nil {
+		return doneOf(err)
 	}
 	var closed []int64
 	if _, err := st.tm.Questions(ctx, func(v team.QuestionsView) ([]team.Placement, error) {
@@ -884,11 +882,9 @@ func (e *Engine) reopenQuestion(ctx context.Context, a wire.ReopenArgs, stdin *s
 	if err != nil {
 		return doneOf(err)
 	}
-	note := ""
-	if stdin != nil {
-		if note, err = e.expandMarkup(ctx, st, *stdin); err != nil {
-			return doneOf(err)
-		}
+	note, err := e.expandOptional(ctx, st, stdin)
+	if err != nil {
+		return doneOf(err)
 	}
 	var open []int64
 	if _, err := st.tm.Questions(ctx, func(v team.QuestionsView) ([]team.Placement, error) {
@@ -1028,11 +1024,9 @@ func (e *Engine) bump(ctx context.Context, a wire.BumpArgs, out RecordWriter) wi
 	if err != nil {
 		return doneOf(err)
 	}
-	bumpNote := ""
-	if a.Note != nil && *a.Note != "" {
-		if bumpNote, err = e.expandMarkup(ctx, st, *a.Note); err != nil {
-			return doneOf(err)
-		}
+	bumpNote, err := e.expandOptional(ctx, st, a.Note)
+	if err != nil {
+		return doneOf(err)
 	}
 	var sent, bumps []records.Record
 	for _, j := range targets {
