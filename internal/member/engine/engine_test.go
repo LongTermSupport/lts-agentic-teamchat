@@ -497,7 +497,19 @@ type world struct {
 	runtimeErr error
 	// mains are the main rooms of the teams on fakehs; any other team's is mainRoom.
 	mains map[paths.TeamID]string
+	// kinds are the teams whose bundle says they are a mail account, and of which kind.
+	kinds map[paths.TeamID]string
 	forge *fakeForge
+}
+
+// mailSeat makes id's bundle, when the test writes it, a mail account's of the given kind.
+func (w *world) mailSeat(id paths.TeamID, kind string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.kinds == nil {
+		w.kinds = map[paths.TeamID]string{}
+	}
+	w.kinds[id] = kind
 }
 
 func newWorld(t *testing.T, delivery string) *world {
@@ -618,11 +630,12 @@ func (w *world) bundle(id paths.TeamID) []byte {
 	if m, ok := w.mains[id]; ok {
 		main = m
 	}
+	kind := w.kinds[id]
 	w.mu.Unlock()
 	b := seat.Bundle{
 		V: seat.BundleVersion, Team: id, ServerName: server, UserID: agent(id, 1), AdminID: "@admin:" + server,
 		MainRoom: main, BaseURL: "http://127.0.0.1:8448",
-		DeviceID: paths.SeatDevice, IssuedMS: startWall, Issuer: issuer,
+		DeviceID: paths.SeatDevice, IssuedMS: startWall, Issuer: issuer, CommsKind: kind,
 	}
 	data, err := b.Encode()
 	check(w.t, err)

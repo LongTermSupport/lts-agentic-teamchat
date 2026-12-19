@@ -104,6 +104,8 @@ type held struct {
 	recoveredUnder [sha256.Size]byte
 	// bundleErr is why seat.json did not read at the add, "" when it did: status names it.
 	bundleErr string
+	// commsKind is the kind of mail account seat.json said at the add, "" for an ordinary seat.
+	commsKind string
 
 	// The flags sit together so the struct carries no padding; each is described above.
 	refused        bool
@@ -175,12 +177,20 @@ func (e *Engine) load(h *held) error {
 	if _, ok := e.teams[h.id]; ok {
 		return fmt.Errorf("engine: team %s is already held", h.id)
 	}
+	b, bundleErr := e.readBundle(h)
+	if bundleErr == nil {
+		h.commsKind = b.CommsKind
+	}
+	if err := e.checkMailAlone(h); err != nil {
+		e.logf("team %s: %v", h.id, err)
+		return err
+	}
 	w, err := state.NewStoreWriter(e.cfg.Root, h.lock)
 	if err != nil {
 		return fmt.Errorf("engine: team %s: %w", h.id, err)
 	}
 	h.writer = w
-	if b, bundleErr := e.readBundle(h); bundleErr != nil {
+	if bundleErr != nil {
 		h.bundleErr = bundleErr.Error()
 		e.logf("team %s: seat.json: %v", h.id, bundleErr)
 	} else {

@@ -321,8 +321,9 @@ owner then. Task 1.3 also waits on the ccy job runner.
   verify and status that refuses every other op by name before its args are read (a test walks
   the wire package's table of ops), reads and joins no main, stops the team untrusted at start
   when the room fails the check, and makes the room's checks and the mirror's again on every verify.
-  An engine that holds a mail team among others serves only the allow-list for all of them. The
-  engine mode is a change to the member engine, so the build that carries it is the one the go-live
+  A mail account's engine holds that one team only: an add that would put a mail team beside any
+  other team, or another team beside a mail team, is refused with a named reason and shown in status
+  as a team that is down, so the account lives in a process of its own. The engine mode is a change to the member engine, so the build that carries it is the one the go-live
   order names.
 - [x] ✅ **Task 1.10**: an approved-but-refused `comms` is shown as refused, never applied:
   "comms is approved, not applied: refused at apply, <reason>", in the apply error and in the

@@ -1,12 +1,14 @@
 package engine
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
@@ -45,20 +47,68 @@ func TestAMailAccountsEngineServesOnlyVerifyAndStatus(t *testing.T) {
 	}
 }
 
-// An engine that holds a mail account's team among others serves only the allow-list for all of
-// them: it cannot tell which team a request is for before it resolves it, and it is not told to
-// guess. A mail account's seat holds its one team; this keeps a mistaken second team from opening a
-// door.
-func TestAnEngineHoldingAMailTeamAmongOthersServesOnlyTheAllowList(t *testing.T) {
-	w := newWorld(t, state.DeliverySocket)
-	w.held(tid(t, "ops"))
-	f := w.held(tid(t, "alpha"))
-	f.mu.Lock()
-	f.commsKind = proto.PurposeMailIn
-	f.mu.Unlock()
-	if d := w.e.Serve(t.Context(), wire.Request{Op: wire.OpSay, Args: []byte(`{}`)}, &recorder{}); d.Error == nil || d.Error.Code != exits.CodeUsage {
-		t.Fatalf("say with a mail team held: %+v, want a usage refusal", d)
+// A mail account's engine holds that one team only (Plan 00024 Task 1.12, the coordinator's ruling):
+// the account lives in a process of its own, and ordinary seats are left as they are. An add that
+// would put a mail team beside any other team, or any other team beside a mail team, is refused at
+// the add with a named reason, and what is already held is untouched.
+func TestAMailTeamIsNotAddedBesideAnotherTeam(t *testing.T) {
+	for _, mailFirst := range []bool{false, true} {
+		name := "a mail team added to an engine holding an ordinary team"
+		if mailFirst {
+			name = "an ordinary team added to an engine holding a mail team"
+		}
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, state.DeliverySocket)
+			held, added := tid(t, "ops"), tid(t, "alpha")
+			if mailFirst {
+				held, added = added, held
+				w.mailSeat(held, proto.PurposeMailOut)
+			} else {
+				w.mailSeat(added, proto.PurposeMailIn)
+			}
+			f := w.held(held)
+			err := w.e.Add(t.Context(), added, w.seat(added, false, encodeStore(t, w.newStore(added))), nil, "")
+			if !errors.Is(err, ErrMailAccountAlone) {
+				t.Fatalf("add beside a different kind of team: %v, want ErrMailAccountAlone", err)
+			}
+			if !strings.Contains(err.Error(), added.String()) {
+				t.Errorf("the refusal does not name the team it refused: %v", err)
+			}
+			var got []paths.TeamID
+			w.local(func() { got = w.e.order() })
+			if !slices.Equal(got, []paths.TeamID{held}) {
+				t.Errorf("held after the refused add: %v, want only %s", got, held)
+			}
+			select {
+			case <-f.running:
+			default:
+				t.Errorf("the team already held is not running after the refused add")
+			}
+		})
 	}
+}
+
+// Two mail accounts are two accounts: the second is refused as well, whatever its kind.
+func TestASecondMailTeamIsRefused(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	first, second := tid(t, "alpha"), tid(t, "beta")
+	w.mailSeat(first, proto.PurposeMailIn)
+	w.mailSeat(second, proto.PurposeMailOut)
+	w.held(first)
+	err := w.e.Add(t.Context(), second, w.seat(second, false, encodeStore(t, w.newStore(second))), nil, "")
+	if !errors.Is(err, ErrMailAccountAlone) {
+		t.Fatalf("a second mail team: %v, want ErrMailAccountAlone", err)
+	}
+}
+
+// A mail team alone is held, and ordinary teams together are held as before.
+func TestAMailTeamAloneAndOrdinaryTeamsTogetherAreHeld(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	w.mailSeat(tid(t, "alpha"), proto.PurposeMailOut)
+	w.held(tid(t, "alpha"))
+	w2 := newWorld(t, state.DeliverySocket)
+	w2.held(tid(t, "ops"))
+	w2.held(tid(t, "beta"))
 }
 
 // With no mail team held, nothing is refused by the gate: every op reaches its own handler as before.
