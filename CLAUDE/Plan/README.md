@@ -50,7 +50,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00023-seat-nicknames](00023-seat-nicknames/PLAN.md) — In Progress: a team declares a short label for a seat, shown wherever a human sees it; the handle stays the identity (issue 160)
 
-- [00024-teamchat-email-channel](00024-teamchat-email-channel/PLAN.md) — Not Started: design draft for a team address and shared inboxes, mail as data never instruction, with a sourced prompt-injection defence and the questions for the mail side
+- [00024-teamchat-email-channel](00024-teamchat-email-channel/PLAN.md) — In Progress: design draft for a team address and shared inboxes, mail as data never instruction, with a sourced prompt-injection defence and the questions for the mail side
 
 ## Completed Plans
 

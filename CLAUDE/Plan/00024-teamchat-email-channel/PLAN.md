@@ -1,6 +1,6 @@
 # Plan 00024: teamchat email channel
 
-**Status**: Not Started (design draft)
+**Status**: In Progress (design draft)
 **Created**: 2026-12-19
 **Owner**: dev
 **Priority**: Medium
@@ -49,7 +49,10 @@ lists what the bus side needs from the mail server.
   and only a bus message from a verified human answers it. The team file gains a `mail` key: unlike `nicknames`, it decides authority (which accounts may post as kind `MAIL`, which addresses a team owns), so it is an approved field like duties, written into the roster by apply only and never by the bridge. It holds the team address local part
   and the shared inboxes it handles. An inbox belongs to one team; allocating it elsewhere is an
   apply that removes it from the first. An address no team handles is refused at the bridge, not
-  delivered.
+  delivered. One address is one mailbox and there are no aliases or runtime mailbox API
+  ([MAIL-SIDE-ANSWERS.md](MAIL-SIDE-ANSWERS.md)): the team file only maps an existing mailbox to
+  a team, and a new address is an infrastructure change, never an apply. Plus-tag routing is not
+  live yet, so Phase 1 does not depend on it.
 - **Bridge, split in two.** An inbound parser (read-only mailbox credential, sandboxed, the only
   process that touches attacker input) and a separate outbound sender (the submission
   credential). Neither posts as the admin: each posts as its own least-privilege bridge account
@@ -60,16 +63,23 @@ lists what the bus side needs from the mail server.
   accounts are send-only: the parser posts into one mail room (or the coordinator-only room) and
   reads no team room, so a parser compromise leaks no team chat; the sender receives only the
   verb request.
-- **Inbound.** The parser accepts a message only with an authentication verdict from the
-  operator's own mail server, for the team address as for shared inboxes: SPF, DKIM and DMARC
-  alignment, read from the topmost verdict header whose authserv-id is that server (the server
-  strips any such header from outside). It keeps `text/plain` only, bounds the size, drops
+- **Credential and reach (open, owner decision).** The mail side's mailbox password reads and
+  sends, so the split above needs either two credentials from the mail side or the owner's
+  acceptance of one credential in one bridge process; and the bus host has no network path to the
+  mail server, so making it a credential holder is the owner's call. IMAP over implicit TLS with
+  the host name verified is the only read route.
+- **Inbound.** There is no verdict header the bridge can trust and DMARC is not enforced, so
+  every mail is marked "sender unverified" whatever its headers say: a verdict header is shown
+  only as the sender's own claim, and DKIM checked by the parser on the raw message is an
+  advisory mark, never a gate and never authority. If the mail side later names a header it
+  guarantees (topmost, the operator's authserv-id), the mark may use it. The parser enforces its
+  own size bound, since the server's inbound limit is unknown. It keeps `text/plain` only, bounds the size, drops
   attachments, defangs links, and strips Unicode tag characters (the U+E0000 block), zero-width
   and bidi controls from the body and every header. Subject, display name and every
   header-derived field are attacker text too. A quarantined reader (no tools, no secrets, no
   network) turns the mail into a summary in a closed schema: enums and short bounded fields, no
   free instruction text, every field marked as from outside, and no field ever an approval. The
-  `MAIL` envelope body is that summary alone, plus the sender address and the verdict; subject
+  `MAIL` envelope body is that summary alone, plus the sender address and the unverified mark; subject
   and display name enter only through the reader on shared inboxes; on the team address they may
   instead be length-capped, escaped and marked. Raw text
   is shown only to a human or to a toolless reader, never to the coordinator.
@@ -86,9 +96,10 @@ lists what the bus side needs from the mail server.
   voids it), and re-checks the requester's roster role. The bridge scrubs
   secrets, sets `Auto-Submitted`, never replies to automatic mail, rate-limits, and sends through
   the operator's submission service, which signs.
-- **Spam and spoofing.** Filtering and DMARC enforcement are the mail side's; the bridge also
-  refuses every unauthenticated sender, on the team address as on shared inboxes, caps rate per sender and per inbox, and
-  drops loops.
+- **Spam and spoofing.** Filtering is the mail side's (its spam header is not yet named), and
+  DMARC is not enforced there, so the bridge cannot refuse on a verdict. It treats every sender
+  as unverified, caps rate per sender and per inbox, and drops loops; spoofing is why mail has no
+  authority at all.
 - **Secrets.** Mail credentials are per team, in the admin state, 0600, never in argv or logs.
   Outbound text matching a secret pattern is refused. Inbound mail is retained only as long as
   the delivery needs it.
@@ -106,7 +117,9 @@ edit to this plan and its tasks before any build starts; none is built yet.
 
 Put to the owner and open: Q162 (outbound mail: who approves a new recipient, the allow-list,
 and whether Phase 1 is inbound only) and Q163 (the quarantined reader model on its own account).
-Tasks 1.3 and 1.4 wait on their answers.
+Two more come from the mail side's answers: whether one read-and-send mailbox credential in one
+bridge process is acceptable or the mail side must split it, and whether the bus host becomes a
+declared credential holder with a network path. Tasks 1.3 and 1.4 wait on all four.
 
 ## Later phases (outline)
 
@@ -119,8 +132,8 @@ Tasks 1.3 and 1.4 wait on their answers.
 
 ### Phase 0: decisions (no code)
 
-- [ ] ⬜ **Task 0.1**: send [MAIL-SIDE-QUESTIONS.md](MAIL-SIDE-QUESTIONS.md) to the mail side and
-  record the answers here.
+- [x] ✅ **Task 0.1**: [MAIL-SIDE-QUESTIONS.md](MAIL-SIDE-QUESTIONS.md) sent; the answers are in
+  [MAIL-SIDE-ANSWERS.md](MAIL-SIDE-ANSWERS.md) and the design is revised to them.
 - [ ] ⬜ **Task 0.2**: the owner settles the open decisions: where `MAIL` envelopes land (the
   coordinator only, or a team mail room), the allow-list rule, and whether a quarantined reader
   model is accepted.
