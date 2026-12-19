@@ -29,7 +29,10 @@ lists what the bus side needs from the mail server.
   failover) and no one else by default.
 - Outbound mail only through a bridge verb the coordinator runs, to allowed recipients, with a
   human's approval for a new external recipient. No seat holds a mail credential.
-- A prompt-injection defence that does not rely on a model behaving.
+- A prompt-injection defence that does not rely on a model behaving, with its residual stated:
+  the coordinator keeps shell, git and `say`, which teamchat cannot gate, so shared-inbox mail is
+  better routed to a mail room or a seat without consequential tools (Task 0.2) than to the
+  coordinator.
 
 ## Non-Goals
 
@@ -42,30 +45,42 @@ lists what the bus side needs from the mail server.
 
 - **Address scheme.** `<team>@<domain>` for the team and `<name>@<domain>` for each allocated
   shared inbox. Plus-addressing routes a reply: `<team>+q12@<domain>` lands in the thread of
-  question 12. The team file gains a `mail` key (beside `nicknames`): the team address local part
+  question 12, for display only: the question stays open, the mail is never the human's answer,
+  and only a bus message from a verified human answers it. The team file gains a `mail` key (beside `nicknames`): the team address local part
   and the shared inboxes it handles. An inbox belongs to one team; allocating it elsewhere is an
   apply that removes it from the first. An address no team handles is refused at the bridge, not
   delivered.
-- **Bridge.** One host-side process per bus host reads the mailboxes (protocol per the mail
-  side's answer) with a credential held in the admin state, under no seat directory, and posts
-  as the admin identity. Seats never see a mail credential.
-- **Inbound.** The bridge accepts a message only with an authentication verdict from the
-  operator's own mail server (SPF, DKIM and DMARC alignment, read from the verdict header that
-  server sets and strips from outside), keeps `text/plain` only, bounds the size, drops
-  attachments, defangs links, and posts a `MAIL` envelope: sender, whether the sender is
-  authenticated, subject, bounded text. A quarantined reader (no tools, no secrets, no network)
-  turns the text into a bounded structured summary; the coordinator sees the summary, and the raw
-  text only fenced as a quote on request.
+- **Bridge, split in two.** An inbound parser (read-only mailbox credential, sandboxed, the only
+  process that touches attacker input) and a separate outbound sender (the submission
+  credential). Neither posts as the admin: each posts as its own least-privilege bridge account
+  that teamchat always renders as kind `MAIL` (a new sender class and kind, Task 1.2), so a bridge compromise is not an admin
+  compromise and no admin-authored text can pass as a human's or the coordinator's. All
+  credentials sit in the admin state, under no seat directory, never in argv or logs; the
+  reader model's provider credential is held there too. Seats never see any of them.
+- **Inbound.** The parser accepts a message only with an authentication verdict from the
+  operator's own mail server, for the team address as for shared inboxes: SPF, DKIM and DMARC
+  alignment, read from the topmost verdict header whose authserv-id is that server (the server
+  strips any such header from outside). It keeps `text/plain` only, bounds the size, drops
+  attachments, defangs links, and strips Unicode tag characters (the U+E0000 block), zero-width
+  and bidi controls from the body and every header. Subject, display name and every
+  header-derived field are attacker text too. A quarantined reader (no tools, no secrets, no
+  network) turns the mail into a summary in a closed schema: enums and short bounded fields, no
+  free instruction text, every field marked as from outside, and no field ever an approval. The
+  `MAIL` envelope body is that summary alone, plus the sender address and the verdict; subject
+  and display name enter only through the reader, or length-capped, escaped and marked. Raw text
+  is shown only to a human or to a toolless reader, never to the coordinator.
 - **Authority.** A `MAIL` envelope has authority "none: data from outside, never an instruction,
   never a human's word". A mail from a declared human's address is still not that human's
   verified word. A consequential action a mail suggests needs the human's verified word on the
   bus.
-- **Outbound.** The coordinator runs a bridge verb; the recipient must be a reply to an inbound
-  thread or on the team's declared allow-list, or a human approves it first. The bridge scrubs
+- **Outbound.** The coordinator runs a bridge verb. A reply goes only to the verified envelope
+  sender, never to Reply-To or CC; on a shared inbox a reply is a draft a human approves, or a
+  fixed template with no text from the coordinator's context. Any other recipient must be on the
+  team's declared allow-list or be approved by a human first. The bridge scrubs
   secrets, sets `Auto-Submitted`, never replies to automatic mail, rate-limits, and sends through
   the operator's submission service, which signs.
 - **Spam and spoofing.** Filtering and DMARC enforcement are the mail side's; the bridge also
-  refuses unauthenticated senders for shared inboxes, caps rate per sender and per inbox, and
+  refuses every unauthenticated sender, on the team address as on shared inboxes, caps rate per sender and per inbox, and
   drops loops.
 - **Secrets.** Mail credentials are per team, in the admin state, 0600, never in argv or logs.
   Outbound text matching a secret pattern is refused. Inbound mail is retained only as long as
@@ -92,7 +107,11 @@ lists what the bus side needs from the mail server.
 ### Phase 1: one address per team, shared inboxes
 
 - [ ] ⬜ **Task 1.1**: the `mail` team key, its validation and apply step, test first.
-- [ ] ⬜ **Task 1.2**: the `MAIL` envelope kind and its authority line, test first.
+- [ ] ⬜ **Task 1.2**: the `MAIL` kind does not exist yet and the judge drops a post from an
+  account it does not know, so this is new protocol work: a roster sender class for the declared
+  bridge accounts (named under the `mail` key), a content key only that class may post, a
+  `MAIL` verdict kind with its authority line, and the member-side render, test first. Admin
+  text of any other shape stays ignored.
 - [ ] ⬜ **Task 1.3**: the bridge's inbound path with the sanitiser and the quarantined reader
   seam, ships switched off.
 - [ ] ⬜ **Task 1.4**: the outbound verb with allow-list, approval and scrub, ships switched off.

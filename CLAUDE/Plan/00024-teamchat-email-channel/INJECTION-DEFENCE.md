@@ -46,19 +46,30 @@ Remove one leg and the exfiltration path closes.
 
 ## What each measure means for teamchat
 
-| Measure                                                                                     | Phase 1                   | Why                                                                                           |
-| ------------------------------------------------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------- |
-| `MAIL` is data: its own envelope kind, authority "none"                                     | needed                    | the structural rule everything else rests on                                                  |
-| Mail is never a human's verified word, even from a declared human's address                 | needed                    | no strong sender authentication exists for mail alone                                         |
-| Operator-server verdict required; unauthenticated shared-inbox mail refused                 | needed                    | cheap, removes spoofing                                                                       |
-| `text/plain` only, bounded size, links defanged, no attachments                             | needed                    | hygiene; reduces hiding places                                                                |
-| Quarantined reader producing a bounded structured summary; raw text only fenced on request  | needed for shared inboxes | the coordinator is a tool-holding agent: it must not read raw public mail                     |
-| Outbound only to a reply or an allow-list, human approval for a new recipient, secret scrub | needed                    | removes the external-communication leg of the trifecta                                        |
-| Per-sender and per-inbox rate limits, loop and auto-reply guards                            | needed                    | mail bombs and mail loops are a certain abuse                                                 |
-| Human approval for any action a mail suggests                                               | needed                    | already the bus rule; stated, not new code                                                    |
-| Provenance labels carried through the verbs (CaMeL-style)                                   | can wait                  | large change; Phase 1 never lets mail-derived text reach a consequential verb without a human |
-| Attachment scanning, HTML rendering, search                                                 | can wait                  | Phase 1 refuses them                                                                          |
-| Strong sender authentication of a human (signed mail)                                       | can wait                  | would at most raise a mail to "likely from person X", never to authority                      |
+| Measure                                                                                                                        | Phase 1                   | Why                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------- | --------------------------------------------------------------------------------------------- |
+| `MAIL` is data: its own envelope kind, authority "none"                                                                        | needed                    | the structural rule everything else rests on                                                  |
+| Mail is never a human's verified word, even from a declared human's address                                                    | needed                    | no strong sender authentication exists for mail alone                                         |
+| Operator-server verdict required (topmost header of the operator's authserv-id); unauthenticated mail refused on every address | needed                    | cheap, removes spoofing                                                                       |
+| `text/plain` only, bounded size, links defanged, no attachments                                                                | needed                    | hygiene; reduces hiding places                                                                |
+| Quarantined reader producing a bounded structured summary; raw text only to a human or a toolless reader                       | needed for shared inboxes | the coordinator is a tool-holding agent: it must not read raw public mail                     |
+| Outbound only to a reply or an allow-list, human approval for a new recipient, secret scrub                                    | needed                    | removes the external-communication leg of the trifecta                                        |
+| Per-sender and per-inbox rate limits, loop and auto-reply guards                                                               | needed                    | mail bombs and mail loops are a certain abuse                                                 |
+| Human approval for any action a mail suggests                                                                                  | needed                    | already the bus rule; stated, not new code                                                    |
+| Provenance labels carried through the verbs (CaMeL-style)                                                                      | can wait                  | large change; Phase 1 never lets mail-derived text reach a consequential verb without a human |
+| Attachment scanning, HTML rendering, search                                                                                    | can wait                  | Phase 1 refuses them                                                                          |
+| Strong sender authentication of a human (signed mail)                                                                          | can wait                  | would at most raise a mail to "likely from person X", never to authority                      |
+
+## Residual after review
+
+- The quarantined reader is a model: its output can be steered, so the summary is a closed
+  schema, every field is marked as from outside, and no field is an approval.
+- The coordinator holds shell, git and `say`, which teamchat cannot gate. Routing shared-inbox
+  mail to a mail room or a seat without consequential tools is the stronger design.
+- Replies are the attacker's address: a reply goes to the verified envelope sender only, and on a
+  shared inbox is a human-approved draft or a fixed template. Pattern scrubbing is a backstop.
+- Invisible text (Unicode tag characters, zero-width and bidi controls) is stripped from body and
+  headers before any model sees it.
 
 ## Shared inboxes
 
