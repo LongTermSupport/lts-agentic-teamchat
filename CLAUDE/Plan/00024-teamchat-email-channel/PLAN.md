@@ -238,8 +238,11 @@ owner then. Task 1.3 also waits on the ccy job runner.
   and sender accounts as ordinary workers in the members list, the adapter class in a separate
   roster key, converged into their one room each (and the declared humans into mail-out); the room
   names stay channel-neutral per adapter class if the roster shape can carry that, else mail-in and
-  mail-out (decided here, before the shape is fixed); the sender reads the current coordinator
-  from the homeserver's roster event with its revision and refuses one older than a stated bound;
+  mail-out (decided here, before the shape is fixed); the reader and sender are in no room but their
+  own, so they read the acting coordinator and the declared humans from the admin's **roster
+  mirror**, a state event in each mail room rewritten on every roster write and on a heartbeat, read
+  on every decision and refused when its homeserver timestamp is older than the stated bound
+  (ROOMS-DESIGN.md), never when only its content looks fresh;
   tests that the mail-room seat posts only where the coordinator is not or only closed-form values,
   has no `say` to anyone else, and that a reply draft never carries inbound text; tests
   against the homeserver (joins and power levels) that neither can join or post to any other
@@ -266,8 +269,9 @@ owner then. Task 1.3 also waits on the ccy job runner.
   no network of its own, but its session does), and the hosted provider that stays the MX can read
   all mail. Setting the first `approval = none` allow needs its own security review.
 - [ ] ⬜ **Task 1.6**: the room seat's command rule in the member kit, test first, before any room
-  seat is started. The seat (the roster's `comms.room_seat`) is in mail-in, main, reports and meta
-  and left out of questions and mail-out, held by a test, so what it may say in those rooms is the
+  seat is started. The seat (the roster's `comms.room_seat`) is in mail-in, main and meta (it needs
+  meta for its receipts) and left out of reports, questions and mail-out, held by a test, so what
+  it may say in those rooms is the
   kit's rule, not a room's membership: it posts
   only closed-form values, has no `say` and no direct message to another seat, and its tool list is
   named when the seat is built. The H2 test, `TestTheRoomSeatPostsOnlyClosedFormAndSaysToNoSeat`,

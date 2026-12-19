@@ -231,6 +231,14 @@ func everyMember(r Roster) []string {
 	return out
 }
 
+// everyMemberButTheSeat is everyMember without the comms room seat, for the rooms the seat has no
+// work in: it reads attacker-steered text, so it is in main (every member is) and mail-in alone.
+func everyMemberButTheSeat(r Roster) []string {
+	return slices.DeleteFunc(everyMember(r), func(member string) bool {
+		return r.Comms.set() && member == r.Comms.RoomSeat
+	})
+}
+
 func mainSpec(r Roster, id, description, hex string, full bool) RoomSpec {
 	topic := defaultMainTopic
 	if ValidDescription(description) {
@@ -263,7 +271,7 @@ func reportsSpec(r Roster, id, mainID string, full bool) RoomSpec {
 	s := RoomSpec{
 		Purpose: PurposeReports, RoomID: id, RoomVersion: RoomVersion,
 		State:   append(commonState(r.Name+" · reports", reportsTopic, join, reportsPowerLevels(r.Humans)), link(r.Team, PurposeReports, mainID)),
-		Members: sortedUnion(r.Humans, everyMember(r)),
+		Members: sortedUnion(r.Humans, everyMemberButTheSeat(r)),
 	}
 	if full {
 		s.Invite = sortedUnion(r.Humans, nil)
@@ -280,6 +288,8 @@ func metaSpec(r Roster, id, mainID string) RoomSpec {
 		Purpose: PurposeMeta, RoomID: id, RoomVersion: RoomVersion,
 		State: append(commonState(agentRoomName(r.Name, PurposeMeta), metaTopic, throughMain(mainID), power),
 			link(r.Team, PurposeMeta, mainID)),
+		// The room seat stays: a member posts its receipts to meta only once it has joined it, so
+		// without the seat there its deliveries could not be acknowledged (Plan 00024).
 		Members: sortedUnion(nil, everyMember(r)),
 	}
 }
@@ -326,10 +336,8 @@ func questionsSpec(server string, r Roster, id, mainID string, full bool) RoomSp
 		power = powerLevels(sortedUnion(r.Humans, posters), humanMainLevel, agentMainLevel, mainRoomMentionLvl, humanMainLevel)
 	}
 	var readers []string
-	for _, member := range everyMember(r) {
-		// The comms room seat reads attacker-steered text, so no room the coordinator reads but main
-		// holds it (Plan 00024).
-		if !r.Members[member].Parked && (!r.Comms.set() || member != r.Comms.RoomSeat) {
+	for _, member := range everyMemberButTheSeat(r) {
+		if !r.Members[member].Parked {
 			readers = append(readers, member)
 		}
 	}

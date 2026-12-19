@@ -16,13 +16,11 @@ Join rule `invite`; the converge rule invites exactly these and kicks anyone els
 does in every other room. The reader and the sender are listed in the roster as members but are
 **in no other room**: main, reports, questions and meta all leave them out (the reader is in
 mail-in alone, the sender in mail-out alone), so the account that handles outside mail can never
-write where the coordinator reads. The room seat stays in main, reports and meta with every member
-and is left out of questions and mail-out (whether reports and meta should drop it too is an open
-question for the coordinator). A test holds each of these against the converge rule's output, and each was seen red
-first. One consequence to plan for: an account outside main cannot read the roster event, so the
-adapter learns the current coordinator and the listed humans another way (the roster's revision is
-read from the homeserver by an account that is in main, or the adapter is handed it), which is
-Task 1.2's roster-freshness item. The coordinator is absent from mail-in **by membership**, which the
+write where the coordinator reads. The room seat is in main and meta and left out of reports,
+questions and mail-out (the reasons are under "The room seat"). A test holds each of these against
+the converge rule's output, and each was seen red first. An account outside main cannot read the
+roster event; the **roster mirror** below is how the adapter learns the acting coordinator and the
+listed humans. The coordinator is absent from mail-in **by membership**, which the
 homeserver enforces and the converge rule can verify: a coordinator allowed to read what it then
 acts on is the laundering path itself. It learns of mail only through the **count verb**: it
 returns a number (and may return the age of the oldest item), never an excerpt, a sender or a
@@ -51,12 +49,49 @@ reader is not in mail-out; nobody but the admin changes state.
 ## The room seat
 
 `comms.room_seat` names the one seat that reads the proxy's short strings in mail-in. It is a
-worker, not parked, not a failover seat and neither the reader nor the sender. By membership it
-is in mail-in, and left out of questions and mail-out, which a test holds. It stays in main,
-reports and meta with every member, so what it may say there is not a room's membership but the
-member kit's command rule: it posts only closed-form values, has no `say` or direct message to
-another seat, and its tool list is named when the seat is built. That command rule is Task 1.6,
-not yet written.
+worker, not parked, not a failover seat and neither the reader nor the sender. Each room it is in
+has a stated reason, and a test holds the set:
+
+- **mail-in**: it reads the proxy's short strings there.
+- **main**: every member is in main, and it is the room where the member's closed-form posts go.
+- **meta**: a member posts its receipts to meta only once it has joined it, so without the seat
+  there its deliveries could not be acknowledged. Receipts are the kit's closed-form content, built
+  by the kit and not by the model, and meta's other keys (restart, kit announcement) are not the
+  seat's to send. **The seat is therefore not unable to post in meta**: it posts receipts there,
+  which is the only thing the kit's command rule may let it post there.
+- left out of **reports** (the coordinator and the humans read it and the seat has no work there),
+  **questions** (the coordinator reads it) and **mail-out**.
+
+What it may say in the rooms it is in is not a room's membership but the member kit's command
+rule: it posts only closed-form values, has no `say` or direct message to another seat, and its
+tool list is named when the seat is built. That command rule is Task 1.6, not yet written.
+
+## The roster mirror
+
+Neither mail account is in main, so neither can read the roster event. The admin writes the fields
+the adapter needs, **the acting coordinator and the declared humans** and nothing else, as a state
+event in mail-in and in mail-out each time it writes the roster. Only the admin changes state
+(`state_default` at 100), so the copy is as trusted as the roster, and the check that the mirror's
+sender is the admin is a code check as well as that power level, as the approval check is. The
+account reads the mirror in its own room and never joins main. No other path is opened to the admin.
+
+The adapter cannot see the roster, so it cannot tell a stale mirror by comparing; it uses time the
+homeserver stamps instead:
+
+- The admin rewrites the mirror on every roster write **and on a heartbeat**; it carries the
+  roster's revision and the time it was written.
+- The adapter reads the mirror on every decision (each request and each approval check) and keeps
+  nothing past one operation. A missing, unreadable or unparsable mirror, or one whose homeserver
+  `origin_server_ts` is older than the bound, means **refuse**, never a fallback to a stored value.
+  A time in the event's content is never trusted.
+- **The bound is 90 seconds**: a heartbeat every 30 seconds and two missed beats of slack. It is
+  the longest a replaced coordinator can go unnoticed, and a request from one is not acted on past
+  it. It is a number the owner can change; it is not read from anywhere the sender could write.
+
+Tests: the mirror follows a roster change; a state event of that type from anyone but the admin is
+ignored; a mirror older than the bound refuses even when its content looks right; content claiming
+a fresh time over an old homeserver timestamp refuses; a coordinator change followed by the
+heartbeat makes the old coordinator's pending request unactionable.
 
 ## Reading
 

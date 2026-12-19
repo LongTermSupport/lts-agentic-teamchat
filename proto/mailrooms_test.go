@@ -256,10 +256,11 @@ func TestTheMailRoomsMembershipAndWhoPosts(t *testing.T) {
 }
 
 // The room seat reads attacker-steered strings, so it is a path to the coordinator and is bounded
-// by membership: it is in mail-in and no other room the coordinator reads (the questions room), and
-// never in mail-out. It stays in main with every member; what it may say there is the member kit's
-// command rule, not a room's membership.
-func TestTheRoomSeatIsInMailInAndInNoRoomTheCoordinatorReadsButMain(t *testing.T) {
+// by membership: it is in mail-in, main and meta, and not in reports (which the coordinator and
+// the humans read), questions or mail-out. Main it cannot leave, since every member is in it, and
+// meta it needs for its receipts; what it may say in either is the member kit's command rule, not a
+// room's membership.
+func TestTheRoomSeatIsInMailInAndMainAndNoOtherRoom(t *testing.T) {
 	r := withComms(testRoster(t))
 	r.Rooms = SideRooms{}
 	ids := allRooms()
@@ -267,6 +268,11 @@ func TestTheRoomSeatIsInMailInAndInNoRoomTheCoordinatorReadsButMain(t *testing.T
 	specs := Desired(testServer, r, ids, "", "")
 	for purpose, want := range map[string]bool{
 		PurposeMailIn: true, PurposeMailOut: false, PurposeQuestions: false, PurposeMain: true,
+		PurposeReports: false,
+		// A member sends its receipts to meta only once it has joined it (teamsync sendOwed), so the
+		// seat is there: without it its deliveries could not be acknowledged. Receipts are the kit's
+		// closed-form content, which is what the kit's command rule must keep the only thing it posts.
+		PurposeMeta: true,
 	} {
 		if got := slices.Contains(specFor(t, specs, purpose).Members, roomSeatID); got != want {
 			t.Errorf("the room seat is in %s = %v, want %v", purpose, got, want)
