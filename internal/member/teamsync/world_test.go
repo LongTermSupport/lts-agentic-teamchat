@@ -200,11 +200,25 @@ func (w *world) asCoordinator() {
 func (w *world) bundle() seat.Bundle {
 	issuer, err := paths.ParseDigest("0123456789abcdef")
 	check(w.t, err)
-	return seat.Bundle{
+	b := seat.Bundle{
 		V: seat.BundleVersion, Team: w.team, ServerName: server, UserID: user(w.self), AdminID: proto.AdminID(server),
 		MainRoom: w.main, BaseURL: w.base,
 		DeviceID: paths.SeatDevice, IssuedMS: startMS - 1000, Issuer: issuer,
 	}
+	// The sender of a declared channel is in mail-out and no other room: its bundle names that room
+	// and says so (Plan 00024 Task 1.12).
+	if w.comms && w.self == me {
+		b.MainRoom, b.CommsKind = w.ids.MailOut, proto.PurposeMailOut
+	}
+	return b
+}
+
+// writeMirror is the roster mirror the admin writes in both mail rooms at the world's clock, as the
+// heartbeat does.
+func (w *world) writeMirror() {
+	w.t.Helper()
+	team := rooms.Team{Server: server, Team: teamName, Roster: w.roster}
+	check(w.t, rooms.WriteMirror(w.t.Context(), w.admin(), team, w.ids, w.clk.WallMS()))
 }
 
 // place writes the pair, token then seat.json, each by rename as GU3 does; a released time

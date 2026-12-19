@@ -1,6 +1,7 @@
 package teamsync
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -9,15 +10,9 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
-// The verify slice for mail-out is written and parked: these tests do not run yet. The sender is in
-// no room but mail-out, so its verify cannot read the roster from main and must read the admin's
-// roster mirror in its own room, which is not built (Plan 00024 Task 1.2, ROOMS-DESIGN.md "The
-// roster mirror"); and verify's room argument does not accept mail-out yet. The skips come out when
-// those land, each test seen red first then.
-const (
-	skipMirror     = "parked until the roster mirror exists: the sender cannot read the roster in main (Plan 00024 Task 1.2)"
-	skipVerifyRoom = "parked until verify accepts the mail-out room (Plan 00024 Task 1.2)"
-)
+// The sender is in no room but mail-out, so its verify cannot read the roster from main: it reads
+// the admin's roster mirror in its own room (Plan 00024 Task 1.2 and 1.12, ROOMS-DESIGN.md "The
+// roster mirror"). These tests are that verify, through a bundle that names the room and its kind.
 
 // inMailOut joins local to the mail-out room, which the admin has invited it to.
 func (w *world) inMailOut(local string) {
@@ -41,11 +36,11 @@ func (w *world) agentTextIn(room, local, text string, to ...string) string {
 // approval check is `teamchat verify --room mail-out`: a human's message there is a human's,
 // a seat's is a peer's and never counts as a human's word.
 func TestVerifyInTheMailOutRoom(t *testing.T) {
-	t.Skip(skipMirror)
 	w := newCommsWorld(t)
 	for _, local := range []string{alice, coord, me} {
 		w.inMailOut(local)
 	}
+	w.writeMirror()
 	approval := w.sayIn(w.ids.MailOut, alice, human("approve draft 7"))
 	request := w.agentTextIn(w.ids.MailOut, coord, "send draft 7", user(me))
 	tm := w.newTeam()
@@ -61,8 +56,10 @@ func TestVerifyInTheMailOutRoom(t *testing.T) {
 	if got.Room != proto.PurposeMailOut || got.Item != records.KindPeer || got.Human || got.From != user(coord) {
 		t.Errorf("the coordinator's request verified %+v, want a peer's and no human", got)
 	}
-	if _, err := tm.Verify(t.Context(), approval, new(proto.PurposeMain)); !isCode(err, exits.CodeNotFound) {
-		t.Errorf("an approval named in main: %v, want not-found", err)
+	// The sender never joins main, so main is not a room it reads: naming it is a usage error, the
+	// same as any room the member does not read, and not a search that finds nothing.
+	if _, err := tm.Verify(t.Context(), approval, new(proto.PurposeMain)); !isCode(err, exits.CodeUsage) {
+		t.Errorf("an approval named in main by the sender: %v, want a usage error", err)
 	}
 }
 
@@ -70,11 +67,11 @@ func TestVerifyInTheMailOutRoom(t *testing.T) {
 // account that is not in the room is told the room is the cause, never only that the event is absent:
 // the homeserver answers both alike, so the verb names both.
 func TestVerifyInMailOutByAnAccountThatIsNotInIt(t *testing.T) {
-	t.Skip(skipMirror)
 	w := newCommsWorld(t)
 	for _, local := range []string{alice, coord} {
 		w.inMailOut(local)
 	}
+	w.writeMirror()
 	approval := w.sayIn(w.ids.MailOut, alice, human("approve draft 7"))
 	tm := w.newTeam() // me, the sender, has not joined
 	_, err := tm.Verify(t.Context(), approval, new(proto.PurposeMailOut))
@@ -86,7 +83,6 @@ func TestVerifyInMailOutByAnAccountThatIsNotInIt(t *testing.T) {
 // A team that declares no channel has no such room: naming it is a usage error, as any room the
 // team does not have.
 func TestVerifyMailOutOfATeamWithNoChannel(t *testing.T) {
-	t.Skip(skipVerifyRoom)
 	w := newWorld(t)
 	tm := w.newTeam()
 	_, err := tm.Verify(t.Context(), "$"+"nosucheventanywhere_aaaaaaaaaaaaaaaaaaaaaa", new(proto.PurposeMailOut))
@@ -99,11 +95,11 @@ func TestVerifyMailOutOfATeamWithNoChannel(t *testing.T) {
 // level, so what makes an approval a human's is the sender check in verify. A message from the
 // coordinator or the sender account that reads exactly like an approval is not one.
 func TestALookAlikeApprovalFromASeatIsNotAHumansWord(t *testing.T) {
-	t.Skip(skipMirror)
 	w := newCommsWorld(t)
 	for _, local := range []string{alice, coord, me} {
 		w.inMailOut(local)
 	}
+	w.writeMirror()
 	tm := w.newTeam()
 	for _, from := range []string{coord, me} {
 		id := w.sayIn(w.ids.MailOut, from, human("approve draft 7"))
@@ -118,11 +114,11 @@ func TestALookAlikeApprovalFromASeatIsNotAHumansWord(t *testing.T) {
 // approval by a seat, or a seat's reply that quotes it, changes nothing: verify of the approval is
 // still the human's original, and verify of the edit or the reply is not a human's.
 func TestAnEditOrAQuotingReplyChangesNoApproval(t *testing.T) {
-	t.Skip(skipMirror)
 	w := newCommsWorld(t)
 	for _, local := range []string{alice, coord, me} {
 		w.inMailOut(local)
 	}
+	w.writeMirror()
 	tm := w.newTeam()
 	approval := w.sayIn(w.ids.MailOut, alice, human("approve draft 7"))
 	edit := human("* approve draft 9")
@@ -139,5 +135,84 @@ func TestAnEditOrAQuotingReplyChangesNoApproval(t *testing.T) {
 		if got, err := tm.Verify(t.Context(), id, new(proto.PurposeMailOut)); err == nil && got.Human {
 			t.Errorf("%s verified as a human's word: %+v", name, got)
 		}
+	}
+}
+
+// A mirror older than the bound by the homeserver's stamp refuses every verify, and a room that holds
+// none refuses too: with no fallback the account acts on nothing it cannot confirm is current.
+func TestVerifyInMailOutRefusesAStaleOrAbsentMirror(t *testing.T) {
+	w := newCommsWorld(t)
+	for _, local := range []string{alice, coord, me} {
+		w.inMailOut(local)
+	}
+	approval := w.sayIn(w.ids.MailOut, alice, human("approve draft 7"))
+	tm := w.newTeam()
+	// The refusal must be the mirror's own, not an approval that merely failed to read as a human's
+	// because the mirror said no one was: an empty mirror makes everyone unauthentic too.
+	refusedAsMirror := func(when string) {
+		t.Helper()
+		_, err := tm.Verify(t.Context(), approval, new(proto.PurposeMailOut))
+		if !isCode(err, exits.CodeUntrusted) || !strings.Contains(err.Error(), "roster mirror") {
+			t.Errorf("%s: %v, want untrusted naming the roster mirror", when, err)
+		}
+	}
+	refusedAsMirror("a room with no mirror")
+	w.writeMirror()
+	if _, err := tm.Verify(t.Context(), approval, new(proto.PurposeMailOut)); err != nil {
+		t.Fatalf("a fresh mirror: %v", err)
+	}
+	w.clk.StepWall(proto.MirrorBoundMS + 1)
+	refusedAsMirror("a mirror older than the bound")
+	w.writeMirror()
+	if _, err := tm.Verify(t.Context(), approval, new(proto.PurposeMailOut)); err != nil {
+		t.Errorf("a mirror rewritten by the next beat: %v, want it believed again", err)
+	}
+}
+
+// A room whose power levels give the sender another level than the design does is not believed, and
+// the verb says the room is not the team's.
+func TestVerifyInMailOutRefusesARoomThatIsNotTheTeams(t *testing.T) {
+	w := newCommsWorld(t)
+	for _, local := range []string{alice, coord, me} {
+		w.inMailOut(local)
+	}
+	w.writeMirror()
+	approval := w.sayIn(w.ids.MailOut, alice, human("approve draft 7"))
+	raw, err := w.admin().GetState(t.Context(), w.ids.MailOut, proto.PowerLevelsType, "")
+	check(t, err)
+	var levels map[string]any
+	check(t, json.Unmarshal(raw, &levels))
+	users, ok := levels["users"].(map[string]any)
+	if !ok {
+		t.Fatalf("the power levels list no users: %s", raw)
+	}
+	users[user(me)] = 10
+	changed, err := json.Marshal(levels)
+	check(t, err)
+	_, err = w.admin().PutState(t.Context(), w.ids.MailOut, proto.PowerLevelsType, "", changed)
+	check(t, err)
+	_, err = w.newTeam().Verify(t.Context(), approval, new(proto.PurposeMailOut))
+	if !isCode(err, exits.CodeUntrusted) || !strings.Contains(err.Error(), "not the team's") {
+		t.Fatalf("a room with the sender at another level: %v, want untrusted naming that it is not the team's", err)
+	}
+}
+
+// What a mirror that names no one makes of senders: an empty coordinator is no one's, so no message
+// reads as the coordinator's request, and an empty list of humans makes no one a human. The
+// account itself is a worker and nothing more.
+func TestAMirrorThatNamesNoOneMakesNoOneTheCoordinatorOrAHuman(t *testing.T) {
+	a := proto.Anchors{Server: server, Team: teamName, Self: user(me)}
+	r := mirrorRoster(proto.Mirror{}, a)
+	for _, from := range []string{user(coord), user(alice), ""} {
+		if got := r.Sender(from, server); got != proto.SenderNone {
+			t.Errorf("with no coordinator and no humans, %q reads as class %v, want none", from, got)
+		}
+	}
+	if got := r.Sender(user(me), server); got != proto.SenderWorker {
+		t.Errorf("the account itself reads as class %v, want a worker", got)
+	}
+	named := mirrorRoster(proto.Mirror{Coordinator: user(coord), Humans: []string{user(alice)}}, a)
+	if named.Sender(user(coord), server) != proto.SenderCoordinator || named.Sender(user(alice), server) != proto.SenderHuman {
+		t.Error("a mirror's named coordinator and human do not read as such")
 	}
 }

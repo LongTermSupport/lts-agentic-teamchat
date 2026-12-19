@@ -199,6 +199,11 @@ func (t *Team) verify(ctx context.Context, id string, room *string) (records.Ver
 		return records.Verified{}, err
 	}
 	a := anchorsOf(t.cfg.Team, pair)
+	// A mail account is in one room and cannot read main: it believes that room, and the roster
+	// mirror in it, and no roster from main (Plan 00024 Task 1.12).
+	if kind := pair.Bundle.Bundle.CommsKind; kind != "" {
+		return t.verifyMail(ctx, c, id, room, a, kind)
+	}
 	r, err := t.rosterFor(ctx, c, a)
 	if err != nil {
 		return records.Verified{}, err
