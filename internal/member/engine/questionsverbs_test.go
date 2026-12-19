@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
@@ -47,13 +48,19 @@ func (w *world) coordinating(ops paths.TeamID, posts ...int) *fakeTeam {
 // sendRoster) as the event id, posted at ts; the fake keeps its raw event for a fetch.
 func countQuestion(t *testing.T, f *fakeTeam, ops paths.TeamID, id, sender string, ts int64) {
 	t.Helper()
+	countQuestionText(t, f, ops, id, sender, ts, strings.Replace(askBody, "MIT or CC-BY?", "MIT or CC-BY for "+id+"?", 1))
+}
+
+// countQuestionText is countQuestion for a question whose whole text is text.
+func countQuestionText(t *testing.T, f *fakeTeam, ops paths.TeamID, id, sender string, ts int64, text string) {
+	t.Helper()
 	r := coordinatorRoster(ops)
 	if sender != agent(ops, 1) {
 		r = sendRoster(ops)
 	}
 	f.q.mu.Lock()
 	defer f.q.mu.Unlock()
-	out, err := proto.Composer{Server: paths.ServerName(ops), Self: sender, Roster: r, Questions: f.q.idx}.Question(proto.QuestionPost{Text: strings.Replace(askBody, "MIT or CC-BY?", "MIT or CC-BY for "+id+"?", 1)})
+	out, err := proto.Composer{Server: paths.ServerName(ops), Self: sender, Roster: r, Questions: f.q.idx}.Question(proto.QuestionPost{Text: text})
 	check(t, err)
 	dc, reason := proto.DecodeContent(out.Content, proto.QuestionKeys)
 	if reason != "" {
@@ -734,6 +741,37 @@ func TestCloseRetitlesOnlyItsOwnRoot(t *testing.T) {
 	refusedCode(t, "one unknown", firstOf(w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q3", "Q9"}}, nil)), exits.CodeNotFound)
 	if len(f.notices.sent()) != sends {
 		t.Error("close sent before every name was judged")
+	}
+}
+
+// Issue 162: a close that cannot complete leaves the state as it was. The closed marker is
+// prefixed to the headline, which the form caps at proto.MaxHeadline code points, so a headline
+// the marker does not fit after is refused before the closing post, naming how to shorten it; one
+// that fits still closes, at the limit.
+func TestCloseRefusesAHeadlineTheClosedMarkerDoesNotFitBeforeAnythingIsSent(t *testing.T) {
+	fits := proto.MaxHeadline - utf8.RuneCountInString(proto.ClosedTitle)
+	body := func(headline string) string {
+		return headline + "\nContext: the site goes public.\nQuestion: MIT or CC-BY?\nWhy a human: decision on the licence"
+	}
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	f := w.coordinating(ops)
+	countQuestionText(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall, body(strings.Repeat("x", fits+1)))
+	d := firstOf(w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, nil))
+	if d.Error == nil {
+		t.Fatal("a close whose marked headline passes the limit was accepted")
+	}
+	if m := d.Error.Message; !strings.Contains(m, "Q1") || !strings.Contains(m, "teamchat retitle") {
+		t.Errorf("the refusal = %q, want it to name Q1 and teamchat retitle", m)
+	}
+	if sent := f.notices.sent(); len(sent) != 0 {
+		t.Errorf("a refused close sent %d posts: the state was changed", len(sent))
+	}
+	w2 := newWorld(t, state.DeliverySocket)
+	f2 := w2.coordinating(ops)
+	countQuestionText(t, f2, ops, evID(qOwnEv), agent(ops, 1), startWall, body(strings.Repeat("x", fits)))
+	if a := w2.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, nil); a.d.Error != nil {
+		t.Errorf("a headline that fits with the marker was refused: %v", a.d.Error)
 	}
 }
 

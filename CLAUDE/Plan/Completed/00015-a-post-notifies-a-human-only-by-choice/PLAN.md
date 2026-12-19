@@ -1,6 +1,6 @@
 # Plan 00015: a post notifies a human only by choice
 
-**Status**: In Progress (built, documented, reviewed, and the coordinator skill says it; open only the gate and CI success criterion for the skill change)
+**Status**: Complete (built, documented, reviewed and released; on main in 10e6f89, the commit v0.1.25 is tagged at)
 **Created**: 2026-12-09
 **Owner**: dev
 **Priority**: Medium
@@ -66,7 +66,7 @@ with a safe default: a human is never left unaware of a question because an agen
 ### Phase 3: documentation and review
 
 - [x] ✅ **Task 3.1**: A page for team owners: the defaults, the flags, what a quiet post looks
-  like to the human: [docs/quiet-posts.md](../../../docs/quiet-posts.md).
+  like to the human: [docs/quiet-posts.md](../../../../docs/quiet-posts.md).
 - [x] ✅ **Task 3.2**: An independent review of the whole diff; every blocking finding resolved.
   Done by a reader who had not written it: no blocking defect. Corrected from its notes: the page
   listed a quiet non-waiting `thread` post, which the `thread` verb refuses (a non-waiting post
@@ -78,11 +78,14 @@ with a safe default: a human is never left unaware of a question because an agen
 
 ## Success Criteria
 
-- [ ] A `--quiet` post carries no pill and no mention of a human, and is delivered as any post.
-- [ ] A question that awaits a human cannot be posted quietly.
-- [ ] Every new test was seen red before its code; the go-qa gate is green.
+- [x] A `--quiet` post carries no pill and no mention of a human, and is delivered as any post
+  (`proto/quiet_test.go`, `internal/member/engine/quiet_test.go`).
+- [x] A question that awaits a human cannot be posted quietly
+  (`TestQuietRefusalsNameTheContradiction`).
+- [x] Every new test was seen red before its code; the go-qa gate is green (it was, on each landed
+  merge, and the change ships in v0.1.25).
 
 ## Delivery & Milestones
 
-- Not started: issue 117 filed; this plan is its design. It is built after the first unit of
-  Plan 00014.
+- Delivered: issue 117's design built, documented and reviewed; on main in 10e6f89, released as
+  v0.1.25.
