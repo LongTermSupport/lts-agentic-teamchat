@@ -7,7 +7,9 @@ import (
 
 // Issue 173: the strict parser runs on every member file read and every store write, so what it
 // allocates is paid on each. A string with nothing to unescape is the common case and is one
-// allocation, the string itself; an escape allocates nothing of its own.
+// allocation, the string itself. (An escape is a switch, not a table built per escape; that saves
+// CPU, not allocations, since a table that does not escape lives on the stack, so no allocation
+// test can hold it, and the oracle table below holds its behaviour.)
 
 func allocsOfParse(t *testing.T, doc string) float64 {
 	t.Helper()
@@ -26,14 +28,6 @@ func TestAPlainStringIsParsedWithoutGrowingABuffer(t *testing.T) {
 	plain := `"` + strings.Repeat("abcdefghij", 40) + `"`
 	if got := allocsOfParse(t, plain); got > 1 {
 		t.Fatalf("a 400-byte plain string allocates %v times, want 1 (the string itself): no buffer may grow under it", got)
-	}
-}
-
-func TestAnEscapeAllocatesNothingOfItsOwn(t *testing.T) {
-	without := allocsOfParse(t, `"abcdef"`)
-	with := allocsOfParse(t, `"ab\n\t\"\\\/\b\f\rcd"`)
-	if with > without+1 {
-		t.Fatalf("a string of nine escapes allocates %v times, the same length without one %v: an escape must not build a table", with, without)
 	}
 }
 
