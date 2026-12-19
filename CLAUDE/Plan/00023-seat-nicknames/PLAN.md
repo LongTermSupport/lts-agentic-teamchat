@@ -53,8 +53,9 @@ so a reader of a roster needs no second source.
 
 ### Phase 3: the output
 
-- [ ] ⬜ **Task 3.1**: `teamchat status` and the other human-facing prints show `nickname (handle)`;
-  machine output keeps the handle and gains the `nickname` field.
+- [x] ✅ **Task 3.1**: `teamchat status` has no human-formatted seat list (its records are the
+  output), so the seat's member record gains `nickname` beside the handle, absent for none; every
+  other record and message keeps the handle. Test first.
 - [ ] ⬜ **Task 3.2**: A page for team owners (the key, the limits, what a human sees), and an
   independent review of the whole diff; every blocking finding resolved.
 
