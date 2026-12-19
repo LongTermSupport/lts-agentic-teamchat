@@ -157,6 +157,17 @@ func TestAFenceClosesOnlyOnItsOwnLength(t *testing.T) {
 	}
 }
 
+func TestALineOfBackticksWithBackticksAfterItIsNoFence(t *testing.T) {
+	in := "``` code ``` and [[Q7]]\nthen [[Q7|again]]"
+	got, err := markup.Expand(in, world())
+	if err != nil {
+		t.Fatalf("Expand refused: %v", err)
+	}
+	if strings.Contains(got, "[[") {
+		t.Errorf("a token after an inline span written with three backticks was left unexpanded: %q", got)
+	}
+}
+
 func TestExpandAsksTheResolverOnceForARepeatedToken(t *testing.T) {
 	w := world()
 	if _, err := markup.Expand("[[Q158]] [[Q158|again]] [[Q158]]", w); err != nil {

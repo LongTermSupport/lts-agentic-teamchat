@@ -51,7 +51,7 @@ func fenceOpening(line string) fence {
 		return fence{}
 	}
 	n := runLength(rest, rest[0])
-	if n < 3 {
+	if n < 3 || (rest[0] == '`' && strings.Contains(rest[n:], "`")) {
 		return fence{}
 	}
 	return fence{ch: rest[0], n: n}

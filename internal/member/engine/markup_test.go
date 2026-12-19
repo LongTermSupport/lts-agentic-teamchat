@@ -193,6 +193,28 @@ func TestCloseReopenAndBumpNotesExpandATokenAndRefuseAnUnknownOne(t *testing.T) 
 	}
 }
 
+func TestABumpNoteExpandsATokenAndRefusesAnUnknownOneBeforeAnyPost(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	f := w.coordinating(ops)
+	waitingQuestions(t, w, f, ops, 2)
+	good := w.q(wire.OpBump, wire.BumpArgs{Qs: []string{"Q1"}, Note: new("compare [[Q2]]")}, nil)
+	if good.d.Error != nil {
+		t.Fatalf("bump = %v", good.d.Error)
+	}
+	if got, want := sentContent(t, f, 0).Body, "[Q2](<"+qLink(ops, qOwnEv+101)+">)"; !strings.Contains(got, want) {
+		t.Errorf("the bump %q lacks %q", got, want)
+	}
+	before := len(f.notices.sent())
+	bad := w.q(wire.OpBump, wire.BumpArgs{Qs: []string{"Q1", "Q2"}, Note: new("see [[Q66]]")}, nil)
+	if bad.d.Error == nil || bad.d.Error.Code != exits.CodeBody || !strings.Contains(bad.d.Error.Error(), "[[Q66]]") {
+		t.Fatalf("bump with an unknown token = %v, want a body refusal naming it", bad.d.Error)
+	}
+	if n := len(f.notices.sent()); n != before {
+		t.Errorf("a refused bump sent %d contents", n-before)
+	}
+}
+
 func TestAnIssueTokenIsRefusedUntilTheForgeLookupExists(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
 	ops := tid(t, "ops")
