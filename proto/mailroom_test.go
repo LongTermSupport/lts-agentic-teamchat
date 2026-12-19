@@ -1,0 +1,157 @@
+package proto
+
+import (
+	"errors"
+	"slices"
+	"testing"
+)
+
+// mailRoomState is a mail room's state as the homeserver holds it: the create event the admin sent
+// when it made the room, then the spec's state events, each sent by the admin, built from the real
+// room specs so a test cannot drift from what the rooms engine makes.
+func mailRoomState(t *testing.T, purpose string) []StateEvent {
+	t.Helper()
+	r := withComms(testRoster(t))
+	ids := allRooms()
+	ids.MailIn, ids.MailOut = mailInRoom, mailOutRoom
+	spec := specFor(t, Desired(testServer, r, ids, "", ""), purpose)
+	state := []StateEvent{{Type: CreateType, Sender: AdminID(testServer), EventID: "$c", Content: Obj(M("room_version", Str(RoomVersion)))}}
+	for i, ev := range spec.State {
+		ev.Sender, ev.EventID = AdminID(testServer), "$s"+string(rune('a'+i))
+		state = append(state, ev)
+	}
+	return state
+}
+
+// with is state with the event of type typ (under key "") replaced by f of it, dropped when f gives
+// nil.
+func with(state []StateEvent, typ string, f func(StateEvent) *StateEvent) []StateEvent {
+	var out []StateEvent
+	for _, ev := range state {
+		if ev.Type != typ || ev.StateKey != "" {
+			out = append(out, ev)
+		} else if n := f(ev); n != nil {
+			out = append(out, *n)
+		}
+	}
+	return out
+}
+
+func mustRefuse(t *testing.T, name string, err error) {
+	t.Helper()
+	if err == nil {
+		t.Errorf("%s: the room was believed", name)
+	} else if !errors.Is(err, ErrMailRoom) {
+		t.Errorf("%s: error %v, want one that is ErrMailRoom", name, err)
+	}
+}
+
+// Plan 00024 Task 1.12: a mail account is told its room by its bundle, which is only a name. It
+// believes the room after these checks and not before: the admin made it, the admin set its power
+// levels, the account has the level the design gives it, and the room says it is the kind and the
+// team the bundle names. A room that fails any check is refused, with no fallback.
+func TestARoomTheAdminMadeIsBelievedByItsOwnAccount(t *testing.T) {
+	for _, c := range []struct{ purpose, self string }{
+		{PurposeMailIn, workerID}, {PurposeMailOut, lxcWorkerID},
+	} {
+		if err := CheckMailRoom(mailRoomState(t, c.purpose), testServer, "myteam", c.self, c.purpose); err != nil {
+			t.Errorf("%s as %s: %v", c.purpose, c.self, err)
+		}
+	}
+}
+
+func TestARoomNotMadeByTheAdminIsRefused(t *testing.T) {
+	other := UserID("someone.9+desk.podman", testServer)
+	byOther := func(e StateEvent) *StateEvent { e.Sender = other; return &e }
+	gone := func(StateEvent) *StateEvent { return nil }
+	for name, mutate := range map[string]func([]StateEvent) []StateEvent{
+		"no create event":             func(s []StateEvent) []StateEvent { return with(s, CreateType, gone) },
+		"a create event from another": func(s []StateEvent) []StateEvent { return with(s, CreateType, byOther) },
+		"no power levels":             func(s []StateEvent) []StateEvent { return with(s, PowerLevelsType, gone) },
+		"power levels from another":   func(s []StateEvent) []StateEvent { return with(s, PowerLevelsType, byOther) },
+		"no link":                     func(s []StateEvent) []StateEvent { return with(s, LinkType, gone) },
+		"a link from another":         func(s []StateEvent) []StateEvent { return with(s, LinkType, byOther) },
+	} {
+		mustRefuse(t, name, CheckMailRoom(mutate(mailRoomState(t, PurposeMailIn)), testServer, "myteam", workerID, PurposeMailIn))
+	}
+}
+
+// A power-levels event under another state key is not the room's, and is ignored.
+func TestAPowerLevelEventUnderAnotherKeyIsNotTheRoomsOwn(t *testing.T) {
+	s := mailRoomState(t, PurposeMailIn)
+	for i := range s {
+		if s[i].Type == PowerLevelsType {
+			s[i].StateKey = "x"
+		}
+	}
+	mustRefuse(t, "power levels under another key", CheckMailRoom(s, testServer, "myteam", workerID, PurposeMailIn))
+}
+
+func TestAnAccountAtAnotherLevelThanTheDesignGivesItIsRefused(t *testing.T) {
+	setLevel := func(t *testing.T, user string, level int64) func([]StateEvent) []StateEvent {
+		return func(s []StateEvent) []StateEvent {
+			return with(s, PowerLevelsType, func(e StateEvent) *StateEvent {
+				users, found := e.Content.Get("users")
+				if !found {
+					t.Fatal("the power levels have no users")
+				}
+				e.Content = setKey(e.Content, "users", setKey(users, user, Int(level)))
+				return &e
+			})
+		}
+	}
+	unlisted := UserID("not.7+desk.podman", testServer)
+	for name, c := range map[string]struct {
+		purpose, self string
+		mutate        func([]StateEvent) []StateEvent
+	}{
+		"the reader higher":              {PurposeMailIn, workerID, setLevel(t, workerID, 50)},
+		"the reader lower":               {PurposeMailIn, workerID, setLevel(t, workerID, 0)},
+		"the sender lower":               {PurposeMailOut, lxcWorkerID, setLevel(t, lxcWorkerID, 10)},
+		"the sender at admin level":      {PurposeMailOut, lxcWorkerID, setLevel(t, lxcWorkerID, 100)},
+		"an account the room never lists": {PurposeMailIn, unlisted, func(s []StateEvent) []StateEvent { return s }},
+	} {
+		mustRefuse(t, name, CheckMailRoom(c.mutate(mailRoomState(t, c.purpose)), testServer, "myteam", c.self, c.purpose))
+	}
+}
+
+// A room whose default levels let anyone change state or post is not the room the design makes.
+func TestARoomAnyoneCanChangeTheStateOfIsRefused(t *testing.T) {
+	for name, c := range map[string]struct {
+		key   string
+		level int64
+	}{
+		"state open to all": {"state_default", 0}, "everyone at 50": {"users_default", 50},
+	} {
+		s := with(mailRoomState(t, PurposeMailIn), PowerLevelsType, func(e StateEvent) *StateEvent {
+			e.Content = setKey(e.Content, c.key, Int(c.level))
+			return &e
+		})
+		mustRefuse(t, name, CheckMailRoom(s, testServer, "myteam", workerID, PurposeMailIn))
+	}
+}
+
+func TestARoomOfAnotherKindOrTeamThanTheBundleNamesIsRefused(t *testing.T) {
+	s := mailRoomState(t, PurposeMailIn)
+	mustRefuse(t, "the other mail kind", CheckMailRoom(s, testServer, "myteam", workerID, PurposeMailOut))
+	mustRefuse(t, "another team", CheckMailRoom(s, testServer, "beta", workerID, PurposeMailIn))
+	for _, kind := range []string{"", PurposeMain, PurposeReports} {
+		mustRefuse(t, "kind "+kind, CheckMailRoom(s, testServer, "myteam", workerID, kind))
+	}
+}
+
+// The check does not stand in for the mirror: MirrorOf takes only the admin's, so a room the check
+// believes still has to hold a fresh one.
+func TestACheckedRoomStillNeedsTheAdminsMirror(t *testing.T) {
+	s := mailRoomState(t, PurposeMailOut)
+	if err := CheckMailRoom(s, testServer, "myteam", lxcWorkerID, PurposeMailOut); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := MirrorOf(s, testServer, mirrorNow, MirrorBoundMS); !errors.Is(err, ErrNoMirror) {
+		t.Fatalf("a room with no mirror read as %v, want absent", err)
+	}
+	s = append(slices.Clone(s), adminMirror(t, withComms(testRoster(t)), mirrorNow, mirrorNow))
+	if _, err := MirrorOf(s, testServer, mirrorNow, MirrorBoundMS); err != nil {
+		t.Fatalf("a room with the admin's fresh mirror: %v", err)
+	}
+}
