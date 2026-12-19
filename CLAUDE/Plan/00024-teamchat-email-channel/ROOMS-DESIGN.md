@@ -92,11 +92,17 @@ is not shown by a run-level test yet, and is not claimed.
 
 ## The mail rooms in the records that list rooms
 
-Three records listed the rooms of a team by purpose and read back only the four every team has: the
-rooms record apply keeps, the status file's memberships, and the carry tail's rooms. The first
-wrote the mail rooms it then refused to read, so a team with the channel could not be applied a
-second time; the other two refused a row for a mail room. All three now accept `proto.AllPurposes`,
-and a test per record holds each to it. One consequence reaches outside this repository: a status
+Four records listed the rooms of a team by purpose and read back only the four every team has: the
+rooms record apply keeps, the status file's memberships, the carry tail's rooms and the traffic
+answer's rooms. The first wrote the mail rooms it then refused to read, so a team with the channel
+could not be applied a second time; the others refused a row for a mail room. All four now accept
+`proto.AllPurposes`, and a test per record holds each to it. A fifth place did not refuse but
+omitted: a restore's retire step kicked a retired account out of the four rooms only, so a retired
+mail account would have stayed in a mail room; it now kicks from every room that exists, and a test
+puts a retired member in a mail room. What is left on the narrower lists is `proto`'s own definitions
+and `member/state`'s store, which keeps a sync floor, pending sends and receipts per human room
+only. Whether the room seat, which reads mail-in through the member kit, needs a floor and
+records for mail-in is open and belongs to Task 1.6; it is not claimed closed here. One consequence reaches outside this repository: a status
 file that carries a `mail-in` or `mail-out` membership is refused by a reader built before this, so
 a program that reads the status file (the ccy team board does) must be upgraded before a team
 declares the channel, as for the nickname. A team that declares none writes no such row.

@@ -298,6 +298,11 @@ owner then. Task 1.3 also waits on the ccy job runner.
   `comms` (approved but naming a parked or failover-seat account) writes nothing at all: no human
   created, no room, no mirror, the same roster bytes. Required before the channel goes live. Not
   built in Task 1.8, which reaches only the roster derivation, before any room is made.
+- [ ] ⬜ **Task 1.11**: the go-live order, kept with Task 1.9. Before any team declares the channel:
+  the ccy team board (and any other program that reads the status file through this module) is
+  upgraded to a build carrying the `status.Decode` that accepts the mail rooms' memberships, which
+  the coordinator carries to ccy with the first tag that holds it, the same order as the nickname;
+  Task 1.9 is done; and the owner approves the declaration once.
 - [x] ✅ **Task 1.10**: an approved-but-refused `comms` is shown as refused, never applied:
   "comms is approved, not applied: refused at apply, <reason>", in the apply error and in the
   health view's status problem, which names the fix (change the account). A person must not read a
