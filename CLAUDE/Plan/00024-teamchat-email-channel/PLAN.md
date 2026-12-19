@@ -31,7 +31,7 @@ say "bridge" the adapter is meant).
 ## Goals
 
 - Inbound mail reaches a team as an ordinary bus message (a checked summary) from the adapter's
-  declared account, with authority none, in a mail room or to the coordinator.
+  declared reader account, with authority none, in the mail-in room.
 - Outbound mail only as a coordinator's send request on the bus, executed by the adapter against
   the team's recipient patterns, with a human's approval unless the patterns say otherwise
   (allow and exclude, up to a catch-all). No seat and no bus host holds a mail credential.
@@ -59,19 +59,27 @@ say "bridge" the adapter is meant).
   it runs on its own small dedicated guest, built by the infrastructure side, holding only the
   adapter and its credentials (not the bus host, not a development VM, not an operations VM),
   with a network path to the mail server and to the bus. It is a bus
-  client with one declared account and holds the channel credentials in its own state, never in
-  argv or logs.
+  client with two declared accounts (a reader and a sender, below) and holds the channel
+  credentials in its own state, never in argv or logs.
 - **What teamchat holds.** Only two declared accounts for the adapter's two processes, each an
   ordinary worker in the members list (so an old reader sees a plain worker with authority none,
   and a new member role, which an old reader would refuse the whole roster over, is avoided),
   with the adapter class in a separate roster key an old reader ignores. Each is in one room and
   nothing else: a **reader account** in **mail-in** (it posts the checked summaries and nothing
-  else; the mail-room seat and humans read; the coordinator gets a count) and a **sender
+  else; the mail-room seat and humans read; the coordinator gets a count; membership of a room
+  also lets the account read it, so the plan denies the reader read access through the room's
+  power levels and history visibility if the homeserver allows it, and says which in the build,
+  and otherwise states that it reads its own posts and humans' and ignores everything it reads
+  there; whichever is claimed is a test) and a **sender
   account** in **mail-out** (the coordinator posts send requests, the sender posts drafts and
   results, humans approve; no summaries). So the process that touches attacker input never sees
   a send request or an approval. The accounts sit in their rooms only through a roster converge
-  rule, and the sender acts only on send requests from the coordinator role in mail-out and
-  ignores a direct message to it from any seat. This is new work, not a configuration: today the
+  rule, and the sender acts only on send requests from the roster's current coordinator at the
+  time (so a stand-in after a failover is accepted and the old one is not) in mail-out, ignores
+  a direct message to it from any seat, and treats a human's message in mail-out as an approval
+  candidate only, never a send request. That check is adapter code, so a compromised sender is
+  not bound by it: it is not counted in the residual's containment, which is the room limit and
+  the mail side's limits. This is new work, not a configuration: today the
   roster has the main room and the side rooms (reports, questions, meta), apply converges every
   enrolled member over them, and an ordinary worker can address a coordinator directly. It needs
   the two rooms in the roster, the converge rule (declared humans too go into mail-out, since
@@ -207,14 +215,17 @@ owner then. Task 1.3 also waits on the ccy job runner.
 - [ ] ⬜ **Task 1.1**: the adapter contract ([ADAPTER-CONTRACT.md](ADAPTER-CONTRACT.md)) reviewed
   and settled with the infrastructure side, the ccy job-runner design and the adapter's own
   repository, which the owner creates. Exit criteria: the two-room shape (mail-in and mail-out,
-  the adapter in those and nothing else) is settled, and the approval check is the `teamchat verify` command run as an enrolled account that sees the room where a human approves.
+  the reader in mail-in and the sender in mail-out, each in its one room) is settled, and the
+  approval check is the `teamchat verify` command run as an enrolled account that sees the room
+  where a human approves.
 - [ ] ⬜ **Task 1.2**: teamchat's side, test first: the two mail rooms in the roster; the reader
   and sender accounts as ordinary workers in the members list, the adapter class in a separate
   roster key, converged into their one room each (and the declared humans into mail-out); tests
   against the homeserver (joins and power levels) that neither can join or post to any other
   room, that verify run by the sender account sees a human's approval in mail-out and a seat's
-  does not count, and that the sender acts on a send request from the coordinator role and
-  ignores a direct message from any seat; a test with the previous version that an old reader
+  does not count, that the sender acts on a send request from the current coordinator (a
+  stand-in after failover accepted, the old one not) and ignores a direct message from any seat
+  and a human's message as a request, and the reader's read or ignore claim; a test with the previous version that an old reader
   renders both accounts as plain workers with authority none (no new role, so no corpus
   break); the results in mail-out as a closed form; the coordinator and mail-room skill text
   naming the two handles as data from outside; and an import-ban detector built on `go list -deps` (transitive,

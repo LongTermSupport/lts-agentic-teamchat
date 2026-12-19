@@ -9,7 +9,7 @@ contract is written so a second kind (chat of another system, a webhook) is the 
 
 1. **The adapter (tier one): deterministic code, no model.** It holds the channel's credentials,
    fetches and sends, sanitises raw input, runs the pattern rules below, checks the proxy's
-   output against a closed schema, and talks to the bus as one declared account. It is the only
+   output against a closed schema, and talks to the bus as two declared accounts, a reader and a sender. It is the only
    thing that touches attacker input directly.
 2. **The untrusted-data proxy (tier two): a model, with nothing to act with.** A fresh-context
    Claude Code job with no tools, no network, no credential and an empty throwaway directory
@@ -25,7 +25,7 @@ Inbound, per item: the adapter sanitises the item, starts one proxy job on it, c
 with a strict parser (unknown keys refused, a size bound before parsing, since the credential
 holder now parses model output) against the schema the use was given (enums, numbers, lengths, charset; a string field is
 short and only the mail-room seat receives strings, the coordinator gets enums only), and posts
-the result to the bus as an ordinary message from its own declared account. The post carries a
+the result to the bus as an ordinary message from the reader account. The post carries a
 fixed first line saying it is data from outside and unverified. Past a hard per-day job budget
 the adapter queues or drops with a count and never stops the seats.
 
@@ -37,8 +37,10 @@ enforces them on itself); the two processes and the mail side's own limits (subm
 to named sender addresses, a rate limit) contain it and do not remove it.
 
 Outbound: a coordinator's send request is a bus message naming the channel, the recipient, the
-subject and the body; the sender acts only on one from the coordinator role in mail-out and
-ignores a direct message from any seat. The sender, as a bus client, applies the rules below,
+subject and the body; the sender acts only on one from the roster's current coordinator in mail-out
+and ignores a direct message from any seat and a human's message as a request (a human's message
+there is an approval candidate only). This check is adapter code, so it is not counted in the
+containment of a compromised sender. The sender, as a bus client, applies the rules below,
 checks any human approval, sends, and posts the result in a closed form (a status enum, the
 request id, the canonical recipient and a reason code; never free text) that the skill text
 treats as data.
