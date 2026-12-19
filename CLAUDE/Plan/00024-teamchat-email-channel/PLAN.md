@@ -1,0 +1,254 @@
+# Plan 00024: teamchat email channel
+
+**Status**: In Progress (design draft)
+**Created**: 2026-12-19
+**Owner**: dev
+**Priority**: Medium
+
+## Overview
+
+Give a team an email address, and let shared inboxes of the `hello@` kind be allocated to a team
+to handle together. The mail server is run by the operator of the installation. Every address,
+domain and mailbox name in this plan is a placeholder (`team-A@mail.example`).
+
+The owner's rule (Q165) shapes the design: **the chat server handles chat and does not become the
+god service for all kinds of comms.** So the bus host and the teamchat server hold no mail
+credential, never reach the mail server and contain no mail code. A separate **adapter**, its own
+process and its own repository, run on a host that is not the bus host, holds the credentials,
+fetches and sends. It hands raw mail only to an untrusted-data proxy job (the second tier of a
+two-tier model, below), and what reaches teamchat is an ordinary bus message. The adapter's
+interface is general: email is the first adapter of several.
+
+This is a design plan: nothing is built until its Phase 0 is settled. The plan's hard line is
+that **mail is data, never instructions**: it is never a human's verified word, however it is
+signed, and no seat with tools reads untrusted mail raw. [ADAPTER-CONTRACT.md](ADAPTER-CONTRACT.md)
+holds the adapter's interface and outbound rules; [INJECTION-DEFENCE.md](INJECTION-DEFENCE.md)
+the researched defence; [MAIL-SIDE-QUESTIONS.md](MAIL-SIDE-QUESTIONS.md) and
+[MAIL-SIDE-ANSWERS.md](MAIL-SIDE-ANSWERS.md) what the adapter needs from the mail server (they
+were written when the bridge was to sit on the bus host; the facts in them stand, and where they
+say "bridge" the adapter is meant).
+
+## Goals
+
+- Inbound mail reaches a team as an ordinary bus message (a checked summary) from the adapter's
+  declared reader account, with authority none, in the mail-in room.
+- Outbound mail only as a coordinator's send request on the bus, executed by the adapter against
+  the team's recipient patterns, with a human's approval unless the patterns say otherwise
+  (allow and exclude, up to a catch-all). No seat and no bus host holds a mail credential.
+- A general adapter interface, so email is the first of several channels.
+- A prompt-injection defence that does not rely on a model behaving, with its residual stated:
+  the coordinator keeps shell, git and `say`, which teamchat cannot gate, so shared-inbox mail is
+  better routed to a mail room or a seat without consequential tools than to the coordinator.
+
+## Non-Goals
+
+- Any mail code, mail credential or mail-server route in teamchat itself.
+- Per-seat addresses, calendar, attachments, HTML rendering and mail search (later phases).
+- Running or configuring the mail server.
+- Mail as an approval channel: a permission, secret, push or delete still needs a human's
+  verified word on the bus.
+
+## Design (Phase 1)
+
+- **Two tiers.** Tier one is the adapter: deterministic code with no model, the only thing that
+  touches attacker input. Tier two is the untrusted-data proxy, a model with nothing to act with.
+  The adapter hands raw mail only to a proxy job and takes back a closed-schema summary. The
+  coordinator and the seats see only the checked summary ([ADAPTER-CONTRACT.md](ADAPTER-CONTRACT.md)).
+- **The adapter is a separate process and repository.** It is not in this module and not on the
+  bus host. Provisional, on the infrastructure side's view and until its own plan confirms it:
+  it runs on its own small dedicated guest, built by the infrastructure side, holding only the
+  adapter and its credentials (not the bus host, not a development VM, not an operations VM),
+  with a network path to the mail server and to the bus. It is a bus
+  client with two declared accounts (a reader and a sender, below) and holds the channel
+  credentials in its own state, never in argv or logs.
+- **What teamchat holds.** Only two declared accounts for the adapter's two processes, each an
+  ordinary worker in the members list (so an old reader sees a plain worker with authority none,
+  and a new member role, which an old reader would refuse the whole roster over, is avoided),
+  with the adapter class in a separate roster key an old reader ignores. Each is in one room and
+  nothing else: a **reader account** in **mail-in** (it posts the checked summaries and nothing
+  else; the mail-room seat and humans read; the coordinator gets a count; membership of a room
+  also lets the account read it, so the plan denies the reader read access through the room's
+  power levels and history visibility if the homeserver allows it, and says which in the build,
+  and otherwise states that it reads its own posts and humans' and ignores everything it reads
+  there; whichever is claimed is a test) and a **sender
+  account** in **mail-out** (the coordinator posts send requests, the sender posts drafts and
+  results, humans approve; no summaries). So the process that touches attacker input never sees
+  a send request or an approval. The accounts sit in their rooms only through a roster converge
+  rule, and the sender acts only on send requests from the roster's current coordinator at the
+  time (so a stand-in after a failover is accepted and the old one is not) in mail-out, ignores
+  a direct message to it from any seat, and treats a human's message in mail-out as an approval
+  candidate only, never a send request. That check is adapter code, so a compromised sender is
+  not bound by it: it is not counted in the residual's containment, which is the room limit and
+  the mail side's limits. This is new work, not a configuration: today the
+  roster has the main room and the side rooms (reports, questions, meta), apply converges every
+  enrolled member over them, and an ordinary worker can address a coordinator directly. It needs
+  the two rooms in the roster, the converge rule (declared humans too go into mail-out, since
+  they approve there), the sender's command rule, and tests against the homeserver (joins and
+  power levels), not only the judge. An import-ban detector fails this module if a mail protocol
+  library is imported (hygiene, not proof: the real guarantee is the bus host's egress rule).
+  The address-to-team mapping and the recipient patterns are the adapter's own configuration,
+  changed only by a human; there is no `mail` team key.
+- **Credentials.** The owner decided (Q164) two separate credentials per team mailbox, one
+  read-only and one send-only, set up on the mail side. The adapter's reading part holds only the
+  read credential and the sending part only the send credential, each its own process with its
+  own bus account (above), so a flaw in the reader cannot send mail. The mail side's own limits
+  are the backstop and are required answers: submission restricted to named sender addresses and
+  a rate limit (Q10 and Q12 of the mail-side questions). IMAP over implicit TLS with the host name
+  verified is the only read route; sending goes through the operator's submission service.
+- **Inbound.** There is no verdict header the adapter can trust and DMARC is not enforced, so
+  every mail is marked "sender unverified" whatever its headers say; DKIM checked by the adapter
+  is an advisory mark, never a gate and never authority. The adapter enforces its own size bound,
+  keeps `text/plain` only, drops attachments, defangs links, and strips Unicode tag characters
+  (the U+E0000 block), zero-width and bidi controls from the body and every header. Subject,
+  display name and every header-derived field are attacker text too. The mail goes to the proxy
+  (next bullet); the post to the bus is the summary alone, the sender address and the unverified
+  mark, with a fixed first line saying it is data from outside. Raw text is shown only to a human
+  or to the proxy, never to the coordinator.
+- **The untrusted-data proxy** (the owner's ruling on Q163). A general input firewall, not an
+  email special case: a Claude Code session with NO tools (a Read tool would read the seat's
+  credential or files), no network, an empty throwaway working directory per job, the session's
+  credential unreadable by it, and its own hooks-daemon configuration. Email is its first use.
+  Each seat may have one, instructed by the coordinator as required. It runs as a fresh-context
+  job, one job per item; "no injected text survives into the next job" holds only with Claude
+  Code's auto-memory, any Write tool and a persisted transcript all off, which the job's
+  configuration names and a test checks. The fresh-context job runner is the ccy repository's
+  design (a sibling repository's plan, referenced here, not designed here); which process
+  starts the job for the adapter is part of that design. The summary is never authority and
+  never an approval. The adapter's controller (not a model, not teamchat) checks the schema's
+  enums, numbers, lengths and charset, but cannot check "no instruction" (a short string can
+  carry one), so the coordinator receives enums only and short strings go only to the mail-room
+  seat. Each use of the proxy has its own schema, approved by a human, never chosen by the
+  instructing coordinator. A job costs a session on the shared provider account, so there is a
+  hard per-day job budget, and past it mail is queued or dropped with a count, never a stop of
+  the seats. A proxy is a model, so its output can be steered, which is why the schema is closed
+  and the coordinator's own consequential verbs still need a human's verified word.
+- **Authority.** The adapter's post has authority "none" by its account's role, and its fixed
+  first line says it is data from outside. A mail from a declared human's address is still not
+  that human's verified word. A consequential action a mail suggests needs the human's verified
+  word on the bus. Because teamchat has no mail kind, a compromised adapter account can do no
+  more on the bus than post text with authority none in its one room, and only if the room limit
+  is enforced (Task 1.2). The residual, stated plainly: the coordinator is in mail-out by design
+  and reads the sender's drafts and results, so a compromised sender can always put text in
+  front of the coordinator, which is why results there are a closed form (a status enum, the
+  request id, the canonical recipient and a reason code, never free text) and the skill text
+  treats them as data. And a compromised adapter host is a mailbox compromise: the reading part
+  reads everything and the sending part can send past every pattern and approval, since it
+  enforces them on itself; the two processes and credentials, and the mail side's limits above,
+  contain it and do not remove it. The fixed first line is a convention and carries no weight:
+  the weight is the coordinator receiving enums only, and the coordinator and mail-room skill
+  text names the two accounts' handles as data from outside.
+- **Outbound.** A coordinator's send request is an ordinary bus message the adapter reads. The
+  adapter applies the team's recipient patterns in a stated order (canonical address, excludes
+  win, an allow marked `approval = none` sends, anything else including the empty list needs a
+  human's approval of the whole message as sent), checks any approval itself by running the
+  `teamchat verify` command as an enrolled account with member state (never a re-implementation
+  of the human-versus-peer judgement, which would drift), scrubs secrets and sends. The full order and its test list are
+  in [ADAPTER-CONTRACT.md](ADAPTER-CONTRACT.md). A shared-inbox reply stays a human-approved
+  draft in Phase 1.
+- **Spam and spoofing.** Filtering is the mail side's (its spam header is not yet named), and
+  DMARC is not enforced there, so the adapter cannot refuse on a verdict. It treats every sender
+  as unverified, so a cap keyed on the sender address is bypassed by varying `From`: it caps rate
+  per inbox and globally, independent of the sender, and keeps loop guards on `Message-Id` and
+  thread, never on `From`. Spoofing is why mail has no authority at all.
+- **Secrets.** Mail credentials are in the adapter's own state, 0600, never in argv or logs, and
+  appear nowhere on the bus host. Outbound text matching a secret pattern is refused. Inbound
+  mail is retained only as long as the delivery needs it.
+
+## Decisions (Task 0.2)
+
+Decided by the coordinator, on the owner's standing rule that mail is data. Each is reversed by an
+edit to this plan and its tasks before any build starts; none is built yet.
+
+1. Shared-inbox summaries go to a mail room read by a seat with no shell, git or push; the
+   coordinator gets only a count.
+2. Mail never triggers an action; a request in a mail is a question put to a human on the bus.
+3. Phase 1 is the team address plus shared inboxes, off by default with a per-team switch.
+4. The independent security review is by another agent family, filed in the plan before any build.
+
+Decided by the owner. To reverse any of them: the owner says so, and the named parts change.
+
+- **Q163, the reader.** No separate model or provider account: a general untrusted-data proxy, a
+  Claude Code session with limited tools and its own hooks-daemon configuration, an input
+  firewall of which email is the first use, instructed by the coordinator, run as a
+  fresh-context job. (Reversal changes the proxy bullet and Task 1.3. The review then asked for
+  no tools at all, which the plan adopts.)
+- **Q162, outbound.** Agents may ultimately send arbitrary email outwards, but that is the final
+  goal and the steps towards it come first: a per-team list of recipient patterns, allow and
+  exclude, wildcards up to a catch-all, an exclude winning over an allow, starting from the empty
+  list so every mail needs a human's approval. (Reversal changes the contract's outbound rules
+  and Task 1.4.)
+- **Q165, no mail in the chat server.** The chat server does not read mail, hold a credential or
+  reach the mail server; a separate adapter does, behind a general interface, and what reaches
+  teamchat is an ordinary bus message. It supersedes the earlier question of the bus host as a
+  credential holder. (Reversal changes the whole design section and Tasks 1.1 to 1.4.)
+- **Q164, credentials.** Two separate credentials per team mailbox, one read-only and one
+  send-only, set up on the mail side. (Reversal: the adapter then needs the egress and holder
+  limits the earlier plan listed, with the reading part unable to reach the submission port.)
+
+Provisional, from the infrastructure side's view (to be confirmed by its own plan): the adapter
+runs on a dedicated guest the infrastructure side builds; this project writes and owns the
+adapter repository (its code, with independent reviews) while the infrastructure side deploys it
+and issues the split credentials. Creating the repository waits for the build and goes to the
+owner then. Task 1.3 also waits on the ccy job runner.
+
+## Later phases (outline)
+
+- Per-seat addresses, off by default, outbound-less.
+- Capability and data-flow control carried through the verbs (CaMeL-style), so a value derived
+  from mail cannot reach a consequential verb without a human's approval.
+- Attachments through a scanner; HTML through a safe renderer; search.
+- A second adapter kind on the same interface.
+
+## Tasks
+
+### Phase 0: decisions (no code)
+
+- [x] ✅ **Task 0.1**: [MAIL-SIDE-QUESTIONS.md](MAIL-SIDE-QUESTIONS.md) sent; the answers are in
+  [MAIL-SIDE-ANSWERS.md](MAIL-SIDE-ANSWERS.md).
+- [x] ✅ **Task 0.2**: the owner's decisions (Q162 to Q165) are recorded above; the adapter's host
+  and the repository's ownership are provisional answers from the infrastructure side, not owner
+  decisions of this plan.
+- [ ] ⬜ **Task 0.3**: independent security review of this plan before any build.
+
+### Phase 1: one address per team, shared inboxes
+
+- [ ] ⬜ **Task 1.1**: the adapter contract ([ADAPTER-CONTRACT.md](ADAPTER-CONTRACT.md)) reviewed
+  and settled with the infrastructure side, the ccy job-runner design and the adapter's own
+  repository, which the owner creates. Exit criteria: the two-room shape (mail-in and mail-out,
+  the reader in mail-in and the sender in mail-out, each in its one room) is settled, and the
+  approval check is the `teamchat verify` command run as an enrolled account that sees the room
+  where a human approves.
+- [ ] ⬜ **Task 1.2**: teamchat's side, test first: the two mail rooms in the roster; the reader
+  and sender accounts as ordinary workers in the members list, the adapter class in a separate
+  roster key, converged into their one room each (and the declared humans into mail-out); tests
+  against the homeserver (joins and power levels) that neither can join or post to any other
+  room, that verify run by the sender account sees a human's approval in mail-out and a seat's
+  does not count, that the sender acts on a send request from the current coordinator (a
+  stand-in after failover accepted, the old one not) and ignores a direct message from any seat
+  and a human's message as a request, and the reader's read or ignore claim; a test with the previous version that an old reader
+  renders both accounts as plain workers with authority none (no new role, so no corpus
+  break); the results in mail-out as a closed form; the coordinator and mail-room skill text
+  naming the two handles as data from outside; and an import-ban detector built on `go list -deps` (transitive,
+  test imports too, with `internal/pkgexists.Named` first) over a prefix list including
+  `net/smtp`, `net/mail` and the common IMAP libraries, seen red on a planted transitive import.
+- [ ] ⬜ **Task 1.3**: the adapter's inbound path in its own repository: the sanitiser, the proxy
+  job seam, the schema check (a strict parser: unknown keys refused, a size bound before
+  parsing, since the credential holder parses model output) and the per-day budget, shipped
+  switched off.
+- [ ] ⬜ **Task 1.4**: the adapter's outbound path in its own repository, with the contract's test
+  list, the adapter's own approval check and the scrub, shipped switched off.
+- [ ] ⬜ **Task 1.5**: owners' page; independent security review; list each switch for the owner.
+
+## Success Criteria
+
+- [ ] A mail to the team address reaches a team as an ordinary bus message with no authority, and
+  a mail to a shared inbox reaches the mail-room seat, the coordinator getting only a count
+  (Decisions 1).
+- [ ] A forged sender, a mail with instructions in it and an oversize mail are each seen refused
+  or reduced in a test.
+- [ ] This module holds no mail code and the bus host no mail credential or route to the mail
+  server; no seat directory, argument list or log holds a mail credential.
+
+## Delivery & Milestones
+
+- Design draft only.
