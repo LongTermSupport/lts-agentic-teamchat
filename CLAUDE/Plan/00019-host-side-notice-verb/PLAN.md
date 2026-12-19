@@ -141,8 +141,10 @@ Text that fails is refused whole (exit 3), never trimmed and posted.
 Per (seat, kind) for the seat kinds and per (team, kind) for `digest` and `classifier-mismatch`
 (they name no seat): one notice per window; a per-seat ceiling of 12 an hour across kinds, so
 one flapping seat cannot starve the rest; and a global ceiling per hour across all kinds. All are
-held by teamchat in the host state directory (outside any seat directory) so a restarting caller
-cannot bypass them. The windows match the supervisor's own cadence, which is the consumer to
+held by the admin side in the admin state (one home for them, outside any seat directory) so a
+restarting caller cannot bypass them. The admin side's refusal is the one that counts for the
+rate: the judge, which reads event timestamps per reader and so can differ between readers,
+drops only a grammar break or an obvious ceiling, never a window edge. The windows match the supervisor's own cadence, which is the consumer to
 build against: 10 minutes for `stuck`, `cleared` and `usage-limit`, 10 minutes for `digest`, and
 one hour for `classifier-mismatch`. The global ceiling is 60 an hour. A refused notice exits 5
 and names what refused it: `window <kind>` for a per-kind window, `ceiling` for the global
@@ -198,11 +200,16 @@ Task 1.4 before any build:
   host state directory would let any host-user process post anything as the alert, past the
   verb's checks. So the host user holds no token: the verb asks the admin's serve path, which
   holds the alert token in the admin state and posts it, with the serve path's caller check as
-  the gate (this also answers the open question of where the verb's credential is read from). And
-  the grammar, the key table and the rate windows are enforced again on the receiving side, in the
-  judge, for alert-class senders: a post that fails is dropped. The sender-side checks are for a
-  good caller's benefit; the judge's are the ones that count.
-- **The room limit.** The account sits in the reports room and the coordinator's room only. The
+  the gate (this also answers the open question of where the verb's credential is read from). The
+  serve path takes the closed fields only (the kind, the seat, the keyed values), never free
+  text, and validates the key table and the rate windows itself; the verb is only a client of it,
+  so a host-user process that reaches the serve path cannot post arbitrary text as the alert. And
+  the grammar and the key table are enforced again on the receiving side, in the judge, for
+  alert-class senders: a post that breaks the grammar or an obvious ceiling is dropped. The
+  judge's rate check is coarse (it runs per reader from event timestamps); the admin side's
+  windows win, and a judge test covers stuck, cleared, stuck inside ten minutes.
+- **The room limit.** The account sits in the roster's reports room and in the main room (where a
+  coordinator reads) and in no other (not questions, not meta). The
   roster has no per-member room limit today; the converge rule that gives an account only its
   rooms is the same new work as the mail accounts of Plan 00024, built once for both.
 - **How apply creates it.** Apply creates the account and its roster record as it does the
