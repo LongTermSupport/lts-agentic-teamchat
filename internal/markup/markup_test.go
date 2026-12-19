@@ -115,6 +115,48 @@ func TestExpandRefusesTheWholeTextNamingTheToken(t *testing.T) {
 	}
 }
 
+func TestAnOwnerWhoseNameStartsWithQIsAnIssueNotAQuestion(t *testing.T) {
+	w := world()
+	w.issues["Quick-org/x#5"] = "https://github.com/Quick-org/x/issues/5"
+	got, err := markup.Expand("[[Quick-org/x#5]] and [[Q7x]]", w)
+	if err == nil {
+		t.Fatalf("[[Q7x]] expanded to %q, want a refusal: it is neither Q<number> nor owner/repo#N", got)
+	}
+	got, err = markup.Expand("[[Quick-org/x#5]]", w)
+	if err != nil || got != "[Quick-org/x#5](<https://github.com/Quick-org/x/issues/5>)" {
+		t.Errorf("Expand = %q, %v, want the issue link", got, err)
+	}
+}
+
+func TestExpandRefusesBracketsAngleBracketsAndBackticksInTheWords(t *testing.T) {
+	for _, in := range []string{
+		"[[Q7|a](<http://x>) [b]]",
+		"[[Q7|a<b]]",
+		"[[Q7|a>b]]",
+		"[[Q7|a`b]]",
+	} {
+		if got, err := markup.Expand(in, world()); err == nil {
+			t.Errorf("Expand(%q) = %q, want a refusal: the words may not carry a link", in, got)
+		}
+	}
+}
+
+func TestAFenceClosesOnlyOnItsOwnLength(t *testing.T) {
+	in := "````\n```\n[[Q9999]]\n````\nafter [[Q7]]\n~~~\n[[Q9999]]\n```\n[[Q9999]]\n~~~"
+	got, err := markup.Expand(in, world())
+	if err != nil {
+		t.Fatalf("a token inside a longer fence was read: %v", err)
+	}
+	for _, kept := range []string{"````\n```\n[[Q9999]]\n````", "~~~\n[[Q9999]]\n```\n[[Q9999]]\n~~~"} {
+		if !strings.Contains(got, kept) {
+			t.Errorf("fenced code was changed: lost %q in %q", kept, got)
+		}
+	}
+	if !strings.Contains(got, "after [Q7](<https://matrix.to/#/!q:s/$seven?via=s>)") {
+		t.Errorf("the token after the fence was not expanded: %q", got)
+	}
+}
+
 func TestExpandAsksTheResolverOnceForARepeatedToken(t *testing.T) {
 	w := world()
 	if _, err := markup.Expand("[[Q158]] [[Q158|again]] [[Q158]]", w); err != nil {

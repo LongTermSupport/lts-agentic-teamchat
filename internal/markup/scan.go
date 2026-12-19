@@ -10,18 +10,17 @@ const tokenOpen, tokenClose = "[[", "]]"
 // copied untouched.
 func walk(text string, fn func(token, inner string) (string, error)) (string, error) {
 	var out strings.Builder
-	fence := ""
+	var open fence
 	for _, line := range strings.SplitAfter(text, "\n") {
-		if marker := fenceMarker(line); marker != "" && (fence == "" || marker == fence) {
-			if fence == "" {
-				fence = marker
-			} else {
-				fence = ""
+		if open.n > 0 {
+			if open.closedBy(line) {
+				open = fence{}
 			}
 			out.WriteString(line)
 			continue
 		}
-		if fence != "" {
+		if f := fenceOpening(line); f.n > 0 {
+			open = f
 			out.WriteString(line)
 			continue
 		}
@@ -34,15 +33,48 @@ func walk(text string, fn func(token, inner string) (string, error)) (string, er
 	return out.String(), nil
 }
 
-// fenceMarker is the fence a line opens or closes: "```" or "~~~", else "".
-func fenceMarker(line string) string {
-	trimmed := strings.TrimLeft(line, " ")
-	for _, m := range []string{"```", "~~~"} {
-		if strings.HasPrefix(trimmed, m) {
-			return m
-		}
+// fence is an open fenced code block: the character of its fence and the length of its run.
+type fence struct {
+	ch byte
+	n  int
+}
+
+// fenceOpening is the fence line opens: a run of three or more backticks or tildes at its start
+// (up to three spaces in), or the zero fence.
+func fenceOpening(line string) fence {
+	indent := len(line) - len(strings.TrimLeft(line, " "))
+	if indent > 3 {
+		return fence{}
 	}
-	return ""
+	rest := line[indent:]
+	if rest == "" || (rest[0] != '`' && rest[0] != '~') {
+		return fence{}
+	}
+	n := runLength(rest, rest[0])
+	if n < 3 {
+		return fence{}
+	}
+	return fence{ch: rest[0], n: n}
+}
+
+// closedBy is whether line closes f: a run of f's character at least as long as f's, and
+// nothing after it but white space.
+func (f fence) closedBy(line string) bool {
+	rest := strings.TrimLeft(line, " ")
+	if len(line)-len(rest) > 3 || rest == "" || rest[0] != f.ch {
+		return false
+	}
+	n := runLength(rest, f.ch)
+	return n >= f.n && strings.TrimSpace(rest[n:]) == ""
+}
+
+// runLength is how many times c repeats at the start of s.
+func runLength(s string, c byte) int {
+	n := 0
+	for n < len(s) && s[n] == c {
+		n++
+	}
+	return n
 }
 
 // walkLine expands the tokens of one line outside its inline code spans.

@@ -104,8 +104,11 @@ func resolve(ref reference, r Resolver) (string, error) {
 // parse reads a token body: the reference, then optionally | and the words.
 func parse(inner string) (ref reference, words string, hasWords bool, err error) {
 	body, words, hasWords := strings.Cut(inner, "|")
+	if strings.ContainsAny(words, "[]<>`") {
+		return reference{}, "", false, fmt.Errorf("the words may not hold a bracket, an angle bracket or a backtick")
+	}
 	switch {
-	case strings.HasPrefix(body, "Q"):
+	case isQuestionRef(body):
 		n, err := number(body[1:])
 		if err != nil {
 			return reference{}, "", false, err
@@ -127,6 +130,20 @@ func parse(inner string) (ref reference, words string, hasWords bool, err error)
 		return reference{}, "", false, err
 	}
 	return reference{repo: repo, issue: n, label: body}, words, hasWords, nil
+}
+
+// isQuestionRef is whether body is Q followed by digits only, so an owner whose name starts with
+// Q (Quick-org/x#5) is read as a repository, not a question.
+func isQuestionRef(body string) bool {
+	if len(body) < 2 || body[0] != 'Q' {
+		return false
+	}
+	for i := 1; i < len(body); i++ {
+		if body[i] < '0' || body[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // number is a positive decimal without a leading zero, at most nine digits.

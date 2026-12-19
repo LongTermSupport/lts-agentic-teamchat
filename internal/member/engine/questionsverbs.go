@@ -728,7 +728,9 @@ func (e *Engine) closeQuestions(ctx context.Context, a wire.CloseArgs, stdin *st
 	}
 	note := ""
 	if stdin != nil {
-		note = *stdin
+		if note, err = e.expandMarkup(ctx, st, *stdin); err != nil {
+			return doneOf(err)
+		}
 	}
 	var closed []int64
 	if _, err := st.tm.Questions(ctx, func(v team.QuestionsView) ([]team.Placement, error) {
@@ -884,7 +886,9 @@ func (e *Engine) reopenQuestion(ctx context.Context, a wire.ReopenArgs, stdin *s
 	}
 	note := ""
 	if stdin != nil {
-		note = *stdin
+		if note, err = e.expandMarkup(ctx, st, *stdin); err != nil {
+			return doneOf(err)
+		}
 	}
 	var open []int64
 	if _, err := st.tm.Questions(ctx, func(v team.QuestionsView) ([]team.Placement, error) {
@@ -1024,6 +1028,12 @@ func (e *Engine) bump(ctx context.Context, a wire.BumpArgs, out RecordWriter) wi
 	if err != nil {
 		return doneOf(err)
 	}
+	bumpNote := ""
+	if a.Note != nil && *a.Note != "" {
+		if bumpNote, err = e.expandMarkup(ctx, st, *a.Note); err != nil {
+			return doneOf(err)
+		}
+	}
 	var sent, bumps []records.Record
 	for _, j := range targets {
 		name := proto.QuestionName(int(j.n))
@@ -1032,8 +1042,8 @@ func (e *Engine) bump(ctx context.Context, a wire.BumpArgs, out RecordWriter) wi
 			continue
 		}
 		text := name + " still waiting: " + j.headline
-		if a.Note != nil && *a.Note != "" {
-			text += "\n\n" + *a.Note
+		if bumpNote != "" {
+			text += "\n\n" + bumpNote
 		}
 		s, _, err := e.qpost(ctx, st, state.SendThread, false, func(c proto.Composer, _ team.QuestionsView) (proto.Outgoing, error) {
 			o, err := c.Thread(proto.ThreadPost{N: j.n, Text: text})

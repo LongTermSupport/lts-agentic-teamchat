@@ -119,6 +119,80 @@ func TestAskHumanExpandsATokenInTheQuestionAndRefusesAnUnknownOne(t *testing.T) 
 	}
 }
 
+// Text for agents alone is never rewritten, even with a token nothing could resolve; text any
+// human reads is expanded, and refused, as the report is.
+func TestSayExpandsForAHumanAndLeavesAgentOnlyTextAsWritten(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	f := w.coordinating(ops)
+	waitingQuestions(t, w, f, ops, 1)
+
+	agentOnly := w.say(&ops, "see [[Q99]] and [[Q1]]", "repo.3")
+	if agentOnly.d.Error != nil {
+		t.Fatalf("say to an agent = %v", agentOnly.d.Error)
+	}
+	if got := sentContent(t, f, 0).Body; !strings.Contains(got, "[[Q99]] and [[Q1]]") {
+		t.Errorf("text for an agent alone was rewritten: %q", got)
+	}
+
+	toHuman := w.say(&ops, "see [[Q1]]", "alice")
+	if toHuman.d.Error != nil {
+		t.Fatalf("say to a human = %v", toHuman.d.Error)
+	}
+	if got, want := sentContent(t, f, 1).Body, "[Q1](<"+qLink(ops, qOwnEv+1)+">)"; !strings.Contains(got, want) {
+		t.Errorf("text for a human %q lacks %q", got, want)
+	}
+
+	mixed := w.say(&ops, "see [[Q1]]", "alice", "repo.3")
+	if mixed.d.Error != nil {
+		t.Fatalf("say to a human and an agent = %v", mixed.d.Error)
+	}
+	if got, want := sentContent(t, f, 2).Body, "[Q1](<"+qLink(ops, qOwnEv+1)+">)"; !strings.Contains(got, want) {
+		t.Errorf("text for a human and an agent %q lacks %q", got, want)
+	}
+
+	before := len(f.notices.sent())
+	bad := w.say(&ops, "see [[Q99]]", "alice", "repo.3")
+	if bad.d.Error == nil || bad.d.Error.Code != exits.CodeBody || !strings.Contains(bad.d.Error.Error(), "[[Q99]]") {
+		t.Fatalf("say to a human with an unknown token = %v, want a body refusal naming it", bad.d.Error)
+	}
+	if n := len(f.notices.sent()); n != before {
+		t.Errorf("a refused say sent %d contents", n-before)
+	}
+}
+
+// A note on closing, reopening or bumping a question is read by the humans in its thread.
+func TestCloseReopenAndBumpNotesExpandATokenAndRefuseAnUnknownOne(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	f := w.coordinating(ops)
+	waitingQuestions(t, w, f, ops, 2)
+	link := "[Q2](<" + qLink(ops, qOwnEv+101) + ">)"
+
+	closed := w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, new("Settled, see [[Q2]]."))
+	if closed.d.Error != nil {
+		t.Fatalf("close = %v", closed.d.Error)
+	}
+	if got := sentContent(t, f, 0).Body; !strings.Contains(got, link) {
+		t.Errorf("the closing note %q lacks %q", got, link)
+	}
+	reopened := w.q(wire.OpReopen, wire.ReopenArgs{Q: "Q1"}, new("Back on, see [[Q2]]."))
+	if reopened.d.Error != nil {
+		t.Fatalf("reopen = %v", reopened.d.Error)
+	}
+	if got := sentContent(t, f, 2).Body; !strings.Contains(got, link) {
+		t.Errorf("the reopening note %q lacks %q", got, link)
+	}
+	before := len(f.notices.sent())
+	bad := w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q2"}}, new("see [[Q55]]"))
+	if bad.d.Error == nil || bad.d.Error.Code != exits.CodeBody || !strings.Contains(bad.d.Error.Error(), "[[Q55]]") {
+		t.Fatalf("close with an unknown token = %v, want a body refusal naming it", bad.d.Error)
+	}
+	if n := len(f.notices.sent()); n != before {
+		t.Errorf("a refused close sent %d contents", n-before)
+	}
+}
+
 func TestAnIssueTokenIsRefusedUntilTheForgeLookupExists(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
 	ops := tid(t, "ops")
