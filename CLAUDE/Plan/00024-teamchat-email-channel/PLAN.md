@@ -125,8 +125,9 @@ lists what the bus side needs from the mail server.
   what is sent to; (2) an exclude pattern that matches the canonical string, or that string
   with a plus tag stripped (an exclude on `a@x` also stops `a+t@x`), refuses the mail outright,
   and no approval overrides it; an allow matches the full canonical string only; (3) otherwise,
-  if every allow pattern that matches says `approval = none`, it sends without a human (any
-  matching allow that says nothing forces step 4); (4) otherwise, including no match at all (the
+  if at least one allow pattern matches and every matching allow says `approval = none`, it
+  sends without a human (any matching allow that says nothing forces step 4, and with no
+  matching allow, as on the empty list, step 3 does not apply); (4) otherwise, including no match at all (the
   empty list), a human approves the exact draft first. Patterns are an exact address,
   `*@domain`, `*@*.domain`, `prefix*@domain`, or `*` for every address, each allow or exclude;
   `*` never matches `@`, and `*@*.d` does not match `a@d`. A malformed pattern refuses the
@@ -136,8 +137,11 @@ lists what the bus side needs from the mail server.
   human-approved draft in Phase 1 whatever the patterns say. `approval = none` still goes
   through the scrub, the size bound, a per-pattern rate cap and no attachments. The sender itself checks the
   approval, never the coordinator's claim of it: it accepts only a verified human message id
-  from the bus, bound to a hash of the exact draft text and recipient (an edit after approval
-  voids it), and re-checks the requester's roster role. The bridge scrubs
+  from the bus, bound to a hash of the whole message as it will be sent (the canonical
+  recipient, the subject, the body and every header the sender sets; an edit to any after
+  approval voids it), and re-checks the requester's roster role. An exact-address exclude cannot
+  stop a provider's own aliases (dotted forms, other plus-like delimiters), so an exclude is
+  written at domain level where that matters. The bridge scrubs
   secrets, sets `Auto-Submitted`, never replies to automatic mail, rate-limits, and sends through
   the operator's submission service, which signs.
 - **Spam and spoofing.** Filtering is the mail side's (its spam header is not yet named), and
@@ -223,7 +227,9 @@ becomes a declared credential holder with a network path. Tasks 1.3 and 1.4 wait
   ships switched off.
 - [ ] ⬜ **Task 1.4**: the outbound verb with the recipient patterns (the evaluation order in the
   Outbound bullet, each step a test: an exclude beating an allow and a catch-all; an allow with
-  and without `approval = none`; conflicting allows; the empty list asking a human; case
+  and without `approval = none`; conflicting allows; the empty list asking a human (the guard
+  against reading "every matching allow" as true of none); a subject edited after approval
+  voiding it; case
   variants, a trailing dot and punycode; a plus tag against an exclude; Cc, Bcc or two
   recipients; CRLF; a group or display-name recipient; a reply going through the patterns, and
   a shared-inbox reply staying a draft under a catch-all with `none`; a malformed pattern
