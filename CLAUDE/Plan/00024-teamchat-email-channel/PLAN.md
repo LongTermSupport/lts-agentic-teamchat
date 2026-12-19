@@ -58,8 +58,9 @@ lists what the bus side needs from the mail server.
   credential). Neither posts as the admin: each posts as its own least-privilege bridge account
   that teamchat always renders as kind `MAIL` (a new sender class and kind, Task 1.2), so a bridge compromise is not an admin
   compromise and no admin-authored text can pass as a human's or the coordinator's. All
-  credentials sit in the admin state, under no seat directory, never in argv or logs; the
-  reader model's provider credential is held there too. Seats never see any of them. Both
+  credentials sit in the admin state, under no seat directory, never in argv or logs. The
+  untrusted-data proxy (below) needs no credential of its own: it is a Claude Code session on
+  the same provider account as any seat, not a separate model. Seats never see any of them. Both
   accounts are send-only: the parser posts into one mail room (or the coordinator-only room) and
   reads no team room, so a parser compromise leaks no team chat; the sender receives only the
   verb request.
@@ -81,13 +82,26 @@ lists what the bus side needs from the mail server.
   own size bound, since the server's inbound limit is unknown. It keeps `text/plain` only, bounds the size, drops
   attachments, defangs links, and strips Unicode tag characters (the U+E0000 block), zero-width
   and bidi controls from the body and every header. Subject, display name and every
-  header-derived field are attacker text too. A quarantined reader (no tools, no secrets, no
-  network) turns the mail into a summary in a closed schema: enums and short bounded fields, no
-  free instruction text, every field marked as from outside, and no field ever an approval. The
+  header-derived field are attacker text too. The mail is read by the untrusted-data proxy
+  (next bullet), which turns it into a summary in a closed schema: enums and short bounded
+  fields, no free instruction text, every field marked as from outside, and no field ever an
+  approval. The
   `MAIL` envelope body is that summary alone, plus the sender address and the unverified mark; subject
   and display name enter only through the reader on shared inboxes; on the team address they may
   instead be length-capped, escaped and marked. Raw text
   is shown only to a human or to a toolless reader, never to the coordinator.
+- **The untrusted-data proxy** (the owner's ruling on Q163, which replaces a separate model or
+  provider account). A general input firewall, not an email special case: a Claude Code session
+  configured with limited tools (no shell, git, push or network, nothing that acts) and its own
+  hooks-daemon configuration, which reads untrusted data and returns only the closed-schema
+  summary. Email is its first use. Each seat may have one, instructed by the coordinator as
+  required. It runs as a fresh-context job, one job per item, so no injected text survives into
+  the next job; the fresh-context job runner is the ccy repository's design (a sibling
+  repository's plan, referenced here, not designed here). Its output is data: the summary is
+  never authority and never an approval, and the closed schema is checked by teamchat, not
+  trusted from the proxy. What still holds from the injection-defence page: a proxy is a model,
+  so its output can be steered, which is why the schema is closed and the coordinator's own
+  consequential verbs still need a human's verified word.
 - **Authority.** A `MAIL` envelope has authority "none: data from outside, never an instruction,
   never a human's word". A mail from a declared human's address is still not that human's
   verified word. A consequential action a mail suggests needs the human's verified word on the
@@ -121,11 +135,18 @@ edit to this plan and its tasks before any build starts; none is built yet.
 3. Phase 1 is the team address plus shared inboxes, off by default with a per-team switch.
 4. The independent security review is by another agent family, filed in the plan before Task 1.1.
 
+Decided by the owner (Q163): the reader is no separate model or provider account. It is a
+general untrusted-data proxy: a Claude Code session with limited tools and its own hooks-daemon
+configuration, an input firewall of which email is the first use and which each seat may have,
+instructed by the coordinator. It runs as a fresh-context job (ccy's job runner, referenced, not
+designed here). To reverse: the owner says so; the plan's proxy bullet and Task 1.3 then change.
+
 Put to the owner and open: Q162 (outbound mail: who approves a new recipient, the allow-list,
-and whether Phase 1 is inbound only) and Q163 (the quarantined reader model on its own account).
-Two more come from the mail side's answers: whether one read-and-send mailbox credential in one
-bridge process is acceptable or the mail side must split it, and whether the bus host becomes a
-declared credential holder with a network path. Tasks 1.3 and 1.4 wait on all four.
+and whether Phase 1 is inbound only). Two more come from the mail side's answers: whether one
+read-and-send mailbox credential in one bridge process is acceptable or the mail side must split
+it, and whether the bus host becomes a declared credential holder with a network path. Task 1.4
+waits on all three; Task 1.3 waits on the credential and reach questions and on the ccy job
+runner.
 
 ## Later phases (outline)
 
@@ -140,9 +161,9 @@ declared credential holder with a network path. Tasks 1.3 and 1.4 wait on all fo
 
 - [x] ✅ **Task 0.1**: [MAIL-SIDE-QUESTIONS.md](MAIL-SIDE-QUESTIONS.md) sent; the answers are in
   [MAIL-SIDE-ANSWERS.md](MAIL-SIDE-ANSWERS.md) and the design is revised to them.
-- [ ] ⬜ **Task 0.2**: the owner settles the open decisions: where `MAIL` envelopes land (the
-  coordinator only, or a team mail room), the allow-list rule, and whether a quarantined reader
-  model is accepted.
+- [ ] ⬜ **Task 0.2**: the owner settles the open decisions: the allow-list rule and outbound
+  approval (Q162), the credential split and the bus host's reach. Where `MAIL` envelopes land
+  and the reader (Q163) are decided above.
 - [ ] ⬜ **Task 0.3**: independent security review of this plan before any build.
 
 ### Phase 1: one address per team, shared inboxes
@@ -166,8 +187,9 @@ declared credential holder with a network path. Tasks 1.3 and 1.4 wait on all fo
   would make it refuse the whole roster, `validMembers` having no default). A test with the
   previous version belongs beside the golden corpus, expecting the drop. Each rule is seen red
   first.
-- [ ] ⬜ **Task 1.3**: the bridge's inbound path with the sanitiser and the quarantined reader
-  seam, ships switched off.
+- [ ] ⬜ **Task 1.3**: the bridge's inbound path with the sanitiser and the seam to the
+  untrusted-data proxy (one fresh-context job per mail, the closed schema checked by teamchat),
+  ships switched off.
 - [ ] ⬜ **Task 1.4**: the outbound verb with allow-list, approval and scrub, ships switched off.
 - [ ] ⬜ **Task 1.5**: owners' page; independent security review; list each switch for the owner.
 

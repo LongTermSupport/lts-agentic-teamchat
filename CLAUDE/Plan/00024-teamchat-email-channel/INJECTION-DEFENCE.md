@@ -62,7 +62,7 @@ Remove one leg and the exfiltration path closes.
 
 ## Residual after review
 
-- The quarantined reader is a model: its output can be steered, so the summary is a closed
+- The untrusted-data proxy is a model: its output can be steered, so the summary is a closed
   schema, every field is marked as from outside, and no field is an approval.
 - The coordinator holds shell, git and `say`, which teamchat cannot gate. Routing shared-inbox
   mail to a mail room or a seat without consequential tools is the stronger design.
@@ -79,8 +79,19 @@ and a "from outside, unverified" mark; a request in it is a question to put to t
 job to run; a reply to the sender is a draft the coordinator may send only inside the outbound
 rules.
 
+## The reader is an untrusted-data proxy
+
+The owner ruled (Q163) that the quarantined reader is no separate model or provider account: it
+is a general untrusted-data proxy, a Claude Code session with limited tools and its own
+hooks-daemon configuration, an input firewall of which email is the first use and which each seat
+may have, instructed by the coordinator. It runs as a fresh-context job, one per item, so no
+injected text survives into the next job; the job runner is the ccy repository's design. This
+fits the patterns above: the proxy is the quarantined model of the dual-LLM pattern, kept away
+from every consequential tool by its configuration, and its output is a closed-schema value
+checked by teamchat. The residual is unchanged: it is a model, so its output can be steered, and
+its summary is never authority.
+
 ## Open points
 
-- Whether the quarantined reader may be a small model on the same machine or must be a separate
-  provider account; the owner decides (Plan task 0.2).
-- Whether Phase 1 posts `MAIL` envelopes to the coordinator only or to a team mail room.
+- Where the credential split and the bus host's reach stand (owner decisions, Plan task 0.2).
+- Whether outbound mail is in Phase 1 at all (Q162).
