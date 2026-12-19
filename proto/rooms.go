@@ -1,7 +1,6 @@
 package proto
 
 import (
-	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -218,6 +217,20 @@ func mailOutSpec(r Roster, id, mainID string, full bool) RoomSpec {
 	return s
 }
 
+// everyMember is the roster's members for the four ordinary rooms. The reader and the sender of a
+// declared comms channel are left out: the account that handles outside mail must never write
+// where the coordinator reads, so each is in its own mail room and no other (Plan 00024).
+func everyMember(r Roster) []string {
+	var out []string
+	for member := range r.Members {
+		if r.Comms.set() && (member == r.Comms.Reader || member == r.Comms.Sender) {
+			continue
+		}
+		out = append(out, member)
+	}
+	return out
+}
+
 func mainSpec(r Roster, id, description, hex string, full bool) RoomSpec {
 	topic := defaultMainTopic
 	if ValidDescription(description) {
@@ -226,7 +239,7 @@ func mainSpec(r Roster, id, description, hex string, full bool) RoomSpec {
 	s := RoomSpec{
 		Purpose: PurposeMain, RoomID: id, RoomVersion: RoomVersion,
 		State:   commonState(r.Name, topic, Obj(M("join_rule", Str("invite"))), mainPowerLevels(r.Humans)),
-		Members: sortedUnion(r.Humans, slices.Collect(maps.Keys(r.Members))),
+		Members: sortedUnion(r.Humans, everyMember(r)),
 	}
 	if colour.Stored(hex) {
 		s.State = append(s.State, StateEvent{Type: ColourType, Content: ColourContent(hex)})
@@ -250,7 +263,7 @@ func reportsSpec(r Roster, id, mainID string, full bool) RoomSpec {
 	s := RoomSpec{
 		Purpose: PurposeReports, RoomID: id, RoomVersion: RoomVersion,
 		State:   append(commonState(r.Name+" · reports", reportsTopic, join, reportsPowerLevels(r.Humans)), link(r.Team, PurposeReports, mainID)),
-		Members: sortedUnion(r.Humans, slices.Collect(maps.Keys(r.Members))),
+		Members: sortedUnion(r.Humans, everyMember(r)),
 	}
 	if full {
 		s.Invite = sortedUnion(r.Humans, nil)
@@ -267,7 +280,7 @@ func metaSpec(r Roster, id, mainID string) RoomSpec {
 		Purpose: PurposeMeta, RoomID: id, RoomVersion: RoomVersion,
 		State: append(commonState(agentRoomName(r.Name, PurposeMeta), metaTopic, throughMain(mainID), power),
 			link(r.Team, PurposeMeta, mainID)),
-		Members: sortedUnion(nil, slices.Collect(maps.Keys(r.Members))),
+		Members: sortedUnion(nil, everyMember(r)),
 	}
 }
 
@@ -313,10 +326,10 @@ func questionsSpec(server string, r Roster, id, mainID string, full bool) RoomSp
 		power = powerLevels(sortedUnion(r.Humans, posters), humanMainLevel, agentMainLevel, mainRoomMentionLvl, humanMainLevel)
 	}
 	var readers []string
-	for member, m := range r.Members {
+	for _, member := range everyMember(r) {
 		// The comms room seat reads attacker-steered text, so no room the coordinator reads but main
 		// holds it (Plan 00024).
-		if !m.Parked && (!r.Comms.set() || member != r.Comms.RoomSeat) {
+		if !r.Members[member].Parked && (!r.Comms.set() || member != r.Comms.RoomSeat) {
 			readers = append(readers, member)
 		}
 	}

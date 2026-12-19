@@ -13,7 +13,16 @@ a convention.
 | mail-out | the coordinator, the sender account, the declared humans (they approve)            | the reader account, every other seat                  |
 
 Join rule `invite`; the converge rule invites exactly these and kicks anyone else joined, as it
-does in every other room. The coordinator is absent from mail-in **by membership**, which the
+does in every other room. The reader and the sender are listed in the roster as members but are
+**in no other room**: main, reports, questions and meta all leave them out (the reader is in
+mail-in alone, the sender in mail-out alone), so the account that handles outside mail can never
+write where the coordinator reads. The room seat stays in main, reports and meta with every member
+and is left out of questions and mail-out (whether reports and meta should drop it too is an open
+question for the coordinator). A test holds each of these against the converge rule's output, and each was seen red
+first. One consequence to plan for: an account outside main cannot read the roster event, so the
+adapter learns the current coordinator and the listed humans another way (the roster's revision is
+read from the homeserver by an account that is in main, or the adapter is handed it), which is
+Task 1.2's roster-freshness item. The coordinator is absent from mail-in **by membership**, which the
 homeserver enforces and the converge rule can verify: a coordinator allowed to read what it then
 acts on is the laundering path itself. It learns of mail only through the **count verb**: it
 returns a number (and may return the age of the oldest item), never an excerpt, a sender or a
@@ -43,23 +52,31 @@ reader is not in mail-out; nobody but the admin changes state.
 
 `comms.room_seat` names the one seat that reads the proxy's short strings in mail-in. It is a
 worker, not parked, not a failover seat and neither the reader nor the sender. By membership it
-is in mail-in and in no room the coordinator reads except main (it is left out of questions, and
-never in mail-out), which a test holds. It stays in main with every member, so what it may say
-there is not a room's membership but the member kit's command rule: it posts only closed-form
-values, has no `say` or direct message to another seat, and its tool list is named when the seat
-is built. That command rule is the next piece of Task 1.2, not yet written.
+is in mail-in, and left out of questions and mail-out, which a test holds. It stays in main,
+reports and meta with every member, so what it may say there is not a room's membership but the
+member kit's command rule: it posts only closed-form values, has no `say` or direct message to
+another seat, and its tool list is named when the seat is built. That command rule is Task 1.6,
+not yet written.
 
 ## Reading
 
-The homeserver cannot deny a member's read, and `joined` history visibility shows a member the
-posts made after it joined. So:
+The homeserver cannot deny a member's read. History visibility is `shared`, as in every room of
+the team: a member sees what was posted before it joined as well as after, which is what lets an
+account put in by the converge rule later (a replacement sender, say) verify an earlier event by
+its id. The cost is that a wrongly-invited account reads the whole room, so the membership above is
+the control, and the reading rules below do not rely on visibility. So:
 
 - The reader's code **drops every event whose sender is not the reader account or a listed human,
   before it parses anything in it**, so a post by a wrongly-invited account cannot reach a
   parser. The skill text says the same in words.
 - `teamchat verify --room mail-out` (and the adapter's approval check) trusts a decision event
-  **only from a listed human account at level 50 or more**; a seat's message there never counts
-  as a human's word.
+  **only from a listed human account**; a seat's message there never counts as a human's word.
+  In mail-out the humans, the sender account and the acting coordinator all post at one level, so
+  that an approval is a human's is **only** because verify and the adapter check the event's
+  sender: the homeserver does not enforce it, and those are two code paths. They judge the event
+  id they are given and its original sender, so an edit (`m.replace`) or a reply that quotes a
+  human's approval changes nothing, and a message from the sender account or the coordinator that
+  reads exactly like an approval does not count. A test holds each.
 - In mail-out, verify reads by event id with no join: the sender account is put in by the
   converge rule. An account that is not in the room gets the homeserver's refusal, and the verb
   names it ("not a member of the room") and never reports an absent event.
@@ -67,6 +84,6 @@ posts made after it joined. So:
 ## What the engine has to carry
 
 `proto.RoomIDs` and `proto.Desired` carry the two rooms and make them only when the roster
-declares them; today `Desired` rebuilds the roster's rooms from the four it knows, so a re-encode
-would drop the mail rooms silently. That drop has its own test first. A team that declares none
+declares them; `Desired` rebuilds the roster's rooms from the ids, so a re-encode that did not
+carry the mail rooms would drop them silently, and that has its own test, written first. A team that declares none
 has the same rooms, the same roster bytes and the same behaviour as before.

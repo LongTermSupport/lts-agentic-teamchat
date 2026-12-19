@@ -265,6 +265,15 @@ owner then. Task 1.3 also waits on the ccy job runner.
   The page tells the owner two facts: raw mail reaches the proxy's model provider (the proxy has
   no network of its own, but its session does), and the hosted provider that stays the MX can read
   all mail. Setting the first `approval = none` allow needs its own security review.
+- [ ] ⬜ **Task 1.6**: the room seat's command rule in the member kit, test first, before any room
+  seat is started. The seat (the roster's `comms.room_seat`) is in mail-in, main, reports and meta
+  and left out of questions and mail-out, held by a test, so what it may say in those rooms is the
+  kit's rule, not a room's membership: it posts
+  only closed-form values, has no `say` and no direct message to another seat, and its tool list is
+  named when the seat is built. The H2 test, `TestTheRoomSeatPostsOnlyClosedFormAndSaysToNoSeat`,
+  is seen red first, and holds that a free-text post, a `say` and a direct message by the room seat
+  are each refused by the kit. No reader or sender account is started until Tasks 1.2's room tests
+  have landed; the room seat waits for this task as well.
 
 ## Success Criteria
 

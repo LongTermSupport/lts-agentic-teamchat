@@ -278,3 +278,34 @@ func TestTheRoomSeatIsInMailInAndInNoRoomTheCoordinatorReadsButMain(t *testing.T
 		t.Error("an ordinary worker is no longer in the questions room")
 	}
 }
+
+// The account that handles outside mail must never write where the coordinator reads, so the
+// reader is in mail-in and no other room and the sender in mail-out and no other room: the roster
+// lists them as members, and every other room leaves them out (Plan 00024 H2).
+func TestTheReaderAndTheSenderAreInNoRoomButTheirOwn(t *testing.T) {
+	r := withComms(testRoster(t))
+	r.Rooms = SideRooms{}
+	ids := allRooms()
+	ids.MailIn, ids.MailOut = mailInRoom, mailOutRoom
+	specs := Desired(testServer, r, ids, "", "")
+	for _, c := range []struct{ who, name, only string }{
+		{workerID, "reader", PurposeMailIn}, {lxcWorkerID, "sender", PurposeMailOut},
+	} {
+		for _, s := range specs {
+			want := s.Purpose == c.only
+			for field, list := range map[string][]string{"members": s.Members, "invites": s.Invite} {
+				if slices.Contains(list, c.who) && !want {
+					t.Errorf("the %s is among the %s of %s, want only %s", c.name, field, s.Purpose, c.only)
+				}
+			}
+			if got := slices.Contains(s.Members, c.who); got != want {
+				t.Errorf("the %s is in %s = %v, want %v", c.name, s.Purpose, got, want)
+			}
+		}
+	}
+	// A team that declares no channel is unchanged: its workers are in main and the other rooms.
+	plain := Desired(testServer, testRoster(t), allRooms(), "", "")
+	if !slices.Contains(specFor(t, plain, PurposeMain).Members, workerID) {
+		t.Error("a worker of a team with no comms key left main")
+	}
+}
