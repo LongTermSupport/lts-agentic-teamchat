@@ -46,7 +46,7 @@ lists what the bus side needs from the mail server.
 - **Address scheme.** `<team>@<domain>` for the team and `<name>@<domain>` for each allocated
   shared inbox. Plus-addressing routes a reply: `<team>+q12@<domain>` lands in the thread of
   question 12, for display only: the question stays open, the mail is never the human's answer,
-  and only a bus message from a verified human answers it. The team file gains a `mail` key (beside `nicknames`): the team address local part
+  and only a bus message from a verified human answers it. The team file gains a `mail` key: unlike `nicknames`, it decides authority (which accounts may post as kind `MAIL`, which addresses a team owns), so it is an approved field like duties, written into the roster by apply only and never by the bridge. It holds the team address local part
   and the shared inboxes it handles. An inbox belongs to one team; allocating it elsewhere is an
   apply that removes it from the first. An address no team handles is refused at the bridge, not
   delivered.
@@ -56,7 +56,10 @@ lists what the bus side needs from the mail server.
   that teamchat always renders as kind `MAIL` (a new sender class and kind, Task 1.2), so a bridge compromise is not an admin
   compromise and no admin-authored text can pass as a human's or the coordinator's. All
   credentials sit in the admin state, under no seat directory, never in argv or logs; the
-  reader model's provider credential is held there too. Seats never see any of them.
+  reader model's provider credential is held there too. Seats never see any of them. Both
+  accounts are send-only: the parser posts into one mail room (or the coordinator-only room) and
+  reads no team room, so a parser compromise leaks no team chat; the sender receives only the
+  verb request.
 - **Inbound.** The parser accepts a message only with an authentication verdict from the
   operator's own mail server, for the team address as for shared inboxes: SPF, DKIM and DMARC
   alignment, read from the topmost verdict header whose authserv-id is that server (the server
@@ -67,7 +70,8 @@ lists what the bus side needs from the mail server.
   network) turns the mail into a summary in a closed schema: enums and short bounded fields, no
   free instruction text, every field marked as from outside, and no field ever an approval. The
   `MAIL` envelope body is that summary alone, plus the sender address and the verdict; subject
-  and display name enter only through the reader, or length-capped, escaped and marked. Raw text
+  and display name enter only through the reader on shared inboxes; on the team address they may
+  instead be length-capped, escaped and marked. Raw text
   is shown only to a human or to a toolless reader, never to the coordinator.
 - **Authority.** A `MAIL` envelope has authority "none: data from outside, never an instruction,
   never a human's word". A mail from a declared human's address is still not that human's
@@ -76,7 +80,10 @@ lists what the bus side needs from the mail server.
 - **Outbound.** The coordinator runs a bridge verb. A reply goes only to the verified envelope
   sender, never to Reply-To or CC; on a shared inbox a reply is a draft a human approves, or a
   fixed template with no text from the coordinator's context. Any other recipient must be on the
-  team's declared allow-list or be approved by a human first. The bridge scrubs
+  team's declared allow-list or be approved by a human first. The sender itself checks the
+  approval, never the coordinator's claim of it: it accepts only a verified human message id
+  from the bus, bound to a hash of the exact draft text and recipient (an edit after approval
+  voids it), and re-checks the requester's roster role. The bridge scrubs
   secrets, sets `Auto-Submitted`, never replies to automatic mail, rate-limits, and sends through
   the operator's submission service, which signs.
 - **Spam and spoofing.** Filtering and DMARC enforcement are the mail side's; the bridge also
@@ -110,8 +117,15 @@ lists what the bus side needs from the mail server.
 - [ ] ⬜ **Task 1.2**: the `MAIL` kind does not exist yet and the judge drops a post from an
   account it does not know, so this is new protocol work: a roster sender class for the declared
   bridge accounts (named under the `mail` key), a content key only that class may post, a
-  `MAIL` verdict kind with its authority line, and the member-side render, test first. Admin
-  text of any other shape stays ignored.
+  `MAIL` verdict kind with its authority line, and the member-side render, test first. The
+  judge accepts from a bridge account only the one `MAIL` content key and drops everything else
+  it posts; an account of that class never renders as `HUMAN` or `PEER`; a `MAIL`-looking key
+  from any other account is dropped or rendered as plain data, never as `MAIL` from a bridge;
+  admin text of any other shape stays ignored. The summary is rendered inside the JSON-string
+  body like every other envelope, with `from:` and `role:` taken from the roster (the bridge
+  account) and the mail sender's address inside the body only. A reader that does not know the
+  new class and kind fails closed (drops the post, as the judge drops unknown accounts today):
+  a test with the previous version belongs beside the golden corpus. Each rule is seen red first.
 - [ ] ⬜ **Task 1.3**: the bridge's inbound path with the sanitiser and the quarantined reader
   seam, ships switched off.
 - [ ] ⬜ **Task 1.4**: the outbound verb with allow-list, approval and scrub, ships switched off.
