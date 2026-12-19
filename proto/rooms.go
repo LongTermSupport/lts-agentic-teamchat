@@ -124,6 +124,9 @@ func (ids *RoomIDs) Slot(purpose string) *string {
 type StateEvent struct {
 	Type, StateKey, Sender, EventID string
 	Content                         Value
+	// OriginMS is the homeserver's own stamp of the event (origin_server_ts), 0 when the read did
+	// not carry it. Only the roster mirror's freshness reads it.
+	OriginMS int64
 }
 
 // RoomSpec is one room as C's rooms engine must make it (A 4, 5.2; seam 13). RoomID empty
