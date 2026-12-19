@@ -177,6 +177,10 @@ func newWorldOf(t *testing.T, extra []string, tweak func(doc map[string]any)) *w
 	w.join(t, coord, w.rooms.Main, w.rooms.Reports, w.rooms.Questions)
 	w.join(t, worker, w.rooms.Main, w.rooms.Reports, w.rooms.Questions)
 	for _, h := range extra {
+		// A mail account is invited to its own rooms, not these (Plan 00024).
+		if c := w.in.Team.Comms; c != (proto.Comms{}) && slices.Contains([]string{c.Reader, c.Sender, c.RoomSeat}, h) {
+			continue
+		}
 		w.join(t, h, w.rooms.Main, w.rooms.Reports, w.rooms.Questions)
 	}
 	return w

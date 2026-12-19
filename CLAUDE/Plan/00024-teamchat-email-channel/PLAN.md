@@ -296,13 +296,26 @@ owner then. Task 1.3 also waits on the ccy job runner.
   Built; Task 1.9 is the check still owed before the channel goes live.
 - [ ] ⬜ **Task 1.9**: a run-level `apply` test, with enrolled members, showing that a refused
   `comms` (approved but naming a parked or failover-seat account) writes nothing at all: no human
-  created, no room, no mirror, the same roster bytes. Required before the channel goes live. Not
+  created, no room, no mirror, the same roster bytes, and the health beat writes nothing for it.
+  Required before the channel goes live. Not
   built in Task 1.8, which reaches only the roster derivation, before any room is made.
 - [ ] ⬜ **Task 1.11**: the go-live order, kept with Task 1.9. Before any team declares the channel:
   the ccy team board (and any other program that reads the status file through this module) is
-  upgraded to a build carrying the `status.Decode` that accepts the mail rooms' memberships, which
-  the coordinator carries to ccy with the first tag that holds it, the same order as the nickname;
-  Task 1.9 is done; and the owner approves the declaration once.
+  upgraded to a build carrying the `status.Decode` that accepts the mail rooms' memberships, and the
+  credential bundle's new room field of Task 1.12, which the coordinator carries to ccy with the
+  first tag that holds them, the same order as the nickname; Task 1.9 is done; and the owner
+  approves the declaration once.
+- [ ] ⬜ **Task 1.12**: how a comms account learns its room (the coordinator's ruling, the sender
+  and reader cannot read the roster in main). The credential bundle the child issues carries the
+  account's one room id and its kind (mail-in or mail-out), a field an older reader that rejects
+  unknown fields refuses. The checks are the anchor, the bundle only names the room: the create
+  event was sent by the team's admin, the mirror is the admin's state event under key `""`, the
+  account's power level is the design's, and the room's kind matches the bundle's; any failure
+  refuses, with no fallback and no cached id. A bundle without the field refuses with a named
+  status problem. The account ignores every room but its own, so a wrongly invited room supplies no
+  second mirror. A test per failed check, including a room whose creator is not the admin. The
+  field is an internal format between two of our tools and changes no authority, so it is the
+  coordinator's call and not an owner decision.
 - [x] ✅ **Task 1.10**: an approved-but-refused `comms` is shown as refused, never applied:
   "comms is approved, not applied: refused at apply, <reason>", in the apply error and in the
   health view's status problem, which names the fix (change the account). A person must not read a

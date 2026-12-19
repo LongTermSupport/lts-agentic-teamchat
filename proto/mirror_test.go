@@ -152,3 +152,51 @@ func TestAMirrorFollowsARosterChangeOnceItIsRewritten(t *testing.T) {
 		t.Errorf("before = %+v, after = %+v: the rewrite did not carry the change", before, after)
 	}
 }
+
+// The two questions the sender asks of a mirror it believes: may this account's message be taken as
+// the coordinator's request, and is this account's message a human's approval. An empty coordinator,
+// which the roster mirror carries when no coordinator is open, permits no request from anyone, and
+// an empty list of humans approves nothing; neither is ever a wildcard or an unset default. Only
+// the exact account counts, so a look-alike or a prefix of it does not.
+func TestAMirrorPermitsOnlyTheNamedCoordinatorsRequests(t *testing.T) {
+	m := Mirror{Coordinator: "@coord:x", Humans: []string{"@alice:x"}}
+	if !m.MayRequest("@coord:x") {
+		t.Error("the named coordinator's request was refused")
+	}
+	for name, sender := range map[string]string{
+		"a human": "@alice:x", "a prefix": "@coord:", "a longer name": "@coord:xx", "another case": "@COORD:x", "nobody": "",
+	} {
+		if m.MayRequest(sender) {
+			t.Errorf("a request from %s (%q) was permitted", name, sender)
+		}
+	}
+	none := Mirror{Coordinator: "", Humans: []string{"@alice:x"}}
+	for _, sender := range []string{"", "@coord:x", "@alice:x"} {
+		if none.MayRequest(sender) {
+			t.Errorf("a mirror with no open coordinator permitted a request from %q", sender)
+		}
+	}
+}
+
+func TestAMirrorApprovesOnlyTheNamedHumans(t *testing.T) {
+	m := Mirror{Coordinator: "@coord:x", Humans: []string{"@alice:x", "@bob:x"}}
+	for _, ok := range []string{"@alice:x", "@bob:x"} {
+		if !m.Approves(ok) {
+			t.Errorf("%s's approval was refused", ok)
+		}
+	}
+	for name, sender := range map[string]string{
+		"the coordinator": "@coord:x", "a prefix": "@alice:", "another case": "@ALICE:x", "nobody": "",
+	} {
+		if m.Approves(sender) {
+			t.Errorf("an approval from %s (%q) was accepted", name, sender)
+		}
+	}
+	for _, empty := range []Mirror{{Coordinator: "@coord:x"}, {Coordinator: "@coord:x", Humans: []string{}}} {
+		for _, sender := range []string{"", "@alice:x", "@coord:x"} {
+			if empty.Approves(sender) {
+				t.Errorf("a mirror with no humans approved %q", sender)
+			}
+		}
+	}
+}

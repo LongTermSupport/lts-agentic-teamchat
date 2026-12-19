@@ -50,6 +50,29 @@ func WriteMirror(ctx context.Context, c Client, t Team, ids proto.RoomIDs, nowMS
 	return nil
 }
 
+// StateReader is the one call ReadMirror needs, so the health view's dry client and the mail
+// accounts' own clients can ask the same question.
+type StateReader interface {
+	RoomState(ctx context.Context, roomID string) ([]json.RawMessage, error)
+}
+
+// ReadMirror is the roster mirror the room holds, judged at nowMS by the homeserver's stamp of the
+// event and the bound: proto.ErrNoMirror when the admin wrote none there, proto.ErrStaleMirror when
+// it is older than the bound or stamped by no one. A room that cannot be read, or state that is not
+// well formed, is that error and never a verdict on the mirror, so a reader that could not tell
+// never takes a mirror for fresh.
+func ReadMirror(ctx context.Context, c StateReader, server, roomID string, nowMS, boundMS int64) (proto.Mirror, error) {
+	raw, err := c.RoomState(ctx, roomID)
+	if err != nil {
+		return proto.Mirror{}, fmt.Errorf("rooms: the state of %s: %w", roomID, err)
+	}
+	state, err := parseState(raw)
+	if err != nil {
+		return proto.Mirror{}, fmt.Errorf("rooms: the state of %s: %w", roomID, err)
+	}
+	return proto.MirrorOf(state, server, nowMS, boundMS)
+}
+
 // Recorder keeps the team's room IDs (C's `rooms.json`, and the roster's `pending` for the
 // intent); the engine calls Intent before it creates a room and Record once it has its ID.
 type Recorder interface {

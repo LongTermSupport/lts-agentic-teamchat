@@ -122,7 +122,7 @@ func Read(ctx context.Context, a Admin, in Input) (health.View, error) {
 		return health.View{}, errors.New("view: no clock to date a member's last activity by")
 	}
 	r := &reader{a: a, in: in, server: in.Team.ServerName, rooms: map[string]map[string]string{}}
-	steps := []func(context.Context) error{r.memberships, r.lastActive, r.presences, r.announces, r.resting, r.humans, r.watch, r.drift, r.questions}
+	steps := []func(context.Context) error{r.memberships, r.lastActive, r.presences, r.announces, r.resting, r.humans, r.watch, r.drift, r.mirror, r.questions}
 	for _, step := range steps {
 		if err := step(ctx); err != nil {
 			return health.View{}, err

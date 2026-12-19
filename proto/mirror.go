@@ -35,6 +35,20 @@ type Mirror struct {
 	WrittenMS   int64
 }
 
+// MayRequest is whether sender may be taken as the coordinator whose request is acted on: only the
+// exact account the mirror names. An empty coordinator, which the mirror carries while the roster
+// names none open, permits a request from no one, and an empty sender is never the coordinator;
+// neither is a wildcard or an unset default.
+func (m Mirror) MayRequest(sender string) bool {
+	return m.Coordinator != "" && sender == m.Coordinator
+}
+
+// Approves is whether sender is one of the declared humans, whose approval counts: only an exact
+// account in the list. An empty list approves nothing, and an empty sender is no human.
+func (m Mirror) Approves(sender string) bool {
+	return sender != "" && slices.Contains(m.Humans, sender)
+}
+
 // MirrorContent is r's mirror content, written at writtenMS.
 func MirrorContent(r Roster, writtenMS int64) Value {
 	coordinator, open := r.Coordinator()
