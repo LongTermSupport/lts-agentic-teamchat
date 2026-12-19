@@ -40,9 +40,10 @@ so a reader of a roster needs no second source.
 
 ### Phase 2: the roster and the chat
 
-- [ ] ⬜ **Task 2.1**: An optional `nickname` on a roster member, written by apply from the
-  declaration alone and decoded by the roster reader, which refuses a breach of the limits. Tests
-  first, goldens regenerated.
+- [x] ✅ **Task 2.1**: An optional `nickname` on a roster member, written by apply from the
+  declaration alone and decoded by the roster reader, which refuses a breach of the limits and
+  two seats alike apart from case. Tests first. The golden corpus did not change: a roster with
+  none writes no key, and a v0.1.24 reader ignores the unknown member key.
 - [ ] ⬜ **Task 2.2**: apply sets the seat account's display name to the nickname at creation and on
   every converge, and leaves a seat with none as it is; first checked against the homeserver's
   setting that governs display names.

@@ -5,8 +5,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
@@ -17,33 +15,11 @@ import (
 
 const keyNicknames = "nicknames"
 
-// maxNicknames caps a team's `nicknames` entries; MaxNicknameRunes is a label's length in code
-// points.
-const (
-	maxNicknames     = 256
-	MaxNicknameRunes = 24
-)
+// maxNicknames caps a team's `nicknames` entries. A label's own limits are proto.ValidNickname's.
+const maxNicknames = 256
 
 const nicknameMsg = "is not a nickname: 1 to 24 letters, digits, spaces, hyphens or underscores, " +
 	"with no leading, trailing or doubled space"
-
-// ValidNickname is whether s is a nickname: 1 to MaxNicknameRunes code points of letters, digits,
-// hyphen, underscore and single inner spaces. A handle has a dot and a plus, so no nickname has a
-// handle's shape.
-func ValidNickname(s string) bool {
-	if n := utf8.RuneCountInString(s); n < 1 || n > MaxNicknameRunes {
-		return false
-	}
-	if strings.HasPrefix(s, " ") || strings.HasSuffix(s, " ") || strings.Contains(s, "  ") {
-		return false
-	}
-	for _, r := range s {
-		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != ' ' && r != '-' && r != '_' {
-			return false
-		}
-	}
-	return true
-}
 
 // nicknames reads n as a `nicknames` object: at most maxNicknames agent handles, each to a
 // nickname, no two alike apart from case; nil for an empty one.
@@ -62,7 +38,7 @@ func (n node) nicknames() (map[string]string, error) {
 		if !validHandle(m.Key) {
 			return nil, at.fail(problemNotHandle)
 		}
-		nick, err := at.checked(ValidNickname, nicknameMsg)
+		nick, err := at.checked(proto.ValidNickname, nicknameMsg)
 		if err != nil {
 			return nil, err
 		}

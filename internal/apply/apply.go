@@ -506,7 +506,9 @@ func DeriveRoster(f RosterFile, team declare.Team) (proto.Roster, error) {
 			continue
 		}
 		role := teamroles.ForDuty(handle == f.Coordinator, team.DutyOf(handle))
-		r.Members[proto.UserID(handle, server)] = proto.RosterMember{Role: role, HumanText: m.HumanText, Parked: m.State == MemberParked}
+		r.Members[proto.UserID(handle, server)] = proto.RosterMember{
+			Role: role, HumanText: m.HumanText, Parked: m.State == MemberParked, Nickname: team.Nicknames[handle],
+		}
 	}
 	r.Failover = deriveFailover(team, r.Members)
 	r.Failover.Returning = r.Failover.Returning || (f.Returning && r.Failover.Primary != "")
