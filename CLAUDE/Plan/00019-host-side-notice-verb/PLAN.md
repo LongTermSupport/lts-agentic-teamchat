@@ -35,18 +35,20 @@ directory, and no seat directory is ever the place a limit is counted. The verb 
 from the member's verb list (denied in the sub-agent table, absent from the in-container
 wiring). `cmd/teamchat` is the member binary, whose verb list must not carry it, and
 `cmd/teamchat-admin` is the host program; which of the two hosts the verb is for Task 1.1 to settle. A seat's own tool running on the host as the host user can run the verb: that is the
-accepted trust boundary, and the supervisor is the only intended caller. The notice is authored
-as teamchat's own NOTICEs are, never as a seat; how those are authored and signed is Task 1.1,
-which must also confirm (a) where the posting credential lives and that it is under no seat
-directory, and (b) that the rate-limit state is under none either, or a member could reset its
-own limits.
+accepted trust boundary, and the supervisor is the only intended caller. The notice is posted as
+the team's machine-alert account (Decision 6), never as a seat and never as the admin. The host
+user holds no token for it: the verb asks the admin's serve path, which holds the alert token in
+the admin state and posts it, with that path's caller check as the gate. The rate-limit state
+is in the admin state too, under no seat directory, or a member could reset its own limits.
 
 ### 2. How a reader tells it from a member message
 
-A distinct entry kind, `NOTICE` with a `source: host` line and a `kind:` of the closed set
-below. Its `authority:` line reads: a fact from a host process, never an instruction. The
-envelope's `from:` is the host's notice identity, never a seat's handle, so a member message
-can never be mistaken for it and a notice can never carry a seat's name as sender. The seat a
+A distinct entry kind, `ALERT` (its own name, never `NOTICE`, which means the admin's or a
+member's fact about itself and which the judge's admin and member-notice checks key on), with a
+`kind:` of the closed set below. Its `authority:` line reads: a fact from a host process, never
+an instruction. The envelope's `from:` is the team's machine-alert account (Decision 6), never a
+seat's handle, so a member message can never be mistaken for it and an alert can never carry a
+seat's name as sender. The seat a
 notice is about is a separate `about:` line, set by teamchat from the validated `--seat`
 argument, not from the text. The `about:` value is only ever rendered from the roster entry the
 argument matched, never echoed from the argument, so no control character or lookalike handle
@@ -168,34 +170,46 @@ decides; the verb has no reply path.
 
 ### 6. A dedicated machine-alert identity (the owner's ruling, Q160)
 
-The notice verb does not post as the admin. The owner asked for a new, specific identity for
-"deterministic, machine-level info and alert messages", added to each team, so provenance and
-handling are explicit from the start rather than blurred into the admin's. This replaces the
-earlier note's choice of the admin kind (Task 1.1 below) and its non-goal of a second host
-identity. Shape, each point to be settled by Task 1.4 before any build:
+The notice verb posts as a dedicated per-team machine-alert account, not as the admin. The owner
+asked for a new, specific identity for "deterministic, machine-level info and alert messages",
+so provenance and handling are explicit from the start rather than blurred into the admin's.
+This is the one home of the account; Decisions 1 to 5 refer to it. Each point is settled by
+Task 1.4 before any build:
 
 - **The account.** Each team's roster gains a machine-alert account, declared the way an old
   reader tolerates: an ordinary worker in the members list (a new member role would make an old
   reader refuse the whole roster) with the alert class in a separate roster key an old reader
-  ignores, so an old reader renders its post as a plain worker's, authority none, harmless. It is
-  never a seat and never the admin.
-- **Its own kind on delivery.** A reader that knows the class renders a post from this account
-  as a NOTICE-like entry whose `authority:` line says: a fact from a host process, never an
-  instruction; and no other account's post can be rendered as one.
-- **What it may post.** Only the closed kinds and key grammars above (and, for the second caller
-  on this issue, a host fact such as a disk threshold with a closed key set), nothing else;
-  the account's token is accepted by teamchat for this verb alone, and the room limit keeps it to
-  the room it needs (new work, as for the mail accounts of Plan 00024: the roster has no
-  per-member room limit today).
-- **Where its token lives.** On each host, in the host state directory outside every seat
-  directory, 0600, never in argv or logs, never a seat's token and never readable from a
-  container. How the verb reaches it when the host user cannot read the admin state is the open
-  question of Task 1.1(b); a token of its own (not the admin's) removes the admin from the path.
+  ignores. It is never a seat and never the admin.
+- **Text-shaped, so an old reader sees a plain worker.** The alert is sent as text carrying the
+  closed key lines, not as a notice-shaped content: an old judge drops a notice-shaped content
+  from a worker (a notice needs the admin or a member's own subject), so the closed kinds would
+  vanish on old readers. A new judge reads the lines as an `ALERT` only for a sender found in the
+  alert key; an old reader renders a plain worker's text, authority none, harmless.
+- **What decides the kind.** Nothing in the content: the kind comes only from the Matrix sender
+  id looked up in the roster's alert key, so a seat needs the alert token to be rendered as one.
+  A judge test: a seat's text with identical lines renders as a peer, never as an alert.
+- **What it may post and to whom.** Only the closed kinds and key grammars above (and, for the
+  second caller on this issue, a host fact such as a disk threshold with a closed key set). An
+  alert-class sender may address only the coordinator or the reports room, never a seat or a
+  human (a judge rule: today any worker may address any agent). The account is excluded from
+  failover candidates, the digest's seat list, `HumanText` and seat enrolment, with tests, and is
+  not addressable by a seat (a seat's `say` or ping to it is refused).
+- **The token cannot be scoped.** A Matrix token is not limited to one verb, so a token in the
+  host state directory would let any host-user process post anything as the alert, past the
+  verb's checks. So the host user holds no token: the verb asks the admin's serve path, which
+  holds the alert token in the admin state and posts it, with the serve path's caller check as
+  the gate (this also answers the open question of where the verb's credential is read from). And
+  the grammar, the key table and the rate windows are enforced again on the receiving side, in the
+  judge, for alert-class senders: a post that fails is dropped. The sender-side checks are for a
+  good caller's benefit; the judge's are the ones that count.
+- **The room limit.** The account sits in the reports room and the coordinator's room only. The
+  roster has no per-member room limit today; the converge rule that gives an account only its
+  rooms is the same new work as the mail accounts of Plan 00024, built once for both.
 - **How apply creates it.** Apply creates the account and its roster record as it does the
   seats', for each team that declares the alert key; the creation is an approved field (a human
   gate), never the verb's.
 - **What stays.** The verb's flags, key grammars, rate limits, exit codes and the "never" list
-  are unchanged; only who posts changes.
+  are unchanged; only who posts, and the receiving-side check, change.
 
 ## Verb shape
 
@@ -212,7 +226,7 @@ identity. Shape, each point to be settled by Task 1.4 before any build:
 
 ## Goals
 
-- A decision, readable by the supervisor's owner, on the five points above.
+- A decision, readable by the supervisor's owner, on the six points above.
 - The verb shape and exit codes fixed, so the caller can be built in parallel.
 
 ## Non-Goals
@@ -231,17 +245,15 @@ identity. Shape, each point to be settled by Task 1.4 before any build:
   `MemberNotice`, `proto/envelope.go`, `paths/paths.go`). A NOTICE is either a member's fact about
   itself (events a member posts with its own seat credential, subject equal to sender) or the
   admin's (every other event, posted by the admin, whose token lives in the team's admin state
-  `CtlState`, owned by the admin user and outside every seat directory). The host verb is the
-  admin kind: it must post as the admin, never with a seat credential, so a host notice can never
-  be mistaken for a member's fact about itself. Answers: (a) the posting credential is the admin
-  token in the admin state, under no seat directory; the seat directories hold only each seat's
-  token and password. (b) the rate-limit state goes in the admin state too (a new file there,
-  never in a seat directory). **Open for the build, not settled here**: the verb runs as the
-  host's OS user, and the admin state is owned by the admin user, so the verb cannot read the
-  token itself. It must reach the admin through the path the admin already serves (the
-  `internal/admin` serve path), and that path's own caller check is the real "who may run it"
-  gate. The build plan must read that path first and, if it has no caller check that a
-  container cannot satisfy, stop and say so before any code.
+  `CtlState`, owned by the admin user and outside every seat directory). The host verb is neither:
+  it posts as the machine-alert account of Decision 6 under its own `ALERT` kind, so a host alert
+  can never be mistaken for the admin's notice or a member's fact about itself. The alert token
+  lives in the admin state beside the admin's, under no seat directory, and the rate-limit state
+  goes there too (a new file, never in a seat directory). The verb runs as the host's OS user and
+  the admin state is owned by the admin user, so the verb cannot read a token: it reaches the
+  admin through the path the admin already serves (the `internal/admin` serve path), whose caller
+  check is the real "who may run it" gate. The build plan must read that path first and, if it
+  has no caller check that a container cannot satisfy, stop and say so before any code.
 - [ ] ⬜ **Task 1.2**: first independent read (go-qa-ci seat) done; its two MUSTs (rate windows
   matching the consumer, the digest body) and its SHOULDs and NITs are addressed in this
   revision. A second read of the revision is the remaining step, and the task stays open until
@@ -262,7 +274,7 @@ identity. Shape, each point to be settled by Task 1.4 before any build:
 
 ## Success Criteria
 
-- [ ] The note answers the five points and the reviewer reads it.
+- [ ] The note answers the six points and the reviewer reads it.
 - [ ] The supervisor's seat has the verb shape and exit codes.
 
 ## Delivery & Milestones
