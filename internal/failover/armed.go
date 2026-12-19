@@ -1,0 +1,56 @@
+package failover
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/state"
+)
+
+// armedVersion is the version of the armed marker.
+const armedVersion = 1
+
+// armedMax caps the armed marker as it is read.
+const armedMax = 1 << 10
+
+// armedFile is the armed marker as it is written: the host's coordinator-failover switch, which
+// only the admin parent reads from its environment, made readable to every roster derivation.
+type armedFile struct {
+	V     int   `json:"v"`
+	Armed *bool `json:"armed"`
+}
+
+// Armed is whether the host's failover switch is on, as the admin parent last recorded it at path.
+// A host that never recorded it is off. A marker that is not the parent's own, in a version it knows,
+// is an error and never "off": a derivation that cannot tell must not guess.
+func Armed(path string) (bool, error) {
+	raw, found, err := state.ReadFile(path, armedMax)
+	if err != nil || !found {
+		return false, err
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	var f armedFile
+	if err := dec.Decode(&f); err != nil {
+		return false, fmt.Errorf("failover: %s: %w", path, err)
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return false, fmt.Errorf("failover: %s: data after the record", path)
+	}
+	if f.V != armedVersion || f.Armed == nil {
+		return false, fmt.Errorf("failover: %s: not a version %d armed marker", path, armedVersion)
+	}
+	return *f.Armed, nil
+}
+
+// SetArmed records at path, mode 0640 and group gid (-1 for none), whether the host's switch is on.
+func SetArmed(path string, on bool, gid int) error {
+	raw, err := json.Marshal(armedFile{V: armedVersion, Armed: &on})
+	if err != nil {
+		return fmt.Errorf("failover: %w", err)
+	}
+	return state.WriteFile(path, append(raw, '\n'), 0o640, gid)
+}
