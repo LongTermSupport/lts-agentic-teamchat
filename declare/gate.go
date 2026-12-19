@@ -351,6 +351,8 @@ func applyChange(approved *Gated, ch Change) (Gated, error) {
 		}
 	case keyStandbys:
 		g.Standbys, err = changeStandbys(g.Standbys, g.Coordinator, g.Duties, ch)
+	case keyComms:
+		g.Comms, err = changeComms(g.Comms, ch)
 	case keyDuties:
 		g.Duties, err = changeDuties(g.Duties, g.Coordinator, ch)
 	case keyPolicy:

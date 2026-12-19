@@ -95,6 +95,16 @@ func (e *Error) Unwrap() error { return e.Err }
 
 func refused(step string, err error) error { return &Error{Step: step, Drift: true, Err: err} }
 
+// refusedRoster is a roster that cannot be derived. A team that declared the mail channel (Plan
+// 00024) is told that its approved declaration is not applied and why, so a refusal is never read
+// as the channel being live: the owner's approval was valid, and the account is what must change.
+func refusedRoster(step string, team declare.Team, err error) error {
+	if team.Comms != (proto.Comms{}) {
+		err = fmt.Errorf("comms is approved, not applied: refused at apply, %w", err)
+	}
+	return refused(step, err)
+}
+
 // failed is a step that could not finish; the rooms engine's drift stays drift.
 func failed(step string, err error) error {
 	re, ok := errors.AsType[*rooms.Error](err)
@@ -337,7 +347,7 @@ func (r *run) converge(ctx context.Context, step string) error {
 	}
 	roster, err := DeriveRoster(r.files.roster, r.team, armed)
 	if err != nil {
-		return refused(step, err)
+		return refusedRoster(step, r.team, err)
 	}
 	t := rooms.Team{Server: r.team.ServerName, Team: r.team.ID.String(), Description: r.team.Description, Colour: r.team.Colour, Roster: roster}
 	res, err := rooms.Converge(ctx, r.d.Admin, recorder{r}, t, r.files.rooms)

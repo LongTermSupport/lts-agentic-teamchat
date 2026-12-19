@@ -144,3 +144,27 @@ func TestAnApprovedCommsNamingAParkedAccountIsRefusedAtApplyEveryTime(t *testing
 		}
 	}
 }
+
+// Plan 00024 Task 1.10: apply says that an approved comms it refuses is not applied, and why, so a
+// refused declaration is never read as live. A team that declares none is refused as before.
+func TestARefusedRosterOfATeamWithCommsSaysNotApplied(t *testing.T) {
+	team := input(t, teamDoc()).Team
+	team.Comms = proto.Comms{Reader: mailReader, Sender: mailSender, RoomSeat: mailSeat}
+	_, cause := DeriveRoster(commsFile(false), team, true)
+	if cause == nil {
+		t.Fatal("the roster was derived")
+	}
+	err := refusedRoster(StepGate, team, cause)
+	e, ok := errors.AsType[*Error](err)
+	if !ok || !e.Drift || !errors.Is(err, cause) {
+		t.Fatalf("err = %v, want drift wrapping the cause", err)
+	}
+	if want := "comms is approved, not applied: refused at apply, "; !strings.Contains(err.Error(), want) {
+		t.Errorf("%q does not contain %q", err, want)
+	}
+
+	plain := input(t, teamDoc()).Team
+	if got := refusedRoster(StepGate, plain, cause); strings.Contains(got.Error(), "not applied") {
+		t.Errorf("a team with no comms is refused with %q", got)
+	}
+}

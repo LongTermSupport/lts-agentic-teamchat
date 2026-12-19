@@ -425,16 +425,18 @@ func (d *dry) note(roomID, what string) {
 
 // drift runs the rooms engine against the dry client (VW4).
 func (r *reader) drift(ctx context.Context) error {
-	if r.roster = r.derived(); r.roster == nil {
-		r.problem("the roster file does not make a valid roster", r.applyFix())
+	roster, err := r.deriveWhy()
+	if err != nil {
+		r.notDerived(err)
 		return nil
 	}
+	r.roster = roster
 	d := &dry{Admin: r.a, purpose: map[string]string{}}
 	for _, room := range r.known() {
 		d.purpose[room.id] = room.purpose
 	}
 	team := rooms.Team{Server: r.server, Team: r.in.Team.ID.String(), Description: r.in.Team.Description, Colour: r.in.Team.Colour, Roster: *r.roster}
-	_, err := rooms.Converge(ctx, d, d, team, r.in.Rooms)
+	_, err = rooms.Converge(ctx, d, d, team, r.in.Rooms)
 	for _, w := range d.writes {
 		r.problem(w, r.applyFix())
 	}
@@ -458,6 +460,26 @@ func (r *reader) derived() *proto.Roster {
 		return nil
 	}
 	return &roster
+}
+
+// deriveWhy is derived with the reason a roster is not made, for the caller that reports it.
+func (r *reader) deriveWhy() (*proto.Roster, error) {
+	roster, err := apply.DeriveRoster(r.in.Roster, r.in.Team, r.in.Armed)
+	if err != nil {
+		return nil, err
+	}
+	return &roster, nil
+}
+
+// notDerived is the problem for a roster that is not made. A team that declared the channel is told
+// that its approved declaration is not applied and why, so a refused one is never read as live.
+func (r *reader) notDerived(err error) {
+	if r.in.Team.Comms != (proto.Comms{}) {
+		r.problem("comms is approved, not applied: refused at apply, "+err.Error(),
+			"change the account the comms names (enrol it, unpark it or name another), then "+r.applyFix())
+		return
+	}
+	r.problem("the roster file does not make a valid roster", r.applyFix())
 }
 
 // questions checks the questions room item by item (VW5): the open coordinator joined, and the

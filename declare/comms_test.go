@@ -137,3 +137,59 @@ func TestCommsRoundTripsThroughTheApprovedFile(t *testing.T) {
 		t.Errorf("adding comms to a team approved before it: %v", got)
 	}
 }
+
+// `team approve --only comms` approves the channel by its exact value: --set adds it or changes it
+// to the value, --remove takes the exact current value away. A declaration that is not the approved
+// fields with that change alone is refused, so nothing planted beside the change is approved.
+func TestApprovingCommsAlone(t *testing.T) {
+	plain := approvedOf(t, inputDoc())
+	with := approvedOf(t, withComms(inputDoc()))
+	whole := commsValue(readerH, senderH, seatH)
+	want := proto.Comms{Reader: readerH, Sender: senderH, RoomSeat: seatH}
+
+	g, err := Approve(plain, readInput(t, withComms(inputDoc())), &Change{Field: "comms", Op: OpSet, Value: whole})
+	if err != nil || g.Comms != want {
+		t.Fatalf("--set on a team with none: %+v, %v", g.Comms, err)
+	}
+
+	doc := inputDoc()
+	docTeam(doc)["comms"] = commsOf(readerH, senderH, "mailseat.8+desk.podman")
+	moved := commsValue(readerH, senderH, "mailseat.8+desk.podman")
+	g, err = Approve(with, readInput(t, doc), &Change{Field: "comms", Op: OpSet, Value: moved})
+	if err != nil || g.Comms.RoomSeat != "mailseat.8+desk.podman" {
+		t.Fatalf("--set changing one handle: %+v, %v", g.Comms, err)
+	}
+
+	g, err = Approve(with, readInput(t, inputDoc()), &Change{Field: "comms", Op: OpRemove, Value: whole})
+	if err != nil || g.Comms != (proto.Comms{}) {
+		t.Fatalf("--remove of the exact value: %+v, %v", g.Comms, err)
+	}
+}
+
+func TestApprovingCommsAloneRefusesWhatIsNotTheDeclaration(t *testing.T) {
+	plain := approvedOf(t, inputDoc())
+	with := approvedOf(t, withComms(inputDoc()))
+	whole := commsValue(readerH, senderH, seatH)
+	other := commsValue(readerH, senderH, "mailseat.9+desk.podman")
+	extra := withComms(inputDoc())
+	docTeam(extra)["humans"] = []any{"alice", "bob", "mallory"}
+	cases := map[string]struct {
+		approved *Gated
+		doc      map[string]any
+		ch       Change
+	}{
+		"a value other than the declaration's":   {plain, withComms(inputDoc()), Change{"comms", OpSet, other}},
+		"a set that changes nothing":             {with, withComms(inputDoc()), Change{"comms", OpSet, whole}},
+		"a removal of a value that is not it":    {with, inputDoc(), Change{"comms", OpRemove, other}},
+		"a removal when none is approved":        {plain, inputDoc(), Change{"comms", OpRemove, whole}},
+		"a value of two handles":                 {plain, withComms(inputDoc()), Change{"comms", OpSet, readerH + "," + senderH}},
+		"a value that repeats a handle":          {plain, withComms(inputDoc()), Change{"comms", OpSet, commsValue(readerH, readerH, seatH)}},
+		"an add, which comms does not take":      {plain, withComms(inputDoc()), Change{"comms", OpAdd, whole}},
+		"a set that leaves another field behind": {plain, extra, Change{"comms", OpSet, whole}},
+	}
+	for name, c := range cases {
+		if _, err := Approve(c.approved, readInput(t, c.doc), &c.ch); err == nil {
+			t.Errorf("%s was approved", name)
+		}
+	}
+}

@@ -286,11 +286,25 @@ owner then. Task 1.3 also waits on the ccy job runner.
   byte for byte as before). Any change needs the owner's approval of the exact value: adding it,
   changing any of the three handles, and removing it, since removal changes which rooms exist and
   returns the accounts to the ordinary rooms, so a later edit of one handle is not covered by an
-  earlier approval. It is validated before approval is asked for (three distinct workers, not
-  parked, not failover seats, none the coordinator or a human), so a declaration that fails never
-  reaches the owner. Tests: an unapproved `comms` change is refused; a declaration with `comms`
-  set but not approved changes nothing (no rooms, no mirror, the same roster bytes); the
-  validation refusals; removal needs approval. The owner approves once, when the channel goes live.
+  earlier approval. What the declaration alone shows is validated before approval is asked for
+  (three distinct handles, none the coordinator, a standby or the liaison). That each is an enrolled
+  worker, not parked and not a failover seat is the roster's rule and is met at apply, which reads
+  the members; a declaration that fails there was a valid approval and is refused on every run
+  (ROOMS-DESIGN.md, "The declaration, and a refusal after approval"). Tests: an unapproved `comms`
+  change is refused before any call; the validation refusals; removal needs approval; a parked
+  sender is refused at the roster derivation. The owner approves once, when the channel goes live.
+  Built; Task 1.9 is the check still owed before the channel goes live.
+- [ ] ⬜ **Task 1.9**: a run-level `apply` test, with enrolled members, showing that a refused
+  `comms` (approved but naming a parked or failover-seat account) writes nothing at all: no human
+  created, no room, no mirror, the same roster bytes. Required before the channel goes live. Not
+  built in Task 1.8, which reaches only the roster derivation, before any room is made.
+- [x] ✅ **Task 1.10**: an approved-but-refused `comms` is shown as refused, never applied:
+  "comms is approved, not applied: refused at apply, <reason>", in the apply error and in the
+  health view's status problem, which names the fix (change the account). A person must not read a
+  refused declaration as live, since that is what would let the owner believe the channel exists.
+  The approve verb says only "approved comms" and never "applied"; it holds no roster, so it cannot
+  know that apply would refuse, and says so by saying nothing of apply. Required before the slice
+  is accepted. Also built here: `team approve --only comms --set|--remove <reader,sender,seat>`.
 - [ ] ⬜ **Task 1.7**: a dedicated receipt event type, so the homeserver enforces what Task 1.6's
   first piece only checks in code: meta's `events_default` at 100, the receipt type at a level the
   member accounts hold, and free text from any seat in meta refused by the room itself. It must land

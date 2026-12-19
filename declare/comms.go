@@ -2,6 +2,7 @@ package declare
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/duty"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -65,6 +66,33 @@ func checkComms(c proto.Comms, coordinator string, standbys []string, duties map
 		}
 	}
 	return nil
+}
+
+// changeComms is `approve --only comms`: --set puts the channel at the value, adding it or changing
+// any of its three handles, and --remove takes it away only when given the exact value approved
+// now, so a removal is approved by what it removes. The value is the three handles in the order
+// reader, sender, room seat, as the approval prints them.
+func changeComms(cur proto.Comms, ch Change) (proto.Comms, error) {
+	if ch.Op != OpSet && ch.Op != OpRemove {
+		return proto.Comms{}, badOp(ch.Field, "--set or --remove")
+	}
+	parts := strings.Split(ch.Value, ",")
+	if len(parts) != len(commsKeys) {
+		return proto.Comms{}, badValue(ch.Field)
+	}
+	for i, p := range parts {
+		if !validHandle(p) || slices.Contains(parts[:i], p) {
+			return proto.Comms{}, badValue(ch.Field)
+		}
+	}
+	given := proto.Comms{Reader: parts[0], Sender: parts[1], RoomSeat: parts[2]}
+	switch {
+	case ch.Op == OpSet && given != cur:
+		return given, nil
+	case ch.Op == OpRemove && cur != (proto.Comms{}) && given == cur:
+		return proto.Comms{}, nil
+	}
+	return proto.Comms{}, noChange(ch.Field)
 }
 
 // commsObject is the comms as the approved file and the team file carry it.
