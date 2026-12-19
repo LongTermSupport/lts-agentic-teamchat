@@ -106,6 +106,23 @@ in the two rooms where requests and approvals happen and nowhere else: **mail-in
 and humans read; the coordinator gets a count) and **mail-out** (the coordinator posts send
 requests, the adapter posts drafts and results, humans approve; no summaries).
 
+## The infrastructure side's answers (2026-12-19 21:11Z)
+
+Taken as given, on its word, until its own plan records the checks:
+
+- The adapter is a reader and a sender on the mail side; two bus accounts on one guest, each with
+  its own state directory (0600) and one enrolment each; shipped switched off; the owner approves
+  the enrolment at build.
+- The repository's proposed name is `lts-agentic-mail-adapter`; it waits on the owner for creation,
+  and until it exists the build is in an infrastructure plan folder.
+- The mail server's spam headers, from its documentation and not checked against the pinned
+  version: `X-Spam-Status` (Yes or No per recipient, added at delivery, no score) and
+  `X-Spam-Score` (`spam` or `ham` and a score, added at DATA). They appear only once the filter is
+  enabled at handoff. The adapter reads them as advisory marks only, never a gate.
+- The split read and send credentials per mailbox, with both refusal tests and a tested send rate
+  limit, are the infrastructure side's first phase; the check that the chat server has no route to
+  the mail server is its own script with the result recorded. Task 1.1 closes on those records.
+
 ## Tests the adapter's outbound path needs
 
 Each step of the order is a test: an exclude beating an allow and a catch-all; an allow with and
