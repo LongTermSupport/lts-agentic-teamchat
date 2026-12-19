@@ -228,7 +228,10 @@ owner then. Task 1.3 also waits on the ccy job runner.
   read credential refused at submission and the send credential refused at IMAP, and a send rate
   limit is live; the bus host's egress rule (no route to the mail server) is a checked fact, not
   an assumption.
-- [ ] ⬜ **Task 1.2**: teamchat's side, test first: `teamchat verify` reads the mail-out room
+- [ ] ⬜ **Task 1.2**: teamchat's side, test first, to the membership, power levels and reading
+  rules of [ROOMS-DESIGN.md](ROOMS-DESIGN.md) (the coordinator is not in mail-in and learns of
+  mail by a count verb alone; the reader drops events from anyone but itself and a listed human
+  before it parses): `teamchat verify` reads the mail-out room
   too (today its `--room` is main or questions only: the room check, the event lookup and the
   engine and wire layers each learn the room), as an enrolled account that is in that room and
   no other, seen red first; the two mail rooms in the roster; the reader

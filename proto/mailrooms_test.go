@@ -77,3 +77,23 @@ func TestAnOlderReaderIgnoresTheMailRoomKeys(t *testing.T) {
 		}
 	}
 }
+
+// The room engine rebuilds the roster's rooms from the rooms that exist, so a mail room that exists
+// must be carried into the roster it writes: a re-encode that dropped it would silently remove the
+// channel from the team. A team with none has the roster bytes it always had.
+func TestDesiredKeepsTheMailRoomsThatExist(t *testing.T) {
+	ids := allRooms()
+	ids.MailIn, ids.MailOut = mailInRoom, mailOutRoom
+	roster := stateOf(t, specFor(t, Desired(testServer, testRoster(t), ids, "", ""), PurposeMain), RosterType)
+	want := testRoster(t)
+	want.Rooms = SideRooms{Reports: reportsRoom, Questions: questionsRoom, Meta: metaRoom, MailIn: mailInRoom, MailOut: mailOutRoom}
+	if !roster.Equal(want.Encode()) {
+		t.Fatalf("the roster in main lost the mail rooms: %s", roster.Compact())
+	}
+	if ids.Slot(PurposeMailIn) == nil || *ids.Slot(PurposeMailIn) != mailInRoom || *ids.Slot(PurposeMailOut) != mailOutRoom {
+		t.Fatalf("the slots of the mail rooms: %v %v", ids.Slot(PurposeMailIn), ids.Slot(PurposeMailOut))
+	}
+	if got := ids.Known(); len(got) != 6 {
+		t.Fatalf("the rooms that exist: %v", got)
+	}
+}

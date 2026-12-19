@@ -82,6 +82,9 @@ const (
 // RoomIDs are the IDs of the rooms that exist; empty for one not yet created.
 type RoomIDs struct {
 	Main, Reports, Questions, Meta string
+	// MailIn and MailOut are the two comms rooms of Plan 00024: both empty for a team that
+	// declares none, and then no room list, roster or behaviour differs from before them.
+	MailIn, MailOut string
 }
 
 // PurposeRoom is one room: its purpose and its ID, empty when not yet created.
@@ -92,9 +95,10 @@ func (ids RoomIDs) List() []PurposeRoom {
 	return []PurposeRoom{{PurposeMain, ids.Main}, {PurposeReports, ids.Reports}, {PurposeQuestions, ids.Questions}, {PurposeMeta, ids.Meta}}
 }
 
-// Known is the rooms that exist, in Purposes' order.
+// Known is the rooms that exist, in Purposes' order, then the comms rooms a team has.
 func (ids RoomIDs) Known() []PurposeRoom {
-	return slices.DeleteFunc(ids.List(), func(r PurposeRoom) bool { return r.ID == "" })
+	rooms := append(ids.List(), PurposeRoom{PurposeMailIn, ids.MailIn}, PurposeRoom{PurposeMailOut, ids.MailOut})
+	return slices.DeleteFunc(rooms, func(r PurposeRoom) bool { return r.ID == "" })
 }
 
 // Slot is where purpose's room ID is kept, or nil for a purpose that is not a room's.
@@ -108,6 +112,10 @@ func (ids *RoomIDs) Slot(purpose string) *string {
 		return &ids.Questions
 	case PurposeMeta:
 		return &ids.Meta
+	case PurposeMailIn:
+		return &ids.MailIn
+	case PurposeMailOut:
+		return &ids.MailOut
 	}
 	return nil
 }
@@ -141,7 +149,7 @@ type RoomSpec struct {
 // clearing one that exists is the caller's (C8).
 func Desired(server string, r Roster, ids RoomIDs, description, colour string) []RoomSpec {
 	full := ids.Main != "" && ids.Reports != "" && ids.Questions != "" && ids.Meta != ""
-	r.Rooms = SideRooms{Reports: ids.Reports, Questions: ids.Questions, Meta: ids.Meta}
+	r.Rooms = SideRooms{Reports: ids.Reports, Questions: ids.Questions, Meta: ids.Meta, MailIn: ids.MailIn, MailOut: ids.MailOut}
 	specs := []RoomSpec{mainSpec(r, ids.Main, description, colour, full)}
 	if ids.Main == "" {
 		return specs
