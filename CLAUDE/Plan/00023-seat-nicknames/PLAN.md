@@ -50,6 +50,10 @@ so a reader of a roster needs no second source.
   the fake homeserver, which models the admin API's display name; the pinned homeserver's own
   `enable_set_displayname = false` is not exercised here and is checked on a real server before
   the release that carries this.
+- [ ] ⬜ **Task 2.3**: That real-server check as a test under `-tags tuwunel` (the repo's real
+  Tuwunel harness, `FAKEHS_TUWUNEL_BIN`), run with the pinned config key: the admin API's display
+  name write reads back, and a rename does. Written and compiling; ticked when a run on a host
+  with the binary passes. No release tag carries Plan 00023 before it does.
 
 ### Phase 3: the output
 
