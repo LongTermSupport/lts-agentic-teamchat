@@ -35,8 +35,8 @@ jobs:
   public-safety:
     permissions:
       contents: read
-    uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-public-safety.yml@f32db5b499440b300441d66fd28f8cafbbf2f9ff
+    uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-public-safety.yml@e01d4d7d68c1c5928389a90db49793e7adf3e2b6
     with:
-      go-qa-ci-ref: f32db5b499440b300441d66fd28f8cafbbf2f9ff
+      go-qa-ci-ref: e01d4d7d68c1c5928389a90db49793e7adf3e2b6
     secrets:
       PRIVATE_TERMS: ${{ secrets.PRIVATE_TERMS }}
