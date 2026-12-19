@@ -160,7 +160,11 @@ Decided by the coordinator, on the owner's standing rule that mail is data. Each
 edit to this plan and its tasks before any build starts; none is built yet.
 
 1. Shared-inbox summaries go to a mail room read by a seat with no shell, git or push; the
-   coordinator gets only a count.
+   coordinator gets only a count. That seat reads attacker-steered strings, so it is itself a path
+   to the coordinator and is bounded: its tools are the bus verbs `read`, `say` into the mail room
+   and mail-out drafts of closed form only, with no `say` to any other room or member; its posts
+   where the coordinator reads are closed-form values; and a reply draft never carries inbound
+   text. Each is a test in Task 1.2.
 2. Mail never triggers an action; a request in a mail is a question put to a human on the bus.
 3. Phase 1 is the team address plus shared inboxes, off by default with a per-team switch.
 4. The independent security review is by another agent family, filed in the plan before any build.
@@ -208,7 +212,10 @@ owner then. Task 1.3 also waits on the ccy job runner.
 - [x] ✅ **Task 0.2**: the owner's decisions (Q162 to Q165) are recorded above; the adapter's host
   and the repository's ownership are provisional answers from the infrastructure side, not owner
   decisions of this plan.
-- [ ] ⬜ **Task 0.3**: independent security review of this plan before any build.
+- [ ] ⬜ **Task 0.3**: independent security review of this plan before any build (Decision 4: by
+  another agent family). A same-family review is filed in
+  [SECURITY-REVIEW-0.3.md](SECURITY-REVIEW-0.3.md) with the plan's answer to each finding; it is
+  an additional review and does not tick this task. Open until a review by another family is filed.
 
 ### Phase 1: one address per team, shared inboxes
 
@@ -217,13 +224,21 @@ owner then. Task 1.3 also waits on the ccy job runner.
   repository, which the owner creates. Exit criteria: the two-room shape (mail-in and mail-out,
   the reader in mail-in and the sender in mail-out, each in its one room) is settled, and the
   approval check is the `teamchat verify` command run as an enrolled account that sees the room
-  where a human approves.
+  where a human approves; the mail side has issued the split credentials (Q164), a test shows the
+  read credential refused at submission and the send credential refused at IMAP, and a send rate
+  limit is live; the bus host's egress rule (no route to the mail server) is a checked fact, not
+  an assumption.
 - [ ] ⬜ **Task 1.2**: teamchat's side, test first: `teamchat verify` reads the mail-out room
   too (today its `--room` is main or questions only: the room check, the event lookup and the
   engine and wire layers each learn the room), as an enrolled account that is in that room and
   no other, seen red first; the two mail rooms in the roster; the reader
   and sender accounts as ordinary workers in the members list, the adapter class in a separate
-  roster key, converged into their one room each (and the declared humans into mail-out); tests
+  roster key, converged into their one room each (and the declared humans into mail-out); the room
+  names stay channel-neutral per adapter class if the roster shape can carry that, else mail-in and
+  mail-out (decided here, before the shape is fixed); the sender reads the current coordinator
+  from the homeserver's roster event with its revision and refuses one older than a stated bound;
+  tests that the mail-room seat posts only where the coordinator is not or only closed-form values,
+  has no `say` to anyone else, and that a reply draft never carries inbound text; tests
   against the homeserver (joins and power levels) that neither can join or post to any other
   room, that verify run by the sender account sees a human's approval in mail-out and a seat's
   does not count, that the sender acts on a send request from the current coordinator (a
@@ -236,11 +251,17 @@ owner then. Task 1.3 also waits on the ccy job runner.
   `net/smtp`, `net/mail` and the common IMAP libraries, seen red on a planted transitive import.
 - [ ] ⬜ **Task 1.3**: the adapter's inbound path in its own repository: the sanitiser, the proxy
   job seam, the schema check (a strict parser: unknown keys refused, a size bound before
-  parsing, since the credential holder parses model output) and the per-day budget, shipped
-  switched off.
+  parsing, since the credential holder parses model output) and the per-day budget (also per
+  inbox, so one inbox's flood cannot starve the rest), shipped switched off. Blocked on the
+  split credentials of Task 1.1 and on the ccy job-runner design and its own independent security
+  review, which the review of this plan did not cover.
 - [ ] ⬜ **Task 1.4**: the adapter's outbound path in its own repository, with the contract's test
-  list, the adapter's own approval check and the scrub, shipped switched off.
+  list, the adapter's own approval check and the scrub, shipped switched off. Blocked on the
+  split credentials of Task 1.1.
 - [ ] ⬜ **Task 1.5**: owners' page; independent security review; list each switch for the owner.
+  The page tells the owner two facts: raw mail reaches the proxy's model provider (the proxy has
+  no network of its own, but its session does), and the hosted provider that stays the MX can read
+  all mail. Setting the first `approval = none` allow needs its own security review.
 
 ## Success Criteria
 
