@@ -4,7 +4,6 @@ import (
 	"maps"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
@@ -42,7 +41,7 @@ func (n node) nicknames() (map[string]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		folded := strings.ToLower(nick)
+		folded := proto.NicknameKey(nick)
 		if other, dup := taken[folded]; dup {
 			return nil, at.fail("is worn by " + other + " already: a team's nicknames differ, apart from case")
 		}

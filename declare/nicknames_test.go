@@ -99,6 +99,16 @@ func TestNicknamesAreUniqueWithoutCase(t *testing.T) {
 	}
 }
 
+// The comparison folds case fully: "Straße" and "STRASSE" are one label.
+func TestNicknamesAreUniqueUnderFullCaseFolding(t *testing.T) {
+	_, err := decodeTeam0(t, func(m map[string]any) {
+		m["nicknames"] = map[string]any{podman2: "Straße", host3: "STRASSE"}
+	})
+	if err == nil {
+		t.Fatal("two labels that fold to one were accepted")
+	}
+}
+
 func TestNicknamesNameAgentHandlesOnly(t *testing.T) {
 	for _, key := range []string{"not a handle", ""} {
 		if _, err := decodeTeam0(t, func(m map[string]any) {

@@ -217,6 +217,7 @@ func decodeMembers(f *fields, obj Value) map[string]RosterMember {
 		}
 		f.fail(mf.rule)
 	}
+	keepNicknames(members)
 	return members
 }
 

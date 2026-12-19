@@ -57,6 +57,36 @@ func TestARosterRefusesANicknameThatBreaksTheLimits(t *testing.T) {
 	}
 }
 
+// A label is never a reason to refuse a roster (it decides no refusal): a reader drops one that
+// breaks the limits, or that repeats an earlier seat's, and keeps the roster and its other seats.
+func TestAReaderDropsABadNicknameAndKeepsTheRoster(t *testing.T) {
+	n := rosterWithNicknames(t, "Scribe", "Reviewer")
+	enc := n.roster.Encode()
+	bad := strings.Replace(string(enc.Compact()), `"nickname":"Reviewer"`, `"nickname":"a.b"`, 1)
+	got, err := DecodeRoster(mustParse(t, bad), testServer, testTeam, mainRoom)
+	if err != nil {
+		t.Fatalf("a roster with a bad label was refused: %v", err)
+	}
+	if got.Members[n.one].Nickname != "Scribe" || got.Members[n.two].Nickname != "" {
+		t.Errorf("read %q and %q, want Scribe and none", got.Members[n.one].Nickname, got.Members[n.two].Nickname)
+	}
+	twice := strings.Replace(string(enc.Compact()), `"nickname":"Reviewer"`, `"nickname":"scribe"`, 1)
+	got, err = DecodeRoster(mustParse(t, twice), testServer, testTeam, mainRoom)
+	if err != nil {
+		t.Fatalf("a roster with a repeated label was refused: %v", err)
+	}
+	if one, two := got.Members[n.one].Nickname, got.Members[n.two].Nickname; one != "Scribe" || two != "" {
+		t.Errorf("a repeated label: the first seat by id keeps it, the later loses it; read %q and %q", one, two)
+	}
+}
+
+// The uniqueness key folds case fully: ß and ss are one letter pair to a reader.
+func TestNicknameKeyFoldsCaseFully(t *testing.T) {
+	if NicknameKey("Straße") != NicknameKey("STRASSE") || NicknameKey("Scribe") == NicknameKey("Scribes") {
+		t.Errorf("keys %q %q %q", NicknameKey("Straße"), NicknameKey("STRASSE"), NicknameKey("Scribes"))
+	}
+}
+
 func TestARosterRefusesTwoSeatsWearingTheSameNicknameApartFromCase(t *testing.T) {
 	same := rosterWithNicknames(t, "Scribe", "scribe")
 	if err := same.roster.Validate(testServer, testTeam, mainRoom); err == nil {

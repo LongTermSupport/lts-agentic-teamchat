@@ -56,8 +56,12 @@ so a reader of a roster needs no second source.
 - [x] ✅ **Task 3.1**: `teamchat status` has no human-formatted seat list (its records are the
   output), so the seat's member record gains `nickname` beside the handle, absent for none; every
   other record and message keeps the handle. Test first.
-- [ ] ⬜ **Task 3.2**: A page for team owners (the key, the limits, what a human sees), and an
-  independent review of the whole diff; every blocking finding resolved.
+- [x] ✅ **Task 3.2**: A page for team owners
+  ([docs/seat-nicknames.md](../../../docs/seat-nicknames.md)), and an independent review of the
+  whole diff: no blocking finding; a bad label no longer fails a roster, and one case fold serves
+  the declaration and the roster. Left, minor: look-alike letters (only the declaration's author
+  writes a label), a removed label staying on the account, an adopted account's label waiting for
+  the next apply.
 
 ## Success Criteria
 

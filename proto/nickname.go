@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/cases"
 )
 
 // MaxNicknameRunes is a nickname's length in code points (Plan 00023, issue 160).
@@ -30,8 +32,12 @@ func ValidNickname(s string) bool {
 	return true
 }
 
+// NicknameKey is what two nicknames are compared by: the label with its case folded fully, so
+// "Straße" and "STRASSE" are one. No two seats of a team have the same key.
+func NicknameKey(s string) string { return cases.Fold().String(s) }
+
 // validNicknames is whether every nickname of the roster's members is a nickname and no two are
-// alike apart from case.
+// alike apart from case: what a writer checks before it writes a roster.
 func (r Roster) validNicknames() bool {
 	taken := map[string]bool{}
 	for _, id := range slices.Sorted(maps.Keys(r.Members)) {
@@ -39,11 +45,31 @@ func (r Roster) validNicknames() bool {
 		if nick == "" {
 			continue
 		}
-		folded := strings.ToLower(nick)
-		if !ValidNickname(nick) || taken[folded] {
+		key := NicknameKey(nick)
+		if !ValidNickname(nick) || taken[key] {
 			return false
 		}
-		taken[folded] = true
+		taken[key] = true
 	}
 	return true
+}
+
+// keepNicknames drops, from members read off the wire, a nickname that breaks the limits and one
+// that repeats an earlier seat's by user id: a label is never a reason to refuse a roster, so a
+// reader keeps the roster and shows the seat by its handle.
+func keepNicknames(members map[string]RosterMember) {
+	taken := map[string]bool{}
+	for _, id := range slices.Sorted(maps.Keys(members)) {
+		m := members[id]
+		if m.Nickname == "" {
+			continue
+		}
+		key := NicknameKey(m.Nickname)
+		if !ValidNickname(m.Nickname) || taken[key] {
+			m.Nickname = ""
+			members[id] = m
+			continue
+		}
+		taken[key] = true
+	}
 }
