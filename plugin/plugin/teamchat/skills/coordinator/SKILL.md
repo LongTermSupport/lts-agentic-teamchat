@@ -100,6 +100,12 @@ means and what to do next.
   open review comments. Your verdict never bypasses a guard. Parking is a short pause, at most
   one session, with the condition that ends it named. A delete the tooling refuses goes to the
   human, in one batch.
+- **Keep history accurate and honest; never rewrite pushed work by default.** Pushed work keeps
+  its ancestry: a fix goes forward as a new commit on top, and lands by merge commit as usual.
+  Rebuilding, re-authoring or rebasing pushed work as fresh commits is very expensive and can lock
+  branches: the old line is stranded as unmerged, removal votes keep it, scans that read every ref
+  stay red, and only a human can break the loop. Reach for a rewrite only when it is judged worth
+  it, and say why in the brief. A leaked name or a wrong commit message is not worth it.
 - **fetch, sync, halt, wind-down and shut-down are the coordinator's pings**; review and run-qa
   any member may send.
 - **Winding the team down.** Only when the owner asks. `teamchat ping wind-down --to N,N` asks
