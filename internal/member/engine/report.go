@@ -49,7 +49,10 @@ func (e *Engine) prepReport(ctx context.Context, a wire.ReportArgs, stdin *strin
 	if stdin == nil {
 		return prepared{}, exits.New(exits.CodeUsage, &st.id, msgNoReportText)
 	}
-	text := *stdin
+	text, err := e.expandMarkup(ctx, st, *stdin)
+	if err != nil {
+		return prepared{}, err
+	}
 	return prepared{st: st, kind: state.SendReport, compose: func(c proto.Composer) (proto.Outgoing, error) {
 		o, err := c.Report(text)
 		return o, reportBodyError(st.id, text, whole, err)

@@ -89,6 +89,9 @@ func (e *Engine) prepReply(ctx context.Context, a wire.ReplyArgs, stdin *string)
 		if a.Verb != nil || a.ToCoordinator {
 			return prepared{}, exits.New(exits.CodeUsage, &t, msgReplyQuestions)
 		}
+		if text, err = e.expandMarkup(ctx, st, text); err != nil {
+			return prepared{}, err
+		}
 		return prepared{later: func(ctx context.Context, out RecordWriter) wire.Done {
 			return e.replyQuestions(ctx, st, a.ID, it.post, text, a.Quiet, out)
 		}}, nil
@@ -111,6 +114,9 @@ func (e *Engine) prepReply(ctx context.Context, a wire.ReplyArgs, stdin *string)
 		if c != st.self && !slices.Contains(to, c) {
 			to = append(to, c)
 		}
+	}
+	if text, err = e.expandForHumans(ctx, st, to, text); err != nil {
+		return prepared{}, err
 	}
 	return prepared{st: st, kind: state.SendText, compose: func(c proto.Composer) (proto.Outgoing, error) {
 		return c.Text(proto.Text{To: to, Text: text, Quiet: a.Quiet}, a.ID, text)

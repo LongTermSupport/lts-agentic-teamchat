@@ -277,7 +277,10 @@ func (e *Engine) askHuman(ctx context.Context, a wire.AskArgs, stdin *string, wh
 	if stdin == nil {
 		return doneOf(exits.New(exits.CodeUsage, &st.id, msgAskNoText))
 	}
-	text := *stdin
+	text, err := e.expandMarkup(ctx, st, *stdin)
+	if err != nil {
+		return doneOf(err)
+	}
 	asked, err := askedBy(st, a.For)
 	if err != nil {
 		return doneOf(err)
@@ -495,7 +498,10 @@ func (e *Engine) thread(ctx context.Context, a wire.ThreadArgs, stdin *string, w
 	if stdin == nil {
 		return doneOf(exits.New(exits.CodeUsage, &st.id, msgThreadNoText))
 	}
-	text := *stdin
+	text, err := e.expandMarkup(ctx, st, *stdin)
+	if err != nil {
+		return doneOf(err)
+	}
 	s, v, err := e.qpost(ctx, st, state.SendThread, false, func(c proto.Composer, v team.QuestionsView) (proto.Outgoing, error) {
 		if _, err := keptQuestion(st, v, n); err != nil {
 			return proto.Outgoing{}, err
