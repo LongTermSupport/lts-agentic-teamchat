@@ -17,11 +17,18 @@ name: Public safety
 # and READMEs are where a name is most likely to be written. actionsqaci.docsOnlyPush is excepted
 # for this workflow in .github/actions-qa-ci.yml (the owner's decision,
 # LongTermSupport/lts-agentic-go-kit issue 2).
+#
+# A push or pull request is scanned for the commits it adds (the owner's rule, Q167); a weekly
+# scheduled run audits every ref, commit, identity and tag message, and a red scheduled run is the
+# report: nothing waits on it and no branch protection requires it. A schedule runs only from the
+# default branch, so it starts after this file is on main.
 on:
   push:
     branches: ["**"]
     tags: ["**"]
   pull_request:
+  schedule:
+    - cron: "41 3 * * 1"
 
 permissions: {}
 
