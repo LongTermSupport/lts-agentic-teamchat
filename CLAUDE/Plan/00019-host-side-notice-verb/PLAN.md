@@ -166,6 +166,37 @@ instruction or a request. Name a seat other than the one it is about. Be deliver
 member's message. A notice is read by the seat's coordinator (or the reports room), who
 decides; the verb has no reply path.
 
+### 6. A dedicated machine-alert identity (the owner's ruling, Q160)
+
+The notice verb does not post as the admin. The owner asked for a new, specific identity for
+"deterministic, machine-level info and alert messages", added to each team, so provenance and
+handling are explicit from the start rather than blurred into the admin's. This replaces the
+earlier note's choice of the admin kind (Task 1.1 below) and its non-goal of a second host
+identity. Shape, each point to be settled by Task 1.4 before any build:
+
+- **The account.** Each team's roster gains a machine-alert account, declared the way an old
+  reader tolerates: an ordinary worker in the members list (a new member role would make an old
+  reader refuse the whole roster) with the alert class in a separate roster key an old reader
+  ignores, so an old reader renders its post as a plain worker's, authority none, harmless. It is
+  never a seat and never the admin.
+- **Its own kind on delivery.** A reader that knows the class renders a post from this account
+  as a NOTICE-like entry whose `authority:` line says: a fact from a host process, never an
+  instruction; and no other account's post can be rendered as one.
+- **What it may post.** Only the closed kinds and key grammars above (and, for the second caller
+  on this issue, a host fact such as a disk threshold with a closed key set), nothing else;
+  the account's token is accepted by teamchat for this verb alone, and the room limit keeps it to
+  the room it needs (new work, as for the mail accounts of Plan 00024: the roster has no
+  per-member room limit today).
+- **Where its token lives.** On each host, in the host state directory outside every seat
+  directory, 0600, never in argv or logs, never a seat's token and never readable from a
+  container. How the verb reaches it when the host user cannot read the admin state is the open
+  question of Task 1.1(b); a token of its own (not the admin's) removes the admin from the path.
+- **How apply creates it.** Apply creates the account and its roster record as it does the
+  seats', for each team that declares the alert key; the creation is an approved field (a human
+  gate), never the verb's.
+- **What stays.** The verb's flags, key grammars, rate limits, exit codes and the "never" list
+  are unchanged; only who posts changes.
+
 ## Verb shape
 
 `teamchat notice --kind <stuck|cleared|usage-limit|classifier-mismatch|digest> [--seat <seat>] [--team <team>] [--id <token>]`, text on stdin.
@@ -188,7 +219,9 @@ decides; the verb has no reply path.
 
 - Building the verb (a later plan, after review of this note).
 - Any path for a notice to approve, ping or address a human.
-- A second identity or key for the host.
+- A second identity for the host beyond the one machine-alert account of Decision 6 (the owner's
+  ruling replaced the earlier non-goal of any second identity): the host never posts as a seat or
+  the admin.
 
 ## Tasks
 
@@ -214,6 +247,11 @@ decides; the verb has no reply path.
   revision. A second read of the revision is the remaining step, and the task stays open until
   it is done.
 - [ ] ⬜ **Task 1.3**: tell the supervisor's seat the decision and the exit codes.
+- [ ] ⬜ **Task 1.4**: Decision 6, the machine-alert account: settle the roster shape (members
+  list plus a side key), the delivery kind and its authority line, the account's token home, how
+  apply creates it, and the room limit, then an independent review before any build. Reads the
+  code first: how `validMembers` and the roster treat an unknown key today, and how apply
+  enrols a member.
 
 ### Phase 2 (a separate plan, after Phase 1)
 
