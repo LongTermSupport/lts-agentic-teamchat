@@ -1,0 +1,87 @@
+# Adapter contract (Plan 00024)
+
+What a comms adapter is, what it may do, and the outbound rules the email adapter enforces.
+The adapter is its own process and its own repository, run on a host that is not the bus host;
+teamchat holds none of it ([PLAN.md](PLAN.md) says why). Email is the first adapter; the
+contract is written so a second kind (chat of another system, a webhook) is the same shape.
+
+## The two tiers
+
+1. **The adapter (tier one): deterministic code, no model.** It holds the channel's credentials,
+   fetches and sends, sanitises raw input, runs the pattern rules below, checks the proxy's
+   output against a closed schema, and talks to the bus as one declared account. It is the only
+   thing that touches attacker input directly.
+2. **The untrusted-data proxy (tier two): a model, with nothing to act with.** A fresh-context
+   Claude Code job with no tools, no network, no credential and an empty throwaway directory
+   ([PLAN.md](PLAN.md), the proxy bullet). The adapter hands it the sanitised raw item and takes
+   back one closed-schema summary. The proxy never talks to the bus or the channel.
+
+Raw input goes to the proxy and to no other model; the coordinator and every seat see only the
+checked summary.
+
+## Interface
+
+Inbound, per item: the adapter sanitises the item, starts one proxy job on it, checks the answer
+against the schema the use was given (enums, numbers, lengths, charset; a string field is
+short and only the mail-room seat receives strings, the coordinator gets enums only), and posts
+the result to the bus as an ordinary message from its own declared account. The post carries a
+fixed first line saying it is data from outside and unverified. Past a hard per-day job budget
+the adapter queues or drops with a count and never stops the seats.
+
+Outbound: a coordinator's send request is a bus message naming the channel, the recipient, the
+subject and the body. The adapter, as a bus client, applies the rules below, checks any human
+approval, sends, and posts the result (sent, refused with the reason, or waiting for approval).
+Nothing on the bus carries a credential and the request carries no instruction for the adapter
+beyond the message to send.
+
+Configuration (the pattern list, the mailbox mapping to a team, the budget) is the adapter's own
+file, changed only by a human; the bus cannot change it.
+
+## Outbound rules (email)
+
+Every recipient, a reply's too, goes through the team's recipient patterns, in this order. A
+reply may name only the envelope sender as received (no sender is verified, and a forged one
+makes a reply backscatter to a third party), never Reply-To or CC; that limits who may be named
+and grants no approval.
+
+1. Canonicalise: lower-case, strip a trailing dot from the domain, convert an internationalised
+   domain to ASCII (punycode), and refuse a quoted local part, a comment, an IP-literal domain,
+   a group, a display name, a list, any CR or LF in any header value, and any mail with other
+   than exactly one recipient (no Cc, no Bcc). The one canonical string is both what is matched
+   and what is sent to.
+2. An exclude pattern that matches the canonical string, or that string with a plus tag
+   stripped (an exclude on `a@x` also stops `a+t@x`), refuses the mail outright, and no
+   approval overrides it. An allow matches the full canonical string only.
+3. Otherwise, if at least one allow pattern matches and every matching allow says
+   `approval = none`, it sends without a human. Any matching allow that says nothing forces
+   step 4; with no matching allow, as on the empty list, this step does not apply.
+4. Otherwise, including no match at all, a human approves the exact message first.
+
+Patterns are an exact address, `*@domain`, `*@*.domain`, `prefix*@domain`, or `*` for every
+address, each allow or exclude; `*` never matches `@`, and `*@*.d` does not match `a@d`. A
+malformed pattern refuses the adapter's whole configuration, never skips the entry. The adapter
+evaluates the list as configured at send time, not as a requester reports it. The list starts
+empty (every mail needs a human) and the owner relaxes it by steps towards a catch-all with
+excludes. A reply from a shared inbox stays a human-approved draft in Phase 1 whatever the
+patterns say. An exact-address exclude cannot stop a provider's own aliases (dotted forms, other
+plus-like delimiters), so an exclude is written at domain level where that matters.
+
+`approval = none` still goes through the scrub for secrets, the size bound, a per-pattern rate
+cap and no attachments. The adapter sets `Auto-Submitted`, never replies to automatic mail, and
+sends through the operator's submission service, which signs.
+
+The approval is checked by the adapter itself, never taken on a requester's claim: it accepts
+only a verified human message id from the bus, bound to a hash of the whole message as it will
+be sent (the canonical recipient, the subject, the body and every header the adapter sets; an
+edit to any after approval voids it), and re-checks the requester's roster role. How a non-seat
+account asks the bus to verify a message id is to be checked before the adapter is built.
+
+## Tests the adapter's outbound path needs
+
+Each step of the order is a test: an exclude beating an allow and a catch-all; an allow with and
+without `approval = none`; conflicting allows; the empty list asking a human (the guard against
+reading "every matching allow" as true of none); a subject edited after approval voiding it;
+case variants, a trailing dot and punycode; a plus tag against an exclude; Cc, Bcc or two
+recipients; CRLF; a group or display-name recipient; a reply going through the patterns, and a
+shared-inbox reply staying a draft under a catch-all with `none`; a malformed pattern refusing
+the configuration; a pattern list changed after approval; `*` across `@`.
