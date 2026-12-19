@@ -142,6 +142,7 @@ func TestFixedNames(t *testing.T) {
 		{RestoreProofFile, "/var/lib/teamchat-admin/restore-proof.json"},
 		{OwnerGroupFile, "/etc/teamchat/owner-group"},
 		{StatusInstalledFile, "/var/lib/teamchat-status/installed.json"},
+		{FailoverArmedFile, "/var/lib/teamchat-status/failover-armed.json"},
 		{LXCSetStatusFile, "/var/lib/teamchat-status/lxc-set.json"},
 		{AdminRunDir, "/run/teamchat-admin"},
 		{HostKitCurrent().String(), "/usr/local/lib/teamchat/kit/current"},

@@ -46,11 +46,16 @@ func Armed(path string) (bool, error) {
 	return *f.Armed, nil
 }
 
-// SetArmed records at path, mode 0640 and group gid (-1 for none), whether the host's switch is on.
-func SetArmed(path string, on bool, gid int) error {
+// SetArmed records at path whether the host's switch is on, and writes nothing when the marker
+// already says so. The marker is mode 0644: it holds one boolean, and the child verbs, which run as
+// another user, read it.
+func SetArmed(path string, on bool) error {
+	if was, err := Armed(path); err == nil && was == on {
+		return nil
+	}
 	raw, err := json.Marshal(armedFile{V: armedVersion, Armed: &on})
 	if err != nil {
 		return fmt.Errorf("failover: %w", err)
 	}
-	return state.WriteFile(path, append(raw, '\n'), 0o640, gid)
+	return state.WriteFile(path, append(raw, '\n'), 0o644, -1)
 }

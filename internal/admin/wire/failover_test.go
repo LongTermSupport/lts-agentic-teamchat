@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
@@ -50,6 +51,26 @@ func TestTheProductionMachineIsOffUnlessTheHostSwitchesItOn(t *testing.T) {
 	t.Setenv(FailoverEnv, FailoverOn)
 	if !production().failover {
 		t.Fatal("the failover is off with the host's switch on")
+	}
+}
+
+// Plan 00002 Task 4.9: the child verbs run with a bare environment, so the parent records the host's
+// switch where every roster derivation reads it, each time it builds the system.
+func TestTheParentRecordsTheHostSwitchWhereTheChildrenRead(t *testing.T) {
+	for _, on := range []bool{true, false} {
+		f := &fakeMachine{root: t.TempDir()}
+		if err := os.MkdirAll(f.root+paths.StatusRoot, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		m := f.machine()
+		m.failover = on
+		if _, err := m.system(digest); err != nil {
+			t.Fatalf("switch %v: %v", on, err)
+		}
+		got, err := failover.Armed(f.root + paths.FailoverArmedFile)
+		if err != nil || got != on {
+			t.Fatalf("host switch %v recorded as %v, %v", on, got, err)
+		}
 	}
 }
 

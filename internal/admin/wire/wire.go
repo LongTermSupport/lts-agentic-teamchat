@@ -22,6 +22,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/backup"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/carry"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/ctl"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/health"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host/lxc"
@@ -92,6 +93,10 @@ func (m machine) system(digest string) (*admin.System, error) {
 	}
 	clock := systemClock{}
 	root, run, stateOwnerUID := m.root, m.root+paths.AdminRunDir, m.stateOwnerUID
+	// The child verbs cannot read the switch: record it where every roster derivation does.
+	if err := failover.SetArmed(root+paths.FailoverArmedFile, m.failover); err != nil {
+		return nil, fmt.Errorf("recording the host's failover switch: %w", err)
+	}
 	// The team CA is read from the host's files at each issue (Plan 00246 X15, S16).
 	teamCA := func(team paths.TeamID) (string, error) { return host.CAPEM(root, team, stateOwnerUID) }
 	// X5: an LXC seat is given the team's address on the bridge, read from the applied files.

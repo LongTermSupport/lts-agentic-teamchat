@@ -22,13 +22,37 @@ func TestArmedIsOffWhereNothingWasEverWritten(t *testing.T) {
 func TestSetArmedIsReadBack(t *testing.T) {
 	path := armedPath(t)
 	for _, want := range []bool{true, false, true} {
-		if err := SetArmed(path, want, -1); err != nil {
+		if err := SetArmed(path, want); err != nil {
 			t.Fatalf("SetArmed(%v): %v", want, err)
 		}
 		got, err := Armed(path)
 		if err != nil || got != want {
 			t.Fatalf("after SetArmed(%v), Armed = %v, %v", want, got, err)
 		}
+	}
+}
+
+func TestSetArmedIsReadableByTheChildVerbsAndWritesOnlyAChange(t *testing.T) {
+	path := armedPath(t)
+	if err := SetArmed(path, true); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o644 {
+		t.Fatalf("mode %v; the child verbs run as another user and must read it", info.Mode().Perm())
+	}
+	if err := os.Chmod(path, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetArmed(path, true); err != nil {
+		t.Fatalf("the same value was written again: %v", err)
+	}
+	after, err := os.Stat(path)
+	if err != nil || after.Mode().Perm() != 0o444 {
+		t.Fatalf("an unchanged marker was rewritten: %v, %v", err, after)
 	}
 }
 
