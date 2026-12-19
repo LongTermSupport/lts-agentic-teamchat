@@ -277,6 +277,8 @@ type world struct {
 	guard func(paths.TeamID) error
 	// recordSwitch is the tick's record of the host's failover switch; nil gives the tick none.
 	recordSwitch func() error
+	// mirror, when set, is the roster mirror's seam (Plan 00024).
+	mirror Mirror
 	// primed is the failover runs file after the priming tick.
 	primed []byte
 }
@@ -359,6 +361,9 @@ func (w *world) tick(t *testing.T) *Tick {
 		if w.guard != nil {
 			cfg.FailoverGuard = w.guard
 		}
+	}
+	if w.mirror != nil {
+		cfg.Mirror = w.mirror
 	}
 	tick, err := New(cfg)
 	if err != nil {

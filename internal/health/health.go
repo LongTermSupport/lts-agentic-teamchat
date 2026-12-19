@@ -181,6 +181,9 @@ type Config struct {
 	// is the only caller, so an operator's verb in another environment never flips the record;
 	// nil records nothing.
 	RecordSwitch func() error
+	// Mirror is the roster mirror's heartbeat (Plan 00024): called each tick under the team lock,
+	// after the failover step. nil beats nothing, as for a host with no mail channel.
+	Mirror Mirror
 }
 
 // Tick is the health tick.
@@ -403,6 +406,7 @@ func (t *Tick) locked(ctx context.Context, team Team, f *facts) Outcome {
 		}
 	}
 	problems = append(problems, t.failoverStep(ctx, team, f)...)
+	problems = append(problems, t.mirrorStep(ctx, team, f)...)
 	rec := t.record(team, f, members, problems)
 	if err := status.Write(path, rec, t.cfg.GID); err != nil {
 		return Outcome{Team: team.ID, Result: ResultFailed, Err: err}
