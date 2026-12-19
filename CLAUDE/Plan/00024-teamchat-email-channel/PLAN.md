@@ -53,7 +53,7 @@ lists what the bus side needs from the mail server.
   ([MAIL-SIDE-ANSWERS.md](MAIL-SIDE-ANSWERS.md)): the team file only maps an existing mailbox to
   a team, and a new address is an infrastructure change, never an apply. Plus-tag routing is not
   live yet, so Phase 1 does not depend on it.
-- **Bridge, split in two.** An inbound parser (read-only mailbox credential, sandboxed, the only
+- **Bridge, split in two.** An inbound parser (mailbox credential, read-only if the mail side can split it; sandboxed, the only
   process that touches attacker input) and a separate outbound sender (the submission
   credential). Neither posts as the admin: each posts as its own least-privilege bridge account
   that teamchat always renders as kind `MAIL` (a new sender class and kind, Task 1.2), so a bridge compromise is not an admin
@@ -151,9 +151,12 @@ declared credential holder with a network path. Tasks 1.3 and 1.4 wait on all fo
   from any other account is dropped or rendered as plain data, never as `MAIL` from a bridge;
   admin text of any other shape stays ignored. The summary is rendered inside the JSON-string
   body like every other envelope, with `from:` and `role:` taken from the roster (the bridge
-  account) and the mail sender's address inside the body only. A reader that does not know the
-  new class and kind fails closed (drops the post, as the judge drops unknown accounts today):
-  a test with the previous version belongs beside the golden corpus. Each rule is seen red first.
+  account) and the mail sender's address inside the body only. The bridge accounts are declared
+  only under the `mail` key and are not roster members with a new role: an old reader ignores an
+  unknown roster key, so it does not know the account and drops its posts (a new member role
+  would make it refuse the whole roster, `validMembers` having no default). A test with the
+  previous version belongs beside the golden corpus, expecting the drop. Each rule is seen red
+  first.
 - [ ] ⬜ **Task 1.3**: the bridge's inbound path with the sanitiser and the quarantined reader
   seam, ships switched off.
 - [ ] ⬜ **Task 1.4**: the outbound verb with allow-list, approval and scrub, ships switched off.
