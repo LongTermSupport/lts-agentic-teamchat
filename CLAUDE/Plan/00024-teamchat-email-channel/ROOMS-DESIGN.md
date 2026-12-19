@@ -58,7 +58,17 @@ has a stated reason, and a test holds the set:
   there its deliveries could not be acknowledged. Receipts are the kit's closed-form content, built
   by the kit and not by the model, and meta's other keys (restart, kit announcement) are not the
   seat's to send. **The seat is therefore not unable to post in meta**: it posts receipts there,
-  which is the only thing the kit's command rule may let it post there.
+  which is the only thing the kit's command rule may let it post there. A receipt is an
+  `m.room.message` notice carrying the `teamchat.receipt` key, so the homeserver cannot tell it from
+  free text by event type. Two controls, built in this order:
+  1. **The minimum, first (Task 1.6):** the readers of meta drop any event from the seat that is
+     not a well-formed receipt, and a test holds that a free-text post by the seat in meta is
+     ignored and never reaches a model's context. The readers already decode with the meta keys
+     (`proto.MetaKeys`), which is where the check lives; the test is what makes it a fact.
+  2. **The homeserver's own check, second (Task 1.7):** a dedicated receipt event type, meta's
+     `events_default` at 100 and the receipt type at a level the member accounts hold, so free text
+     from the seat in meta is refused by the room. It changes the receipt wire format and must land
+     before the room seat starts; the task writes the cost down first.
 - left out of **reports** (the coordinator and the humans read it and the seat has no work there),
   **questions** (the coordinator reads it) and **mail-out**.
 
@@ -84,9 +94,14 @@ homeserver stamps instead:
   nothing past one operation. A missing, unreadable or unparsable mirror, or one whose homeserver
   `origin_server_ts` is older than the bound, means **refuse**, never a fallback to a stored value.
   A time in the event's content is never trusted.
-- **The bound is 90 seconds**: a heartbeat every 30 seconds and two missed beats of slack. It is
-  the longest a replaced coordinator can go unnoticed, and a request from one is not acted on past
-  it. It is a number the owner can change; it is not read from anywhere the sender could write.
+- **The heartbeat is the health tick**: `teamchat-health.timer` fires every 60 seconds
+  (`OnUnitActiveSec=60s`) and the tick already runs with the admin's rights, so no new process is
+  needed; it rewrites the mirror when the roster has changed since the last write and otherwise
+  every tick.
+- **The bound is 150 seconds**: one tick, one missed tick and 30 seconds of slack. It is the
+  longest a replaced coordinator can go unnoticed, and a request from one is not acted on past it.
+  It is a number the owner can change; it is not read from anywhere the sender could write. If the
+  health timer stops, every mail decision refuses within the bound, which is the safe failure.
 
 Tests: the mirror follows a roster change; a state event of that type from anyone but the admin is
 ignored; a mirror older than the bound refuses even when its content looks right; content claiming

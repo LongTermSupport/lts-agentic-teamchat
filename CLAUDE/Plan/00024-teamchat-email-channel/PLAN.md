@@ -271,13 +271,23 @@ owner then. Task 1.3 also waits on the ccy job runner.
 - [ ] ⬜ **Task 1.6**: the room seat's command rule in the member kit, test first, before any room
   seat is started. The seat (the roster's `comms.room_seat`) is in mail-in, main and meta (it needs
   meta for its receipts) and left out of reports, questions and mail-out, held by a test, so what
-  it may say in those rooms is the
-  kit's rule, not a room's membership: it posts
-  only closed-form values, has no `say` and no direct message to another seat, and its tool list is
-  named when the seat is built. The H2 test, `TestTheRoomSeatPostsOnlyClosedFormAndSaysToNoSeat`,
-  is seen red first, and holds that a free-text post, a `say` and a direct message by the room seat
-  are each refused by the kit. No reader or sender account is started until Tasks 1.2's room tests
-  have landed; the room seat waits for this task as well.
+  it may say in those rooms is the kit's rule, not a room's membership: it posts only closed-form
+  values, has no `say` and no direct message to another seat, and its tool list is named when the
+  seat is built. The H2 test, `TestTheRoomSeatPostsOnlyClosedFormAndSaysToNoSeat`, is seen red
+  first, and holds that a free-text post, a `say` and a direct message by the room seat are each
+  refused by the kit. The first piece, built before the rest: the readers of meta drop any event
+  from the seat that is not a well-formed receipt, and a test holds that a free-text post by the
+  seat in meta is ignored and never reaches a model's context. No reader or sender account is
+  started until Task 1.2's room tests have landed; the room seat waits for this task as well and
+  for Task 1.7.
+- [ ] ⬜ **Task 1.7**: a dedicated receipt event type, so the homeserver enforces what Task 1.6's
+  first piece only checks in code: meta's `events_default` at 100, the receipt type at a level the
+  member accounts hold, and free text from any seat in meta refused by the room itself. It must land
+  before the room seat starts. It changes the receipt wire format (today a receipt is an
+  `m.room.message` notice carrying the `teamchat.receipt` key), so the task first writes down what
+  that costs: which readers and writers of receipts change, how an old reader treats the new type,
+  and the corpus test against the previous version; if the cost is too high the task says why and
+  the coordinator decides.
 
 ## Success Criteria
 
