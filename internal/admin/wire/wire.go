@@ -128,6 +128,9 @@ func (m machine) system(digest string) (*admin.System, error) {
 			// The child verbs cannot read the switch: the timer's run records it where every roster
 			// derivation does, and no other verb writes it.
 			RecordSwitch: func() error { return failover.SetArmed(root+paths.FailoverArmedFile, m.failover) },
+			// Plan 00024: the roster mirror's heartbeat, every tick; a team with no channel is skipped
+			// before the child is asked.
+			Mirror: admin.ChildMirror{Child: child, Root: root, OwnerUID: m.stateOwnerUID},
 		})
 	})
 	sys := &admin.System{

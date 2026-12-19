@@ -70,6 +70,7 @@ var argKeys = map[string][]string{
 
 	apply.OpFailoverSwitch:    {keyTeamFile, keyDemote, keyPromote, keyArmed, keyRoot, keyOwner},
 	apply.OpFailoverReturning: {keyTeamFile, keyOn, keyArmed, keyRoot, keyOwner},
+	OpMirrorBeat:              {keyTeamFile, keyRoot, keyOwner},
 }
 
 // optionalArgKeys are the args an op takes beside argKeys' only when given: an add of the next
@@ -134,6 +135,8 @@ func Serve(ctx context.Context, open Opener, req Request) Answer {
 		return serveSwitch(ctx, open, team, args)
 	case apply.OpFailoverReturning:
 		return serveReturning(ctx, open, team, args)
+	case OpMirrorBeat:
+		return serveMirror(ctx, open, team, args)
 	}
 	var mr apply.MemberRequest
 	if req.Op != apply.OpRoleApply {
