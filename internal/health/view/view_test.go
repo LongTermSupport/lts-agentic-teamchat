@@ -16,6 +16,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
 	"github.com/LongTermSupport/lts-agentic-teamchat/duty"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/health"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/reissue"
@@ -135,7 +136,11 @@ func newWorldOf(t *testing.T, extra []string, tweak func(doc map[string]any)) *w
 		t.Fatal(err)
 	}
 	w := &world{srv: srv, admin: a, dir: t.TempDir(), in: in}
-	deps := apply.Deps{Admin: a, Approvals: approvals{"alpha": &g}, Now: fixedNow, RosterPath: w.path(rosterName), RoomsPath: w.path(roomsName)}
+	// The world is a host whose failover switch is on: its roster names a declared standby.
+	if err = failover.SetArmed(w.path(armedName), true); err != nil {
+		t.Fatal(err)
+	}
+	deps := apply.Deps{Admin: a, Approvals: approvals{"alpha": &g}, Now: fixedNow, RosterPath: w.path(rosterName), RoomsPath: w.path(roomsName), ArmedPath: w.path(armedName)}
 	if _, err = apply.Run(t.Context(), deps, in); err != nil {
 		t.Fatalf("first apply: %v", err)
 	}
@@ -180,6 +185,7 @@ func newWorldOf(t *testing.T, extra []string, tweak func(doc map[string]any)) *w
 const (
 	teamName   = "team.json"
 	rosterName = "roster.json"
+	armedName  = "failover-armed.json"
 	roomsName  = "rooms.json"
 )
 
@@ -233,6 +239,7 @@ func (w *world) input(t *testing.T) Input {
 		t.Fatalf("Load: %v", err)
 	}
 	in.Now = fixedNow
+	in.Armed = true // the world is a host whose failover switch is on
 	return in
 }
 
@@ -249,6 +256,20 @@ func (w *world) read(t *testing.T) health.View {
 		}
 	}
 	return v
+}
+
+// Plan 00002 Task 4.9: the roster published while the host's switch was on names the standby; once
+// the switch is off the view derives none, so the stale roster is drift with the apply fix, and it
+// stays drift until the team is applied.
+func TestAStaleArmedRosterIsDriftOnceTheHostSwitchIsOff(t *testing.T) {
+	w := newWorldOf(t, nil, withStandby)
+	in := w.input(t)
+	in.Armed = false
+	v, err := Read(t.Context(), w.admin, in)
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	wantProblems(t, v, "room main: state teamchat.roster differs | ccy-teams apply alpha")
 }
 
 func whats(ps []status.Problem) []string {

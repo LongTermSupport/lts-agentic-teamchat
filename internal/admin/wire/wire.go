@@ -22,6 +22,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/backup"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/carry"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/ctl"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/health"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host/lxc"
@@ -124,6 +125,9 @@ func (m machine) system(digest string) (*admin.System, error) {
 			GID:           gid,
 			// Plan 00002: the coordinator failover, given only while the host's switch is on.
 			Failover: seam.Failover, Boot: seam.Boot, Period: seam.Period, FailoverPath: seam.Path, FailoverGuard: seam.Guard,
+			// The child verbs cannot read the switch: the timer's run records it where every roster
+			// derivation does, and no other verb writes it.
+			RecordSwitch: func() error { return failover.SetArmed(root+paths.FailoverArmedFile, m.failover) },
 		})
 	})
 	sys := &admin.System{

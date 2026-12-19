@@ -12,7 +12,7 @@ func TestDeriveRosterWritesTheNicknamesTheTeamDeclares(t *testing.T) {
 	f.Humans["alice"] = Human{State: HumanEnrolled}
 	f.Members[coord] = enrolled()
 	f.Members[other] = enrolled()
-	r, err := DeriveRoster(f, team)
+	r, err := DeriveRoster(f, team, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestDeriveRosterIgnoresANicknameForAnAbsentSeat(t *testing.T) {
 	f.Rev, f.Coordinator = 4, coord
 	f.Humans["alice"] = Human{State: HumanEnrolled}
 	f.Members[coord] = enrolled()
-	r, err := DeriveRoster(f, team)
+	r, err := DeriveRoster(f, team, true)
 	if err != nil {
 		t.Fatal(err)
 	}

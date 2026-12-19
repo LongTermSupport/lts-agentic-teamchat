@@ -275,6 +275,8 @@ type world struct {
 	boot     *boot
 	// guard, when set, is the failover step's guard; the default admits every team.
 	guard func(paths.TeamID) error
+	// recordSwitch is the tick's record of the host's failover switch; nil gives the tick none.
+	recordSwitch func() error
 	// primed is the failover runs file after the priming tick.
 	primed []byte
 }
@@ -348,6 +350,7 @@ func (w *world) tick(t *testing.T) *Tick {
 		StatusPath:    func(team paths.TeamID) string { return filepath.Join(w.dir, team.String(), "status.json") },
 		LXCOnlinePath: func(team paths.TeamID) string { return filepath.Join(w.dir, team.String(), "lxc-online.json") },
 		GID:           -1,
+		RecordSwitch:  w.recordSwitch,
 	}
 	if w.failover != nil {
 		cfg.Failover, cfg.Boot, cfg.Period = w.failover, w.boot.read, time.Minute

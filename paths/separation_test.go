@@ -148,7 +148,7 @@ func constNames() map[string][]string {
 		"HostKitRoot": HostKitRoot, "HostKitCurrent": HostKitCurrent().String(),
 		"HomeserverStateRoot": HomeserverStateRoot, "HomeserverPrivateStateRoot": HomeserverPrivateStateRoot,
 		"AdminStateRoot": AdminStateRoot, "AdminLXCDir": AdminLXCDir, "LXCStartedFile": LXCStartedFile, "LXCRunningFile": LXCRunningFile, "CtlStateRoot": CtlStateRoot, "TLSStateRoot": TLSStateRoot,
-		"RestoreProofFile": RestoreProofFile, "StatusRoot": StatusRoot, "StatusInstalledFile": StatusInstalledFile, "LXCRecordDir": LXCRecordDir, "LXCSetStatusFile": LXCSetStatusFile,
+		"RestoreProofFile": RestoreProofFile, "StatusRoot": StatusRoot, "StatusInstalledFile": StatusInstalledFile, "FailoverArmedFile": FailoverArmedFile, "LXCRecordDir": LXCRecordDir, "LXCSetStatusFile": LXCSetStatusFile,
 		"AdminRunDir": AdminRunDir, "ServerUnitTemplate": ServerUnitTemplate, "TLSUnitTemplate": TLSUnitTemplate,
 		"FenceUnitTemplate": FenceUnitTemplate, "ServerStateDirectory": ServerStateDirectory,
 		"HealthService": HealthService, "HealthTimer": HealthTimer, "BackupService": BackupService,

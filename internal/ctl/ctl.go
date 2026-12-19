@@ -143,6 +143,7 @@ func Open(ctx context.Context, cfg Config, team paths.TeamID, port int, regKey s
 			RosterPath: cfg.Root + paths.RosterFile(team),
 			RoomsPath:  cfg.Root + paths.RoomsFile(team),
 			GuestDir:   cfg.Root + paths.GuestTokenDir(team),
+			ArmedPath:  cfg.Root + paths.FailoverArmedFile,
 			Now:        cfg.Now,
 		},
 		Member: func(token string) (*matrix.Client, error) {

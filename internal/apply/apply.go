@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
 	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/rooms"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
@@ -49,7 +50,18 @@ type Deps struct {
 	Approvals             declare.Approvals
 	RosterPath, RoomsPath string
 	GuestDir              string // the guest seats' token copies (C 3.6.3), the child's own
-	Now                   func() time.Time
+	// ArmedPath is the host's failover switch as the admin parent recorded it (Plan 00002 Task 4.9);
+	// empty is a Deps that was given none, which reads as off.
+	ArmedPath string
+	Now       func() time.Time
+}
+
+// Armed is whether the host's failover switch is on, read from the marker the admin parent keeps.
+func (d Deps) Armed() (bool, error) {
+	if d.ArmedPath == "" {
+		return false, nil
+	}
+	return failover.Armed(d.ArmedPath)
 }
 
 // The steps a failure names (AP11); StepFiles is reading the roster file and rooms record.
@@ -319,7 +331,11 @@ func (r *run) rooms(ctx context.Context) error { return r.converge(ctx, StepRoom
 // converge runs the rooms engine over the roster derived now, and stores the roster rev the
 // engine wrote, a failure's included.
 func (r *run) converge(ctx context.Context, step string) error {
-	roster, err := DeriveRoster(r.files.roster, r.team)
+	armed, err := r.d.Armed()
+	if err != nil {
+		return refused(step, err)
+	}
+	roster, err := DeriveRoster(r.files.roster, r.team, armed)
 	if err != nil {
 		return refused(step, err)
 	}
@@ -517,8 +533,10 @@ func deriveFailover(team declare.Team, members map[string]proto.RosterMember) pr
 
 // DeriveRoster is A's roster from the roster file and the applied team (AP4): the enrolled
 // declared humans, every enrolled or parked member, A's default limits. It is validated by A's
-// rules, with placeholder rooms, before the rooms step uses it.
-func DeriveRoster(f RosterFile, team declare.Team) (proto.Roster, error) {
+// rules, with placeholder rooms, before the rooms step uses it. The roster names the failover only
+// while the host's switch is armed (Plan 00002 Task 4.9): a member sees only the roster, so a
+// declared standby with the switch off arms neither the fence nor the replay of unanswered posts.
+func DeriveRoster(f RosterFile, team declare.Team, armed bool) (proto.Roster, error) {
 	server := team.ServerName
 	r := proto.Roster{
 		Team: team.ID.String(), Name: team.Name, Rev: f.Rev, RestoreEpoch: f.RestoreEpoch,
@@ -538,7 +556,9 @@ func DeriveRoster(f RosterFile, team declare.Team) (proto.Roster, error) {
 			Role: role, HumanText: m.HumanText, Parked: m.State == MemberParked, Nickname: team.Nicknames[handle],
 		}
 	}
-	r.Failover = deriveFailover(team, r.Members)
+	if armed {
+		r.Failover = deriveFailover(team, r.Members)
+	}
 	r.Failover.Returning = r.Failover.Returning || (f.Returning && r.Failover.Primary != "")
 	check := r
 	check.Rev = max(r.Rev, 1)

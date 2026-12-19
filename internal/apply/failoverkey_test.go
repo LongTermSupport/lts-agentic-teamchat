@@ -12,7 +12,7 @@ import (
 // primary or every standby is not a member, writes no key.
 func TestDeriveRosterNamesTheDeclaredFailover(t *testing.T) {
 	w, team := switchWorld(t)
-	r, err := DeriveRoster(w.file(t).roster, team)
+	r, err := DeriveRoster(w.file(t).roster, team, true)
 	if err != nil {
 		t.Fatalf("DeriveRoster: %v", err)
 	}
@@ -22,11 +22,24 @@ func TestDeriveRosterNamesTheDeclaredFailover(t *testing.T) {
 	}
 }
 
+// Plan 00002 Task 4.9: a member sees only the roster, so the roster carries the host's switch: a
+// declared standby with the switch off writes no key, and the fence and the replay stay unarmed.
+func TestDeriveRosterWritesNoFailoverWhileTheHostSwitchIsOff(t *testing.T) {
+	w, team := switchWorld(t)
+	r, err := DeriveRoster(w.file(t).roster, team, false)
+	if err != nil {
+		t.Fatalf("DeriveRoster: %v", err)
+	}
+	if r.DeclaresStandby() {
+		t.Fatalf("a team whose host switch is off carries a failover: %+v", r.Failover)
+	}
+}
+
 func TestDeriveRosterLeavesOutASeatThatIsNoMember(t *testing.T) {
 	w, team := switchWorld(t)
 	f := w.file(t).roster
 	delete(f.Members, other)
-	r, err := DeriveRoster(f, team)
+	r, err := DeriveRoster(f, team, true)
 	if err != nil {
 		t.Fatalf("DeriveRoster: %v", err)
 	}
@@ -38,7 +51,7 @@ func TestDeriveRosterLeavesOutASeatThatIsNoMember(t *testing.T) {
 func TestDeriveRosterWritesNoFailoverForATeamWithNoStandby(t *testing.T) {
 	w := newWorld(t)
 	team := w.team(t)
-	r, err := DeriveRoster(w.file(t).roster, team)
+	r, err := DeriveRoster(w.file(t).roster, team, true)
 	if err != nil {
 		t.Fatalf("DeriveRoster: %v", err)
 	}

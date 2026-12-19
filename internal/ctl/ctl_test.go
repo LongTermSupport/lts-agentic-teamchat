@@ -262,6 +262,11 @@ func TestFreshBootstrapRegistersLogsInAndStoresTheToken(t *testing.T) {
 		o.GuestDir != w.cfg.Root+paths.GuestTokenDir(w.team) {
 		t.Errorf("Deps paths = %q %q %q", o.RosterPath, o.RoomsPath, o.GuestDir)
 	}
+	// Plan 00002 Task 4.9: a run reads the host's failover switch from the marker; an empty path
+	// would read as off for every team, silently.
+	if o.ArmedPath != w.cfg.Root+paths.FailoverArmedFile {
+		t.Errorf("Deps.ArmedPath = %q, want the host's marker", o.ArmedPath)
+	}
 	if o.Now == nil || !o.Now().Equal(fixedNow()) {
 		t.Error("Deps.Now is not the Config's clock")
 	}
