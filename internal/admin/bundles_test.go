@@ -280,3 +280,35 @@ func TestSeatBundlesRefusesWhatSeatWouldRefuse(t *testing.T) {
 		}
 	}
 }
+
+// Plan 00024 Task 1.12: the bundle of the declared reader says it is a mail-in account and the
+// sender's a mail-out one, by the declaration at the root, which no child's answer can change; the
+// room seat and every other seat carry no such key.
+func TestSeatBundlesNamesTheKindOfAMailAccountFromTheDeclaration(t *testing.T) {
+	const reader, sender, roomSeat = sampleHandle, "myrepo.4+desk.podman", "myrepo.5+desk.podman"
+	team := alphaTeam(t, "")
+	team.Comms = proto.Comms{Reader: reader, Sender: sender, RoomSeat: roomSeat}
+	for handle, want := range map[string]string{
+		reader: proto.PurposeMailIn, sender: proto.PurposeMailOut, roomSeat: "", "myrepo.6+desk.podman": "",
+	} {
+		v, err := seatBundles(t).Bundle(t.Context(), team, handle, sampleRoom, apply.Credential{Kind: apply.CredPassword, Secret: "pw-1"}, ReachURL)
+		if err != nil {
+			t.Fatalf("%s: %v", handle, err)
+		}
+		issued, err := seat.DecodeIssued(v.Compact())
+		if err != nil {
+			t.Fatalf("%s: %v", handle, err)
+		}
+		if got := issued.Seat.CommsKind; got != want {
+			t.Errorf("%s: comms_kind %q, want %q", handle, got, want)
+		}
+	}
+	none := alphaTeam(t, "")
+	v, err := seatBundles(t).Bundle(t.Context(), none, reader, sampleRoom, apply.Credential{Kind: apply.CredPassword, Secret: "pw-1"}, ReachURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if issued, err := seat.DecodeIssued(v.Compact()); err != nil || issued.Seat.CommsKind != "" {
+		t.Errorf("a team with no channel gave comms_kind %q, %v", issued.Seat.CommsKind, err)
+	}
+}

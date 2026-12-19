@@ -90,11 +90,27 @@ func (s SeatBundles) Bundle(_ context.Context, team declare.Team, handle, mainRo
 		},
 		Kind: kind, Secret: secret,
 	}
+	issued.Seat.CommsKind = commsKindOf(team.Comms, handle)
 	raw, err := issued.Encode()
 	if err != nil {
 		return proto.Value{}, err
 	}
 	return proto.Parse(raw)
+}
+
+// commsKindOf is the kind of mail room handle is the account of, by the declaration: mail-in for the
+// reader, mail-out for the sender, and "" for the room seat and every other seat, whose bundle then
+// carries no such key. An empty handle is nobody's account.
+func commsKindOf(c proto.Comms, handle string) string {
+	switch {
+	case handle == "":
+		return ""
+	case handle == c.Reader:
+		return proto.PurposeMailIn
+	case handle == c.Sender:
+		return proto.PurposeMailOut
+	}
+	return ""
 }
 
 // teamCAPEM is the CA certificate a bundle or a reach fact for team carries: the provider's for

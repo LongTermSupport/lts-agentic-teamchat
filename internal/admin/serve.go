@@ -151,7 +151,34 @@ func Serve(ctx context.Context, open Opener, req Request) Answer {
 	if req.Op == apply.OpRoleApply {
 		return answerOf(apply.RoleApply(ctx, o.Deps, team))
 	}
-	return answerOf(apply.RunMember(ctx, o.Deps, team, mr))
+	res, err := apply.RunMember(ctx, o.Deps, team, mr)
+	return mailRoomed(team, res, answerOf(res, err))
+}
+
+// mailRoomed is a member answer whose room, for the reader and the sender of the declared mail
+// channel, is their own mail room and not main: they are in that one room and cannot read main
+// (Plan 00024 Task 1.12). The root builds the bundle's kind from the declaration; the child
+// supplies only the room. A channel account whose room is not known is a failure, never main.
+func mailRoomed(team declare.Team, res apply.Result, a Answer) Answer {
+	if a.Credential == nil {
+		return a
+	}
+	room := ""
+	switch res.Handle {
+	case "":
+		return a
+	case team.Comms.Reader:
+		room = res.Rooms.MailIn
+	case team.Comms.Sender:
+		room = res.Rooms.MailOut
+	default:
+		return a
+	}
+	if room == "" {
+		return failure(ClassConfig, "the mail room of "+res.Handle+" is not known, so no bundle can name it")
+	}
+	a.MainRoom = room
+	return a
 }
 
 // servedArgs are the exact args of an op Serve serves, from the first table that has it.

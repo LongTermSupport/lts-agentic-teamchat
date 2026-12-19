@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -97,6 +98,8 @@ type world struct {
 	status  []bool
 	statErr error
 	bundled []string
+	// bundleRoom is the room each bundled handle's bundle was given, the last time.
+	bundleRoom map[string]string
 	reaches []Reach
 	crash   *crashing
 	lie     func(*Answer) // a child that answers what it was not asked
@@ -218,9 +221,14 @@ func (c inProcessChild) Ask(ctx context.Context, req Request) (Answer, error) {
 
 // Bundle is the seat side's bundle as a test reads it: the handle and the credential.
 func (w *world) Bundle(_ context.Context, team declare.Team, handle, mainRoom string, c apply.Credential, reach Reach) (proto.Value, error) {
-	if mainRoom != w.rooms(w.t).Main {
-		return proto.Value{}, errors.New("the bundle's main room is not the team's")
+	ids := w.rooms(w.t)
+	if !slices.Contains([]string{ids.Main, ids.MailIn, ids.MailOut}, mainRoom) || mainRoom == "" {
+		return proto.Value{}, errors.New("the bundle's room is none of the team's")
 	}
+	if w.bundleRoom == nil {
+		w.bundleRoom = map[string]string{}
+	}
+	w.bundleRoom[handle] = mainRoom
 	w.bundled = append(w.bundled, handle)
 	w.reaches = append(w.reaches, reach)
 	return proto.Obj(
