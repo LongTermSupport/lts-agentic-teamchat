@@ -79,6 +79,9 @@ type Watcher interface{ Changes() <-chan struct{} }
 var (
 	// errRestart starts the session again at once: the epoch moved, a freeze, a new pair.
 	errRestart = errors.New("teamsync: the session starts again")
+	// errMailMode ends a session that has found the seat is a mail account (Plan 00024 Task 1.12):
+	// Run goes on in mail mode, which syncs nothing.
+	errMailMode = errors.New("teamsync: the seat is a mail account")
 	// errUntrusted is a main room or roster the server will not give.
 	errUntrusted = errors.New("teamsync: the main room or its roster is missing or refused")
 )
@@ -106,6 +109,8 @@ type Team struct {
 	qfloor floorMarker
 	// savedRev is the roster rev last given to the engine's roster cache (n3d-D3).
 	savedRev int64
+	// commsKind is the mail account this seat is, once a bundle has said so; sticky, under mu.
+	commsKind string
 	// joinedWake is closed, and set nil, when a side room is next found joined; nil when no
 	// loop waits for it (sideWake), under mu.
 	joinedWake chan struct{}
@@ -212,7 +217,7 @@ func New(cfg Config) (*Team, error) {
 		cfg.Jitter = cryptoJitter
 	}
 	l := newLogger(cfg.Log, cfg.Team)
-	return &Team{
+	t := &Team{
 		cfg: cfg, log: l, res: newResolver(l), wake: make(chan struct{}, 1), qmoved: make(chan struct{}, 1), qres: newResolver(l),
 		pendingSaid: map[string]bool{}, markerSaid: map[string]bool{}, unheard: newBounded[struct{}](memorySize), faulted: newBounded[struct{}](memorySize),
 		reports: newSideRoom(proto.PurposeReports), meta: newSideRoom(proto.PurposeMeta),
@@ -222,7 +227,36 @@ func New(cfg Config) (*Team, error) {
 		judging: make(chan struct{}, 1), onBuildEnd: func() {}, onBuildWait: func(time.Duration) {},
 		judge: func(j proto.Judge, v proto.Value) proto.Verdict { return j.Judge(v) },
 		pages: pageBound{size: pageSize, max: maxPages}, windowPages: maxWindowPages,
-	}, nil
+	}
+	// A seat whose bundle says it is a mail account is known as one from the start. A pair that
+	// cannot be read yet is not a verdict: Run reads it again at once and stops with its cause, and
+	// every read of a pair after this one (current) notes the kind again.
+	if p, err := t.readPair(cfg.Root, cfg.Seat); err == nil {
+		t.noteComms(p)
+	}
+	return t, nil
+}
+
+// noteComms remembers the kind of mail account p's bundle names. It only ever sets: a mail account
+// whose bundle later goes missing, or is replaced by an ordinary one, stays a mail account for the
+// life of the team, so the engine never serves it the ordinary verbs on the strength of a gap.
+func (t *Team) noteComms(p bundle.Pair) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.noteCommsLocked(p)
+}
+
+func (t *Team) noteCommsLocked(p bundle.Pair) {
+	if k := p.Bundle.Bundle.CommsKind; k != "" {
+		t.commsKind = k
+	}
+}
+
+// CommsKind is the kind of mail account this seat is, "" for an ordinary seat; from memory.
+func (t *Team) CommsKind() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.commsKind
 }
 
 func cryptoJitter(d time.Duration) time.Duration {
@@ -243,6 +277,11 @@ func (t *Team) Wake() {
 
 // Run syncs the team until ctx ends or the engine removes it; a stop waits here for a Wake.
 func (t *Team) Run(ctx context.Context) error {
+	// A mail account (Plan 00024 Task 1.12) does not sync: it reads no main and no roster. The kind
+	// is the one New or an earlier read of the pair noted, so an ordinary seat pays no extra read.
+	if t.CommsKind() != "" {
+		return t.runMail(ctx)
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
 	defer wg.Wait()
@@ -259,6 +298,9 @@ func (t *Team) Run(ctx context.Context) error {
 		switch code, stop := stopCode(err); {
 		case ctx.Err() != nil || errors.Is(err, team.ErrRemoved):
 			return nil
+		case errors.Is(err, errMailMode):
+			// The pair that could not be read at New has been read, and it is a mail account's.
+			return t.runMail(ctx)
 		case errors.Is(err, errRestart):
 		case errors.Is(err, bundle.ErrTorn) || errors.Is(err, fs.ErrNotExist):
 			if !t.await(ctx) {
@@ -438,6 +480,7 @@ func (t *Team) current() (*matrix.Client, bundle.Pair, error) {
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.noteCommsLocked(p)
 	if t.client != nil && reflect.DeepEqual(p, t.pair) {
 		return t.client, p, nil
 	}

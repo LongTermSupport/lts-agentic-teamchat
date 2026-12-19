@@ -18,8 +18,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
 	"math"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
@@ -187,6 +189,12 @@ func (r Request) Encode() ([]byte, error) {
 		return nil, err
 	}
 	return line, nil
+}
+
+// Ops is every op the link socket names, once each, sorted: the deadline table's keys. A caller that
+// allows some ops and refuses the rest walks this to prove the rest refuse.
+func Ops() []string {
+	return slices.Sorted(maps.Keys(deadlines))
 }
 
 func knownOp(op string) bool {

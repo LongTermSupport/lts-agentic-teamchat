@@ -367,6 +367,11 @@ type HistoryQuery struct {
 type Team interface {
 	// Run runs until ctx ends or a permanent stop.
 	Run(ctx context.Context) error
+	// CommsKind is "mail-in" or "mail-out" for a team whose seat is a mail account (Plan 00024
+	// Task 1.12), and "" for every other seat. It is from memory and never blocks, and once a mail
+	// bundle has been seen it stays set for the life of the team, so a bundle that goes missing or
+	// is replaced does not turn a mail account into an ordinary seat.
+	CommsKind() string
 	// Refetch judges a restored item again (B 2.7.3); ErrItemGone when it never can be.
 	Refetch(ctx context.Context, room, id string) (proto.Verdict, error)
 	// Verify is LN6 in the room named (main or questions), or main then questions for nil (R10).

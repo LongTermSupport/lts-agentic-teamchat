@@ -315,7 +315,15 @@ owner then. Task 1.3 also waits on the ccy job runner.
   status problem. The account ignores every room but its own, so a wrongly invited room supplies no
   second mirror. A test per failed check, including a room whose creator is not the admin. The
   field is an internal format between two of our tools and changes no authority, so it is the
-  coordinator's call and not an owner decision.
+  coordinator's call and not an owner decision. Built: the bundle's `comms_kind` and the child's
+  room (the bundle's `main_room` is the account's one mail room); `proto.CheckMailRoom`; verify
+  reading the mirror in that room; `--room mail-out`; and the engine's mail mode, an allow-list of
+  verify and status that refuses every other op by name before its args are read (a test walks
+  the wire package's table of ops), reads and joins no main, stops the team untrusted at start
+  when the room fails the check, and makes the room's checks and the mirror's again on every verify.
+  An engine that holds a mail team among others serves only the allow-list for all of them. The
+  engine mode is a change to the member engine, so the build that carries it is the one the go-live
+  order names.
 - [x] ✅ **Task 1.10**: an approved-but-refused `comms` is shown as refused, never applied:
   "comms is approved, not applied: refused at apply, <reason>", in the apply error and in the
   health view's status problem, which names the fix (change the account). A person must not read a

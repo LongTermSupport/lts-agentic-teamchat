@@ -280,9 +280,19 @@ type fakeTeam struct {
 	mediaAsked mediaAsk
 	mediaCalls int
 
+	// commsKind makes the team a mail account's (Plan 00024 Task 1.12).
+	commsKind string
+
 	ran   bool
 	block bool
 	ended bool
+}
+
+// CommsKind is the kind of mail account the test gave the team, "" for an ordinary seat.
+func (f *fakeTeam) CommsKind() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.commsKind
 }
 
 // VerifyReports answers from reportsAnswers.

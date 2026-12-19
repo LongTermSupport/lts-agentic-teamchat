@@ -5,9 +5,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io/fs"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/bundle"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
@@ -75,4 +78,57 @@ func mirrorRoster(m proto.Mirror, a proto.Anchors) proto.Roster {
 		members[m.Coordinator] = proto.RosterMember{Role: proto.RoleCoordinator}
 	}
 	return proto.Roster{Team: a.Team, Humans: m.Humans, Members: members}
+}
+
+// runMail is Run for a mail account (Plan 00024 Task 1.12): the team does not sync, reads no main
+// room and no roster, and holds nothing but the check of its one room. It stops, untrusted, when the
+// room its bundle names is not the team's mail room of its kind, as an ordinary member stops for a
+// main it cannot verify, and tries again at a Wake. Everything else it does is verify, which makes
+// the room's checks again on every call.
+func (t *Team) runMail(ctx context.Context) error {
+	for {
+		err := t.checkMailStart(ctx)
+		switch code, stop := stopCode(err); {
+		case ctx.Err() != nil:
+			return nil
+		case err == nil:
+			t.setHealth(func(h *team.Health) { h.Stopped = "" })
+			if !t.await(ctx) {
+				return nil
+			}
+		case errors.Is(err, bundle.ErrTorn) || errors.Is(err, fs.ErrNotExist):
+			if !t.await(ctx) {
+				return nil
+			}
+		case errors.Is(err, matrix.ErrAuthRefused) && t.retryAuth():
+		case stop:
+			t.stop(code, err)
+			if !t.await(ctx) {
+				return nil
+			}
+			t.authRetried = false
+			t.setHealth(func(h *team.Health) { h.Stopped = "" })
+		default:
+			if !t.backoff(ctx, err) {
+				return nil
+			}
+		}
+	}
+}
+
+// checkMailStart reads the bundle's one room and judges it as CheckMailRoom does.
+func (t *Team) checkMailStart(ctx context.Context) error {
+	c, pair, err := t.current()
+	if err != nil {
+		return err
+	}
+	a := anchorsOf(t.cfg.Team, pair)
+	raw, err := c.RoomState(ctx, a.MainRoom)
+	if err != nil {
+		return err
+	}
+	if err := proto.CheckMailRoom(proto.StateEvents(raw), a.Server, a.Team, a.Self, pair.Bundle.Bundle.CommsKind); err != nil {
+		return exits.New(exits.CodeUntrusted, &t.cfg.Team, mailUntrust, exits.Said(err.Error()))
+	}
+	return nil
 }
