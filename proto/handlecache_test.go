@@ -2,6 +2,7 @@ package proto
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -48,6 +49,43 @@ func TestTheHandleCacheIsBounded(t *testing.T) {
 	}
 	if handleCacheLen() == 0 {
 		t.Fatalf("a cache that keeps nothing is no cache")
+	}
+}
+
+func TestTheHandleCacheKeepsNoFailedParse(t *testing.T) {
+	resetHandleCache()
+	for i := range 100 {
+		if _, ok := ParseHandle(fmt.Sprintf("not a handle %d", i)); ok {
+			t.Fatalf("a string that is no handle parsed as one")
+		}
+	}
+	if n := handleCacheLen(); n != 0 {
+		t.Fatalf("failed parses were kept: %d entries, so garbage could flush the real ids", n)
+	}
+}
+
+// TestTheHandleCacheHoldsNoParentOfAKey holds that a key cut out of a large string does not keep
+// the large string alive: the cache copies what it keeps.
+func TestTheHandleCacheHoldsNoParentOfAKey(t *testing.T) {
+	resetHandleCache()
+	const parents, size = 64, 1 << 20
+	for i := range parents {
+		parent := strings.Repeat("x", size) + fmt.Sprintf("repo.%d+site.podman", i+1) + strings.Repeat("y", size)
+		start := size
+		end := start + len(fmt.Sprintf("repo.%d+site.podman", i+1))
+		if _, ok := ParseHandle(parent[start:end]); !ok {
+			t.Fatalf("the cut-out handle did not parse")
+		}
+	}
+	runtime.GC()
+	runtime.GC()
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+	if m.HeapAlloc > parents*size/4 {
+		t.Fatalf("after %d cached handles cut out of %d MiB strings the heap holds %d MiB: the cache keeps the parents", parents, 2*size>>20, m.HeapAlloc>>20)
+	}
+	if handleCacheLen() != parents {
+		t.Fatalf("the cache holds %d of the %d valid handles", handleCacheLen(), parents)
 	}
 }
 
