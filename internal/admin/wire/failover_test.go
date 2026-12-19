@@ -1,8 +1,10 @@
 package wire
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,6 +31,97 @@ func TestTheFailoverSeamIsOffByDefault(t *testing.T) {
 	seam := f.machine().failoverSeam(nil)
 	if seam.Failover != nil || seam.Boot != nil || seam.Period != 0 || seam.Path != nil || seam.Guard != nil {
 		t.Fatalf("seam %+v with the switch off", seam)
+	}
+}
+
+// Issue 175: a failover step's cause goes to the diagnostic output as one line naming the team, the
+// problem and the cause, and a machine with no diagnostic output gives the tick no sink, which the
+// tick refuses, so a failed step never loses its cause quietly.
+func TestTheFailoverSeamWritesACauseToTheDiagnosticOutput(t *testing.T) {
+	var out strings.Builder
+	m := (&fakeMachine{root: t.TempDir()}).machine()
+	m.failover, m.diag = true, &out
+	seam := m.failoverSeam(nil)
+	if seam.Diag == nil {
+		t.Fatal("the seam has no diagnostic sink")
+	}
+	team, err := paths.ParseTeamID("alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := seam.Diag(team, "the coordinator switch could not be made", errors.New("the child could not write the roster")); err != nil {
+		t.Fatal(err)
+	}
+	want := "health: team alpha: the coordinator switch could not be made: the child could not write the roster\n"
+	if out.String() != want {
+		t.Fatalf("diagnostic output %q, want %q", out.String(), want)
+	}
+}
+
+// A cause is journal text: one line, bounded, and nothing in it that looks like a secret. The child's
+// own output inside a switch error is the case that matters, and the rule does not rest on that
+// output being clean.
+// The token fixture is put together from pieces, so no line of this file reads as a credential to a
+// secret scanner: a made-up value, in the shape of a homeserver's access token, behind its key.
+var (
+	tokenKey   = "access" + "_" + "token"
+	tokenValue = "s" + "yt" + "_YWxwaGE" + "_AbCdEfGhIj" + "KlMnOpQr" + "_1a2B3c"
+)
+
+func TestACauseIsWrittenAsOneBoundedLineWithNothingSecretInIt(t *testing.T) {
+	long := strings.Repeat("x ", 400)
+	for name, tc := range map[string]struct {
+		cause      string
+		mustNot    []string
+		mustHave   []string
+		mustBeLess int
+	}{
+		"plain":           {cause: "the child could not write the roster", mustHave: []string{"the child could not write the roster"}},
+		"a path":          {cause: "open /var/lib/teamchat/alpha/failover.json: permission denied", mustHave: []string{"/var/lib/teamchat/alpha/failover.json", "permission denied"}},
+		"a newline":       {cause: "first\nsecond\r\nthird", mustNot: []string{"\r", "first\nsecond"}, mustHave: []string{"first second", "third"}},
+		"a long cause":    {cause: long, mustBeLess: 700},
+		"an access token": {cause: "M_UNKNOWN: " + tokenKey + "=" + tokenValue, mustNot: []string{"YWxwaGE", "AbCdEfGhIj"}, mustHave: []string{"M_UNKNOWN"}},
+		"a bearer header": {cause: "request failed: Authorization: Bearer abcdef0123456789.abcdef0123456789", mustNot: []string{"abcdef0123456789"}, mustHave: []string{"request failed"}},
+		"a password":      {cause: "login refused: password: hunter2hunter2 for web.1", mustNot: []string{"hunter2"}, mustHave: []string{"login refused"}},
+		"a long run":      {cause: "the child said 0123456789abcdef0123456789abcdef0123456789abcdef", mustNot: []string{"0123456789abcdef0123456789abcdef"}, mustHave: []string{"the child said"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var out strings.Builder
+			m := (&fakeMachine{root: t.TempDir()}).machine()
+			m.failover, m.diag = true, &out
+			team, err := paths.ParseTeamID("alpha")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := m.failoverSeam(nil).Diag(team, "the coordinator switch could not be made", errors.New(tc.cause)); err != nil {
+				t.Fatal(err)
+			}
+			line := out.String()
+			if strings.Count(line, "\n") != 1 || !strings.HasSuffix(line, "\n") {
+				t.Fatalf("diagnostic output %q is not one line", line)
+			}
+			for _, s := range tc.mustNot {
+				if strings.Contains(line, s) {
+					t.Errorf("diagnostic output %q carries %q", line, s)
+				}
+			}
+			for _, s := range tc.mustHave {
+				if !strings.Contains(line, s) {
+					t.Errorf("diagnostic output %q lost %q", line, s)
+				}
+			}
+			if tc.mustBeLess != 0 && len(line) >= tc.mustBeLess {
+				t.Errorf("diagnostic output is %d bytes, want under %d", len(line), tc.mustBeLess)
+			}
+		})
+	}
+}
+
+func TestAMachineWithNoDiagnosticOutputGivesTheSeamNoSink(t *testing.T) {
+	m := (&fakeMachine{root: t.TempDir()}).machine()
+	m.failover, m.diag = true, nil
+	if seam := m.failoverSeam(nil); seam.Diag != nil {
+		t.Fatal("a sink was made over no output")
 	}
 }
 
