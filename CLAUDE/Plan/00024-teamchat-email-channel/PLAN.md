@@ -28,7 +28,8 @@ lists what the bus side needs from the mail server.
   is data from outside, and which reaches the coordinator (the acting coordinator during a
   failover) and no one else by default.
 - Outbound mail only through a bridge verb the coordinator runs, to allowed recipients, with a
-  human's approval for a new external recipient. No seat holds a mail credential.
+  human's approval unless the team's recipient patterns say otherwise (allow and exclude, up to a
+  catch-all). No seat holds a mail credential.
 - A prompt-injection defence that does not rely on a model behaving, with its residual stated:
   the coordinator keeps shell, git and `say`, which teamchat cannot gate, so shared-inbox mail is
   better routed to a mail room or a seat without consequential tools (Task 0.2) than to the
@@ -108,8 +109,16 @@ lists what the bus side needs from the mail server.
   bus.
 - **Outbound.** The coordinator runs a bridge verb. A reply goes only to the verified envelope
   sender, never to Reply-To or CC; on a shared inbox a reply is a draft a human approves, or a
-  fixed template with no text from the coordinator's context. Any other recipient must be on the
-  team's declared allow-list or be approved by a human first. The sender itself checks the
+  fixed template with no text from the coordinator's context. Any other recipient is judged by
+  the team's recipient patterns, in this order: (1) the recipient is one plain address,
+  lower-cased, never a group, a display name or a list; (2) any exclude pattern that matches
+  refuses the mail outright, and no approval overrides it; (3) otherwise an allow pattern that
+  matches and says `approval = none` sends it without a human; (4) otherwise (an allow pattern
+  that says nothing, or no match at all, as with the empty list) a human approves the exact draft
+  first. Patterns are an exact address, `*@domain`, `*@*.domain`, `prefix*@domain`, or `*` for
+  every address, each allow or exclude. The patterns are the `mail` key's approved field, changed
+  only by a human through the gate. A reply from a shared inbox stays a human-approved draft in
+  Phase 1 whatever the patterns say. The sender itself checks the
   approval, never the coordinator's claim of it: it accepts only a verified human message id
   from the bus, bound to a hash of the exact draft text and recipient (an edit after approval
   voids it), and re-checks the requester's roster role. The bridge scrubs
@@ -141,12 +150,18 @@ configuration, an input firewall of which email is the first use and which each 
 instructed by the coordinator. It runs as a fresh-context job (ccy's job runner, referenced, not
 designed here). To reverse: the owner says so; the plan's proxy bullet and Task 1.3 then change.
 
-Put to the owner and open: Q162 (outbound mail: who approves a new recipient, the allow-list,
-and whether Phase 1 is inbound only). Two more come from the mail side's answers: whether one
-read-and-send mailbox credential in one bridge process is acceptable or the mail side must split
-it, and whether the bus host becomes a declared credential holder with a network path. Task 1.4
-waits on all three; Task 1.3 waits on the credential and reach questions and on the ccy job
-runner.
+Decided by the owner (Q162): agents may ultimately send arbitrary email outwards, but that is the
+final goal and the steps towards it come first. Outbound is a per-team list of recipient
+patterns, allow and exclude, with wildcards up to a catch-all `*`; an exclude pattern wins over
+an allow pattern. The order of evaluation is in the Outbound bullet. Phase 1 starts from the empty
+list, so every mail needs a human's approval of the exact draft, and the list relaxes that step
+by step (exact addresses, then domains, then the catch-all with excludes) as the owner changes
+the approved field. To reverse: the owner says so; Task 1.4 changes with it.
+
+Open with the owner, from the mail side's answers: whether one read-and-send mailbox credential
+in one bridge process is acceptable or the mail side must split it, and whether the bus host
+becomes a declared credential holder with a network path. Tasks 1.3 and 1.4 wait on both; Task
+1.3 also waits on the ccy job runner.
 
 ## Later phases (outline)
 
@@ -161,9 +176,9 @@ runner.
 
 - [x] ✅ **Task 0.1**: [MAIL-SIDE-QUESTIONS.md](MAIL-SIDE-QUESTIONS.md) sent; the answers are in
   [MAIL-SIDE-ANSWERS.md](MAIL-SIDE-ANSWERS.md) and the design is revised to them.
-- [ ] ⬜ **Task 0.2**: the owner settles the open decisions: the allow-list rule and outbound
-  approval (Q162), the credential split and the bus host's reach. Where `MAIL` envelopes land
-  and the reader (Q163) are decided above.
+- [ ] ⬜ **Task 0.2**: the owner settles the two open decisions: the credential split and the bus
+  host's reach. Where `MAIL` envelopes land, the reader (Q163) and the outbound pattern list
+  (Q162) are decided above.
 - [ ] ⬜ **Task 0.3**: independent security review of this plan before any build.
 
 ### Phase 1: one address per team, shared inboxes
@@ -190,7 +205,10 @@ runner.
 - [ ] ⬜ **Task 1.3**: the bridge's inbound path with the sanitiser and the seam to the
   untrusted-data proxy (one fresh-context job per mail, the closed schema checked by teamchat),
   ships switched off.
-- [ ] ⬜ **Task 1.4**: the outbound verb with allow-list, approval and scrub, ships switched off.
+- [ ] ⬜ **Task 1.4**: the outbound verb with the recipient patterns (the evaluation order in the
+  Outbound bullet, each step a test: an exclude beating an allow and a catch-all, an allow with
+  and without `approval = none`, the empty list asking a human, a group or display-name
+  recipient refused), the sender's own approval check and the scrub, ships switched off.
 - [ ] ⬜ **Task 1.5**: owners' page; independent security review; list each switch for the owner.
 
 ## Success Criteria
