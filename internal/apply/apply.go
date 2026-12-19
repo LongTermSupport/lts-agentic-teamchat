@@ -32,6 +32,7 @@ type Admin interface {
 	Account(ctx context.Context, userID string) (matrix.Account, bool, error)
 	CreateAccount(ctx context.Context, userID, password, displayName string) (matrix.Account, error)
 	SetLocked(ctx context.Context, userID string, locked bool) error
+	SetDisplayName(ctx context.Context, userID, displayName string) error
 	ResetPassword(ctx context.Context, userID, password string) error
 	Devices(ctx context.Context, userID string) ([]matrix.Device, error)
 	Activity(ctx context.Context, userID string) (matrix.Activity, bool, error)
@@ -57,6 +58,7 @@ const (
 	StepAdmins = "admins"
 	StepFiles  = "files"
 	StepHumans = "humans"
+	StepNames  = "nicknames"
 	StepRooms  = "rooms"
 	StepRoles  = "roles"
 )
@@ -141,7 +143,7 @@ func Run(ctx context.Context, d Deps, in declare.Input) (Result, error) {
 	}
 	r := newRun(d, asApproved(in.Team, *approved), OpTeamApply)
 	r.res.TeamFile = r.team.Canonical()
-	for _, step := range []func(context.Context) error{r.admins, r.load, r.checkRoles, r.checkStandIn, r.humans, r.rooms, r.lockRemoved, r.assignActing, r.finish} {
+	for _, step := range []func(context.Context) error{r.admins, r.load, r.checkRoles, r.checkStandIn, r.humans, r.nicknames, r.rooms, r.lockRemoved, r.assignActing, r.finish} {
 		if err = step(ctx); err != nil {
 			break
 		}
@@ -283,6 +285,32 @@ func (r *run) human(ctx context.Context, name string, acct *matrix.Account) erro
 		return nil
 	}
 	return r.save(StepHumans)
+}
+
+// nicknames sets the display name of each enrolled or parked member's account to the nickname the
+// team declares for it (Plan 00023). A seat with none keeps the name it has, and a label for a
+// seat with no member or no live account waits for it. The roster file is not touched: the
+// account is the state.
+func (r *run) nicknames(ctx context.Context) error {
+	for _, handle := range slices.Sorted(maps.Keys(r.team.Nicknames)) {
+		if m, ok := r.files.roster.Members[handle]; !ok || m.State != MemberEnrolled && m.State != MemberParked {
+			continue
+		}
+		id := proto.UserID(handle, r.team.ServerName)
+		acct, found, err := r.d.Admin.Account(ctx, id)
+		if err != nil {
+			return failed(StepNames, err)
+		}
+		want := r.team.Nicknames[handle]
+		if !found || acct.Deactivated || acct.DisplayName == want {
+			continue
+		}
+		if err := r.d.Admin.SetDisplayName(ctx, id, want); err != nil {
+			return failed(StepNames, err)
+		}
+		r.note("member " + handle + " nickname set")
+	}
+	return nil
 }
 
 // rooms is bootstrap step 4 (AP8).

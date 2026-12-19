@@ -600,7 +600,7 @@ func (r *run) account(ctx context.Context, p *Pending) error {
 	case found && r.files.roster.Members[p.Handle].State == MemberClaimed:
 		r.note("member " + p.Handle + " account adopted")
 	case !found:
-		if _, err := r.d.Admin.CreateAccount(ctx, id, rand.Text(), ""); err != nil {
+		if _, err := r.d.Admin.CreateAccount(ctx, id, rand.Text(), r.team.Nicknames[p.Handle]); err != nil {
 			return failed(StepAccount, err)
 		}
 		r.note("member " + p.Handle + " account created")

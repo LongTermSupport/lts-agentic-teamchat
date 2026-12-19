@@ -44,9 +44,12 @@ so a reader of a roster needs no second source.
   declaration alone and decoded by the roster reader, which refuses a breach of the limits and
   two seats alike apart from case. Tests first. The golden corpus did not change: a roster with
   none writes no key, and a v0.1.24 reader ignores the unknown member key.
-- [ ] ⬜ **Task 2.2**: apply sets the seat account's display name to the nickname at creation and on
-  every converge, and leaves a seat with none as it is; first checked against the homeserver's
-  setting that governs display names.
+- [x] ✅ **Task 2.2**: apply sets the seat account's display name to the nickname at account
+  creation and in a `nicknames` step of every team apply, and leaves a seat with none as it is. A
+  removed nickname is not undone: the account keeps its last label (a limit, below). Proven against
+  the fake homeserver, which models the admin API's display name; the pinned homeserver's own
+  `enable_set_displayname = false` is not exercised here and is checked on a real server before
+  the release that carries this.
 
 ### Phase 3: the output
 
