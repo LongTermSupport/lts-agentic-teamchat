@@ -61,24 +61,31 @@ say "bridge" the adapter is meant).
   with a network path to the mail server and to the bus. It is a bus
   client with one declared account and holds the channel credentials in its own state, never in
   argv or logs.
-- **What teamchat holds.** Only the adapter's declared account, with a distinct role that gives
-  authority none, in exactly two rooms and nothing else: **mail-in** (the adapter posts its
-  checked summaries; the mail-room seat and humans read; the coordinator gets a count) and
-  **mail-out** (the coordinator posts send requests, the adapter posts drafts and results, humans
-  approve; no summaries). It is in them only through a roster converge rule, and the bus refuses
-  its direct messages, so a compromised adapter cannot reach the coordinator or a team room. This
-  is new work, not a configuration: today the roster has the main room and the side rooms
-  (reports, questions, meta), apply converges every enrolled member over them, and an ordinary
-  worker can address a coordinator directly. It needs the two rooms in the roster, the converge
-  rule, a refusal of the account's direct messages, and tests against the homeserver (joins and
+- **What teamchat holds.** Only two declared accounts for the adapter's two processes, each an
+  ordinary worker in the members list (so an old reader sees a plain worker with authority none,
+  and a new member role, which an old reader would refuse the whole roster over, is avoided),
+  with the adapter class in a separate roster key an old reader ignores. Each is in one room and
+  nothing else: a **reader account** in **mail-in** (it posts the checked summaries and nothing
+  else; the mail-room seat and humans read; the coordinator gets a count) and a **sender
+  account** in **mail-out** (the coordinator posts send requests, the sender posts drafts and
+  results, humans approve; no summaries). So the process that touches attacker input never sees
+  a send request or an approval. The accounts sit in their rooms only through a roster converge
+  rule, and the sender acts only on send requests from the coordinator role in mail-out and
+  ignores a direct message to it from any seat. This is new work, not a configuration: today the
+  roster has the main room and the side rooms (reports, questions, meta), apply converges every
+  enrolled member over them, and an ordinary worker can address a coordinator directly. It needs
+  the two rooms in the roster, the converge rule (declared humans too go into mail-out, since
+  they approve there), the sender's command rule, and tests against the homeserver (joins and
   power levels), not only the judge. An import-ban detector fails this module if a mail protocol
   library is imported (hygiene, not proof: the real guarantee is the bus host's egress rule).
   The address-to-team mapping and the recipient patterns are the adapter's own configuration,
   changed only by a human; there is no `mail` team key.
 - **Credentials.** The owner decided (Q164) two separate credentials per team mailbox, one
   read-only and one send-only, set up on the mail side. The adapter's reading part holds only the
-  read credential and the sending part only the send credential, each in its own process or
-  account, so a flaw in the reader cannot send mail. IMAP over implicit TLS with the host name
+  read credential and the sending part only the send credential, each its own process with its
+  own bus account (above), so a flaw in the reader cannot send mail. The mail side's own limits
+  are the backstop and are required answers: submission restricted to named sender addresses and
+  a rate limit (Q10 and Q12 of the mail-side questions). IMAP over implicit TLS with the host name
   verified is the only read route; sending goes through the operator's submission service.
 - **Inbound.** There is no verdict header the adapter can trust and DMARC is not enforced, so
   every mail is marked "sender unverified" whatever its headers say; DKIM checked by the adapter
@@ -110,11 +117,18 @@ say "bridge" the adapter is meant).
 - **Authority.** The adapter's post has authority "none" by its account's role, and its fixed
   first line says it is data from outside. A mail from a declared human's address is still not
   that human's verified word. A consequential action a mail suggests needs the human's verified
-  word on the bus. Because teamchat has no mail kind, a compromised adapter can do no more than
-  post text with authority none in the two mail rooms, and only if the room limit and the refusal
-  of its direct messages are enforced (Task 1.2). The fixed first line is a convention and
-  carries no weight: the weight is the coordinator receiving enums only, and the coordinator and
-  mail-room skill text names the adapter's handle as data from outside.
+  word on the bus. Because teamchat has no mail kind, a compromised adapter account can do no
+  more on the bus than post text with authority none in its one room, and only if the room limit
+  is enforced (Task 1.2). The residual, stated plainly: the coordinator is in mail-out by design
+  and reads the sender's drafts and results, so a compromised sender can always put text in
+  front of the coordinator, which is why results there are a closed form (a status enum, the
+  request id, the canonical recipient and a reason code, never free text) and the skill text
+  treats them as data. And a compromised adapter host is a mailbox compromise: the reading part
+  reads everything and the sending part can send past every pattern and approval, since it
+  enforces them on itself; the two processes and credentials, and the mail side's limits above,
+  contain it and do not remove it. The fixed first line is a convention and carries no weight:
+  the weight is the coordinator receiving enums only, and the coordinator and mail-room skill
+  text names the two accounts' handles as data from outside.
 - **Outbound.** A coordinator's send request is an ordinary bus message the adapter reads. The
   adapter applies the team's recipient patterns in a stated order (canonical address, excludes
   win, an allow marked `approval = none` sends, anything else including the empty list needs a
@@ -194,13 +208,16 @@ owner then. Task 1.3 also waits on the ccy job runner.
   and settled with the infrastructure side, the ccy job-runner design and the adapter's own
   repository, which the owner creates. Exit criteria: the two-room shape (mail-in and mail-out,
   the adapter in those and nothing else) is settled, and the approval check is the `teamchat verify` command run as an enrolled account that sees the room where a human approves.
-- [ ] ⬜ **Task 1.2**: teamchat's side, test first: the two mail rooms in the roster; a distinct
-  role for the adapter's account, converged into those rooms only; the bus refusing that
-  account's direct messages; tests against the homeserver (joins and power levels) that it
-  cannot join or post to any other room and cannot address a coordinator, and tests that its
-  post renders with authority none and that an old reader renders it the same way (no new
-  kind, so no corpus break); the coordinator and mail-room skill text naming the account's
-  handle as data from outside; and an import-ban detector built on `go list -deps` (transitive,
+- [ ] ⬜ **Task 1.2**: teamchat's side, test first: the two mail rooms in the roster; the reader
+  and sender accounts as ordinary workers in the members list, the adapter class in a separate
+  roster key, converged into their one room each (and the declared humans into mail-out); tests
+  against the homeserver (joins and power levels) that neither can join or post to any other
+  room, that verify run by the sender account sees a human's approval in mail-out and a seat's
+  does not count, and that the sender acts on a send request from the coordinator role and
+  ignores a direct message from any seat; a test with the previous version that an old reader
+  renders both accounts as plain workers with authority none (no new role, so no corpus
+  break); the results in mail-out as a closed form; the coordinator and mail-room skill text
+  naming the two handles as data from outside; and an import-ban detector built on `go list -deps` (transitive,
   test imports too, with `internal/pkgexists.Named` first) over a prefix list including
   `net/smtp`, `net/mail` and the common IMAP libraries, seen red on a planted transitive import.
 - [ ] ⬜ **Task 1.3**: the adapter's inbound path in its own repository: the sanitiser, the proxy

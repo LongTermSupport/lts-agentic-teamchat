@@ -29,9 +29,19 @@ the result to the bus as an ordinary message from its own declared account. The 
 fixed first line saying it is data from outside and unverified. Past a hard per-day job budget
 the adapter queues or drops with a count and never stops the seats.
 
+The adapter is two processes with two bus accounts and two mailbox credentials: the reader (the
+read credential, the mail-in room, post only) and the sender (the send credential, the mail-out
+room). The reader never sees a send request or an approval. A compromise of the adapter host is
+a mailbox compromise (reads everything, and the sender can send past every pattern since it
+enforces them on itself); the two processes and the mail side's own limits (submission limited
+to named sender addresses, a rate limit) contain it and do not remove it.
+
 Outbound: a coordinator's send request is a bus message naming the channel, the recipient, the
-subject and the body. The adapter, as a bus client, applies the rules below, checks any human
-approval, sends, and posts the result (sent, refused with the reason, or waiting for approval).
+subject and the body; the sender acts only on one from the coordinator role in mail-out and
+ignores a direct message from any seat. The sender, as a bus client, applies the rules below,
+checks any human approval, sends, and posts the result in a closed form (a status enum, the
+request id, the canonical recipient and a reason code; never free text) that the skill text
+treats as data.
 Nothing on the bus carries a credential and the request carries no instruction for the adapter
 beyond the message to send.
 
