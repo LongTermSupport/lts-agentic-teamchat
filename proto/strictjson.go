@@ -410,22 +410,32 @@ func (p *parser) member(depth int, seen map[string]bool) (Member, error) {
 	return M(key, val), nil
 }
 
+// plainString is the string at p.pos (just past the opening quote) when it is printable ASCII with
+// no escape: the input between the quotes, taken whole, and p.pos moves past the closing quote. Any
+// other string, and one that is not closed, is left untouched for the general path to read from its
+// first byte, so its error and position are the general path's.
+func (p *parser) plainString() (string, bool) {
+	if !p.fast {
+		return "", false
+	}
+	for end := p.pos; end < len(p.data); end++ {
+		c := p.data[end]
+		if c == '"' {
+			s := string(p.data[p.pos:end])
+			p.pos = end + 1
+			return s, true
+		}
+		if c == '\\' || c < 0x20 || c >= utf8.RuneSelf {
+			return "", false
+		}
+	}
+	return "", false
+}
+
 func (p *parser) str() (string, error) {
 	p.pos++
-	if p.fast {
-		// The common string is printable ASCII with no escape: it is the input between the quotes,
-		// and the general path below handles anything else from the start of the string.
-		for end := p.pos; end < len(p.data); end++ {
-			c := p.data[end]
-			if c == '"' {
-				s := string(p.data[p.pos:end])
-				p.pos = end + 1
-				return s, nil
-			}
-			if c == '\\' || c < 0x20 || c >= utf8.RuneSelf {
-				break
-			}
-		}
+	if s, ok := p.plainString(); ok {
+		return s, nil
 	}
 	var out []byte
 	for {
