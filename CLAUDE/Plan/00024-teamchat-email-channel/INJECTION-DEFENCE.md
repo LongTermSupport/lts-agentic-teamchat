@@ -86,17 +86,18 @@ host, holding the credentials), which hands raw mail only to the proxy and posts
 summary to the bus as an ordinary message. The chat server holds no mail code (Q165).
 
 The owner ruled (Q163) that the quarantined reader is no separate model or provider account: it
-is a general untrusted-data proxy, a Claude Code session with limited tools and its own
+is a general untrusted-data proxy, a Claude Code session with no tools and its own
 hooks-daemon configuration, an input firewall of which email is the first use and which each seat
 may have, instructed by the coordinator. It runs as a fresh-context job, one per item, so no
-injected text survives into the next job; the job runner is the ccy repository's design. This
+injected text survives into the next job (with auto-memory, any Write tool and the persisted
+transcript off); the job runner is the ccy repository's design. This
 fits the patterns above: the proxy is the quarantined model of the dual-LLM pattern, kept away
-from every consequential tool by its configuration, and its output is a closed-schema value
-checked by teamchat. The residual is unchanged: it is a model, so its output can be steered, and
+from every consequential tool by having none, and its output is a closed-schema value
+checked by the adapter's deterministic controller with a strict parser. The residual is unchanged: it is a model, so its output can be steered, and
 its summary is never authority.
 
 ## Open points
 
-- The host the adapter runs on, which is for the infrastructure owner; the credential split (Q164)
-  and the chat server holding no mail code or credential (Q165) are decided.
-- Whether outbound mail is in Phase 1 at all (Q162).
+- The host the adapter runs on and who owns its repository are provisional answers from the
+  infrastructure side (Plan 00024); the credential split (Q164), the chat server holding no mail
+  code or credential (Q165) and the outbound pattern list (Q162) are decided.

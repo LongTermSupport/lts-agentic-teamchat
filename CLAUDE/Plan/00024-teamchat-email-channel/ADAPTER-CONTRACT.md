@@ -22,7 +22,8 @@ checked summary.
 ## Interface
 
 Inbound, per item: the adapter sanitises the item, starts one proxy job on it, checks the answer
-against the schema the use was given (enums, numbers, lengths, charset; a string field is
+with a strict parser (unknown keys refused, a size bound before parsing, since the credential
+holder now parses model output) against the schema the use was given (enums, numbers, lengths, charset; a string field is
 short and only the mail-room seat receives strings, the coordinator gets enums only), and posts
 the result to the bus as an ordinary message from its own declared account. The post carries a
 fixed first line saying it is data from outside and unverified. Past a hard per-day job budget
@@ -73,8 +74,13 @@ sends through the operator's submission service, which signs.
 The approval is checked by the adapter itself, never taken on a requester's claim: it accepts
 only a verified human message id from the bus, bound to a hash of the whole message as it will
 be sent (the canonical recipient, the subject, the body and every header the adapter sets; an
-edit to any after approval voids it), and re-checks the requester's roster role. How a non-seat
-account asks the bus to verify a message id is to be checked before the adapter is built.
+edit to any after approval voids it), and re-checks the requester's roster role. It checks by
+running the `teamchat verify` command as an enrolled account with member state, never by
+re-implementing the human-versus-peer judgement on the homeserver, which would drift; verify
+reads the event in a room, so the adapter is in the two rooms where requests and approvals
+happen and nowhere else: **mail-in** (the adapter posts its checked summaries; the mail-room seat
+and humans read; the coordinator gets a count) and **mail-out** (the coordinator posts send
+requests, the adapter posts drafts and results, humans approve; no summaries).
 
 ## Tests the adapter's outbound path needs
 
