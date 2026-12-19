@@ -102,6 +102,18 @@ homeserver stamps instead:
   longest a replaced coordinator can go unnoticed, and a request from one is not acted on past it.
   It is a number the owner can change; it is not read from anywhere the sender could write. If the
   health timer stops, every mail decision refuses within the bound, which is the safe failure.
+- **What writes the mirror at once and what waits.** A roster write writes the mirror in the same
+  operation. A coordinator failover is decided and made in the health tick, so the mirror is
+  written in that same tick, after the switch is made; a test holds that a switch leaves the
+  mirror showing the new coordinator. The bound therefore limits only how long an adapter keeps
+  acting on a mirror once the admin side has stopped writing it, unless a change of the acting
+  coordinator can happen without either of those two writes, in which case the bound is that
+  change's real worst case, which the test for it must find rather than assume.
+- **The window.** After a coordinator change and before the mirror is rewritten the old
+  coordinator's pending request is still actionable. That is by design, bounded by the 150
+  seconds above, and not a gap: the test covers both the window (actionable) and after the rewrite
+  (not). A tick that slips under load makes mail decisions refuse, which is the safe failure; a
+  person who sees mail stall looks at `teamchat-health.timer` first.
 
 Tests: the mirror follows a roster change; a state event of that type from anyone but the admin is
 ignored; a mirror older than the bound refuses even when its content looks right; content claiming
