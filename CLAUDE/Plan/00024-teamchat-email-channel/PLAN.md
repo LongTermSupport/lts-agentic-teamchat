@@ -280,6 +280,17 @@ owner then. Task 1.3 also waits on the ccy job runner.
   seat in meta is ignored and never reaches a model's context. No reader or sender account is
   started until Task 1.2's room tests have landed; the room seat waits for this task as well and
   for Task 1.7.
+- [ ] ⬜ **Task 1.8**: the declaration of the channel, an **approved field** like the failover
+  switch's: a team entry's `comms` (reader, sender, room seat, by handle) carried by `declare` and
+  `apply` into the roster file and the derived roster, shipped off (a team that declares none is
+  byte for byte as before). Any change needs the owner's approval of the exact value: adding it,
+  changing any of the three handles, and removing it, since removal changes which rooms exist and
+  returns the accounts to the ordinary rooms, so a later edit of one handle is not covered by an
+  earlier approval. It is validated before approval is asked for (three distinct workers, not
+  parked, not failover seats, none the coordinator or a human), so a declaration that fails never
+  reaches the owner. Tests: an unapproved `comms` change is refused; a declaration with `comms`
+  set but not approved changes nothing (no rooms, no mirror, the same roster bytes); the
+  validation refusals; removal needs approval. The owner approves once, when the channel goes live.
 - [ ] ⬜ **Task 1.7**: a dedicated receipt event type, so the homeserver enforces what Task 1.6's
   first piece only checks in code: meta's `events_default` at 100, the receipt type at a level the
   member accounts hold, and free text from any seat in meta refused by the room itself. It must land

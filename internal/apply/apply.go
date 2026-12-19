@@ -560,9 +560,20 @@ func DeriveRoster(f RosterFile, team declare.Team, armed bool) (proto.Roster, er
 		r.Failover = deriveFailover(team, r.Members)
 	}
 	r.Failover.Returning = r.Failover.Returning || (f.Returning && r.Failover.Primary != "")
+	// The declared mail channel (Plan 00024): the three accounts by user id. The roster's own rule
+	// holds them to enrolled workers, not parked and not failover seats.
+	if team.Comms != (proto.Comms{}) {
+		r.Comms = proto.Comms{
+			Reader: proto.UserID(team.Comms.Reader, server), Sender: proto.UserID(team.Comms.Sender, server),
+			RoomSeat: proto.UserID(team.Comms.RoomSeat, server),
+		}
+	}
 	check := r
 	check.Rev = max(r.Rev, 1)
 	check.Rooms = proto.SideRooms{Reports: placeholderRoom("r"), Questions: placeholderRoom("q"), Meta: placeholderRoom("a")}
+	if r.Comms != (proto.Comms{}) {
+		check.Rooms.MailIn, check.Rooms.MailOut = placeholderRoom("i"), placeholderRoom("o")
+	}
 	if err := check.Validate(server, r.Team, placeholderRoom("m")); err != nil {
 		return proto.Roster{}, err
 	}
