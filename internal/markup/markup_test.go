@@ -47,8 +47,8 @@ func world() *fake {
 	return &fake{
 		questions: map[int]string{158: "https://matrix.to/#/!q:s/$newest?via=s", 7: "https://matrix.to/#/!q:s/$seven?via=s"},
 		issues: map[string]string{
-			"#159":                          "https://github.com/team/repo/issues/159",
-			"owner/repo#12":                 "https://github.com/owner/repo/issues/12",
+			"#159":          "https://github.com/team/repo/issues/159",
+			"owner/repo#12": "https://github.com/owner/repo/issues/12",
 		},
 	}
 }

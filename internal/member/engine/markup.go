@@ -80,7 +80,7 @@ func (e *Engine) expandMarkup(ctx context.Context, st sendTeam, text string) (st
 	out, err := markup.Expand(text, threadLinks{st: st, x: view.Index})
 	var te *markup.TokenError
 	if errors.As(err, &te) {
-		return "", exits.New(exits.CodeBody, &st.id, msgMarkupRefused,exits.Said(te.Token), exits.Said(te.Reason))
+		return "", exits.New(exits.CodeBody, &st.id, msgMarkupRefused, exits.Said(te.Token), exits.Said(te.Reason))
 	}
 	return out, err
 }
