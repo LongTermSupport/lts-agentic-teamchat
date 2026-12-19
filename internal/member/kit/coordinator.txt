@@ -192,6 +192,13 @@ The human reads on a client that renders markdown, often on a phone.
 - **Never a wall of text.** Prose running past three lines is the fault.
 - **Links go behind plain words**, `[open thread](<link>)`, never a bare URL. An issue or pull
   request is linked by its full URL, labelled `[repo#N](<full URL>)`, never by a bare number.
+  To link a question's thread write the token `[[Q54]]`, or `[[Q54|your words]]`: teamchat
+  checks the question and writes the link to the newest post in its thread, and refuses the
+  send, naming the token, if it cannot (an unknown question, or a thread with no post yet). A
+  bare `Q54` stays plain text, and code spans are never expanded: a double bracket meant
+  literally (a shell test, a JSON matrix) goes in a code span, or the send is refused. Issue tokens (`[[#159]]`,
+  `[[owner/repo#159]]`) are refused until the forge lookup exists; link an issue by its full
+  URL meanwhile.
 - Plain words: no internal ids, run ids, seat handles or jargon without saying what they are.
   Restate what an option means; never bare letters. Every message stands on its own.
 - Name a seat as the human's own tools show it (as `teamchat status` prints it), with what it is

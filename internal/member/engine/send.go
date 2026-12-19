@@ -133,6 +133,9 @@ func (e *Engine) prepSay(ctx context.Context, a wire.SayArgs, stdin *string) (pr
 	if err != nil {
 		return prepared{}, err
 	}
+	if text, err = e.expandForHumans(ctx, st, to, text); err != nil {
+		return prepared{}, err
+	}
 	return prepared{st: st, kind: state.SendText, compose: func(c proto.Composer) (proto.Outgoing, error) {
 		return c.Text(proto.Text{To: to, Text: text, Quiet: a.Quiet}, "", text)
 	}}, nil
