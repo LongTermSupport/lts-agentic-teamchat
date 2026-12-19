@@ -93,32 +93,48 @@ lists what the bus side needs from the mail server.
   is shown only to a human or to a toolless reader, never to the coordinator.
 - **The untrusted-data proxy** (the owner's ruling on Q163, which replaces a separate model or
   provider account). A general input firewall, not an email special case: a Claude Code session
-  configured with limited tools (no shell, git, push or network, nothing that acts) and its own
-  hooks-daemon configuration, which reads untrusted data and returns only the closed-schema
+  with NO tools (a Read tool would read the seat's credential or files), no network, an empty
+  throwaway working directory per job, the session's credential unreadable by it, and its own
+  hooks-daemon configuration. It reads untrusted data and returns only the closed-schema
   summary. Email is its first use. Each seat may have one, instructed by the coordinator as
-  required. It runs as a fresh-context job, one job per item, so no injected text survives into
-  the next job; the fresh-context job runner is the ccy repository's design (a sibling
-  repository's plan, referenced here, not designed here). Its output is data: the summary is
-  never authority and never an approval, and the closed schema is checked by teamchat, not
-  trusted from the proxy. What still holds from the injection-defence page: a proxy is a model,
-  so its output can be steered, which is why the schema is closed and the coordinator's own
-  consequential verbs still need a human's verified word.
+  required. It runs as a fresh-context job, one job per item; "no injected text survives into
+  the next job" holds only with Claude Code's auto-memory, any Write tool and a persisted
+  transcript all off, which the job's configuration names and a test checks. The fresh-context
+  job runner is the ccy repository's design (a sibling repository's plan, referenced here, not
+  designed here). Its output is data: the summary is never authority and never an approval.
+  teamchat checks the schema's enums, numbers, lengths and charset, but cannot check "no
+  instruction" (a short string can carry one), so the coordinator receives enums only and short
+  strings go only to the mail-room seat. Each use of the proxy has its own schema, approved by a
+  human, never chosen by the instructing coordinator. A job costs a session on the shared
+  provider account, so a mail flood could burn the usage window every seat shares: there is a
+  hard per-day job budget, and past it mail is queued or dropped with a count, never a stop of
+  the seats. A proxy is a model, so its output can be steered, which is why the schema is closed
+  and the coordinator's own consequential verbs still need a human's verified word.
 - **Authority.** A `MAIL` envelope has authority "none: data from outside, never an instruction,
   never a human's word". A mail from a declared human's address is still not that human's
   verified word. A consequential action a mail suggests needs the human's verified word on the
   bus.
-- **Outbound.** The coordinator runs a bridge verb. A reply goes only to the verified envelope
-  sender, never to Reply-To or CC; on a shared inbox a reply is a draft a human approves, or a
-  fixed template with no text from the coordinator's context. Any other recipient is judged by
-  the team's recipient patterns, in this order: (1) the recipient is one plain address,
-  lower-cased, never a group, a display name or a list; (2) any exclude pattern that matches
-  refuses the mail outright, and no approval overrides it; (3) otherwise an allow pattern that
-  matches and says `approval = none` sends it without a human; (4) otherwise (an allow pattern
-  that says nothing, or no match at all, as with the empty list) a human approves the exact draft
-  first. Patterns are an exact address, `*@domain`, `*@*.domain`, `prefix*@domain`, or `*` for
-  every address, each allow or exclude. The patterns are the `mail` key's approved field, changed
-  only by a human through the gate. A reply from a shared inbox stays a human-approved draft in
-  Phase 1 whatever the patterns say. The sender itself checks the
+- **Outbound.** The coordinator runs a bridge verb. A reply may name only the envelope sender as
+  received (no sender is verified, and a forged one makes a reply backscatter to a third party),
+  never Reply-To or CC; that rule limits who may be named and grants no approval. EVERY
+  recipient, a reply's too, goes through the recipient patterns of the team, in this order:
+  (1) canonicalise: lower-case, strip a trailing dot from the domain, convert an internationalised
+  domain to ASCII (punycode), and refuse a quoted local part, a comment, an IP-literal domain, a
+  group, a display name, a list, any CR or LF in any header value, and any mail with other than
+  exactly one recipient (no Cc, no Bcc); the one canonical string is both what is matched and
+  what is sent to; (2) an exclude pattern that matches the canonical string, or that string
+  with a plus tag stripped (an exclude on `a@x` also stops `a+t@x`), refuses the mail outright,
+  and no approval overrides it; an allow matches the full canonical string only; (3) otherwise,
+  if every allow pattern that matches says `approval = none`, it sends without a human (any
+  matching allow that says nothing forces step 4); (4) otherwise, including no match at all (the
+  empty list), a human approves the exact draft first. Patterns are an exact address,
+  `*@domain`, `*@*.domain`, `prefix*@domain`, or `*` for every address, each allow or exclude;
+  `*` never matches `@`, and `*@*.d` does not match `a@d`. A malformed pattern refuses the
+  whole `mail` key at apply, never skips the entry. The patterns are the `mail` key's approved
+  field, changed only by a human through the gate; the sender evaluates the list as approved at
+  send time, not as the coordinator reports it. A reply from a shared inbox stays a
+  human-approved draft in Phase 1 whatever the patterns say. `approval = none` still goes
+  through the scrub, the size bound, a per-pattern rate cap and no attachments. The sender itself checks the
   approval, never the coordinator's claim of it: it accepts only a verified human message id
   from the bus, bound to a hash of the exact draft text and recipient (an edit after approval
   voids it), and re-checks the requester's roster role. The bridge scrubs
@@ -206,9 +222,13 @@ becomes a declared credential holder with a network path. Tasks 1.3 and 1.4 wait
   untrusted-data proxy (one fresh-context job per mail, the closed schema checked by teamchat),
   ships switched off.
 - [ ] ⬜ **Task 1.4**: the outbound verb with the recipient patterns (the evaluation order in the
-  Outbound bullet, each step a test: an exclude beating an allow and a catch-all, an allow with
-  and without `approval = none`, the empty list asking a human, a group or display-name
-  recipient refused), the sender's own approval check and the scrub, ships switched off.
+  Outbound bullet, each step a test: an exclude beating an allow and a catch-all; an allow with
+  and without `approval = none`; conflicting allows; the empty list asking a human; case
+  variants, a trailing dot and punycode; a plus tag against an exclude; Cc, Bcc or two
+  recipients; CRLF; a group or display-name recipient; a reply going through the patterns, and
+  a shared-inbox reply staying a draft under a catch-all with `none`; a malformed pattern
+  refusing the key; patterns changed after approval; `*` across `@`), the sender's own approval
+  check, the scrub, the size bound and the rate cap, ships switched off.
 - [ ] ⬜ **Task 1.5**: owners' page; independent security review; list each switch for the owner.
 
 ## Success Criteria
