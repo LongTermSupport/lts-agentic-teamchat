@@ -1,0 +1,65 @@
+# Plan 00023: seat nicknames
+
+**Status**: In Progress
+**Created**: 2026-12-19
+**Owner**: dev
+**Priority**: Medium
+**Issue**: [#160](https://github.com/LongTermSupport/lts-agentic-teamchat/issues/160)
+
+## Overview
+
+A seat is named by its handle, which ends in a number, so a person reading chat or `teamchat status`
+cannot tell seats apart without a table. A team may declare a short label for a seat, a nickname,
+shown wherever a human sees the seat. The handle stays the identity: the nickname is a label, never
+an address, and decides no authority or routing. The design is settled on the issue (limits, chat
+display name, output form); the declaring launcher's side is its own issue.
+
+The declaration keeps per-seat settings as a map by handle in the team's entry, as `duties` and
+`models` are; `nicknames` is one more. apply writes each nickname onto the served roster's member,
+so a reader of a roster needs no second source.
+
+## Goals
+
+- A declared nickname shows in chat display names and in teamchat's own human output.
+- A team that declares none behaves as before.
+- The limits hold: 1 to 24 code points; letters, digits, space, hyphen, underscore; no leading or
+  trailing space, none doubled; never a handle's shape; unique in the team without case.
+
+## Non-Goals
+
+- The launcher's own output and session titles (its repository's issue).
+- Any use of a nickname for routing, addressing, roles or a refusal.
+
+## Tasks
+
+### Phase 1: the declaration
+
+- [x] ✅ **Task 1.1**: `nicknames` in the team entry: read, limits and uniqueness checked, carried on
+  the declared team and in `team.json`. Tests first. Not gated as `duties` is: a label decides no
+  authority and no routing.
+
+### Phase 2: the roster and the chat
+
+- [ ] ⬜ **Task 2.1**: An optional `nickname` on a roster member, written by apply from the
+  declaration alone and decoded by the roster reader, which refuses a breach of the limits. Tests
+  first, goldens regenerated.
+- [ ] ⬜ **Task 2.2**: apply sets the seat account's display name to the nickname at creation and on
+  every converge, and leaves a seat with none as it is; first checked against the homeserver's
+  setting that governs display names.
+
+### Phase 3: the output
+
+- [ ] ⬜ **Task 3.1**: `teamchat status` and the other human-facing prints show `nickname (handle)`;
+  machine output keeps the handle and gains the `nickname` field.
+- [ ] ⬜ **Task 3.2**: A page for team owners (the key, the limits, what a human sees), and an
+  independent review of the whole diff; every blocking finding resolved.
+
+## Success Criteria
+
+- [ ] A declared nickname shows in chat display names and in `teamchat status`.
+- [ ] A team that declares none is byte-identical in its roster and output.
+- [ ] Every new test was seen red before its code; the go-qa gate is green.
+
+## Delivery & Milestones
+
+- Not started: design settled on the issue and corrected once (a map by handle, not a member key).
