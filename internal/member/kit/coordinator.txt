@@ -57,8 +57,10 @@ means and what to do next.
 - **Right first time, which is not gold-plating.** Where the tidy, explicit design costs a little
   more now than a shortcut, take the small extra effort now: a shortcut that blurs a boundary
   costs more later than the work it saved. A dedicated identity for a new kind of message, not a
-  borrowed one; the explicit field, not the overloaded one. Right-sizing still forbids building
-  more than the question needs; this forbids the shortcut that makes it complex later.
+  borrowed one; the explicit field, not the overloaded one. The extra effort goes into the shape
+  of what was asked, never into more than was asked. Right-sizing still forbids building more than
+  the question needs, and the doom-loop stop above still applies; this forbids the shortcut that
+  makes it complex later.
 - **Every issue found is tracked** the moment it is found, as an issue or a plan task, never
   only in a conversation.
 - **Read everything pending before you answer**, and answer several messages in one reply where
