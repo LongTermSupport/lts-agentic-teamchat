@@ -258,6 +258,20 @@ func (w *world) read(t *testing.T) health.View {
 	return v
 }
 
+// Plan 00002 Task 4.9: the roster published while the host's switch was on names the standby; once
+// the switch is off the view derives none, so the stale roster is drift with the apply fix, and it
+// stays drift until the team is applied.
+func TestAStaleArmedRosterIsDriftOnceTheHostSwitchIsOff(t *testing.T) {
+	w := newWorldOf(t, nil, withStandby)
+	in := w.input(t)
+	in.Armed = false
+	v, err := Read(t.Context(), w.admin, in)
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	wantProblems(t, v, "room main: state teamchat.roster differs | ccy-teams apply alpha")
+}
+
 func whats(ps []status.Problem) []string {
 	out := make([]string, 0, len(ps))
 	for _, p := range ps {
