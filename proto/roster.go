@@ -103,6 +103,9 @@ func (r Roster) RestartReceiptFrom(target, sender string) bool {
 // team record written before meta existed has none, and Encode writes it only when set.
 type SideRooms struct {
 	Reports, Questions, Meta string
+	// MailIn and MailOut are the two comms rooms (Plan 00024): both set or neither, each its own
+	// room. A reader from before them ignores their keys.
+	MailIn, MailOut string
 }
 
 // Forge is the roster's `forge` section: the allow-list of A 9.2. C decodes a declaration's
@@ -228,6 +231,7 @@ func decodeRooms(f *fields, obj Value) SideRooms {
 	rf := readFields(obj, "shape")
 	rooms := SideRooms{
 		Reports: rf.str("reports", true, "shape"), Questions: rf.str("questions", true, "shape"), Meta: rf.str("meta", false, "shape"),
+		MailIn: rf.str("mail_in", false, "shape"), MailOut: rf.str("mail_out", false, "shape"),
 	}
 	f.fail(rf.rule)
 	return rooms
@@ -349,10 +353,23 @@ func (r Roster) Validate(server, team, mainRoom string) error {
 func validSideRooms(rooms SideRooms, mainRoom string) bool {
 	ok := ValidRoomID(rooms.Reports) && ValidRoomID(rooms.Questions) && rooms.Reports != rooms.Questions &&
 		rooms.Reports != mainRoom && rooms.Questions != mainRoom
-	if rooms.Meta == "" {
-		return ok
+	if rooms.Meta != "" {
+		ok = ok && ValidRoomID(rooms.Meta) && !slices.Contains([]string{mainRoom, rooms.Reports, rooms.Questions}, rooms.Meta)
 	}
-	return ok && ValidRoomID(rooms.Meta) && !slices.Contains([]string{mainRoom, rooms.Reports, rooms.Questions}, rooms.Meta)
+	return ok && validMailRooms(rooms, mainRoom)
+}
+
+// validMailRooms holds the two comms rooms to both or neither, each a room ID of its own: not main,
+// not another side room, not each other.
+func validMailRooms(rooms SideRooms, mainRoom string) bool {
+	if rooms.MailIn == "" && rooms.MailOut == "" {
+		return true
+	}
+	if !ValidRoomID(rooms.MailIn) || !ValidRoomID(rooms.MailOut) || rooms.MailIn == rooms.MailOut {
+		return false
+	}
+	taken := []string{mainRoom, rooms.Reports, rooms.Questions, rooms.Meta}
+	return !slices.Contains(taken, rooms.MailIn) && !slices.Contains(taken, rooms.MailOut)
 }
 
 // ID is the side room of purpose's ID, "" for main or a purpose that is not a room's.
@@ -364,15 +381,22 @@ func (rooms SideRooms) ID(purpose string) string {
 		return rooms.Questions
 	case PurposeMeta:
 		return rooms.Meta
+	case PurposeMailIn:
+		return rooms.MailIn
+	case PurposeMailOut:
+		return rooms.MailOut
 	}
 	return ""
 }
 
-// Encode is the roster's `rooms` section, `meta` only when set.
+// Encode is the roster's `rooms` section, `meta` and the two comms rooms only when set.
 func (rooms SideRooms) Encode() Value {
 	members := []Member{M("reports", Str(rooms.Reports)), M("questions", Str(rooms.Questions))}
 	if rooms.Meta != "" {
 		members = append(members, M("meta", Str(rooms.Meta)))
+	}
+	if rooms.MailIn != "" {
+		members = append(members, M("mail_in", Str(rooms.MailIn)), M("mail_out", Str(rooms.MailOut)))
 	}
 	return Obj(members...)
 }

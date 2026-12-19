@@ -17,6 +17,11 @@ const (
 	PurposeReports   = "reports"
 	PurposeQuestions = "questions"
 	PurposeMeta      = "meta"
+	// The two comms rooms of Plan 00024: the reader account's checked summaries (in) and the
+	// coordinator's send requests, the sender's drafts and results and a human's approvals (out).
+	// A roster names them or neither; no room is made for a team that does not declare them.
+	PurposeMailIn  = "mail-in"
+	PurposeMailOut = "mail-out"
 )
 
 // The two closed sets of room purposes, by audience. A human purpose's room is one humans are
