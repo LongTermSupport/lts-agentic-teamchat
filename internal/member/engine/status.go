@@ -207,7 +207,7 @@ func sameState(a, b wire.State) bool {
 }
 
 func (e *Engine) statusRow(h *held, owed bool) state.StatusTeam {
-	row := state.StatusTeam{Team: h.id, Down: h.health.Down || owed, Delivery: e.cfg.Delivery, Live: e.liveLocked(), Pending: h.pending(), Awaiting: h.awaiting()}
+	row := state.StatusTeam{Team: h.id, Down: h.shown().Down || owed, Delivery: e.cfg.Delivery, Live: e.liveLocked(), Pending: h.pending(), Awaiting: h.awaiting()}
 	row.LiveGap = e.socketGapLocked()
 	row.Stalled = e.stall.stalled && row.Pending > 0
 	row.Member, row.Colour = h.member(), teamColour(h.id, h.health.Colour)

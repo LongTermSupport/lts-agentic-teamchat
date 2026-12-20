@@ -157,7 +157,7 @@ func (e *Engine) begun(h *held) bool {
 
 // provable is whether h's entries are this proof's to settle.
 func (e *Engine) provable(h *held) bool {
-	return !h.removed && !h.refused && e.begun(h)
+	return !h.removed && !h.refused && !h.takenDown() && e.begun(h)
 }
 
 // seek is a round's work: every nonce watched, and where each transcript's scan starts when

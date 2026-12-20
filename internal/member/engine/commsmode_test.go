@@ -133,6 +133,15 @@ func TestATeamThatLearnsItIsAMailAccountBesideAnotherIsTakenDownAlone(t *testing
 	case <-time.After(5 * time.Second):
 		t.Fatal("the learner's team goroutine was not stopped")
 	}
+	// A request that names the taken-down learner is refused with the one-team reason, as a mail
+	// account's, not judged as an ordinary seat's: the team stays a mail account for its life, so no
+	// ordinary op reaches a handler with its credentials.
+	for _, op := range []string{"hello", "again"} {
+		a := w.say(&torn, op, "someone")
+		if a.d.Error == nil || !strings.Contains(a.d.Error.Message, "one team only") {
+			t.Errorf("a say naming the taken-down learner: %+v, want a refusal naming the one-team rule", a.d)
+		}
+	}
 	w.local(func() {
 		if o := w.e.teams[tid(t, "ops")].shown(); o.Down || o.Stopped != "" {
 			t.Errorf("the ordinary team was shown %+v by a neighbour's file", o)

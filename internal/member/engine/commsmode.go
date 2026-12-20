@@ -10,7 +10,10 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 )
 
-const msgMailAccount exits.Template = "this seat is a mail account: it serves verify and status only, not {}"
+const (
+	msgMailAccount exits.Template = "this seat is a mail account: it serves verify and status only, not {}"
+	msgMailAlone   exits.Template = "team {} is a mail account that was taken down: a mail account's engine holds that one team only"
+)
 
 // commsAllowed are the only ops a mail account's engine serves (Plan 00024 Task 1.12). It is an
 // allow-list: an op added to the link later is refused here until someone allows it on purpose.
@@ -22,19 +25,35 @@ var commsAllowed = []string{wire.OpVerify, wire.OpStatus}
 var ErrMailAccountAlone = errors.New("engine: a mail account's engine holds that one team only")
 
 // isMail is whether h's seat is a mail account: its bundle said so at the add, or its team has
-// learned it since (a bundle that was torn at the add and read later).
+// learned it since (a bundle that was torn at the add and read later). It stays true for the life of
+// the team, taken down or not: that is a different question from whether the team still counts
+// toward the one-team rule (countsAsMail), and the allow-list and every handler's refusal rest on
+// this one.
 func (h *held) isMail() bool {
-	return h.aloneErr == "" && (h.commsKind != "" || (h.team != nil && h.team.CommsKind() != ""))
+	return h.commsKind != "" || (h.team != nil && h.team.CommsKind() != "")
 }
+
+// countsAsMail is whether h is a mail account the engine still serves: one the one-team rule has
+// not taken down. The engine-wide allow-list gate applies while one is held; a taken-down one is
+// refused by the handlers (takenDown) and no longer judges the team beside it.
+func (h *held) countsAsMail() bool { return h.isMail() && h.aloneErr == "" }
+
+// takenDown is whether the one-team rule took h down after its add. Every handler that resolves a
+// team refuses it (eligible, heldFor, stoppedErr, provable), so no request that names it reaches a
+// handler as an ordinary seat's.
+func (h *held) takenDown() bool { return h.aloneErr != "" }
 
 // enforceMailAlone judges the one-team rule again, on the state goroutine, for a team that learned
 // it is a mail account after its add (a bundle that was torn then and read since). The learner is
 // taken down alone, its goroutine cancelled and the reason shown as its health, so the team beside
-// it is served as an ordinary team and not refused for a neighbour's file.
+// it is served as an ordinary team and not refused for a neighbour's file. With two live teams it
+// takes down every mail team, a mail team that was first and alone included: two live teams of which
+// one is a mail account is the state the rule forbids, and the engine does not guess which of them
+// was meant. It runs on a Serve, so status reads stale until the next request.
 func (e *Engine) enforceMailAlone() {
 	live := 0
 	for _, h := range e.teams {
-		if !h.removed && h.aloneErr == "" {
+		if !h.removed && !h.takenDown() {
 			live++
 		}
 	}
@@ -42,7 +61,7 @@ func (e *Engine) enforceMailAlone() {
 		return
 	}
 	for id, h := range e.teams {
-		if h.removed || !h.isMail() {
+		if h.removed || !h.countsAsMail() {
 			continue
 		}
 		h.aloneErr = fmt.Sprintf("%v: team %s learned it is a mail account beside another team", ErrMailAccountAlone, id)
@@ -59,7 +78,7 @@ func (e *Engine) enforceMailAlone() {
 // with this reason.
 func (e *Engine) checkMailAlone(h *held) error {
 	for id, o := range e.teams {
-		if o.removed || id == h.id {
+		if o.removed || id == h.id || o.takenDown() {
 			continue
 		}
 		if h.isMail() || o.isMail() {
@@ -78,7 +97,7 @@ func (e *Engine) mailRefusal(ctx context.Context, op string) (wire.Done, bool) {
 	if err := e.do(ctx, func() {
 		e.enforceMailAlone()
 		for _, h := range e.teams {
-			if !h.removed && h.isMail() {
+			if !h.removed && h.countsAsMail() {
 				mail = true
 			}
 		}

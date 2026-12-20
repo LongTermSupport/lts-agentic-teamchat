@@ -43,6 +43,8 @@ func (e *Engine) heldFor(t paths.TeamID) (*held, error) {
 	switch {
 	case h == nil || h.removed:
 		return nil, team.ErrRemoved
+	case h.takenDown():
+		return nil, exits.New(exits.CodeUsage, &t, msgMailAlone, exits.Team(t))
 	case h.refused:
 		return nil, exits.New(exits.CodeStore, &t, msgStoreRefused, exits.Team(t))
 	}
