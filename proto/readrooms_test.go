@@ -82,13 +82,20 @@ func TestASeatIsDeliveredNothingFromARoomItsKindDoesNotRead(t *testing.T) {
 			}
 			j := judge(t, seat.self, purpose)
 			j.Roster = roster
-			for _, poster := range posters {
-				for pname, post := range posts {
-					v := j.Judge(mustParse(t, event(poster, 0, post(seat.self))))
-					if v.Outcome == Deliver || v.Outcome == Fact {
-						t.Errorf("%s (%s) judging %s by %s in %s: %+v, want nothing delivered", sname, seat.self, pname, poster, purpose, v)
-					}
-				}
+			expectNothingDelivered(t, j, sname+" in "+purpose, posters, posts)
+		}
+	}
+}
+
+// expectNothingDelivered judges every post of every poster for the judge's seat and fails for each
+// that is delivered or recorded as a fact.
+func expectNothingDelivered(t *testing.T, j Judge, label string, posters []string, posts map[string]func(to string) string) {
+	t.Helper()
+	for _, poster := range posters {
+		for pname, post := range posts {
+			v := j.Judge(mustParse(t, event(poster, 0, post(j.Self))))
+			if v.Outcome == Deliver || v.Outcome == Fact {
+				t.Errorf("%s (%s) judging %s by %s: %+v, want nothing delivered", label, j.Self, pname, poster, v)
 			}
 		}
 	}

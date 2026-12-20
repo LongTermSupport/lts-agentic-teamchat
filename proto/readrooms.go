@@ -4,14 +4,14 @@ package proto
 // mail-in, the sender mail-out, the room seat the room seat, anyone else, and every user of a team
 // that declares nothing, an ordinary seat ("").
 func (c Comms) KindOf(user string) string {
-	switch {
-	case user == "":
+	switch user {
+	case "":
 		return ""
-	case user == c.Reader:
+	case c.Reader:
 		return PurposeMailIn
-	case user == c.Sender:
+	case c.Sender:
 		return PurposeMailOut
-	case user == c.RoomSeat:
+	case c.RoomSeat:
 		return KindRoomSeat
 	}
 	return ""

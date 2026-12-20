@@ -66,22 +66,28 @@ func TestAHostileMailBodyStaysInsideItsBodyLine(t *testing.T) {
 		if len(lines) != len(plain) {
 			t.Errorf("%s: the entry has %d lines, a plain mail has %d: %q", name, len(lines), len(plain), lines)
 		}
-		bodies := 0
-		for _, l := range lines {
-			if !strings.HasPrefix(l, "body: ") {
-				continue
-			}
-			bodies++
-			for _, r := range l {
-				if r < 0x20 || r > 0x7e {
-					t.Errorf("%s: the body line holds %U, want visible ASCII only: %q", name, r, l)
-				}
-			}
+		bodies, odd := bodyLinesOf(lines)
+		for _, l := range odd {
+			t.Errorf("%s: the body line holds a character that is not visible ASCII: %q", name, l)
 		}
-		if bodies != 1 {
-			t.Errorf("%s: %d body lines, want 1", name, bodies)
+		if len(bodies) != 1 {
+			t.Errorf("%s: %d body lines, want 1", name, len(bodies))
 		}
 	}
+}
+
+// bodyLinesOf is the entry's body lines, and those of them that hold anything but visible ASCII.
+func bodyLinesOf(lines []string) (bodies, odd []string) {
+	for _, l := range lines {
+		if !strings.HasPrefix(l, "body: ") {
+			continue
+		}
+		bodies = append(bodies, l)
+		if strings.ContainsFunc(l, func(r rune) bool { return r < 0x20 || r > 0x7e }) {
+			odd = append(odd, l)
+		}
+	}
+	return bodies, odd
 }
 
 // A delivery with a mail in it heads the mail in a section of its own, after the notices, and counts
