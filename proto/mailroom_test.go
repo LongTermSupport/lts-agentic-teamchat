@@ -106,10 +106,10 @@ func TestAnAccountAtAnotherLevelThanTheDesignGivesItIsRefused(t *testing.T) {
 		purpose, self string
 		mutate        func([]StateEvent) []StateEvent
 	}{
-		"the reader higher":              {PurposeMailIn, workerID, setLevel(t, workerID, 50)},
-		"the reader lower":               {PurposeMailIn, workerID, setLevel(t, workerID, 0)},
-		"the sender lower":               {PurposeMailOut, lxcWorkerID, setLevel(t, lxcWorkerID, 10)},
-		"the sender at admin level":      {PurposeMailOut, lxcWorkerID, setLevel(t, lxcWorkerID, 100)},
+		"the reader higher":               {PurposeMailIn, workerID, setLevel(t, workerID, 50)},
+		"the reader lower":                {PurposeMailIn, workerID, setLevel(t, workerID, 0)},
+		"the sender lower":                {PurposeMailOut, lxcWorkerID, setLevel(t, lxcWorkerID, 10)},
+		"the sender at admin level":       {PurposeMailOut, lxcWorkerID, setLevel(t, lxcWorkerID, 100)},
 		"an account the room never lists": {PurposeMailIn, unlisted, func(s []StateEvent) []StateEvent { return s }},
 	} {
 		mustRefuse(t, name, CheckMailRoom(c.mutate(mailRoomState(t, c.purpose)), testServer, "myteam", c.self, c.purpose))

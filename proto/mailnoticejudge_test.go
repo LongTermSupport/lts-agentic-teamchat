@@ -110,10 +110,10 @@ func TestAnythingTheRoomSeatPostsInMainButANoticeIsDropped(t *testing.T) {
 func TestNothingInMainIsDeliveredToTheRoomSeat(t *testing.T) {
 	seat := commsJudge(t, roomSeatID)
 	for name, ev := range map[string]string{
-		"a text addressed to it":        event(coordID, 0, textContent([]string{roomSeatID}, "")),
-		"a ping addressed to it":        event(coordID, 0, pingContent("review", []string{roomSeatID}, "", "")),
-		"an admin notice":               event(adminID, 0, noticeContent(EventLeft, workerID, []string{roomSeatID})),
-		"a human mentioning it":         event(aliceID, 0, humanContent(mention(roomSeatID))),
+		"a text addressed to it": event(coordID, 0, textContent([]string{roomSeatID}, "")),
+		"a ping addressed to it": event(coordID, 0, pingContent("review", []string{roomSeatID}, "", "")),
+		"an admin notice":        event(adminID, 0, noticeContent(EventLeft, workerID, []string{roomSeatID})),
+		"a human mentioning it":  event(aliceID, 0, humanContent(mention(roomSeatID))),
 	} {
 		if v := seat.Judge(mustParse(t, ev)); v.Outcome != Ignore {
 			t.Errorf("%s: the room seat's verdict is %+v, want an ignore", name, v)

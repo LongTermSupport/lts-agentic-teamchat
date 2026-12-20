@@ -10,8 +10,8 @@ func TestEveryPowerLevelsABuilderMakesPassTheMembersCheck(t *testing.T) {
 	ids := allRooms()
 	ids.MailIn, ids.MailOut = mailInRoom, mailOutRoom
 	for name, r := range map[string]Roster{
-		"a team with no channel":          testRoster(t),
-		"a team that declares a channel":  withComms(testRoster(t)),
+		"a team with no channel":         testRoster(t),
+		"a team that declares a channel": withComms(testRoster(t)),
 	} {
 		for _, purpose := range []string{PurposeMain, PurposeQuestions, PurposeReports} {
 			spec := specFor(t, Desired(testServer, r, ids, "", ""), purpose)

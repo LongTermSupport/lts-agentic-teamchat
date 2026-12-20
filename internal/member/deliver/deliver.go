@@ -80,7 +80,7 @@ type Facts struct {
 	// trailing facts that make a delivery of their own.
 	MailWaiting []proto.MailWaiting
 	Receipts    []state.Sent
-	Holds     func(ids []string, rows []state.SentKey) bool
+	Holds       func(ids []string, rows []state.SentKey) bool
 	// Demoted is whether the seat is now a worker of the team: a `role` bounce among its
 	// receipts says it is no longer the coordinator (Plan 00002 Task 1.8b).
 	Demoted bool

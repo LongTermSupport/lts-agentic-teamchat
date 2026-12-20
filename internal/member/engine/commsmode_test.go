@@ -10,8 +10,8 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
-	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
@@ -196,30 +196,30 @@ const (
 // op, so the refusal is the rule's and not an argument error ahead of it. "ID" stands for any well
 // formed event id.
 var takenDownTable = map[string]struct{ class, args string }{
-	wire.OpRecv:      {namedRefused, `{"team":"alpha"}`},
-	wire.OpInbox:     {namedRefused, `{"team":"alpha"}`},
-	wire.OpStatus:    {namedServed, `{"team":"alpha"}`},
-	wire.OpWait:      {namedRefused, `{"team":"alpha","timeout_s":1}`},
-	wire.OpVerify:    {namedRefused, `{"team":"alpha","id":"$e","room":null}`},
-	wire.OpHistory:   {namedRefused, `{"team":"alpha","room":"main","limit":1}`},
-	wire.OpMedia:     {namedRefused, `{"team":"alpha","id":"$e","room":null,"out":null}`},
-	wire.OpPermalink: {namedRefused, `{"team":"alpha","id":"$e"}`},
-	wire.OpReply:     {namedRefused, `{"team":"alpha","id":"$e","verb":null,"ref":null,"to_coordinator":false,"quiet":false}`},
-	wire.OpSay:       {namedRefused, `{"team":"alpha","to":["x"],"to_coordinator":false,"wait_contact":false,"quiet":false}`},
-	wire.OpPing:      {namedRefused, `{"team":"alpha","verb":"ping","ref":null,"to":["x"],"to_coordinator":false,"branch":null}`},
-	wire.OpRestart:   {namedRefused, `{"team":"alpha","seat":"x"}`},
-	wire.OpReport:    {namedRefused, `{"team":"alpha"}`},
-	wire.OpAskHuman:  {namedRefused, `{"team":"alpha","for":[],"re":[],"remind_after_s":null,"check":false,"handoff":false,"direct":false}`},
-	wire.OpThread:    {namedRefused, `{"team":"alpha","q":"q","note":false,"notify":false,"quiet":false}`},
-	wire.OpClose:     {namedRefused, `{"team":"alpha","qs":["q"]}`},
-	wire.OpReopen:    {namedRefused, `{"team":"alpha","q":"q"}`},
-	wire.OpRetitle:   {namedRefused, `{"team":"alpha","q":"q"}`},
-	wire.OpBump:      {namedRefused, `{"team":"alpha","qs":["q"],"waiting":false,"note":null,"min_age_s":0}`},
-	wire.OpQuestions: {namedRefused, `{"team":"alpha","all":false,"waiting":false,"for":null,"digest":false}`},
-	wire.OpSentStatus: {namedRefused, `{"team":"alpha","id":null,"all_open":true}`},
-	wire.OpDropped:   {namedRefused, `{"team":"alpha"}`},
-	wire.OpMailNotice: {namedRefused, `{"team":"alpha","event":"$e","kind":"new"}`},
-	wire.OpBatch:     {namedRefused, `{"actions":[{"line":1,"op":"say","args":{"team":"alpha","to":["x"],"to_coordinator":false,"wait_contact":false,"quiet":false},"stdin":"x","stdin_bytes":0}]}`},
+	wire.OpRecv:             {namedRefused, `{"team":"alpha"}`},
+	wire.OpInbox:            {namedRefused, `{"team":"alpha"}`},
+	wire.OpStatus:           {namedServed, `{"team":"alpha"}`},
+	wire.OpWait:             {namedRefused, `{"team":"alpha","timeout_s":1}`},
+	wire.OpVerify:           {namedRefused, `{"team":"alpha","id":"$e","room":null}`},
+	wire.OpHistory:          {namedRefused, `{"team":"alpha","room":"main","limit":1}`},
+	wire.OpMedia:            {namedRefused, `{"team":"alpha","id":"$e","room":null,"out":null}`},
+	wire.OpPermalink:        {namedRefused, `{"team":"alpha","id":"$e"}`},
+	wire.OpReply:            {namedRefused, `{"team":"alpha","id":"$e","verb":null,"ref":null,"to_coordinator":false,"quiet":false}`},
+	wire.OpSay:              {namedRefused, `{"team":"alpha","to":["x"],"to_coordinator":false,"wait_contact":false,"quiet":false}`},
+	wire.OpPing:             {namedRefused, `{"team":"alpha","verb":"ping","ref":null,"to":["x"],"to_coordinator":false,"branch":null}`},
+	wire.OpRestart:          {namedRefused, `{"team":"alpha","seat":"x"}`},
+	wire.OpReport:           {namedRefused, `{"team":"alpha"}`},
+	wire.OpAskHuman:         {namedRefused, `{"team":"alpha","for":[],"re":[],"remind_after_s":null,"check":false,"handoff":false,"direct":false}`},
+	wire.OpThread:           {namedRefused, `{"team":"alpha","q":"q","note":false,"notify":false,"quiet":false}`},
+	wire.OpClose:            {namedRefused, `{"team":"alpha","qs":["q"]}`},
+	wire.OpReopen:           {namedRefused, `{"team":"alpha","q":"q"}`},
+	wire.OpRetitle:          {namedRefused, `{"team":"alpha","q":"q"}`},
+	wire.OpBump:             {namedRefused, `{"team":"alpha","qs":["q"],"waiting":false,"note":null,"min_age_s":0}`},
+	wire.OpQuestions:        {namedRefused, `{"team":"alpha","all":false,"waiting":false,"for":null,"digest":false}`},
+	wire.OpSentStatus:       {namedRefused, `{"team":"alpha","id":null,"all_open":true}`},
+	wire.OpDropped:          {namedRefused, `{"team":"alpha"}`},
+	wire.OpMailNotice:       {namedRefused, `{"team":"alpha","event":"$e","kind":"new"}`},
+	wire.OpBatch:            {namedRefused, `{"actions":[{"line":1,"op":"say","args":{"team":"alpha","to":["x"],"to_coordinator":false,"wait_contact":false,"quiet":false},"stdin":"x","stdin_bytes":0}]}`},
 	wire.OpHookSessionStart: {namesNoTeam, `{}`},
 	wire.OpHookPrompt:       {namesNoTeam, `{}`},
 	wire.OpHookStop:         {namesNoTeam, `{}`},

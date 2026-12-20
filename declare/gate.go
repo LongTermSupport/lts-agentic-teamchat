@@ -113,7 +113,7 @@ func (in Input) Gated() Gated {
 	g := Gated{
 		Humans: sorted(in.Team.Humans), Coordinator: in.Team.Coordinator, Duties: maps.Clone(in.Team.Duties),
 		Standbys: slices.Clone(in.Team.Standbys), Comms: in.Team.Comms,
-		Policy: in.Team.Policy.clone(),
+		Policy:   in.Team.Policy.clone(),
 		Networks: sorted(in.Team.Networks),
 		URL:      in.Team.URL, Trust: in.Team.Trust,
 	}

@@ -100,20 +100,20 @@ func TestTheMirrorDecoderIsStrict(t *testing.T) {
 func TestTheMirrorIsReadFromTheAdminsEventAloneAndFreshByTheHomeserversStamp(t *testing.T) {
 	r := testRoster(t)
 	bound := MirrorBoundMS
-	fresh := adminMirror(t, r,mirrorNow-1_000)
+	fresh := adminMirror(t, r, mirrorNow-1_000)
 
 	cases := map[string]struct {
 		state []StateEvent
 		ok    bool
 	}{
-		"fresh, from the admin":       {[]StateEvent{fresh}, true},
-		"just inside the bound":       {[]StateEvent{adminMirror(t, r,mirrorNow-bound)}, true},
-		"one millisecond past it":     {[]StateEvent{adminMirror(t, r,mirrorNow-bound-1)}, false},
-		"stale by the stamp, content claims fresh": {[]StateEvent{adminMirror(t, r,mirrorNow-10*bound)}, false},
-		"no stamp at all":             {[]StateEvent{adminMirror(t, r,0)}, false},
-		"stamped far in the future":   {[]StateEvent{adminMirror(t, r,mirrorNow+10*bound)}, false},
-		"no mirror":                   {nil, false},
-		"another type":                {[]StateEvent{{Type: "teamchat.colour", Sender: AdminID(testServer), OriginMS: mirrorNow, Content: Obj()}}, false},
+		"fresh, from the admin":                    {[]StateEvent{fresh}, true},
+		"just inside the bound":                    {[]StateEvent{adminMirror(t, r, mirrorNow-bound)}, true},
+		"one millisecond past it":                  {[]StateEvent{adminMirror(t, r, mirrorNow-bound-1)}, false},
+		"stale by the stamp, content claims fresh": {[]StateEvent{adminMirror(t, r, mirrorNow-10*bound)}, false},
+		"no stamp at all":                          {[]StateEvent{adminMirror(t, r, 0)}, false},
+		"stamped far in the future":                {[]StateEvent{adminMirror(t, r, mirrorNow+10*bound)}, false},
+		"no mirror":                                {nil, false},
+		"another type":                             {[]StateEvent{{Type: "teamchat.colour", Sender: AdminID(testServer), OriginMS: mirrorNow, Content: Obj()}}, false},
 	}
 	for name, c := range cases {
 		_, err := MirrorOf(c.state, testServer, mirrorNow, bound)
@@ -139,13 +139,13 @@ func TestTheMirrorIsReadFromTheAdminsEventAloneAndFreshByTheHomeserversStamp(t *
 // admin rewrites the event, and not before. The window is the bound, which the design states.
 func TestAMirrorFollowsARosterChangeOnceItIsRewritten(t *testing.T) {
 	r := testRoster(t)
-	before, err := MirrorOf([]StateEvent{adminMirror(t, r,mirrorNow-1_000)}, testServer, mirrorNow, MirrorBoundMS)
+	before, err := MirrorOf([]StateEvent{adminMirror(t, r, mirrorNow-1_000)}, testServer, mirrorNow, MirrorBoundMS)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.Rev++
 	r.Humans = append(slices.Clone(r.Humans), "@later:"+testServer)
-	after, err := MirrorOf([]StateEvent{adminMirror(t, r,mirrorNow-500)}, testServer, mirrorNow, MirrorBoundMS)
+	after, err := MirrorOf([]StateEvent{adminMirror(t, r, mirrorNow-500)}, testServer, mirrorNow, MirrorBoundMS)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -100,12 +100,12 @@ type world struct {
 	bundled []string
 	// bundleRoom is the room each bundled handle's bundle was given, the last time.
 	bundleRoom map[string]string
-	reaches []Reach
-	crash   *crashing
-	lie     func(*Answer) // a child that answers what it was not asked
-	regKeys []string
-	ports   []int
-	gidErr  error
+	reaches    []Reach
+	crash      *crashing
+	lie        func(*Answer) // a child that answers what it was not asked
+	regKeys    []string
+	ports      []int
+	gidErr     error
 
 	files       memFiles
 	rotateWrite host.FileWriter // a CA rotation's writer; nil is state.WriteFile

@@ -165,16 +165,16 @@ var (
 	// checkVerifyRoom is verify's own: the sender of a declared mail channel verifies approvals in
 	// mail-out (Plan 00024), a room media and history do not read.
 	checkVerifyRoom = &checker{oneOf(append([]string{roomMailOut}, historyRooms...)...), "--{} is main, questions or mail-out"}
-	checkHistRoom  = &checker{oneOf(append([]string{"reports"}, historyRooms...)...), "--{} is main, questions or reports"}
-	checkAnswer    = &checker{proto.IsAnswerVerb, "--{} is one of ack, nack, done, blocked"}
-	checkBranch    = &checker{proto.ValidBranch, "--{} takes a branch name"}
-	checkRole      = &checker{oneOf(proto.RoleCoordinator, proto.RoleWorker), "--{} is coordinator or worker"}
-	checkEvent     = &checker{proto.ValidEventID, "<{}> is an event id: $ and 43 characters"}
-	checkEventFlag = &checker{proto.ValidEventID, "--{} takes an event id: $ and 43 characters"}
+	checkHistRoom   = &checker{oneOf(append([]string{"reports"}, historyRooms...)...), "--{} is main, questions or reports"}
+	checkAnswer     = &checker{proto.IsAnswerVerb, "--{} is one of ack, nack, done, blocked"}
+	checkBranch     = &checker{proto.ValidBranch, "--{} takes a branch name"}
+	checkRole       = &checker{oneOf(proto.RoleCoordinator, proto.RoleWorker), "--{} is coordinator or worker"}
+	checkEvent      = &checker{proto.ValidEventID, "<{}> is an event id: $ and 43 characters"}
+	checkEventFlag  = &checker{proto.ValidEventID, "--{} takes an event id: $ and 43 characters"}
 	// checkNoticeKind is mail-notice's kind: the closed table of what the room seat may say.
 	checkNoticeKind = &checker{oneOf(proto.MailNoticeKinds...), "<{}> is one of new, approval-needed, refused"}
-	checkQ         = &checker{proto.ValidQuestion, "<{}> is a question as Q<n>, such as Q4"}
-	checkHook      = &checker{oneOf(HookEvents...), "<{}> is one of session-start, user-prompt-submit, stop, session-end, pre-tool-use"}
+	checkQ          = &checker{proto.ValidQuestion, "<{}> is a question as Q<n>, such as Q4"}
+	checkHook       = &checker{oneOf(HookEvents...), "<{}> is one of session-start, user-prompt-submit, stop, session-end, pre-tool-use"}
 )
 
 // The verbs' names that the code names.
