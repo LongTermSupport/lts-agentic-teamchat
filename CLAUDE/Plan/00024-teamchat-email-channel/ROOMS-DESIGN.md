@@ -252,9 +252,11 @@ Rules the review added, all ruled by the coordinator, each with its test:
    millisecond). Only mail taken **in order** raises the mark, one with every older mail of the room
    already taken: the sync's take while nothing older waits, and the catch-up's page, which the cap
    stops at its first refusal; a mail taken ahead of an older one never does, so a restart does not
-   skip mail that was never taken. A restart reads the room from its beginning to find the mark, a
-   page of 100 events and up to 8 pages a pass, so a history of N events takes about N/800 passes
-   before new mail is seen. The key is new to the store: the store's decoder refuses an unknown
+   skip mail that was never taken. A restart looks the mark's event up (GET /context, limit 0) and
+   reads on from the token it gives, one request however long the history; a mark whose event the
+   room does not hold (the lookup is 404) reads the room from its beginning, a page of 100 events
+   and up to 8 pages a pass, so a history of N events takes about N/800 passes, and passes the
+   mark by time. The fake's /context is the specification's shape, no recorded Tuwunel exchange. The key is new to the store: the store's decoder refuses an unknown
    key, so a binary from before it cannot load a store that holds one, and a downgrade drops the
    store. A refused mail is counted once by its id, in memory.
    Tests: an acknowledged mail does not return after a restart, nor does more than the ledger

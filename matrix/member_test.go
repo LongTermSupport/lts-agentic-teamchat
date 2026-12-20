@@ -296,6 +296,33 @@ func TestState(t *testing.T) {
 	}
 }
 
+// Context names an event and gives a token that reads on from it (limit 0): a forward read from End
+// holds the events after it and not the event, and an event the room does not hold is not found.
+func TestContextGivesAPlaceToReadOnFrom(t *testing.T) {
+	srv := newServer(t)
+	f := room(t, srv)
+	var ids []string
+	for _, body := range []string{"one", "two", "three"} {
+		id, err := f.alice.Send(t.Context(), f.id, "m.room.message", "", json.RawMessage(`{"msgtype":"m.text","body":"`+body+`"}`))
+		if err != nil {
+			t.Fatalf("send %s: %v", body, err)
+		}
+		ids = append(ids, id)
+	}
+	got, err := f.bob.Context(t.Context(), f.id, ids[1])
+	if err != nil || !strings.Contains(string(got.Event), ids[1]) || got.End == "" {
+		t.Fatalf("context = %+v, %v", got, err)
+	}
+	page, err := f.bob.Messages(t.Context(), f.id, MessagesRequest{From: got.End, Dir: Forward, Limit: 10, Types: []string{"m.room.message"}})
+	if err != nil || len(page.Chunk) != 1 || !strings.Contains(string(page.Chunk[0]), ids[2]) {
+		t.Fatalf("a read forward from the context's end gave %d events (%v), want only the third", len(page.Chunk), err)
+	}
+	_, err = f.bob.Context(t.Context(), f.id, "$nope")
+	wantErr(t, err, ErrNotFound, "")
+	_, err = f.bob.Context(t.Context(), "", ids[1])
+	wantErr(t, err, ErrInvalid, detailBadSegment)
+}
+
 func TestStateFailures(t *testing.T) {
 	srv := newServer(t)
 	f := room(t, srv)

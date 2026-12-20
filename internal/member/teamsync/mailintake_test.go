@@ -1151,6 +1151,93 @@ func TestAMailTakenAndNotAcknowledgedIsNotTakenAgainAfterARestart(t *testing.T) 
 	}
 }
 
+// mailInWalks is how many of the member's /messages reads of mail-in, from request number from on, start
+// at the room's beginning (carry no from token): the walk a restart makes when it has no place to jump to.
+func (w *world) mailInWalks(from int) int {
+	n := 0
+	for _, r := range w.srv.Requests()[from:] {
+		if r.Method == http.MethodGet && strings.Contains(r.Path, strings.TrimPrefix(w.ids.MailIn, "!")+"/messages") && r.Query.Get("from") == "" {
+			n++
+		}
+	}
+	return n
+}
+
+// A restart with a mark does not read mail-in from the room's beginning: it looks the mark's event up
+// and reads on from it, so a room with a long history costs one lookup and not the history (Plan 00024
+// Task 1.6, the context lookup). The mail posted since is still found, once.
+func TestARestartJumpsToTheMarkAndDoesNotWalkTheRoom(t *testing.T) {
+	w := newCommsWorld(t)
+	w.seatReading()
+	var before []string
+	for i := range 3 {
+		before = append(before, w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("before %d", i))))
+	}
+	if got := w.mailIDs(3); !slices.Equal(got, before) {
+		t.Fatalf("the first three were not taken in order: %v", got)
+	}
+	w.eng.drainMail()
+	w.eng.forgetLedger()
+	w.seatRun.stop()
+	err := <-w.seatRun.done
+	w.seatRun.done <- err // the run's own cleanup reads it again
+	if err != nil {
+		t.Fatalf("the first run ended with %v", err)
+	}
+	after := w.sayIn(w.ids.MailIn, peer, human("after the restart"))
+	mark := len(w.srv.Requests())
+	tm := w.newTeam()
+	w.releaseRun(w.startTeam(tm))
+	waitMailInJoined(t, tm)
+	if got := w.mailIDsAsTimePasses(1); !slices.Equal(got, []string{after}) {
+		t.Fatalf("the restarted seat took %v, want only the mail posted since, %v", got, after)
+	}
+	if n := w.mailInWalks(mark); n != 0 {
+		t.Fatalf("the restart read mail-in from the room's beginning %d times, want it to read on from the mark", n)
+	}
+}
+
+// A mark whose event the room does not hold (it was never there, or the room was rebuilt) cannot be jumped
+// to: the restart walks the room as before and the mark's time says where it was, so the mail sent after
+// it is taken and what was sent before it is not.
+func TestARestartWithAMarkTheRoomDoesNotHoldWalksByTime(t *testing.T) {
+	w := newCommsWorld(t)
+	w.seatReading()
+	first := w.sayIn(w.ids.MailIn, peer, human("older"))
+	w.clk.StepWall(1000) // a mail of the same millisecond as a gone mark is read as behind it (behindMark)
+	second := w.sayIn(w.ids.MailIn, peer, human("newer"))
+	w.seatRun.stop()
+	err := <-w.seatRun.done
+	w.seatRun.done <- err // the run's own cleanup reads it again
+	if err != nil {
+		t.Fatalf("the first run ended with %v", err)
+	}
+	w.eng.setMailMark(&state.MailMark{ID: "$" + strings.Repeat("g", 43), MS: w.mailTs(first)})
+	tm := w.newTeam()
+	w.releaseRun(w.startTeam(tm))
+	waitMailInJoined(t, tm)
+	if got := w.mailIDsAsTimePasses(1); !slices.Equal(got, []string{second}) {
+		t.Fatalf("the restarted seat took %v, want only the mail after the gone mark's time, %v", got, second)
+	}
+}
+
+// mailTs is the origin time fakehs gave a mail-in event, read as the account that posted it.
+func (w *world) mailTs(id string) int64 {
+	w.t.Helper()
+	raw, err := w.client(peer).GetEvent(w.t.Context(), w.ids.MailIn, id)
+	check(w.t, err)
+	v, err := proto.Parse(raw)
+	check(w.t, err)
+	return originTs(v)
+}
+
+// setMailMark sets the store's mail mark, as a store from an earlier run holds it.
+func (e *fakeEngine) setMailMark(m *state.MailMark) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.store.MailMark = m
+}
+
 // The cap holds older mail, a fresh mail arrives while it is held, and the seat restarts with the same
 // store: the mark is the newest mail taken in order, so the held mail and the fresh one are both found,
 // once each, in the room's order. A mark raised by the fresh mail would skip the older held mail for good.

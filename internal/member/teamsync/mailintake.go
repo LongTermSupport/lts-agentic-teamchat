@@ -384,6 +384,9 @@ func before(raw json.RawMessage, ms int64) bool {
 // cursor moves past the page; a page that holds no event is the end of the history.
 func (s *sess) mailRead(ctx context.Context, room string) error {
 	p := &s.t.mailPager
+	if err := s.mailJump(ctx, room); err != nil {
+		return err
+	}
 	req := matrix.MessagesRequest{
 		From: p.from, Dir: matrix.Forward, Limit: pageSize,
 		Types: []string{"m.room.message"}, Senders: []string{s.roster.Comms.Reader},
@@ -408,6 +411,37 @@ func (s *sess) mailRead(ctx context.Context, room string) error {
 	if next != "" {
 		p.from = next
 	}
+	return nil
+}
+
+// mailJump places a fresh pager's cursor at the store's mail mark, once: it takes the mark and looks the
+// mark's event up, and reads on from the place the lookup gives, so a restart in a room with a long history
+// costs one lookup and not the history (Plan 00024 Task 1.6). A fresh store has no mark and reads from the
+// room's beginning, past the floor. A mark whose event the room does not hold is not found, and the read
+// walks the room as before and passes the mark by its time (behindMark); any other failure of the lookup
+// is the pass's, and it is made again at the next.
+func (s *sess) mailJump(ctx context.Context, room string) error {
+	p := &s.t.mailPager
+	if p.markKnown {
+		return nil
+	}
+	view, err := s.t.cfg.Engine.View(s.t.cfg.Team, nil, nil, s.roster)
+	if err != nil {
+		return err
+	}
+	if view.MailMark == nil {
+		p.markKnown = true
+		return nil
+	}
+	at, err := s.c.Context(ctx, room, view.MailMark.ID)
+	switch {
+	case errors.Is(err, matrix.ErrNotFound):
+		p.mark, p.markKnown = view.MailMark, true
+		return nil
+	case err != nil:
+		return err
+	}
+	p.mark, p.markKnown, p.markPassed, p.from = view.MailMark, true, true, at.End
 	return nil
 }
 
