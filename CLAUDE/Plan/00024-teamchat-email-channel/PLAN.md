@@ -289,10 +289,25 @@ owner then. Task 1.3 also waits on the ccy job runner.
   refused; strict decode; its body fixed by the kind); readers of main taking it only from the
   declared seat, dropping everything else the seat posts, and taking one notice per mail-in event;
   main's power levels, where the seat holds the notice type's level alone and `m.room.message`
-  is one level above it. To build: the op that posts the notice as its own event type (checking
-  the id is a mail-in event, once), readers taking that type, the closed line a reader shows, and
-  the seat's reader delivering mail-in and meta only, with recv, inbox and wait serving mail-in
-  only. Stated limit: receipts in meta are plain messages until Task 1.7, so until then the seat
+  is one level above it; the op that posts the notice as its own event type (checking the id is a
+  mail-in event, once); readers taking that type; the closed line a reader shows, `mail waiting: <kind> <event-id>`, capped per delivery. To build: the seat's reader delivering mail-in and
+  meta only, with recv, inbox and wait serving mail-in only.
+  **Open defect, found by a test of the whole join:** main's levels for a team with a room seat
+  fail the members' own check, `CheckPowerLevels` I3, which wants every event override other
+  than `m.room.message` above the highest user level, so every member of such a team stops
+  untrusted at start. The builder's own tests never ran its output through that check. A
+  blocking test now does, for every roster shape and room (the class); `CheckPowerLevels` is the
+  authority, since it is what every member runs. No shape passes I3 unchanged while the seat
+  posts a typed event: the poster's level must be at least the override's, and I3 wants the
+  override above the highest user, the poster included; I4 closes the same gap for
+  `events_default`; a room of its own for the notice does not change it. Proposal, for the
+  owner (a rule in the trust path): one named exception in I3, only with a room seat declared,
+  only the type `teamchat.mail_notice`, only at level 0, with the check also requiring the seat
+  unlisted above `users_default` 0, `m.room.message` above the seat's level and the notice
+  level not above it, so the one state the design relies on is asserted by every member; its
+  own commit, with negative tests (any other type, the notice at 1 or 50, no seat declared,
+  messages at 0 with a seat). Without it the owner chooses the reader-side drop alone, where the
+  homeserver does not limit the seat. Not built until the owner answers. Stated limit: receipts in meta are plain messages until Task 1.7, so until then the seat
   can post free text in meta; readers drop it and it is shown to no model. Its meta level is
   Task 1.7's.
 - [ ] ⬜ **Task 1.8**: the declaration of the channel, an **approved field** like the failover
