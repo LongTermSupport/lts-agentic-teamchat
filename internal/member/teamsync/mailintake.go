@@ -38,6 +38,13 @@ func (s *sess) mailJudge(ctx context.Context, j *judged, a answer) error {
 	}
 	up, present := a.resp.Join[room]
 	switch {
+	case present && up.Timeline.Limited:
+		// The answer shows the newest of the room's events and says there are more before them: a
+		// gap, and mail in it would be lost if the window were taken. None of the window is taken;
+		// the catch-up reads the whole of the room from the history, in order, and takes it.
+		n := int64(max(1, len(up.Timeline.Events)))
+		s.t.mailPager.arrived += n
+		j.batch.MailHeld += n
 	case present && len(up.Timeline.Events) > 0 && s.t.mailPager.waiting() > 0:
 		// Mail is held: a later mail is not taken before it. The catch-up reads the whole of
 		// mail-in from the history and takes it in order, these events with the held ones.

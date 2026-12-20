@@ -3,6 +3,7 @@ package teamsync
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -599,4 +600,44 @@ func TestAMailBacklogDeeperThanTheSeatReadsIsAHealthFault(t *testing.T) {
 	if !w.healthBacklog(tm, false) {
 		t.Fatalf("the health still names the mail backlog after a read completed; log: %s", w.log.String())
 	}
+}
+
+// A sync the homeserver answers late holds more mail than its timeline shows: the answer is limited
+// and its window is the newest of the events, so mail before the window is a gap in the sync. A gap is
+// a silent loss unless it makes the seat read the history, so every mail posted while a sync waited
+// is taken, once each and in order.
+func TestAMailGapInALimitedSyncAnswerIsNotLost(t *testing.T) {
+	w := newCommsWorld(t)
+	w.seatReadingPages(8)
+	first := w.sayIn(w.ids.MailIn, peer, human("first"))
+	got := w.mailIDs(1)
+	if !slices.Equal(got, []string{first}) {
+		t.Fatalf("the first mail was not taken: %v", got)
+	}
+	w.eng.drainMail()
+	// The next sync waits at the homeserver while the mail is posted, and is answered after it.
+	g := w.srv.Gate(http.MethodGet, "/sync")
+	arrived := false
+	for deadline := time.Now().Add(10 * time.Second); !arrived && time.Now().Before(deadline); {
+		w.clk.Advance(longPoll)
+		select {
+		case <-g.Arrived():
+			arrived = true
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	if !arrived {
+		t.Fatalf("the seat sent no sync to hold; log: %s", w.log.String())
+	}
+	const posted = 2*pageSize + 30
+	var ids []string
+	for i := range posted {
+		ids = append(ids, w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("gap %d", i))))
+	}
+	g.Open()
+	got = w.drainsAsTimePasses(nil, posted)
+	if !slices.Equal(got, ids) {
+		t.Fatalf("%d mails taken, want the %d posted while the sync waited, once each, in order; first difference at %d; log: %s", len(got), posted, firstDifference(got, ids), w.log.String())
+	}
+	w.expectNoMoreMail()
 }
