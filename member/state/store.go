@@ -145,7 +145,7 @@ const (
 
 var (
 	storeRooms  = proto.HumanPurposes
-	storeItems  = []string{records.KindHuman, records.KindPeer, records.KindPing, records.KindNotice, records.KindTimeout}
+	storeItems  = []string{records.KindHuman, records.KindPeer, records.KindPing, records.KindNotice, records.KindTimeout, records.KindMail}
 	sendKinds   = []string{SendText, SendPing, SendNotice, SendReport, SendRestart, SendQuestion, SendThread, SendRetitle, SendMailNotice}
 	endReasons  = []string{"exit", "logout", "other"}
 	noneReasons = []string{ReasonRestart, ReasonLaunchFailed}
@@ -656,6 +656,22 @@ func validUser(id, server string) bool {
 	return len(id) <= maxUserID && proto.ClassifyUserID(id, server) != proto.IDNone
 }
 
+// MaxMailPending is how many mail rows the pending list holds (Plan 00024 Task 1.6): a room seat
+// that is not reading has at most this much of an outsider's text waiting, however much is posted.
+// A mail past it is counted, never stored.
+const MaxMailPending = 64
+
+// rowPlaced is whether a pending or ledger row keeps its item to its room: a mail is in mail-in
+// and nothing else is, and every other item is in one of the three human rooms. The floor, the
+// drop list and the receipts name the human rooms alone, so mail-in never has a floor stored (it
+// is derived from the roster at each start), a drop or a receipt.
+func rowPlaced(room, item string) bool {
+	if item == records.KindMail || room == proto.PurposeMailIn {
+		return item == records.KindMail && room == proto.PurposeMailIn
+	}
+	return slices.Contains(storeRooms, room)
+}
+
 const reminderRule = "a reminder's key, `~humans`, is on a TIMEOUT in the questions room alone"
 
 // reminderPlaced is whether an item with this id, room and kind keeps to A 10.5: a key that ends
@@ -893,9 +909,9 @@ func questionNumbers(ns []int64) bool {
 // the cap less the reserve.
 func (s *Store) checkPending(c *rules, server string) {
 	seen := map[string]bool{}
-	agent := 0
+	agent, mail := 0, 0
 	for _, p := range s.Pending {
-		c.need(validPendingID(p.ID, p.Item) && slices.Contains(storeRooms, p.Room) && slices.Contains(storeItems, p.Item) &&
+		c.need(validPendingID(p.ID, p.Item) && rowPlaced(p.Room, p.Item) && slices.Contains(storeItems, p.Item) &&
 			validMS(p.SentMS) && validUser(p.From, server) && (p.Handed == nil || nonceRe.MatchString(*p.Handed)) && validVerb(p.Item, p.Verb), "a pending entry is not well formed")
 		c.need(validRelay(p, server), "a pending entry's relay account is not a coordinator's on a HUMAN item of questions")
 		c.need(validMS(p.NotBefore) && (p.NotBefore == 0 || !Reserved(p.Item)), "a pending entry's slot is not a time, or is on a HUMAN or TIMEOUT item")
@@ -908,7 +924,11 @@ func (s *Store) checkPending(c *rules, server string) {
 		if !Reserved(p.Item) {
 			agent++
 		}
+		if p.Item == records.KindMail {
+			mail++
+		}
 	}
+	c.need(mail <= MaxMailPending, fmt.Sprintf("pending holds more than %d mail rows", MaxMailPending))
 	c.need(agent <= capPending-pendingReserve, fmt.Sprintf("pending holds more than %d agent items", capPending-pendingReserve))
 }
 
@@ -964,7 +984,7 @@ func owedReason(state, reason string) bool {
 }
 
 func (l *Ledger) check(c *rules, server string) {
-	c.need(validItemID(l.ID) && slices.Contains(storeRooms, l.Room) && slices.Contains(storeItems, l.Item) &&
+	c.need(validItemID(l.ID) && rowPlaced(l.Room, l.Item) && slices.Contains(storeItems, l.Item) &&
 		(l.Thread == nil || proto.ValidEventID(*l.Thread)) && validUser(l.From, server) && validMS(l.AtMS) && validVerb(l.Item, l.Verb), "a ledger entry is not well formed")
 	c.need(reminderPlaced(l.ID, l.Room, l.Item), reminderRule)
 }

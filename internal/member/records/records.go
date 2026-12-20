@@ -52,6 +52,9 @@ const (
 	KindPermalink  = "permalink"
 	KindWork       = "work"
 	KindMedia      = "media"
+	// KindMail is the item kind of a mail the room seat is owed (Plan 00024 Task 1.6). It is an item
+	// kind only until recv, inbox and wait record it.
+	KindMail = "mail"
 )
 
 // Kinds is every record kind.
