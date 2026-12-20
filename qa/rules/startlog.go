@@ -35,7 +35,7 @@ var startPathFunctions = startPath(
 	"link.queueSignal", "link.drainSignals", "link.notice", "link.noticeOf", "link.holdSignalErr", "link.signal", "link.owedSignalLines",
 ).and(
 	teamchatEnginePkg, "teams.go: the engine's add of a team: a seat whose team could not start must show it",
-	"Engine.Add", "Engine.load", "Engine.readBundle", "Engine.start",
+	"Engine.Add", "Engine.load", "Engine.readBundle", "Engine.start", "Engine.checkMailAlone",
 )
 
 // startPathFile is the files of one package that make up the start path, whose every function is

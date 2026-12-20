@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
@@ -18,11 +19,14 @@ import (
 
 // mirrorSeam keeps the teams it was asked to beat for, in order, and fails when told to.
 type mirrorSeam struct {
+	mu  sync.Mutex // the tick beats the teams of one run at once
 	log *[]string
 	err error
 }
 
 func (m *mirrorSeam) Beat(_ context.Context, team paths.TeamID) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	*m.log = append(*m.log, "mirror "+team.String())
 	return m.err
 }
