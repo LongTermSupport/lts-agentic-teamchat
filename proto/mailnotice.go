@@ -79,6 +79,20 @@ func (j Judge) mailNotice(v Verdict, fromSeat bool) Verdict {
 	return v
 }
 
+// MailNotice composes a mail notice for main, as the notice's own event type. Only the declared room
+// seat composes one (a team that declares no channel has none), and the id and kind are checked as
+// MailNoticeContent checks them, so no free text rides in it.
+func (c Composer) MailNotice(n MailNotice) (Outgoing, error) {
+	if seat := c.Roster.Comms.RoomSeat; seat == "" || c.Self != seat {
+		return Outgoing{}, refused(ReasonSender, "only the room seat posts a mail notice")
+	}
+	content, err := MailNoticeContent(n)
+	if err != nil {
+		return Outgoing{}, refused(ReasonBody, err.Error())
+	}
+	return Outgoing{Purpose: PurposeMain, Content: content, eventType: MailNoticeType}, nil
+}
+
 // NoticeSet is the mail-in events a notice has been taken for: one notice per event, so the room
 // seat cannot flood main by noticing the same mail again. It is for one reader's judge and is not
 // safe for use from two goroutines at once.
