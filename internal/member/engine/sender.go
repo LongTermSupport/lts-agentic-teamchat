@@ -727,7 +727,7 @@ func chargedFrom(tried []state.Sending) int64 {
 // reaches recoveryPages first is the *matrix.PageCapError, never a short read taken as whole.
 func ownSince(ctx context.Context, n team.Notices, room string, r ownRead) ([]json.RawMessage, error) {
 	var newer []json.RawMessage
-	req := matrix.MessagesRequest{Dir: matrix.Backward, Limit: recoveryPage, Types: []string{proto.MessageType, proto.MailNoticeType}, Senders: []string{r.self}}
+	req := matrix.MessagesRequest{Dir: matrix.Backward, Limit: recoveryPage, Types: []string{proto.MessageType}, Senders: []string{r.self}}
 	_, err := matrix.ReadPages(ctx, n, room, req, recoveryPages, func(page matrix.MessagesPage) (bool, error) {
 		for _, raw := range page.Chunk {
 			ev, err := proto.Parse(raw)
@@ -788,7 +788,7 @@ func matchTried(events []json.RawMessage, tried []state.Sending, self string) []
 			continue
 		}
 		for i, s := range tried {
-			if paired[i] || m.typ != s.Type {
+			if paired[i] {
 				continue
 			}
 			if m.txn != "" && m.txn == s.Txn || m.txn == "" && want[i] != nil && m.content.Equal(*want[i]) {
@@ -805,8 +805,6 @@ func matchTried(events []json.RawMessage, tried []state.Sending, self string) []
 // "" when the server gives none.
 type own struct {
 	id, txn string
-	// typ is the event's type: a send is paired with an event of its own type only.
-	typ     string
 	origin  int64
 	content proto.Value
 }
@@ -820,9 +818,9 @@ func ownMessage(raw json.RawMessage, self string) (own, bool) {
 	content, ok := ev.Get("content")
 	m := own{
 		id: field(ev, "event_id").Str(), txn: field(field(ev, "unsigned"), "transaction_id").Str(),
-		origin: field(ev, "origin_server_ts").Int(), content: content, typ: field(ev, "type").Str(),
+		origin: field(ev, "origin_server_ts").Int(), content: content,
 	}
-	if !ok || m.id == "" || field(ev, "sender").Str() != self || m.typ != proto.MessageType && m.typ != proto.MailNoticeType {
+	if !ok || m.id == "" || field(ev, "sender").Str() != self || field(ev, "type").Str() != proto.MessageType {
 		return own{}, false
 	}
 	return m, true

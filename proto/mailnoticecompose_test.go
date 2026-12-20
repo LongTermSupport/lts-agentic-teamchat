@@ -14,10 +14,10 @@ func commsComposer(t *testing.T, self string) Composer {
 
 func TestTheRoomSeatComposesAMailNoticeAReaderTakes(t *testing.T) {
 	out := mustSend(t)(commsComposer(t, roomSeatID).MailNotice(MailNotice{Event: noticeEvent, Kind: MailNew}))
-	if out.Purpose != PurposeMain || out.EventType() != MailNoticeType {
-		t.Fatalf("the notice goes to %s as %s, want main as the notice's type", out.Purpose, out.EventType())
+	if out.Purpose != PurposeMain {
+		t.Fatalf("the notice goes to %s, want main", out.Purpose)
 	}
-	raw := mustParse(t, typedEvent(out.EventType(), roomSeatID, 0, string(out.Content.Compact())))
+	raw := mustParse(t, event(roomSeatID, 0, string(out.Content.Compact())))
 	v := commsJudge(t, coordID).Judge(raw)
 	if v.Outcome != Fact || v.Content.MailNotice != (MailNotice{Event: noticeEvent, Kind: MailNew}) {
 		t.Fatalf("the coordinator's verdict of what the room seat composed: %+v", v)

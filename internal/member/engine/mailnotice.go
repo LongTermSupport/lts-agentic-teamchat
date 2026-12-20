@@ -97,9 +97,9 @@ func checkNoticeIsNew(ctx context.Context, st sendTeam, event string) error {
 		return exits.New(exits.CodeNotFound, &st.id, msgNoticeNotMail, exits.Name(event))
 	}
 	noticed, err := readFinds(ctx, notices, st.anchors.MainRoom, matrix.MessagesRequest{
-		Dir: matrix.Backward, Limit: recoveryPage, Types: []string{proto.MailNoticeType}, Senders: []string{st.self},
+		Dir: matrix.Backward, Limit: recoveryPage, Types: []string{proto.MessageType}, Senders: []string{st.self},
 	}, func(ev proto.Value) bool {
-		if field(ev, "sender").Str() != st.self || field(ev, "type").Str() != proto.MailNoticeType {
+		if field(ev, "sender").Str() != st.self || field(ev, "type").Str() != proto.MessageType {
 			return false
 		}
 		c, reason := proto.DecodeContent(field(ev, "content"), proto.MainKeys)

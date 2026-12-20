@@ -582,11 +582,10 @@ func (s *Sending) Fits() error {
 func (s *Sending) check(c *rules, server string) {
 	// The meta room takes the restart request and nothing else, and the restart goes nowhere else.
 	room := slices.Contains(storeRooms, s.Room) && s.Kind != SendRestart || s.Room == proto.PurposeMeta && s.Kind == SendRestart
-	// The mail notice is the one send of its own event type, and it goes to main alone.
+	// The mail notice goes to main alone.
 	notice := s.Kind == SendMailNotice
-	typed := s.Type == proto.MessageType && !notice || s.Type == proto.MailNoticeType && notice
 	c.need(txnRe.MatchString(s.Txn) && room && slices.Contains(sendKinds, s.Kind) &&
-		validMS(s.SinceMS) && typed && (!notice || s.Room == proto.PurposeMain), "a send in flight is not well formed")
+		validMS(s.SinceMS) && s.Type == proto.MessageType && (!notice || s.Room == proto.PurposeMain), "a send in flight is not well formed")
 	content, err := proto.Parse(s.Content)
 	c.need(err == nil && content.Kind() == proto.KindObject && content.Size() <= maxSendContent,
 		fmt.Sprintf("a send in flight's content is not an object of at most %d bytes", maxSendContent))

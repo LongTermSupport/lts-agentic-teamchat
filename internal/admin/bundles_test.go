@@ -282,14 +282,14 @@ func TestSeatBundlesRefusesWhatSeatWouldRefuse(t *testing.T) {
 }
 
 // Plan 00024 Task 1.12: the bundle of the declared reader says it is a mail-in account and the
-// sender's a mail-out one and the room seat's says room-seat, by the declaration at the root, which
-// no child's answer can change; every other seat carries no such key.
+// sender's a mail-out one, by the declaration at the root, which no child's answer can change; every
+// other seat carries no such key. The room seat's is held (the next test).
 func TestSeatBundlesNamesTheKindOfAMailAccountFromTheDeclaration(t *testing.T) {
 	const reader, sender, roomSeat = sampleHandle, "myrepo.4+desk.podman", "myrepo.5+desk.podman"
 	team := alphaTeam(t, "")
 	team.Comms = proto.Comms{Reader: reader, Sender: sender, RoomSeat: roomSeat}
 	for handle, want := range map[string]string{
-		reader: proto.PurposeMailIn, sender: proto.PurposeMailOut, roomSeat: proto.KindRoomSeat, "myrepo.6+desk.podman": "",
+		reader: proto.PurposeMailIn, sender: proto.PurposeMailOut, "myrepo.6+desk.podman": "",
 	} {
 		v, err := seatBundles(t).Bundle(t.Context(), team, handle, sampleRoom, apply.Credential{Kind: apply.CredPassword, Secret: "pw-1"}, ReachURL)
 		if err != nil {
@@ -310,5 +310,21 @@ func TestSeatBundlesNamesTheKindOfAMailAccountFromTheDeclaration(t *testing.T) {
 	}
 	if issued, err := seat.DecodeIssued(v.Compact()); err != nil || issued.Seat.CommsKind != "" {
 		t.Errorf("a team with no channel gave comms_kind %q, %v", issued.Seat.CommsKind, err)
+	}
+}
+
+// Plan 00024 Task 1.6: the room seat is not started while the owner's choice on its main-room limit is
+// open (the plan's open defect). Its bundle is the one thing that starts it, so it is not issued, and
+// the refusal names the hold and not a credential. The reader and the sender are not held.
+func TestTheRoomSeatsBundleIsNotIssuedWhileTheOwnersChoiceIsOpen(t *testing.T) {
+	const roomSeat = "myrepo.5+desk.podman"
+	team := alphaTeam(t, "")
+	team.Comms = proto.Comms{Reader: sampleHandle, Sender: "myrepo.4+desk.podman", RoomSeat: roomSeat}
+	_, err := seatBundles(t).Bundle(t.Context(), team, roomSeat, sampleRoom, apply.Credential{Kind: apply.CredPassword, Secret: "pw-1"}, ReachURL)
+	if err == nil {
+		t.Fatal("a room seat's bundle was issued while the owner's choice is open")
+	}
+	if !strings.Contains(err.Error(), "room seat") || strings.Contains(err.Error(), "pw-1") {
+		t.Errorf("the refusal %q does not name the hold, or quotes the secret", err)
 	}
 }

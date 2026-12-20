@@ -19,17 +19,6 @@ type Outgoing struct {
 	dupKey  string
 	dedupe  bool
 	report  bool
-	// eventType is the Matrix event type; empty is m.room.message, which every event but the mail
-	// notice is.
-	eventType string
-}
-
-// EventType is the Matrix event type o is sent as.
-func (o Outgoing) EventType() string {
-	if o.eventType == "" {
-		return MessageType
-	}
-	return o.eventType
 }
 
 // DuplicateKey is the event's duplicate identity (A 11.2), for a sender that keeps its window

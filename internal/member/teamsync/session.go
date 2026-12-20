@@ -45,6 +45,10 @@ type sess struct {
 	dropOwed bool
 	// qinvited is an invite to the questions room seen in this answer, QS2's signal to join.
 	qinvited bool
+	// notices are the mail-in events a room seat's notice has been taken for in this session, so one
+	// notice per mail reaches the coordinator however many times the seat posts it. Memory only: a
+	// new session takes the notice again, the safe direction.
+	notices proto.NoticeSet
 }
 
 // session is one pass of the loop: verify, load, start (SY1), the run's ends, SY6's read, then
@@ -1001,6 +1005,7 @@ func (s *sess) judgeRoom(ctx context.Context, j *judged, rj roomJudge) (roomJudg
 	judge := proto.Judge{
 		Server: s.a.Server, Self: s.a.Self, RoomID: rj.room, Purpose: rj.purpose,
 		Roster: s.roster, NowMs: j.now, Lookup: lk, Flood: &j.flood, Replay: rj.replayed != nil,
+		Notices: &s.notices,
 	}
 	out := roomJudged{evs: evs, lk: lk, floor: rj.floor, vs: make([]proto.Verdict, 0, len(evs)), judge: judge}
 	for _, e := range evs {

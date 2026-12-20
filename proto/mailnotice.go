@@ -13,11 +13,6 @@ import (
 // and one per mail-in event.
 const KeyMailNotice = "teamchat.mail_notice"
 
-// MailNoticeType is the Matrix event type the notice is posted as. It is its own type and not
-// m.room.message, so main's power levels can give the room seat the level of this type alone and keep
-// m.room.message above it: a message the seat posts by hand fails at the homeserver.
-const MailNoticeType = "teamchat.mail_notice"
-
 // The kinds of a mail notice: new mail, mail that needs a human's approval, and mail the seat
 // refused.
 const (
@@ -60,13 +55,7 @@ func (j Judge) roomSeatSent(sender string) bool {
 // approval's. The notice is a fact for the acting coordinator, to be shown as its closed line and
 // never as text, and nothing for every other member.
 func (j Judge) mailNotice(v Verdict, fromSeat bool) Verdict {
-	isNotice := v.Content.Key == KeyMailNotice
-	switch {
-	case isNotice != (v.Event.Type == MailNoticeType):
-		// A notice is its own event type, and that type carries nothing else: the notice object in an
-		// m.room.message, or any other content in the notice's type, is no notice.
-		return drop(v, ReasonSchema)
-	case !fromSeat || !isNotice:
+	if !fromSeat || v.Content.Key != KeyMailNotice {
 		return drop(v, ReasonSender)
 	}
 	if coord, open := j.Roster.Coordinator(); !open || coord != j.Self {
@@ -90,7 +79,7 @@ func (c Composer) MailNotice(n MailNotice) (Outgoing, error) {
 	if err != nil {
 		return Outgoing{}, refused(ReasonBody, err.Error())
 	}
-	return Outgoing{Purpose: PurposeMain, Content: content, eventType: MailNoticeType}, nil
+	return Outgoing{Purpose: PurposeMain, Content: content}, nil
 }
 
 // NoticeSet is the mail-in events a notice has been taken for: one notice per event, so the room

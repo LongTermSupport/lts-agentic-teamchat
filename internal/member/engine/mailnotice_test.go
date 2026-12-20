@@ -47,7 +47,7 @@ func ownNoticeEvent(t *testing.T, id, sender, about string) json.RawMessage {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return json.RawMessage(`{"event_id":"` + id + `","type":"` + proto.MailNoticeType + `","sender":"` + sender +
+	return json.RawMessage(`{"event_id":"` + id + `","type":"` + proto.MessageType + `","sender":"` + sender +
 		`","origin_server_ts":9,"content":` + string(content.Compact()) + `}`)
 }
 
@@ -56,7 +56,7 @@ func (w *world) mailNotice(event, kind string) answer {
 	return w.request(w.t.Context(), wire.OpMailNotice, wire.MailNoticeArgs{Event: event, Kind: kind}, nil)
 }
 
-func TestTheRoomSeatPostsAMailNoticeForARealMailInEventAsItsOwnType(t *testing.T) {
+func TestTheRoomSeatPostsAMailNoticeForARealMailInEventAsAMessage(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
 	id := tid(t, "alpha")
 	f := w.noticeSeat(id, agent(id, 1))
@@ -66,8 +66,8 @@ func TestTheRoomSeatPostsAMailNoticeForARealMailInEventAsItsOwnType(t *testing.T
 	f.notices.mu.Lock()
 	types, contents := append([]string(nil), f.notices.types...), append([][]byte(nil), f.notices.contents...)
 	f.notices.mu.Unlock()
-	if len(types) != 1 || types[0] != proto.MailNoticeType {
-		t.Fatalf("the notice was sent as %v, want its own type", types)
+	if len(types) != 1 || types[0] != proto.MessageType {
+		t.Fatalf("the notice was sent as %v, want a message", types)
 	}
 	got := string(contents[0])
 	if !strings.Contains(got, evID(70)) || !strings.Contains(got, proto.MailNoticeLine(proto.MailNew)) || strings.Contains(got, "anything the proxy said") {
