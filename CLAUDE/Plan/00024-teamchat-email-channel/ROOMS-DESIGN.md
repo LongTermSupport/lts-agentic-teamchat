@@ -236,8 +236,11 @@ Rules the review added, all ruled by the coordinator, each with its test:
    long backlog drains over several passes. A limited sync answer (the homeserver showed only the
    newest events of the room) is a gap: none of its window is taken, and the cursor reads the room
    forward instead. The sync position is shared with main, so the catch-up, not the position, is
-   what finds held mail. The floor is found once for the life of the process and kept in memory
-   (never stored); a floor that cannot be found is a named health fault that status shows. A
+   what finds held mail. The floor is found once for each roster revision the session holds and
+   kept in memory (never stored); a floor that cannot be found is a named health fault that status
+   shows, the rest of the pass goes on, and it is looked for again after a minute. A page with no
+   end token is the end of the history, whatever it holds; a page with an end token is read on
+   from it. A
    refused mail is counted once by its id, in memory. Tests: 70 mails posted, 64 taken, the seat
    drains, the other 6 delivered once each; the same with a restart in the middle, and with a fresh
    store; 4097 refused mails and then one valid mail, which is taken; a gap in a limited answer.

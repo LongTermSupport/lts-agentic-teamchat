@@ -298,7 +298,8 @@ owner then. Task 1.3 also waits on the ccy job runner.
   coordinator's ruling), with recv, inbox and wait serving mail-in only; the hold lifts only with
   that rule and its tests. Open task: a start reads mail-in's history forward from the room's
   beginning once; a jump to the newest mail taken (a context lookup in the client and the fake)
-  would skip that walk. Not built.
+  would skip that walk. Not built. The hold also lifts only with the engine's drop of a pending
+  mail row whose event is gone (redacted or missing), tested: it frees its slot of the 64.
   **The owner's open choice, found by a test of the whole join:** an earlier build gave the seat
   the level of a notice event type alone in main, and the members' own check,
   `CheckPowerLevels` I3, refused it (every event override other than `m.room.message` must sit

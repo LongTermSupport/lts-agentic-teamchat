@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -634,6 +635,53 @@ func TestAnEmptyPageWithAnEndTokenIsNotTheEndOfMailIn(t *testing.T) {
 	if got := w.mailIDsAsTimePasses(1); len(got) != 1 || got[0] != since {
 		t.Fatalf("delivered %v, want the mail after the empty page, %s", got, since)
 	}
+}
+
+// The last page of mail-in, with its mail and no end token (a homeserver that names none at the head),
+// is the end of the history: once its mail is taken the seat has nothing left to read, so its sync
+// waits the long poll and not the recheck, and the mail the sync brings is taken directly.
+func TestALastPageWithMailAndNoEndTokenIsTheEnd(t *testing.T) {
+	w := newCommsWorld(t)
+	w.asRoomSeat()
+	w.writeMirror()
+	w.readerJoinsMailIn()
+	w.undeclareThenDeclare(func() {})
+	since := w.sayIn(w.ids.MailIn, peer, human("the last page"))
+	page, err := w.client(peer).Messages(t.Context(), w.ids.MailIn, matrix.MessagesRequest{
+		Dir: matrix.Forward, Limit: pageSize, Types: []string{"m.room.message"}, Senders: []string{user(peer)},
+	})
+	check(t, err)
+	body, err := json.Marshal(map[string]any{"chunk": page.Chunk, "start": ""})
+	check(t, err)
+	w.srv.Inject(fakehs.Fault{
+		Method: http.MethodGet, Path: strings.ReplaceAll(w.ids.MailIn, "!", "%21") + "/messages", Status: http.StatusOK, Body: body,
+	})
+	tm := w.newTeam()
+	w.releaseRun(w.startTeam(tm))
+	waitMailInJoined(t, tm)
+	if got := w.mailIDsAsTimePasses(1); len(got) != 1 || got[0] != since {
+		t.Fatalf("delivered %v, want the mail of the last page, %s", got, since)
+	}
+	w.eng.drainMail()
+	leakcheck.Poll(t, func() bool {
+		w.clk.Advance(mailRecheck)
+		syncs := w.syncTimeouts()
+		return len(syncs) > 0 && syncs[len(syncs)-1] > mailRecheck.Milliseconds()
+	})
+}
+
+// syncTimeouts are the long-poll timeouts, in milliseconds, of the sync requests so far, in order.
+func (w *world) syncTimeouts() []int64 {
+	var out []int64
+	for _, r := range w.srv.Requests() {
+		if r.Method != http.MethodGet || !strings.HasSuffix(r.Path, "/sync") {
+			continue
+		}
+		if n, err := strconv.ParseInt(r.Query.Get("timeout"), 10, 64); err == nil {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // seatSession is a session of the team under test as the room seat, with a client, for the floor's

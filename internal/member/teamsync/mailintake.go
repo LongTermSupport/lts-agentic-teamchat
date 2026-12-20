@@ -224,6 +224,12 @@ func (s *sess) mailCatchUp(ctx context.Context, j *judged, room string) error {
 		if err := s.mailTakeChunk(ctx, j, room, free); err != nil {
 			return err
 		}
+		// At the end of the history with the page taken there is nothing more to read in this pass: a
+		// page with no end token is read again from the same cursor, and what this pass has taken is
+		// not yet in the store, so it would be taken twice.
+		if p := &s.t.mailPager; p.caught && len(p.ready) == 0 {
+			return nil
+		}
 	}
 	return nil
 }
@@ -320,8 +326,9 @@ func (s *sess) mailRead(ctx context.Context, room string) error {
 		Types: []string{"m.room.message"}, Senders: []string{s.roster.Comms.Reader},
 	}
 	next, err := matrix.ReadPages(ctx, s.c, room, req, s.t.mailPages, func(page matrix.MessagesPage) (bool, error) {
-		// A page with no event and no end token is the head of the room; one with an end token is read past.
-		p.caught = len(page.Chunk) == 0 && page.End == ""
+		// A page with no end token is the head of the room, whatever it holds; one with an end token,
+		// events or none, is read on from it.
+		p.caught = page.End == ""
 		if err := s.mailKeep(page); err != nil {
 			return false, err
 		}
@@ -374,7 +381,8 @@ const mailFloorPages = 1000
 // the homeserver's time of the oldest roster event of the unbroken run, back from the newest, that
 // names this seat as the room seat. Mail from before it was posted before the seat was declared and
 // is never delivered; a roster that stopped naming the seat and then named it again moves the floor
-// to the later declaration. It is found once for the life of the process and never stored.
+// to the later declaration. It is found once for each roster revision the session holds and never
+// stored.
 func (s *sess) mailFloor(ctx context.Context) (int64, error) {
 	floor := int64(-1)
 	pages := int(s.t.floorPages.Load())
