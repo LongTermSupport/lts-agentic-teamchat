@@ -118,13 +118,17 @@ func (w *world) seatReading() *Team { return w.seatReadingPages(mailCatchUpPages
 
 // seatReadingPages is seatReading for a seat whose catch-up reads pages of mail-in's history in a
 // pass, so a backlog deeper than a pass reads takes few mails to make.
-func (w *world) seatReadingPages(pages int) *Team {
+func (w *world) seatReadingPages(pages int) *Team { return w.seatReadingWith(pages, mailBacklogMax) }
+
+// seatReadingWith is seatReadingPages for a seat that holds at most backlog events of a backlog.
+func (w *world) seatReadingWith(pages, backlog int) *Team {
 	w.t.Helper()
 	w.asRoomSeat()
 	w.writeMirror()
 	w.readerJoinsMailIn()
 	tm := w.newTeam()
 	tm.mailPages = pages
+	tm.mailBacklogMax.Store(int64(backlog))
 	named := w.watchMailInNamed(tm)
 	r := w.startTeam(tm)
 	w.seatRun = r
@@ -553,4 +557,46 @@ func TestARestartedSeatFindsTheMailItHeld(t *testing.T) {
 		t.Fatalf("the restarted seat took %v, want the three held mails %v once each, in order", got, held)
 	}
 	w.expectNoMoreMail()
+}
+
+// healthBacklog polls until the team's health says whether the mail backlog is stuck, moving the
+// fake clock on and draining the seat's pending mail as time passes; it answers whether it got there.
+func (w *world) healthBacklog(tm *Team, want bool) bool {
+	w.t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		w.eng.drainMail()
+		w.clk.Advance(mailRecheck)
+		if tm.healthNow().MailBacklog == want {
+			return true
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return false
+}
+
+// A backlog deeper than the seat reads is a named fault of the team's health, which status shows,
+// and not only a line of the log: the seat is stuck on mail it does not take. It clears once a read
+// of the history completes.
+func TestAMailBacklogDeeperThanTheSeatReadsIsAHealthFault(t *testing.T) {
+	w := newCommsWorld(t)
+	const bound = 150
+	tm := w.seatReadingWith(1, bound)
+	w.eng.addPending(pendingMail(state.MaxMailPending)...)
+	for i := range bound + 50 {
+		w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("backlog %d", i)))
+	}
+	w.expectHeld(bound + 50)
+	if !w.healthBacklog(tm, true) {
+		t.Fatalf("the health does not name the mail backlog; log: %s", w.log.String())
+	}
+	if !strings.Contains(w.log.String(), "more than 150 mail wait") {
+		t.Errorf("the log does not tell it: %q", w.log.String())
+	}
+	// The bound is raised, as a shorter backlog would be, and the next mail makes the seat read again.
+	tm.mailBacklogMax.Store(10_000)
+	w.sayIn(w.ids.MailIn, peer, human("one more"))
+	if !w.healthBacklog(tm, false) {
+		t.Fatalf("the health still names the mail backlog after a read completed; log: %s", w.log.String())
+	}
 }

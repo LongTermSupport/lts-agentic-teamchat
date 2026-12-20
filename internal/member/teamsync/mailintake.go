@@ -148,6 +148,9 @@ type mailPager struct {
 	// floorMS is the floor of the read in progress (mailFloor).
 	floorMS int64
 	reading bool
+	// stuck is whether the last read passed what the seat holds (mailBacklogMax): the seat waits
+	// for more mail before it reads again, and takes none out of order meanwhile.
+	stuck   bool
 	from    string
 	read    []json.RawMessage
 	ready   []json.RawMessage
@@ -157,7 +160,7 @@ type mailPager struct {
 // waiting is how many mail the seat still has to take or find.
 func (p *mailPager) waiting() int64 {
 	n := int64(len(p.ready)) + p.arrived
-	if p.reading {
+	if p.reading || p.stuck {
 		n++
 	}
 	return n
@@ -184,6 +187,11 @@ func (s *sess) mailCatchUp(ctx context.Context, j *judged, room string) error {
 		return nil
 	}
 	p := &t.mailPager
+	if p.stuck && p.arrived == 0 {
+		// The last read passed what the seat holds; it reads again when more mail arrives, and until
+		// then a mail that arrives is not taken before the older mail it waits behind.
+		return nil
+	}
 	if len(p.ready) == 0 {
 		if err := s.mailRead(ctx, j, room); err != nil {
 			return err
@@ -204,6 +212,13 @@ func (s *sess) mailCatchUp(ctx context.Context, j *judged, room string) error {
 	return nil
 }
 
+// setMailBacklog records in the team's health whether the seat is stuck on a mail backlog deeper than
+// it reads, which status shows.
+func (t *Team) setMailBacklog(stuck bool) {
+	t.setHealthIf(func(h team.Health) bool { return h.MailBacklog != stuck },
+		func(h *team.Health) { h.MailBacklog = stuck })
+}
+
 // before is whether a raw event was sent before ms.
 func before(raw json.RawMessage, ms int64) bool {
 	v, err := proto.Parse(raw)
@@ -221,7 +236,7 @@ func (s *sess) mailRead(ctx context.Context, j *judged, room string) error {
 		if err != nil {
 			return err
 		}
-		p.reading, p.from, p.read, p.arrived, p.floorMS = true, "", nil, 0, floor
+		p.reading, p.stuck, p.from, p.read, p.arrived, p.floorMS = true, false, "", nil, 0, floor
 	}
 	for range t.mailPages {
 		page, err := s.c.Messages(ctx, room, matrix.MessagesRequest{
@@ -247,12 +262,14 @@ func (s *sess) mailRead(ctx context.Context, j *judged, room string) error {
 			}
 			p.read = append(p.read, raw)
 		}
-		if len(p.read) > mailBacklogMax {
-			j.lines = append(j.lines, fmt.Sprintf("mail-in: more than %d mail wait to be read; they stay on the homeserver and are read again from its head when more arrives", mailBacklogMax))
-			*p = mailPager{}
+		if limit := t.mailBacklogMax.Load(); int64(len(p.read)) > limit {
+			j.lines = append(j.lines, fmt.Sprintf("mail-in: more than %d mail wait to be read; they stay on the homeserver and are read again from its head when more arrives", limit))
+			t.setMailBacklog(true)
+			*p = mailPager{started: true, stuck: true}
 			return nil
 		}
 		if reached {
+			t.setMailBacklog(false)
 			for i := len(p.read) - 1; i >= 0; i-- {
 				p.ready = append(p.ready, p.read[i])
 			}

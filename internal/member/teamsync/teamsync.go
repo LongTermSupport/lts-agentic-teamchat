@@ -11,6 +11,7 @@ import (
 	"math/big"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
@@ -164,6 +165,9 @@ type Team struct {
 	mailPager mailPager
 	// mailPages is how many pages of mail-in's history the catch-up reads in a pass.
 	mailPages int
+	// mailBacklogMax is how many events of mail-in's backlog a read holds in memory before the seat is
+	// stuck on it (mailBacklogMax by default); atomic because a test raises it while the team runs.
+	mailBacklogMax atomic.Int64
 	// judging is held while an answer, or a builder's page, is judged, written and committed
 	// (judgingHold).
 	judging chan struct{}
@@ -246,6 +250,7 @@ func New(cfg Config) (*Team, error) {
 	if p, err := t.readPair(cfg.Root, cfg.Seat); err == nil {
 		t.noteComms(p)
 	}
+	t.mailBacklogMax.Store(mailBacklogMax)
 	return t, nil
 }
 

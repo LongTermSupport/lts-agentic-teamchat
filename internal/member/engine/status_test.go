@@ -490,6 +490,7 @@ var healthInReport = map[string]struct {
 	"Verified":        {why: "main is verified before the first sync answer, which last_sync_ok_ms carries"},
 	"Questions":       {why: "the questions room, a room record of status; a seat is joined without it"},
 	"ForgeLogin":      {why: "a team record's problem in status; the forge checks only hold pings, the seat stays joined"},
+	"MailBacklog":     {why: "a team record's problem in status; the seat stays joined and takes the mail it can read"},
 }
 
 func TestEveryHealthFieldReachesTheReportOrSaysWhyNot(t *testing.T) {
@@ -656,5 +657,19 @@ func TestAFailedAddIsNotShownOnceTheTeamIsHeld(t *testing.T) {
 	}
 	if teams != 1 {
 		t.Fatalf("status holds %d team records of dev, want the one held team's", teams)
+	}
+}
+
+// A room seat whose mail backlog is deeper than it reads is stuck until the backlog shrinks by
+// other means, so status names it, with what it means and what to do.
+func TestStatusNamesAMailBacklogTheSeatCannotReadWithANextStep(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	w.held(ops)
+	w.e.SetHealth(ops, team.Health{MailBacklog: true})
+	_, out := w.serve(t.Context(), wire.OpStatus, wire.TeamsArgs{})
+	got := teamRecordOf(t, out, ops)
+	if len(got.Problems) != 1 || !strings.Contains(got.Problems[0].What, "mail") || got.Problems[0].Fix == "" {
+		t.Fatalf("a mail backlog's problems = %+v", got.Problems)
 	}
 }
