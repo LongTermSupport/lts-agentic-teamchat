@@ -294,11 +294,16 @@ owner then. Task 1.3 also waits on the ccy job runner.
   change is refused before any call; the validation refusals; removal needs approval; a parked
   sender is refused at the roster derivation. The owner approves once, when the channel goes live.
   Built; Task 1.9 is the check still owed before the channel goes live.
-- [ ] ⬜ **Task 1.9**: a run-level `apply` test, with enrolled members, showing that a refused
+- [x] ✅ **Task 1.9**: a run-level `apply` test, with enrolled members, showing that a refused
   `comms` (approved but naming a parked or failover-seat account) writes nothing at all: no human
   created, no room, no mirror, the same roster bytes, and the health beat writes nothing for it.
-  Required before the channel goes live. Not
-  built in Task 1.8, which reaches only the roster derivation, before any room is made.
+  Required before the channel goes live. Built in `internal/admin/commsrefused_test.go` over the
+  real `team apply` verb and the real mirror beat: two runs write no request that changes the
+  homeserver and leave the roster and rooms files byte for byte, and the beat is refused and writes
+  no mirror. The test was proved able to fail by letting a parked account pass the comms rule,
+  which it caught at its first assertion (the park step itself); its later write and beat
+  assertions were not each proved apart. A failover-seat account is refused by the same rule
+  (`validComms`) but no test exercises that branch yet: a proto test of it is owed.
 - [ ] ⬜ **Task 1.11**: the go-live order, kept with Task 1.9. Before any team declares the channel:
   the ccy team board (and any other program that reads the status file through this module) is
   upgraded to a build carrying the `status.Decode` that accepts the mail rooms' memberships, and the
@@ -323,7 +328,10 @@ owner then. Task 1.3 also waits on the ccy job runner.
   when the room fails the check, and makes the room's checks and the mirror's again on every verify.
   A mail account's engine holds that one team only: an add that would put a mail team beside any
   other team, or another team beside a mail team, is refused with a named reason and shown in status
-  as a team that is down, so the account lives in a process of its own. The engine mode is a change to the member engine, so the build that carries it is the one the go-live
+  as a team that is down, so the account lives in a process of its own. A team that learns it is a
+  mail account after its add (a bundle torn then) is taken down alone, with the same reason, and
+  the team beside it is served as before. Verify names mail-out only, so the reader verifies
+  nothing; the account has no standing in its own roster. The engine mode is a change to the member engine, so the build that carries it is the one the go-live
   order names.
 - [x] ✅ **Task 1.10**: an approved-but-refused `comms` is shown as refused, never applied:
   "comms is approved, not applied: refused at apply, <reason>", in the apply error and in the
