@@ -48,6 +48,10 @@ func (t *Team) sideRooms() []*sideRoom { return []*sideRoom{t.reports, t.meta, t
 // none but the room seat tries the room.
 func (t *Team) MailInRoom() team.ReportsRoom { return t.roomFound(t.mailIn) }
 
+// mailRead is whether the sync names mail-in: the room is found joined, which only the room seat's
+// verified try says.
+func (t *Team) mailRead() bool { return t.MailInRoom().State == team.ReportsJoined }
+
 // triesRoom is whether this member tries to join the side room sr: every member tries reports and
 // meta, and only the declared room seat tries mail-in. The caller holds t.mu.
 func (t *Team) triesRoom(sr *sideRoom) bool {
@@ -114,6 +118,10 @@ func (t *Team) setFound(sr *sideRoom, s sideSess, state, check string) {
 	}
 	t.mu.Unlock()
 	t.onSideRoom(sr.purpose, team.ReportsRoom{State: state, Check: check})
+	if sr.purpose == proto.PurposeMailIn {
+		// The filter names mail-in once it is joined and trusted: a long-poll in flight sends it again.
+		t.poke()
+	}
 }
 
 // sideWake is a channel closed the next time a side room is found joined. A loop that posts in

@@ -88,6 +88,41 @@ func TestAMailInRoomWhosePowerLevelsAreBrokenIsNeverFoundJoined(t *testing.T) {
 	}
 }
 
+// The room seat's sync names mail-in only after the room is found joined and verified, and then
+// at once: the first filter it sends has no mail-in in it, the join pokes the long-poll in flight,
+// and a later filter names it. An event of the room that came in an answer before the room was
+// trusted would be lost, since the sync position moves on.
+func TestTheRoomSeatsFilterNamesMailInOnlyOnceItIsJoined(t *testing.T) {
+	w := newCommsWorld(t)
+	w.asRoomSeat()
+	w.writeMirror()
+	var mu sync.Mutex
+	var filters []string
+	tm := w.newTeam()
+	tm.onFilter = func(f json.RawMessage) {
+		mu.Lock()
+		filters = append(filters, string(f))
+		mu.Unlock()
+	}
+	w.startTeam(tm)
+	waitMailInJoined(t, tm)
+	leakcheck.Poll(t, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(filters) > 0 && strings.Contains(filters[len(filters)-1], w.ids.MailIn)
+	})
+	mu.Lock()
+	defer mu.Unlock()
+	for i, f := range filters {
+		if strings.Contains(f, w.ids.MailIn) && tm.MailInRoom().State != team.ReportsJoined {
+			t.Errorf("filter %d names mail-in before the room is joined", i)
+		}
+	}
+	if strings.Contains(filters[0], w.ids.MailIn) {
+		t.Errorf("the first filter names mail-in: %s", filters[0])
+	}
+}
+
 // Nobody else touches mail-in: an ordinary member (here the coordinator) makes no request that
 // names the room, so a room no seat of its kind reads is never joined, and its mail-in state reads
 // as joining forever.

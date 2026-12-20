@@ -205,12 +205,12 @@ func (s *sess) start(ctx context.Context, store state.Store) (string, bool, erro
 func (s *sess) filterOf() json.RawMessage { return s.filterFor(s.t.qget().ready()) }
 
 func (s *sess) filterFor(ready bool) json.RawMessage {
-	return proto.SyncFilter(s.roster, s.a, ready).Compact()
+	return proto.SyncFilterMail(s.roster, s.a, ready, s.t.mailRead()).Compact()
 }
 
 // readd is SY1 (c): one sync with timeline limit 0, persisted with no items.
 func (s *sess) readd(ctx context.Context) (string, error) {
-	f := proto.SyncFilterReAdd(s.roster, s.a, s.t.qget().ready()).Compact()
+	f := proto.SyncFilterReAddMail(s.roster, s.a, s.t.qget().ready(), s.t.mailRead()).Compact()
 	s.t.onFilter(f)
 	resp, err := s.c.Sync(ctx, matrix.SyncRequest{FilterJSON: f})
 	if err != nil {
