@@ -564,6 +564,9 @@ func (j Judge) agent(v Verdict) Verdict {
 		return drop(v, reason)
 	}
 	v.Content = c
+	if seat := j.roomSeatSent(v.Event.Sender); c.Key == KeyMailNotice || seat {
+		return j.mailNotice(v, seat)
+	}
 	if c.Key == KeyTokens {
 		return j.tokensAnswer(v)
 	}
