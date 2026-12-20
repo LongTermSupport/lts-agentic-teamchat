@@ -52,41 +52,17 @@ func (e *Engine) Serve(ctx context.Context, req wire.Request, out RecordWriter) 
 		}
 		return e.status(ctx, a.Team, out)
 	case wire.OpWait:
-		var a wire.WaitArgs
-		if err := wire.DecodeArgs(req.Args, &a); err != nil {
-			return doneOf(err)
-		}
-		return e.wait(ctx, a.Team, out)
+		return withArgs(req, func(a wire.WaitArgs) wire.Done { return e.wait(ctx, a.Team, out) })
 	case wire.OpVerify:
-		var a wire.VerifyArgs
-		if err := wire.DecodeArgs(req.Args, &a); err != nil {
-			return doneOf(err)
-		}
-		return e.verify(ctx, a, out)
+		return withArgs(req, func(a wire.VerifyArgs) wire.Done { return e.verify(ctx, a, out) })
 	case wire.OpMedia:
-		var a wire.MediaArgs
-		if err := wire.DecodeArgs(req.Args, &a); err != nil {
-			return doneOf(err)
-		}
-		return e.media(ctx, a, out)
+		return withArgs(req, func(a wire.MediaArgs) wire.Done { return e.media(ctx, a, out) })
 	case wire.OpPermalink:
-		var a wire.PermalinkArgs
-		if err := wire.DecodeArgs(req.Args, &a); err != nil {
-			return doneOf(err)
-		}
-		return e.permalink(ctx, a, out)
+		return withArgs(req, func(a wire.PermalinkArgs) wire.Done { return e.permalink(ctx, a, out) })
 	case wire.OpMailNotice:
-		var a wire.MailNoticeArgs
-		if err := wire.DecodeArgs(req.Args, &a); err != nil {
-			return doneOf(err)
-		}
-		return e.mailNotice(ctx, a, out)
+		return withArgs(req, func(a wire.MailNoticeArgs) wire.Done { return e.mailNotice(ctx, a, out) })
 	case wire.OpHistory:
-		var a wire.HistoryArgs
-		if err := wire.DecodeArgs(req.Args, &a); err != nil {
-			return doneOf(err)
-		}
-		return e.history(ctx, a, out)
+		return withArgs(req, func(a wire.HistoryArgs) wire.Done { return e.history(ctx, a, out) })
 	case wire.OpSay, wire.OpPing, wire.OpRestart, wire.OpReply, wire.OpReport:
 		return e.serveSend(ctx, req, out)
 	case wire.OpBatch:
@@ -94,19 +70,21 @@ func (e *Engine) Serve(ctx context.Context, req wire.Request, out RecordWriter) 
 	case wire.OpAskHuman, wire.OpThread, wire.OpClose, wire.OpReopen, wire.OpRetitle, wire.OpBump, wire.OpQuestions:
 		return e.serveQuestions(ctx, req, out)
 	case wire.OpSentStatus:
-		var a wire.SentArgs
-		if err := wire.DecodeArgs(req.Args, &a); err != nil {
-			return doneOf(err)
-		}
-		return e.sentStatus(ctx, a, out)
+		return withArgs(req, func(a wire.SentArgs) wire.Done { return e.sentStatus(ctx, a, out) })
 	case wire.OpDropped:
-		var a wire.DroppedArgs
-		if err := wire.DecodeArgs(req.Args, &a); err != nil {
-			return doneOf(err)
-		}
-		return e.dropped(ctx, a, out)
+		return withArgs(req, func(a wire.DroppedArgs) wire.Done { return e.dropped(ctx, a, out) })
 	}
 	return doneOf(exits.New(exits.CodeInternal, nil, msgUnbuilt, exits.Name(req.Op)))
+}
+
+// withArgs decodes req's arguments as A and runs call with them; arguments that do not decode are the
+// request's done, never a call made with a half-filled value.
+func withArgs[A any](req wire.Request, call func(A) wire.Done) wire.Done {
+	var a A
+	if err := wire.DecodeArgs(req.Args, &a); err != nil {
+		return doneOf(err)
+	}
+	return call(a)
 }
 
 // serveQuestions answers the questions verbs (DESIGN-questions-v2 section 2).
