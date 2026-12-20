@@ -2,10 +2,15 @@ package teamsync
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
@@ -28,14 +33,24 @@ func (s *sess) mailJudge(ctx context.Context, j *judged, a answer) error {
 		return nil
 	}
 	up, present := a.resp.Join[room]
-	if !present || len(up.Timeline.Events) == 0 {
-		return nil
+	switch {
+	case present && len(up.Timeline.Events) > 0 && s.t.mailWaiting > 0:
+		// Mail is held: a later mail is not taken before it. The catch-up reads the whole of
+		// mail-in from the history and takes it in order, these events with the held ones.
+		s.t.mailWaiting += int64(len(up.Timeline.Events))
+		j.batch.MailHeld += int64(len(up.Timeline.Events))
+	case present && len(up.Timeline.Events) > 0:
+		jr, err := s.judgeRoom(ctx, j, roomJudge{room: room, purpose: proto.PurposeMailIn, events: up.Timeline.Events, res: s.t.mres})
+		if err != nil {
+			return err
+		}
+		if len(jr.evs) > 0 {
+			s.t.mailWaiting += s.takeMail(j, jr)
+		}
 	}
-	jr, err := s.judgeRoom(ctx, j, roomJudge{room: room, purpose: proto.PurposeMailIn, events: up.Timeline.Events, res: s.t.mres})
-	if err != nil || len(jr.evs) == 0 {
-		return err
+	if s.t.mailWaiting > 0 {
+		return s.mailCatchUp(ctx, j, room)
 	}
-	s.takeMail(j, jr)
 	return nil
 }
 
@@ -63,13 +78,14 @@ func (m *mailLog) note(dropped, faulted, now int64) string {
 // takeMail takes the verdicts of mail-in in order: a delivery while the cap leaves room, the rest of
 // the deliveries as held (counted, in order, never skipped past), a drop as a counted drop, a fault
 // as a count, a redaction as an admin's.
-func (s *sess) takeMail(j *judged, jr roomJudged) {
+func (s *sess) takeMail(j *judged, jr roomJudged) (held int64) {
 	free := state.MaxMailPending - jr.lk.view.MailPending
 	for _, v := range jr.vs {
 		switch v.Outcome {
 		case proto.Deliver:
 			if free <= 0 {
 				j.batch.MailHeld++
+				held++
 				continue
 			}
 			free--
@@ -93,4 +109,100 @@ func (s *sess) takeMail(j *judged, jr roomJudged) {
 			j.mailFaulted++
 		}
 	}
+	return held
+}
+
+// mailRecheck is how long the sync waits while mail is held: the seat drains its pending mail
+// without any sync event, so the catch-up looks again at this interval and not at the long-poll's.
+const mailRecheck = 5 * time.Second
+
+// pollFor is how long the next sync request waits for an event.
+func (s *sess) pollFor() time.Duration {
+	if s.t.mailWaiting > 0 {
+		return mailRecheck
+	}
+	return longPoll
+}
+
+// mailCatchUpPages is how many pages of mail-in one pass reads backwards to find the mail the cap
+// held: a backlog longer than this many pages is told in the log and not read, never half taken.
+const mailCatchUpPages = 8
+
+// mailCatchUp takes the mail the cap held, oldest first, once the seat is under the cap again. The
+// sync position is shared with main and has moved past that mail, so it is read from mail-in's
+// history: backwards from its head to the first event the store already holds, which is the newest
+// mail taken, so no cursor is stored. A pass that stops short of that event takes nothing.
+func (s *sess) mailCatchUp(ctx context.Context, j *judged, room string) error {
+	t := s.t
+	if slices.ContainsFunc(j.batch.Items, func(it team.Item) bool { return it.Pending.Item == records.KindMail }) {
+		return nil
+	}
+	view, err := t.cfg.Engine.View(t.cfg.Team, nil, nil, s.roster)
+	if err != nil {
+		return err
+	}
+	if view.MailPending >= state.MaxMailPending {
+		return nil
+	}
+	newest, reached, err := s.mailBackward(ctx, room)
+	if err != nil {
+		return err
+	}
+	if !reached {
+		j.lines = append(j.lines, fmt.Sprintf("mail-in: more than %d pages of mail wait; none taken this pass", mailCatchUpPages))
+		return nil
+	}
+	oldestFirst := make([]json.RawMessage, 0, len(newest))
+	for i := len(newest) - 1; i >= 0; i-- {
+		oldestFirst = append(oldestFirst, newest[i])
+	}
+	if len(oldestFirst) == 0 {
+		t.mailWaiting = 0
+		return nil
+	}
+	jr, err := s.judgeRoom(ctx, j, roomJudge{room: room, purpose: proto.PurposeMailIn, events: oldestFirst, res: t.mres})
+	if err != nil {
+		return err
+	}
+	t.mailWaiting = s.takeMail(j, jr)
+	return nil
+}
+
+// mailBackward reads mail-in's reader mail from its head backwards, newest first, until a page holds
+// an event the store has; it answers what it read before that event and whether it got there.
+func (s *sess) mailBackward(ctx context.Context, room string) ([]json.RawMessage, bool, error) {
+	t := s.t
+	var all []json.RawMessage
+	from := ""
+	for range mailCatchUpPages {
+		page, err := s.c.Messages(ctx, room, matrix.MessagesRequest{
+			From: from, Dir: matrix.Backward, Limit: pageSize,
+			Types: []string{"m.room.message"}, Senders: []string{s.roster.Comms.Reader},
+		})
+		if err != nil {
+			return nil, false, err
+		}
+		ids := make([]string, 0, len(page.Chunk))
+		for _, raw := range page.Chunk {
+			ids = append(ids, eventID(raw))
+		}
+		view, err := t.cfg.Engine.View(t.cfg.Team, ids, nil, s.roster)
+		if err != nil {
+			return nil, false, err
+		}
+		for _, raw := range page.Chunk {
+			if view.Seen(eventID(raw)) {
+				return all, true, nil
+			}
+			all = append(all, raw)
+		}
+		if page.End == "" {
+			return all, true, nil
+		}
+		if page.End == from {
+			return nil, false, errors.New("teamsync: a page of mail-in's history did not move: its end is the token it was read from")
+		}
+		from = page.End
+	}
+	return all, false, nil
 }

@@ -3,9 +3,11 @@ package teamsync
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
@@ -207,5 +209,105 @@ func TestAFloodOfRefusedMailIsCountedAndLoggedOncePerPass(t *testing.T) {
 	}
 	if strings.Contains(w.log.String(), "secret-flood") {
 		t.Errorf("an outsider's words reached the log")
+	}
+}
+
+// drainMail moves every pending mail row to the ledger, as the seat's delivery of them does.
+func (e *fakeEngine) drainMail() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	kept := e.store.Pending[:0]
+	for _, p := range e.store.Pending {
+		if p.Item != records.KindMail {
+			kept = append(kept, p)
+			continue
+		}
+		e.store.Ledger = append(e.store.Ledger, state.Ledger{ID: p.ID, Room: p.Room, Item: p.Item, From: p.From, AtMS: p.SentMS})
+	}
+	e.store.Pending = kept
+}
+
+// Mail past the cap is held, never lost: 70 mails posted, 64 taken, the seat drains, and the other 6
+// are taken once each, in the order they were posted, so none is delivered twice and none is missing.
+func TestMailPastTheCapIsHeldAndTakenOnceTheSeatDrains(t *testing.T) {
+	w := newCommsWorld(t)
+	w.seatReading()
+	const posted = 70
+	var ids []string
+	for i := range posted {
+		ids = append(ids, w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("mail %d", i))))
+	}
+	first := w.mailIDsHeld(state.MaxMailPending, posted-state.MaxMailPending)
+	if !slices.Equal(first, ids[:state.MaxMailPending]) {
+		t.Fatalf("the first %d taken are not the first posted, in order: %v", state.MaxMailPending, first)
+	}
+	w.eng.drainMail()
+	rest := w.mailIDsAsTimePasses(posted - state.MaxMailPending)
+	if !slices.Equal(rest, ids[state.MaxMailPending:]) {
+		t.Errorf("after the drain %v were taken, want the other %d once each, in order: %v", rest, posted-state.MaxMailPending, ids[state.MaxMailPending:])
+	}
+	w.expectNoMoreMail()
+}
+
+// mailIDs waits for n further mail items to be taken and answers their ids in the order taken.
+func (w *world) mailIDs(n int) []string { return w.mailIDsHeld(n, 0) }
+
+// mailIDsAsTimePasses is mailIDs for a seat whose sync waits on the fake clock: the clock moves on
+// by the recheck interval until the n items are taken.
+func (w *world) mailIDsAsTimePasses(n int) []string {
+	w.t.Helper()
+	var got []string
+	deadline := time.Now().Add(20 * time.Second)
+	for len(got) < n && time.Now().Before(deadline) {
+		w.clk.Advance(mailRecheck)
+		select {
+		case b := <-w.eng.batches:
+			for _, it := range b.Items {
+				if it.Pending.Item == records.KindMail {
+					got = append(got, it.Pending.ID)
+				}
+			}
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	if len(got) < n {
+		w.t.Fatalf("%d mail items taken, want %d; log: %s", len(got), n, w.log.String())
+	}
+	return got
+}
+
+// mailIDsHeld waits for n mail items to be taken and held further mail to be counted as held, and
+// answers the ids taken in the order taken.
+func (w *world) mailIDsHeld(n int, held int64) []string {
+	w.t.Helper()
+	var got []string
+	var heldSoFar int64
+	for len(got) < n || heldSoFar < held {
+		select {
+		case b := <-w.eng.batches:
+			for _, it := range b.Items {
+				if it.Pending.Item == records.KindMail {
+					got = append(got, it.Pending.ID)
+				}
+			}
+			heldSoFar += b.MailHeld
+		case <-time.After(15 * time.Second):
+			w.t.Fatalf("%d mail items taken, want %d; log: %s", len(got), n, w.log.String())
+		}
+	}
+	return got
+}
+
+// expectNoMoreMail fails if a mail item is taken in the quiet that follows.
+func (w *world) expectNoMoreMail() {
+	w.t.Helper()
+	select {
+	case b := <-w.eng.batches:
+		for _, it := range b.Items {
+			if it.Pending.Item == records.KindMail {
+				w.t.Errorf("mail %s taken again", it.Pending.ID)
+			}
+		}
+	case <-time.After(300 * time.Millisecond):
 	}
 }

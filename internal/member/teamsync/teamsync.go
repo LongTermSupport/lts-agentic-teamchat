@@ -159,6 +159,9 @@ type Team struct {
 	mres *resolver
 	// mail is the counts of mail-in's refused events not yet told in the log.
 	mail mailLog
+	// mailWaiting is how many of the reader's mail the cap held and the catch-up has not yet taken:
+	// memory only, so a restart forgets the number and the catch-up finds the mail again.
+	mailWaiting int64
 	// judging is held while an answer, or a builder's page, is judged, written and committed
 	// (judgingHold).
 	judging chan struct{}

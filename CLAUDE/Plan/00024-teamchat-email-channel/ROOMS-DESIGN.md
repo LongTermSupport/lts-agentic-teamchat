@@ -222,9 +222,18 @@ Rules the review added, all ruled by the coordinator, each with its test:
    A body holding a fence terminator, an envelope-looking line, a closed-verb line or a bidi or
    zero-width character stays inside the fence and is never an address, a verb or a ping; a test
    for each.
-3. **Pending mail has its own cap, 64 rows.** Past it nothing more is stored: a count of the mail
-   not stored is kept as a number, and shown as one line made of numbers (`mail unread: N`),
-   never a body and never an unbounded row list. The cap also bounds the duplicates in (5).
+3. **Pending mail has its own cap, 64 rows, and mail past it is held, never lost.** Past 64
+   pending the mail stays on the homeserver untaken, and the intake takes it, oldest first, once
+   the seat drains below the cap. The count of mail waiting is a number kept in memory only, shown
+   as one line made of numbers (`mail unread: N`), never a body and never a row list; a restart
+   loses the count and not the mail, which the catch-up finds again. The catch-up pages mail-in
+   backwards from its head to a cursor: the newest mail already in pending or the ledger, or, with
+   no mail row in the store (a fresh one), the floor above, so it never pages past the
+   declaration. Each pass pages a bounded number of pages and takes nothing from a pass that
+   stopped short of the cursor; a long backlog drains over several passes. The sync position is
+   shared with main, so the catch-up, not the position, is what finds held mail. Tests: 70 mails
+   posted, 64 taken, the seat drains, the other 6 delivered once each; and the same with a restart
+   in the middle, and with a fresh store. The cap also bounds the duplicates in (5).
 4. **An edit or a redaction after delivery** is never delivered again and never changes the
    ledger: an edit carries a typed key, so it is the schema drop above, and a redaction is no
    message; a test for each, after the mail was delivered.
