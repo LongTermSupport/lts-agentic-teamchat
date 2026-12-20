@@ -412,16 +412,8 @@ func entry(t paths.TeamID, self string, it Item, from Namer) (proto.Entry, bool)
 		e.Kind, e.From, e.Role = proto.KindNotice, s.name, s.role
 		noticeFields(&e, *it.Verdict, from)
 	case itemTimeout:
-		if it.Timeout == nil {
+		if !timeoutEntry(&e, it) {
 			return proto.Entry{}, false
-		}
-		// The key is the ping's or the question's event id, `~`, and the silent addressee.
-		if i := strings.IndexByte(p.ID, '~'); i >= 0 {
-			e.EventID = p.ID[:i]
-		}
-		e.Kind, e.Restored, e.Silent, e.Verb = proto.KindTimeout, false, it.Timeout.Silent, it.Timeout.Ping.Verb
-		if it.Timeout.Ping.Ref != nil {
-			e.Ref = *it.Timeout.Ping.Ref
 		}
 	default:
 		return proto.Entry{}, false
@@ -429,7 +421,6 @@ func entry(t paths.TeamID, self string, it Item, from Namer) (proto.Entry, bool)
 	return e, true
 }
 
-// noticeFields are a NOTICE's event, subject and reason, or a carried item's account.
 // mailEntry fills e as a mail: the reader's text as data, no reply, no link, no verb (proto.Entry shows
 // none for MAIL). A verdict that is no delivery (a fetch again that found nothing to deliver) has no
 // words, and is never shown as a mail with none.
@@ -441,6 +432,23 @@ func mailEntry(e *proto.Entry, s sender, v proto.Verdict) bool {
 	return true
 }
 
+// timeoutEntry fills e as a TIMEOUT; false for one with no account.
+func timeoutEntry(e *proto.Entry, it Item) bool {
+	if it.Timeout == nil {
+		return false
+	}
+	// The key is the ping's or the question's event id, `~`, and the silent addressee.
+	if i := strings.IndexByte(it.Pending.ID, '~'); i >= 0 {
+		e.EventID = it.Pending.ID[:i]
+	}
+	e.Kind, e.Restored, e.Silent, e.Verb = proto.KindTimeout, false, it.Timeout.Silent, it.Timeout.Ping.Verb
+	if it.Timeout.Ping.Ref != nil {
+		e.Ref = *it.Timeout.Ping.Ref
+	}
+	return true
+}
+
+// noticeFields are a NOTICE's event, subject and reason, or a carried item's account.
 func noticeFields(e *proto.Entry, v proto.Verdict, from Namer) {
 	if v.Carried {
 		c := v.Content.Carried
