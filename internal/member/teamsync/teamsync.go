@@ -279,7 +279,7 @@ func (t *Team) Wake() {
 func (t *Team) Run(ctx context.Context) error {
 	// A mail account (Plan 00024 Task 1.12) does not sync: it reads no main and no roster. The kind
 	// is the one New or an earlier read of the pair noted, so an ordinary seat pays no extra read.
-	if t.CommsKind() != "" {
+	if proto.IsMailKind(t.CommsKind()) {
 		return t.runMail(ctx)
 	}
 	ctx, cancel := context.WithCancel(ctx)

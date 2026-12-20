@@ -282,14 +282,14 @@ func TestSeatBundlesRefusesWhatSeatWouldRefuse(t *testing.T) {
 }
 
 // Plan 00024 Task 1.12: the bundle of the declared reader says it is a mail-in account and the
-// sender's a mail-out one, by the declaration at the root, which no child's answer can change; the
-// room seat and every other seat carry no such key.
+// sender's a mail-out one and the room seat's says room-seat, by the declaration at the root, which
+// no child's answer can change; every other seat carries no such key.
 func TestSeatBundlesNamesTheKindOfAMailAccountFromTheDeclaration(t *testing.T) {
 	const reader, sender, roomSeat = sampleHandle, "myrepo.4+desk.podman", "myrepo.5+desk.podman"
 	team := alphaTeam(t, "")
 	team.Comms = proto.Comms{Reader: reader, Sender: sender, RoomSeat: roomSeat}
 	for handle, want := range map[string]string{
-		reader: proto.PurposeMailIn, sender: proto.PurposeMailOut, roomSeat: "", "myrepo.6+desk.podman": "",
+		reader: proto.PurposeMailIn, sender: proto.PurposeMailOut, roomSeat: proto.KindRoomSeat, "myrepo.6+desk.podman": "",
 	} {
 		v, err := seatBundles(t).Bundle(t.Context(), team, handle, sampleRoom, apply.Credential{Kind: apply.CredPassword, Secret: "pw-1"}, ReachURL)
 		if err != nil {

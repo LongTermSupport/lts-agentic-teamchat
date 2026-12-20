@@ -24,6 +24,16 @@ const (
 	PurposeMailOut = "mail-out"
 )
 
+// KindRoomSeat is the comms kind of the room seat's bundle (Plan 00024 Task 1.6): the seat that
+// reads attacker-steered text in mail-in. It is no mail account, since it is in main and meta as
+// well, so it is not a room purpose and IsMailKind is false for it; its bundle says what it is so
+// the seat's own CLI can hold it to the few things it may do.
+const KindRoomSeat = "room-seat"
+
+// IsMailKind is whether a bundle's comms kind is that of a mail account, which is in one room and
+// reads no main: the reader or the sender. The room seat's kind and an ordinary seat's "" are not.
+func IsMailKind(kind string) bool { return kind == PurposeMailIn || kind == PurposeMailOut }
+
 // The two closed sets of room purposes, by audience. A human purpose's room is one humans are
 // in, and is named for the team; an agent purpose's room holds the team's agents only and is
 // named "<team> · agents · <purpose>". Agent-to-agent traffic goes only to an agent room.

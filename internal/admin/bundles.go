@@ -98,9 +98,9 @@ func (s SeatBundles) Bundle(_ context.Context, team declare.Team, handle, mainRo
 	return proto.Parse(raw)
 }
 
-// commsKindOf is the kind of mail room handle is the account of, by the declaration: mail-in for the
-// reader, mail-out for the sender, and "" for the room seat and every other seat, whose bundle then
-// carries no such key. An empty handle is nobody's account.
+// commsKindOf is the comms kind of handle's seat, by the declaration: mail-in for the reader,
+// mail-out for the sender, room-seat for the room seat, and "" for every other seat, whose bundle
+// then carries no such key. An empty handle is nobody's account.
 func commsKindOf(c proto.Comms, handle string) string {
 	switch handle {
 	case "":
@@ -109,6 +109,8 @@ func commsKindOf(c proto.Comms, handle string) string {
 		return proto.PurposeMailIn
 	case c.Sender:
 		return proto.PurposeMailOut
+	case c.RoomSeat:
+		return proto.KindRoomSeat
 	}
 	return ""
 }

@@ -190,7 +190,7 @@ var commsAllowed = []string{wire.OpVerify, wire.OpStatus}
 // toward the one-team rule (countsAsMail), and the allow-list and every handler's refusal rest on
 // this one.
 func (h *held) isMail() bool {
-	return h.commsKind != "" || (h.team != nil && h.team.CommsKind() != "")
+	return proto.IsMailKind(h.commsKind) || (h.team != nil && proto.IsMailKind(h.team.CommsKind()))
 }
 
 // countsAsMail is whether h is a mail account the engine still serves: one the one-team rule has

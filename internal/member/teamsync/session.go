@@ -54,7 +54,7 @@ func (t *Team) session(ctx context.Context, wg *sync.WaitGroup) error {
 	if err != nil {
 		return err
 	}
-	if t.CommsKind() != "" {
+	if proto.IsMailKind(t.CommsKind()) {
 		return errMailMode
 	}
 	s := &sess{t: t, c: c, pair: pair, a: anchorsOf(t.cfg.Team, pair)}

@@ -159,6 +159,20 @@ func TestAMailTeamAloneAndOrdinaryTeamsTogetherAreHeld(t *testing.T) {
 	w2.held(tid(t, "beta"))
 }
 
+// The room seat is no mail account: it is in main and meta as well, so its bundle's room-seat kind
+// neither puts the engine in mail mode nor brings the one-team rule to bear. Held beside an ordinary
+// team it is added, and the allow-list does not gate the engine.
+func TestARoomSeatIsHeldBesideAnOrdinaryTeamAndTheEngineIsNotInMailMode(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	w.mailSeat(tid(t, "alpha"), proto.KindRoomSeat)
+	w.held(tid(t, "ops"))
+	w.held(tid(t, "alpha"))
+	d := w.e.Serve(t.Context(), wire.Request{Op: wire.OpRecv, Args: []byte(`{"team":null}`)}, &recorder{})
+	if d.Error != nil && (strings.Contains(d.Error.Message, "mail account") || strings.Contains(d.Error.Message, "one team only")) {
+		t.Fatalf("a room seat put the engine in mail mode: %+v", d)
+	}
+}
+
 // With no mail team held, nothing is refused by the gate: every op reaches its own handler as before.
 func TestAnEngineWithNoMailTeamIsNotGated(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)

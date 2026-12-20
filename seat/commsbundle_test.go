@@ -18,7 +18,9 @@ func TestACommsBundleCarriesItsKindAndAnOrdinaryOneHasNoSuchKey(t *testing.T) {
 	if _, has := decodeJSON(t, string(plain))["comms_kind"]; has {
 		t.Fatalf("an ordinary seat's bundle carries comms_kind: %s", plain)
 	}
-	for _, kind := range []string{proto.PurposeMailIn, proto.PurposeMailOut} {
+	// The room seat is no mail account (it is in main and meta as well), but its bundle says what it
+	// is, so the seat's own CLI can refuse by that kind; only the root sets it from the declaration.
+	for _, kind := range []string{proto.PurposeMailIn, proto.PurposeMailOut, proto.KindRoomSeat} {
 		b := testBundle(t)
 		b.CommsKind = kind
 		data, err := b.Encode()
