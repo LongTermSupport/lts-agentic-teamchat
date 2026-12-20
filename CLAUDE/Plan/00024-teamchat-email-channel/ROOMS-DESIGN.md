@@ -260,7 +260,7 @@ Rules the review added, all ruled by the coordinator, each with its test:
    room is read from the beginning. The fake's /context is the specification's shape, no recorded
    Tuwunel exchange (the go-live order records one). The mark's own event is behind the mark
    whenever it is seen, so a token that includes it brings back no mail already taken: the
-   event is skipped by its id, and no ledger is needed (a mail past the mark is not in the ledger once
+   event is skipped by its id, and no ledger is needed (a mail at or before the mark is not in the ledger once
    acknowledged, so the mark's id is what stops it). The key is new to the store: the store's decoder refuses an unknown
    key, so a binary from before it cannot load a store that holds one, and a downgrade drops the
    store. A refused mail is counted once by its id, in memory.
