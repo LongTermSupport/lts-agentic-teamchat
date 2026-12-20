@@ -55,6 +55,10 @@ func syncFilter(r Roster, a Anchors, limit int64, questionsReady bool) Value {
 	if liaison, ok := r.Liaison(); ok && liaison == a.Self && questionsReady {
 		rooms = append(rooms, Str(r.Rooms.Reports))
 	}
+	if r.Comms.KindOf(a.Self) == KindRoomSeat && r.Rooms.MailIn != "" {
+		// The room seat reads the proxy's mail in mail-in beside main, which it keeps for the roster.
+		rooms = append(rooms, Str(r.Rooms.MailIn))
+	}
 	none := Obj(M("types", Arr()))
 	return Obj(
 		M("account_data", none),
