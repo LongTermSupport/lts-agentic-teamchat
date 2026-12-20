@@ -15,7 +15,8 @@ const KindMail = "MAIL"
 // the adapter's check: a plain text, `msgtype` and a string `body` and no other key (so an edit, a
 // reply, a typed key and a media message are each refused, and an edit made after delivery is never
 // delivered again), a body of 1 to MaxText bytes of valid UTF-8 with no control character (a
-// newline included: the adapter posts a short string). The reason is `size` for a body past the cap
+// newline included, and no format character or line or paragraph separator: the adapter posts a
+// plain short string). The reason is `size` for a body past the cap
 // and `schema` for anything else.
 func DecodeMail(content Value) (string, string) {
 	if content.kind != KindObject {
@@ -36,10 +37,18 @@ func DecodeMail(content Value) (string, string) {
 		return "", ReasonSchema
 	case len(body) > MaxText:
 		return "", ReasonSize
-	case body == "" || !utf8.ValidString(body) || strings.ContainsFunc(body, unicode.IsControl):
+	case body == "" || !utf8.ValidString(body) || strings.ContainsFunc(body, notPlainMailRune):
 		return "", ReasonSchema
 	}
 	return body, ""
+}
+
+// notPlainMailRune is whether r has no place in a mail's plain short string: a control character
+// (C0, DEL, C1), a format character (bidi marks and isolates, zero-width characters, the byte order
+// mark, the tag characters, a soft hyphen) or a line or paragraph separator. The adapter strips the
+// invisible and reordering ones before it posts, so a body that holds one did not come through it.
+func notPlainMailRune(r rune) bool {
+	return unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp)
 }
 
 // mailIn is the room seat's rule in mail-in: the declared reader's post alone is read, and any other

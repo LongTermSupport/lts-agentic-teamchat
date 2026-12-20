@@ -68,6 +68,64 @@ func TestTheJudgeRefusesWhatTheAdapterWouldHaveRefused(t *testing.T) {
 	}
 }
 
+// The judge refuses the characters that are invisible or reorder text as well as the control
+// ones, since the ledger and the notice path hold the raw body: the format characters (bidi marks
+// and isolates, zero-width characters, the byte order mark) and the line and paragraph separators.
+// The adapter's grammar allows none of them: a mail is a plain short string.
+func TestTheJudgeRefusesInvisibleAndReorderingCharacters(t *testing.T) {
+	j, roster := mailSeatJudge(t)
+	for name, r := range map[string]string{
+		"a right-to-left override": "\u202e", "a left-to-right mark": "\u200e", "an isolate": "\u2066",
+		"a zero-width space": "\u200b", "a zero-width joiner": "\u200d", "a word joiner": "\u2060",
+		"a byte order mark": "\ufeff", "a line separator": "\u2028", "a paragraph separator": "\u2029",
+		"a soft hyphen": "\u00ad", "a tag character": "\U000e0041",
+	} {
+		v := j.Judge(mustParse(t, mailPost(roster.Comms.Reader, `{"msgtype":"m.text","body":"a`+r+`b"}`)))
+		if v.Outcome != Drop || v.Reason != ReasonSchema {
+			t.Errorf("%s: %+v, want a drop for schema", name, v)
+		}
+	}
+	// Plain text with ordinary spaces, punctuation and letters of other scripts is still mail.
+	v := j.Judge(mustParse(t, mailPost(roster.Comms.Reader, `{"msgtype":"m.text","body":"Caf\u00e9 \u4f60\u597d, 12:30 - lunch?"}`)))
+	if v.Outcome != Deliver {
+		t.Errorf("a plain short string with letters of other scripts: %+v, want a delivery", v)
+	}
+}
+
+// Only a plain message event is mail: the reader posting an event of another type, or a state
+// event, with a text-shaped content is never delivered; a state event is a drop for schema, as
+// every room's events are judged, and a custom type is no message.
+func TestOnlyAMessageEventWithoutAStateKeyIsMail(t *testing.T) {
+	j, roster := mailSeatJudge(t)
+	id := `"event_id":"$` + strings.Repeat("e", 43) + `","sender":"` + roster.Comms.Reader + `","origin_server_ts":1800000000000`
+	content := `"content":{"msgtype":"m.text","body":"hi"}`
+	for name, raw := range map[string]string{
+		"a custom event type": `{"type":"m.room.custom",` + id + `,` + content + `}`,
+		"a notice type":       `{"type":"m.notice",` + id + `,` + content + `}`,
+		"a state event":       `{"type":"m.room.message","state_key":"",` + id + `,` + content + `}`,
+		"a state event keyed": `{"type":"m.room.message","state_key":"x",` + id + `,` + content + `}`,
+	} {
+		v := j.Judge(mustParse(t, raw))
+		if v.Outcome == Deliver || v.Outcome == Fact {
+			t.Errorf("%s: delivered: %+v", name, v)
+		}
+		if strings.Contains(name, "state") && (v.Outcome != Drop || v.Reason != ReasonSchema) {
+			t.Errorf("%s: %+v, want a drop for schema", name, v)
+		}
+	}
+}
+
+// A repeated key never reaches the judge: the strict parser refuses the whole event, so the second
+// `body` cannot replace the first, and the mail rule's key loop needs no repeat check of its own.
+func TestARepeatedKeyInAMailIsRefusedByTheParser(t *testing.T) {
+	_, roster := mailSeatJudge(t)
+	raw := `{"type":"m.room.message","event_id":"$` + strings.Repeat("e", 43) + `","sender":"` + roster.Comms.Reader +
+		`","origin_server_ts":1800000000000,"content":{"msgtype":"m.text","body":"a","body":"b"}}`
+	if _, err := Parse([]byte(raw)); err == nil {
+		t.Error("an event with a repeated key parsed")
+	}
+}
+
 // A body at the cap is delivered whole; a redaction is no message at all and is never a delivery.
 func TestABodyAtTheCapIsDeliveredAndARedactionIsNothing(t *testing.T) {
 	j, roster := mailSeatJudge(t)
