@@ -120,9 +120,15 @@ func TestNothingInMainIsDeliveredToTheRoomSeat(t *testing.T) {
 		}
 	}
 	// The same events reach another member as before: only the seat's reading is narrowed.
-	other := commsJudge(t, workerID)
-	if v := other.Judge(mustParse(t, event(coordID, 0, textContent([]string{workerID}, "")))); v.Outcome != Deliver {
-		t.Errorf("a text addressed to a worker is no longer delivered: %+v", v)
+	other := commsJudge(t, coordID)
+	if v := other.Judge(mustParse(t, event(workerID, 0, textContent([]string{coordID}, "")))); v.Outcome != Deliver {
+		t.Errorf("a text addressed to the coordinator is no longer delivered: %+v", v)
+	}
+	// A mail account reads its one room and no main (IsMailKind): the reader account is the worker
+	// the roster declares, so the same traffic is nothing to it.
+	reader := commsJudge(t, workerID)
+	if v := reader.Judge(mustParse(t, event(coordID, 0, textContent([]string{workerID}, "")))); v.Outcome != Ignore {
+		t.Errorf("a text addressed to the reader account in main: %+v, want an ignore", v)
 	}
 }
 

@@ -251,9 +251,10 @@ func (j Judge) Judge(raw Value) Verdict {
 	if ev.Sender == j.Self {
 		return ignore(v, IgnoreSelf)
 	}
-	if j.Purpose == PurposeMain && j.roomSeatSent(j.Self) {
-		// The room seat posts in main and need not read it (Plan 00024 Task 1.6): the team's traffic
-		// never reaches a model that also reads attacker-steered mail.
+	if !slices.Contains(ReadPurposes(j.Roster.Comms.KindOf(j.Self)), j.Purpose) {
+		// A seat reads the rooms its kind reads and no other (Plan 00024 Task 1.6): the room seat
+		// posts in main and need not read it, so the team's traffic never reaches a model that also
+		// reads attacker-steered mail; a purpose no rule below names is no seat's to be delivered.
 		return ignore(v, IgnoreNotAddressed)
 	}
 	v.Class = j.Roster.Sender(ev.Sender, j.Server)
