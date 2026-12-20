@@ -188,7 +188,7 @@ const (
 var (
 	commsAllowed    = []string{wire.OpVerify, wire.OpStatus}
 	roomSeatAllowed = []string{
-		wire.OpRecv, wire.OpInbox, wire.OpStatus, wire.OpWait, wire.OpVerify,
+		wire.OpRecv, wire.OpInbox, wire.OpStatus, wire.OpWait, wire.OpVerify, wire.OpMailNotice,
 		wire.OpHookSessionStart, wire.OpHookPrompt, wire.OpHookStop, wire.OpHookSessionEnd, wire.OpHookPreToolUse,
 	}
 )

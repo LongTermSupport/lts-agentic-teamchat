@@ -218,6 +218,7 @@ var takenDownTable = map[string]struct{ class, args string }{
 	wire.OpQuestions: {namedRefused, `{"team":"alpha","all":false,"waiting":false,"for":null,"digest":false}`},
 	wire.OpSentStatus: {namedRefused, `{"team":"alpha","id":null,"all_open":true}`},
 	wire.OpDropped:   {namedRefused, `{"team":"alpha"}`},
+	wire.OpMailNotice: {namedRefused, `{"team":"alpha","event":"$e","kind":"new"}`},
 	wire.OpBatch:     {namedRefused, `{"actions":[{"line":1,"op":"say","args":{"team":"alpha","to":["x"],"to_coordinator":false,"wait_contact":false,"quiet":false},"stdin":"x","stdin_bytes":0}]}`},
 	wire.OpHookSessionStart: {namesNoTeam, `{}`},
 	wire.OpHookPrompt:       {namesNoTeam, `{}`},

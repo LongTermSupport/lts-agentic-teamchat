@@ -46,6 +46,8 @@ var roomSeatTable = map[string]struct{ class, args string }{
 	wire.OpQuestions:  {seatRefused, `{"team":null,"all":false,"waiting":false,"for":null,"digest":false}`},
 	wire.OpSentStatus: {seatRefused, `{"team":null,"id":null,"all_open":true}`},
 	wire.OpDropped:    {seatRefused, `{"team":null}`},
+	// The one thing the seat posts: the notice that mail waits, closed in form.
+	wire.OpMailNotice: {seatAllowed, `{"team":null,"event":"$e","kind":"new"}`},
 	wire.OpBatch: {seatRefused, `{"actions":[{"line":1,"op":"say","args":{"team":null,"to":["x"],"to_coordinator":false,"wait_contact":false,"quiet":false},"stdin":"x"}]}`},
 	// The hooks are the harness's own, and they carry no text of the seat's.
 	wire.OpHookSessionStart: {seatAllowed, `{}`},
