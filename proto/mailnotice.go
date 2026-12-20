@@ -61,8 +61,32 @@ func (j Judge) mailNotice(v Verdict, fromSeat bool) Verdict {
 	if coord, open := j.Roster.Coordinator(); !open || coord != j.Self {
 		return ignore(v, IgnoreNotAddressed)
 	}
+	if !j.Notices.Take(v.Content.MailNotice.Event) {
+		return ignore(v, IgnoreSeen)
+	}
 	v.Outcome = Fact
 	return v
+}
+
+// NoticeSet is the mail-in events a notice has been taken for: one notice per event, so the room
+// seat cannot flood main by noticing the same mail again. It is for one reader's judge and is not
+// safe for use from two goroutines at once.
+type NoticeSet struct{ seen map[string]bool }
+
+// Take notes that a notice for event is taken, and is false when one already was. A nil set keeps
+// no memory and takes every notice.
+func (s *NoticeSet) Take(event string) bool {
+	if s == nil {
+		return true
+	}
+	if s.seen[event] {
+		return false
+	}
+	if s.seen == nil {
+		s.seen = map[string]bool{}
+	}
+	s.seen[event] = true
+	return true
 }
 
 // MailNoticeContent is a notice's event content: quiet (`m.notice`, no mentions), its body the

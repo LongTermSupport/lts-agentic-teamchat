@@ -199,7 +199,10 @@ type Judge struct {
 	NowMs                         int64
 	Lookup                        Lookup
 	Flood                         *Window
-	Replay                        bool
+	// Notices is the mail-in events the room seat has been taken to notice, for one notice per
+	// event; nil keeps no memory (a judge that is asked one event).
+	Notices *NoticeSet
+	Replay  bool
 }
 
 func ignore(v Verdict, reason string) Verdict {

@@ -35,6 +35,43 @@ func TestAMailNoticeFromTheRoomSeatIsAFactForTheCoordinatorAndIgnoredByEveryoneE
 	}
 }
 
+// One notice per mail-in event: the room seat cannot flood main by noticing the same mail again. A
+// repeat for an event already noticed is ignored as seen, whatever its kind, and a notice for another
+// event is taken.
+func TestASecondMailNoticeForTheSameMailInEventIsIgnored(t *testing.T) {
+	j := commsJudge(t, coordID)
+	j.Notices = &NoticeSet{}
+	first := mustParse(t, event(roomSeatID, 0, noticeEventContent(t, MailNew)))
+	if v := j.Judge(first); v.Outcome != Fact {
+		t.Fatalf("the first notice: %+v", v)
+	}
+	again := mustParse(t, event(roomSeatID, 0, noticeEventContent(t, MailApprovalNeeded)))
+	if v := j.Judge(again); v.Outcome != Ignore || v.Reason != IgnoreSeen {
+		t.Errorf("a second notice for the same mail: %+v, want an ignore as seen", v)
+	}
+	other, err := MailNoticeContent(MailNotice{Event: otherNoticeEvent, Kind: MailNew})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := j.Judge(mustParse(t, event(roomSeatID, 0, string(other.Compact())))); v.Outcome != Fact {
+		t.Errorf("a notice for another mail was not taken: %+v", v)
+	}
+}
+
+const otherNoticeEvent = "$otherMailEventId0123456789abcdefghijklmnopq"
+
+func TestAMailNoticeThatIsNotTakenIsNotRemembered(t *testing.T) {
+	// A worker's notice is dropped, so it uses up nothing: the room seat's for the same mail is taken.
+	j := commsJudge(t, coordID)
+	j.Notices = &NoticeSet{}
+	if v := j.Judge(mustParse(t, event(workerID, 0, noticeEventContent(t, MailNew)))); v.Outcome != Drop {
+		t.Fatalf("a worker's notice: %+v", v)
+	}
+	if v := j.Judge(mustParse(t, event(roomSeatID, 0, noticeEventContent(t, MailNew)))); v.Outcome != Fact {
+		t.Errorf("the seat's notice after a worker's for the same mail: %+v", v)
+	}
+}
+
 func TestAMailNoticeFromAnyoneButTheRoomSeatIsDropped(t *testing.T) {
 	for name, sender := range map[string]string{"a worker": workerID, "the coordinator": coordID, "the reader account": workerID, "the sender account": lxcWorkerID} {
 		v := commsJudge(t, coordID).Judge(mustParse(t, event(sender, 0, noticeEventContent(t, MailNew))))
