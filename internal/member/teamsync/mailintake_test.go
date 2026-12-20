@@ -22,6 +22,12 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
+// mailDrainBudget is how long a test lets the seat read and take a deep backlog of mail: the test
+// budget, generous on purpose. The judging of four thousand refused mail takes 26 s alone under the
+// race detector and 115 s in the gate, where the packages run together, so the bound is the most any
+// wait here may take, and never a guess at the work.
+const mailDrainBudget = testwait.Budget
+
 // expiresIn answers a function that says whether d has run out, counted by the test's own budget and
 // not by the wall clock the fake one stands in for.
 func expiresIn(tb testing.TB, d time.Duration) func() bool {
@@ -383,9 +389,7 @@ func (w *world) expectNoMoreMail() {
 // got; it answers every id taken, in the order taken.
 func (w *world) drainsAsTimePasses(got []string, total int) []string {
 	w.t.Helper()
-	// The judging of thousands of refused mail under the race detector on a loaded runner takes minutes
-	// of the wall clock, so the bound is the test budget and not a guess at the work.
-	expired := expiresIn(w.t, testwait.Budget)
+	expired := expiresIn(w.t, mailDrainBudget)
 	for len(got) < total && !expired() {
 		w.eng.drainMail()
 		w.clk.Advance(mailRecheck)
@@ -939,6 +943,24 @@ func TestTakeMailCountsARedactionAndAppliesNone(t *testing.T) {
 	if len(j.batch.Redacts) != 0 || len(j.batch.Items) != 0 || j.batch.Counts.Redacted != 1 {
 		t.Errorf("the batch after a redaction: redacts %v, items %d, counted %d; want none applied and one counted",
 			j.batch.Redacts, len(j.batch.Items), j.batch.Counts.Redacted)
+	}
+}
+
+// A mail is taken once in a pass, however many ways reach it: the same delivery offered twice (the
+// sync's direct take and the catch-up's page, a page read again from the same cursor) is one item, and
+// the cap's room is spent once. The property is held in takeMail, not by the control flow around it.
+func TestTheSameMailOfferedTwiceInAPassIsTakenOnce(t *testing.T) {
+	s := &sess{t: &Team{mailRefused: newBounded[struct{}](memorySize)}}
+	id := "$" + strings.Repeat("m", 43)
+	offer := roomJudged{
+		lk: &memLookup{view: team.View{}},
+		vs: []proto.Verdict{{Outcome: proto.Deliver, Event: proto.Event{ID: id, Sender: user(peer)}, MailBody: "once"}},
+	}
+	j := &judged{}
+	s.takeMail(j, offer)
+	s.takeMail(j, offer)
+	if got := mailTaken(j.batch); got != 1 {
+		t.Errorf("the same mail offered twice in a pass was taken %d times, want once", got)
 	}
 }
 

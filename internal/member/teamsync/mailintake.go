@@ -91,6 +91,12 @@ func (s *sess) takeMail(j *judged, jr roomJudged) (held int64) {
 	for _, v := range jr.vs {
 		switch v.Outcome {
 		case proto.Deliver:
+			if mailInBatch(j.batch, v.Event.ID) {
+				// Reached twice in one pass (the sync's take and the catch-up's page, or a page read
+				// again): what the pass took is in the batch and not yet in the store, so it is
+				// the batch that says a mail is taken once.
+				continue
+			}
 			if free <= 0 {
 				j.batch.MailHeld++
 				held++
@@ -138,6 +144,13 @@ func (s *sess) refusedBefore(id string) bool {
 	}
 	s.t.mailRefused.put(id, struct{}{})
 	return false
+}
+
+// mailInBatch is whether the batch has already taken the mail event id.
+func mailInBatch(b team.Batch, id string) bool {
+	return id != "" && slices.ContainsFunc(b.Items, func(it team.Item) bool {
+		return it.Pending.Item == records.KindMail && it.Pending.ID == id
+	})
 }
 
 // mailTaken is how many mail items a batch has already taken.
@@ -225,8 +238,8 @@ func (s *sess) mailCatchUp(ctx context.Context, j *judged, room string) error {
 			return err
 		}
 		// At the end of the history with the page taken there is nothing more to read in this pass: a
-		// page with no end token is read again from the same cursor, and what this pass has taken is
-		// not yet in the store, so it would be taken twice.
+		// page with no end token would be read again from the same cursor. It would not be taken twice
+		// (takeMail skips what the batch holds), only asked for to no end.
 		if p := &s.t.mailPager; p.caught && len(p.ready) == 0 {
 			return nil
 		}
