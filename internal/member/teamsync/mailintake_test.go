@@ -641,3 +641,21 @@ func TestAMailGapInALimitedSyncAnswerIsNotLost(t *testing.T) {
 	}
 	w.expectNoMoreMail()
 }
+
+// A mail pending after a restart has lost its content, which the engine fetches again by the event id:
+// the room seat's refetch of a mail-in event judges it as the intake did and gives the reader's text.
+func TestARestoredMailIsFetchedAgainFromMailIn(t *testing.T) {
+	w := newCommsWorld(t)
+	tm := w.seatReadingPages(1)
+	id := w.sayIn(w.ids.MailIn, peer, human("lunch at noon"))
+	if got := w.mailIDs(1); !slices.Equal(got, []string{id}) {
+		t.Fatalf("the mail was not taken: %v", got)
+	}
+	v, err := tm.Refetch(t.Context(), proto.PurposeMailIn, id)
+	if err != nil {
+		t.Fatalf("the refetch of a mail: %v", err)
+	}
+	if v.Outcome != proto.Deliver || v.Kind != proto.KindMail || v.MailBody != "lunch at noon" {
+		t.Errorf("the refetched mail is %+v, want a delivery of kind %s with its body", v, proto.KindMail)
+	}
+}

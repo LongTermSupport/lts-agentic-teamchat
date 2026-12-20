@@ -28,6 +28,7 @@ const (
 	itemPing    = "ping"
 	itemNotice  = "notice"
 	itemTimeout = "timeout"
+	itemMail    = "mail"
 )
 
 // Item is one pending item and what renders it: the verdict of its event (nil for a restored
@@ -402,6 +403,9 @@ func entry(t paths.TeamID, self string, it Item, from Namer) (proto.Entry, bool)
 		if ping.Ref != "" && it.Verdict.Forge != nil {
 			e.Trust = it.Verdict.Forge.Trust()
 		}
+	case itemMail:
+		// The reader's text as data: no reply, no link, no verb (proto.Entry shows none for MAIL).
+		e.Kind, e.From, e.Role, e.Body = proto.KindMail, s.name, s.role, it.Verdict.MailBody
 	case itemNotice:
 		e.Kind, e.From, e.Role = proto.KindNotice, s.name, s.role
 		noticeFields(&e, *it.Verdict, from)

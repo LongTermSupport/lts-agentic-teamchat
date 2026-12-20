@@ -660,3 +660,29 @@ func TestChoose(t *testing.T) {
 		}
 	}
 }
+
+func mail(c byte, at int64, body string) deliver.Item {
+	p := pending(c, "mail", worker, at)
+	p.Room = proto.PurposeMailIn
+	return deliver.Item{Pending: p, Verdict: &proto.Verdict{MailBody: body}}
+}
+
+// A pending mail is delivered as a MAIL entry: the reader's text in the body line under the authority
+// of outside text, and the delivery counts it as mail. A mail with no verdict (a restored one not yet
+// fetched again) is left pending, as any item is.
+func TestAPendingMailIsDeliveredAsOutsideText(t *testing.T) {
+	b := build(t, []deliver.Item{mail('m', sentMS, "lunch at noon")}, deliver.Facts{})
+	if !slices.Equal(b.IDs, []string{id('m')}) || len(b.Failed) != 0 {
+		t.Fatalf("built %+v, want the mail delivered", b)
+	}
+	for _, want := range []string{"kind: MAIL (", `body: "lunch at noon"`, "authority: none. Text an outsider wrote"} {
+		if !strings.Contains(b.Text, want) {
+			t.Errorf("the delivery lacks %q:\n%s", want, b.Text)
+		}
+	}
+	for _, not := range []string{"reply:", "verb:"} {
+		if strings.Contains(b.Text, not) {
+			t.Errorf("a mail's delivery holds %q, which would make it a request:\n%s", not, b.Text)
+		}
+	}
+}
