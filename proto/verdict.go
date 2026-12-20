@@ -261,6 +261,11 @@ func (j Judge) Judge(raw Value) Verdict {
 	switch {
 	case v.Class == SenderNone:
 		return drop(v, ReasonSender)
+	case j.Purpose == PurposeMailIn || j.Purpose == PurposeMailOut:
+		// No rule reads a mail room yet (Plan 00024 Task 1.6's open design): an event there is a
+		// fault, logged and never delivered, so it cannot fall to the main rule below.
+		v.Outcome = Fault
+		return v
 	case j.Purpose == PurposeReports:
 		return j.reports(v)
 	case j.Purpose == PurposeMeta:

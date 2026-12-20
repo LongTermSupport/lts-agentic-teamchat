@@ -102,7 +102,8 @@ mail account would have stayed in a mail room; it now kicks from every room that
 puts a retired member in a mail room. What is left on the narrower lists is `proto`'s own definitions
 and `member/state`'s store, which keeps a sync floor, pending sends and receipts per human room
 only. Whether the room seat, which reads mail-in through the member kit, needs a floor and
-records for mail-in is open and belongs to Task 1.6; it is not claimed closed here. One consequence reaches outside this repository: a status
+records for mail-in is Task 1.6's, proposed below ("Delivering mail-in to the room seat") and not
+claimed closed until ruled. One consequence reaches outside this repository: a status
 file that carries a `mail-in` or `mail-out` membership is refused by a reader built before this, so
 a program that reads the status file (the ccy team board does) must be upgraded before a team
 declares the channel, as for the nickname. A team that declares none writes no such row.
@@ -180,3 +181,27 @@ the control, and the reading rules below do not rely on visibility. So:
 declares them; `Desired` rebuilds the roster's rooms from the ids, so a re-encode that did not
 carry the mail rooms would drop them silently, and that has its own test, written first. A team that declares none
 has the same rooms, the same roster bytes and the same behaviour as before.
+
+## Delivering mail-in to the room seat
+
+A proposal, an internal format, for the coordinator's ruling; nothing is built on it before then.
+What is built: `proto.ReadPurposes` gives the room seat mail-in and meta, and the judge refuses a
+room a seat does not read. What is not: the mail-in event itself, its floor and its records.
+
+- **The event.** The reader's post in mail-in is an ordinary `m.room.message` text from the
+  reader account whose body is the adapter's checked short string. The judge, for a seat that
+  reads mail-in, drops an event whose sender is not the declared reader before it parses anything
+  (`sender`), drops one carrying any typed key (`schema`), and delivers the rest as a new item
+  kind `mail`: the text as data, shown to the model as outside text, never a ping, a verb or an
+  address, whatever the body says. The body is held to the store's existing text cap.
+- **A floor, yes.** History is `shared`, so a seat started later could read every mail ever
+  posted. Mail-in gets a sync floor like main's: the time the seat first reads the room, kept per
+  room in the store's floor map (a new key, `mail-in`), so a replaced seat does not re-read old
+  mail, and a mail posted before the seat existed is not delivered by it.
+- **Records.** A pending and a ledger row per delivered mail, keyed by event id with room
+  `mail-in`, so recv, inbox and wait serve it and it is delivered once; the store's room fields
+  accept `mail-in` for those two lists and no other. No receipt is owed: the reader is in no meta
+  room and expects none, and the seat's answer to a mail is its notice in main. The one-notice-
+  per-mail memory stays in memory.
+- **Cost.** A member built before this refuses a store row for room `mail-in`, which is the safe
+  direction; only the member binary reads that file.
