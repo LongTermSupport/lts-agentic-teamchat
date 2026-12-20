@@ -5,8 +5,11 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
@@ -78,5 +81,33 @@ func TestAMailAccountWhoseRoomIsNotTheTeamsStopsAtStart(t *testing.T) {
 	// (no roster); the cause that proves the mail check ran is the one the log names.
 	if log := w.log.String(); !strings.Contains(log, "not the team's") {
 		t.Errorf("the team stopped, but not on the mail room check: %q", log)
+	}
+}
+
+// A woken mail account does what it did at start: it checks its one room again, and never opens a
+// session, which would read main. This is what the one-team rule's taken-down learner relies on to
+// stay out of the way: a team that is woken is still a mail account.
+func TestAWokenMailAccountChecksItsRoomAgainAndNeverRunsASession(t *testing.T) {
+	w := newCommsWorld(t)
+	for _, local := range []string{alice, coord, me} {
+		w.inMailOut(local)
+	}
+	w.writeMirror()
+	mark := len(w.srv.Requests())
+	r := w.start()
+	w.waitHealth(func(h team.Health) bool { return h.Stopped == "" && !h.Down })
+	before := len(w.srv.Requests())
+	for range 3 {
+		r.tm.Wake()
+	}
+	for len(w.srv.Requests()) <= before {
+		select {
+		case <-testwait.Done(t):
+			t.Fatal("a woken mail account did not check its room again")
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	if hits := w.ordinarySessionCalls(mark); len(hits) != 0 {
+		t.Errorf("a woken mail account opened a session: %v", hits)
 	}
 }

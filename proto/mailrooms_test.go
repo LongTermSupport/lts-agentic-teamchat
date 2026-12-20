@@ -152,6 +152,16 @@ func TestRosterCommsRefusesWhatCannotWork(t *testing.T) {
 		"the room seat is parked":    func(x *Roster) { *x = withComms(*x); x.Comms.RoomSeat = parkedID },
 		"the room seat is the reader": func(x *Roster) { *x = withComms(*x); x.Comms.RoomSeat = workerID },
 		"the room seat is the sender": func(x *Roster) { *x = withComms(*x); x.Comms.RoomSeat = lxcWorkerID },
+		"the reader is a failover standby": func(x *Roster) {
+			*x = withComms(*x)
+			x.Failover = Failover{Primary: coordID, Standbys: []string{x.Comms.Reader}}
+		},
+		// The fixture's sender is an LXC worker, which the failover rule refuses as a standby before
+		// the comms rule is reached, so there is no valid failover roster to put it in.
+		"the room seat is a failover standby": func(x *Roster) {
+			*x = withComms(*x)
+			x.Failover = Failover{Primary: coordID, Standbys: []string{x.Comms.RoomSeat}}
+		},
 	}
 	for name, mutate := range cases {
 		bad := r
