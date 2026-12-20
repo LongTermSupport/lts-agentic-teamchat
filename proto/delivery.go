@@ -160,6 +160,7 @@ type Delivery struct {
 	ForgeHolds   []ForgeHold
 	NotShown     []string
 	NoReceipt    []NoReceipt
+	MailWaiting  []MailWaiting
 	Pending      int
 	Gap, Stopped bool
 	// GapSinceMS and GapUntilMS are the times between which a gap's messages were sent, when
@@ -452,7 +453,42 @@ func (d Delivery) trailingLines() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return d.closingFacts(append(out, silent...), history)
+	waiting, err := d.mailWaitingLines(shown)
+	if err != nil {
+		return nil, err
+	}
+	return d.closingFacts(append(append(out, silent...), waiting...), history)
+}
+
+// MailWaiting is a `mail waiting:` line: mail the room seat noticed, for the acting coordinator. Kind
+// is from MailNoticeKinds and Event is the homeserver's id of the mail-in event; nothing of the mail
+// itself is here, so a line is never built from text an outsider wrote.
+type MailWaiting struct{ Kind, Event string }
+
+func (m MailWaiting) line() (string, bool) {
+	if !slices.Contains(MailNoticeKinds, m.Kind) || !ValidEventID(m.Event) {
+		return "", false
+	}
+	return "mail waiting: " + m.Kind + " " + m.Event, true
+}
+
+// mailWaitingLines are the `mail waiting:` lines, at most shown and then one line of a number alone
+// for the rest, so a flood of mail does not flood the reader's context.
+func (d Delivery) mailWaitingLines(shown int) ([]string, error) {
+	var out []string
+	for i, m := range d.MailWaiting {
+		line, ok := m.line()
+		if !ok {
+			return nil, &SlotError{Slot: "mail waiting"}
+		}
+		if i < shown {
+			out = append(out, line)
+		}
+	}
+	if rest := len(d.MailWaiting) - shown; rest > 0 {
+		out = append(out, "mail waiting: "+strconv.Itoa(rest)+" more")
+	}
+	return out, nil
 }
 
 // noReceiptLines are the `no receipt:` lines, at most shown and then one line for the rest.

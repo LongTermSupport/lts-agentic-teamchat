@@ -76,7 +76,10 @@ type Facts struct {
 	// NoReceipt are the sends that went the team's receipt_warn_s limit with no receipt: trailing
 	// facts that make a delivery of their own.
 	NoReceipt []proto.NoReceipt
-	Receipts  []state.Sent
+	// MailWaiting are the room seat's notices for the acting coordinator, at most a delivery's cap:
+	// trailing facts that make a delivery of their own.
+	MailWaiting []proto.MailWaiting
+	Receipts    []state.Sent
 	Holds     func(ids []string, rows []state.SentKey) bool
 	// Demoted is whether the seat is now a worker of the team: a `role` bounce among its
 	// receipts says it is no longer the coordinator (Plan 00002 Task 1.8b).
@@ -142,7 +145,7 @@ func Build(t paths.TeamID, self string, items []Item, f Facts, from Namer, nonce
 	entries, held := holdable(m.entries, f.Holds)
 	d := proto.Delivery{
 		Team: t.String(), Answered: f.Answered, HeldBack: f.HeldBack, ForgeHolds: f.ForgeHolds, NotShown: m.notShown, Gap: f.Gap, GapSinceMS: f.GapSinceMS, GapUntilMS: f.GapUntilMS, Stopped: f.Stopped,
-		NoReceipt: f.NoReceipt, Pending: len(m.unfetched) + len(held),
+		NoReceipt: f.NoReceipt, MailWaiting: f.MailWaiting, Pending: len(m.unfetched) + len(held),
 	}
 	for _, r := range entries {
 		d.Entries = append(d.Entries, r.entry)
@@ -154,7 +157,7 @@ func Build(t paths.TeamID, self string, items []Item, f Facts, from Namer, nonce
 		unfetched = append(unfetched, r.ids...)
 	}
 	unfetched = append(unfetched, m.unfetched...)
-	if len(d.Entries) == 0 && len(d.Answered) == 0 && len(d.HeldBack) == 0 && len(d.ForgeHolds) == 0 && len(d.NotShown) == 0 && len(d.NoReceipt) == 0 && !d.Gap && !d.Stopped {
+	if len(d.Entries) == 0 && len(d.Answered) == 0 && len(d.HeldBack) == 0 && len(d.ForgeHolds) == 0 && len(d.NotShown) == 0 && len(d.NoReceipt) == 0 && len(d.MailWaiting) == 0 && !d.Gap && !d.Stopped {
 		out.Left = unfetched
 		return out, nil
 	}

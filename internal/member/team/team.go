@@ -39,6 +39,9 @@ type Batch struct {
 	// HeldBack is B 2.7.3's delivery budget: agent sender user id -> the items over its
 	// budget in this batch, which never entered pending (n3e-D1).
 	HeldBack map[string]int64
+	// MailWaiting are the mail notices the room seat posted that this batch took, for the acting
+	// coordinator: a trailing fact held in memory, never written to the store.
+	MailWaiting []proto.MailWaiting
 	// Questions is the `questions` key as the questions room's fold leaves it (QX5, n3f-D19): an
 	// answer's SY5 write whose filter held the room and whose questions timeline was folded, or a
 	// QX1 page's write. Nil leaves the key as it was, which is every other write's.

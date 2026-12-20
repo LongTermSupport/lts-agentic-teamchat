@@ -1082,8 +1082,15 @@ func (s *sess) take(j *judged, v proto.Verdict, id string, restored func(int64) 
 		j.batch.Counts.Redacted++
 	case proto.Record:
 		answered(j, v)
-	case proto.Index, proto.Fault, proto.Fact:
-		// n3f's questions and reports; a report fact is read by history, not taken here.
+	case proto.Fact:
+		// A report fact is read by history, not taken here. A mail notice is the one fact shown: as a
+		// line built from its kind and the mail-in event id alone (proto.MailWaiting), for the
+		// acting coordinator, the only member the judge gives it to.
+		if v.Content.Key == proto.KeyMailNotice {
+			j.batch.MailWaiting = append(j.batch.MailWaiting, proto.MailWaiting{Kind: v.Content.MailNotice.Kind, Event: v.Content.MailNotice.Event})
+		}
+	case proto.Index, proto.Fault:
+		// n3f's questions and reports.
 	}
 }
 
