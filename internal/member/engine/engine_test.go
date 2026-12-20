@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -103,8 +104,12 @@ type fakeNotices struct {
 	messagesErr error
 	txns        []string
 	contents    [][]byte
-	// rooms are the rooms the sends went to, in the order of txns.
+	// rooms are the rooms the sends went to, in the order of txns, and types the event types.
 	rooms []string
+	types []string
+	// pages are canned /messages answers by room, newest first, one page each, served when the
+	// notices have no homeserver behind them.
+	pages map[string][]json.RawMessage
 	own   map[string]proto.Related
 	// gate, when set, holds every Send once it has recorded its txn, until it is closed: the
 	// PUT has reached the server and its answer is not yet read.
@@ -158,10 +163,13 @@ func (*fakeNotices) RoomState(context.Context, string) ([]json.RawMessage, error
 
 func (n *fakeNotices) Messages(ctx context.Context, room string, req matrix.MessagesRequest) (matrix.MessagesPage, error) {
 	n.mu.Lock()
-	hs, err := n.hs, n.messagesErr
+	hs, err, canned := n.hs, n.messagesErr, n.pages[room]
 	n.mu.Unlock()
-	if err != nil || hs == nil {
+	if err != nil {
 		return matrix.MessagesPage{}, err
+	}
+	if hs == nil {
+		return matrix.MessagesPage{Chunk: slices.Clone(canned)}, nil
 	}
 	return hs.Messages(ctx, room, req)
 }
@@ -175,6 +183,7 @@ func (n *fakeNotices) Send(ctx context.Context, room, eventType, txn string, con
 	n.txns = append(n.txns, txn)
 	n.contents = append(n.contents, content)
 	n.rooms = append(n.rooms, room)
+	n.types = append(n.types, eventType)
 	count := len(n.txns)
 	n.mu.Unlock()
 	if gate != nil {

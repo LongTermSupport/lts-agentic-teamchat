@@ -293,6 +293,11 @@ func (e *Engine) recheckMain(p nextPost, token string, r proto.Roster, v proto.V
 	c := proto.Composer{
 		Server: p.server, Self: p.self, Token: token, Roster: r, Lookup: p.lookup.with(r), NowMs: e.cfg.Clock.WallMS(),
 	}
+	if dc.Key == proto.KeyMailNotice {
+		// Composed again, so a notice queued before this member stopped being the room seat is refused.
+		_, err := c.MailNotice(dc.MailNotice)
+		return err
+	}
 	if dc.Key == proto.KeyPing {
 		answers := ""
 		if dc.Relation.IsAnswer() {

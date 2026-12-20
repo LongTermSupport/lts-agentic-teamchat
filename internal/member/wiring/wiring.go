@@ -28,7 +28,7 @@ import (
 var clientVerbs = []string{
 	"recv", "wait", "inbox", "status", "verify", "history", "reply", "batch", "say", "ping", "restart", "report",
 	"ask-human", "thread", "close", "reopen", "retitle", "bump", "questions", "dropped",
-	"permalink", "media",
+	"permalink", "media", "mail-notice",
 }
 
 // Verbs are the verbs cmd/teamchat passes in cli.Env.Verbs: every name of cli.Outside.

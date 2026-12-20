@@ -171,6 +171,8 @@ var (
 	checkRole      = &checker{oneOf(proto.RoleCoordinator, proto.RoleWorker), "--{} is coordinator or worker"}
 	checkEvent     = &checker{proto.ValidEventID, "<{}> is an event id: $ and 43 characters"}
 	checkEventFlag = &checker{proto.ValidEventID, "--{} takes an event id: $ and 43 characters"}
+	// checkNoticeKind is mail-notice's kind: the closed table of what the room seat may say.
+	checkNoticeKind = &checker{oneOf(proto.MailNoticeKinds...), "<{}> is one of new, approval-needed, refused"}
 	checkQ         = &checker{proto.ValidQuestion, "<{}> is a question as Q<n>, such as Q4"}
 	checkHook      = &checker{oneOf(HookEvents...), "<{}> is one of session-start, user-prompt-submit, stop, session-end, pre-tool-use"}
 )
@@ -357,6 +359,15 @@ var table = []Verb{
 	{
 		Name: verbPermalink, Team: TeamOne, Agent: true, Args: []Arg{eventArg},
 		Does: "the matrix.to link, for a human to open, of a message this member holds a record of: delivered to it, pending or dropped, a say or ping it sent to an agent, or a question it coordinates; its room from that record, the team's server as via",
+	},
+	{
+		// Not an agent verb yet: the shared skill names every agent verb and is at its size limit, and
+		// this verb is the room seat's alone. The room seat's own kit names it when that seat is built.
+		// A non-agent verb takes no team, and a room seat's engine holds the one team.
+		Name: "mail-notice", Team: TeamNone, Args: []Arg{eventArg, {Name: "kind", check: checkNoticeKind}},
+		Does: "the room seat's one post in main, that mail waits in mail-in: it names the mail-in event by its id and a kind " +
+			"(new, approval-needed, refused) and carries no words of its own; refused for any member that is not the room seat, " +
+			"for an event the team's reader account did not post in mail-in, and for an event already noticed",
 	},
 	{
 		Name: "media", Team: TeamOne, Agent: true, Args: []Arg{eventArg},

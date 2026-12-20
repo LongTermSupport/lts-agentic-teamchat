@@ -75,6 +75,12 @@ func (e *Engine) Serve(ctx context.Context, req wire.Request, out RecordWriter) 
 			return doneOf(err)
 		}
 		return e.permalink(ctx, a, out)
+	case wire.OpMailNotice:
+		var a wire.MailNoticeArgs
+		if err := wire.DecodeArgs(req.Args, &a); err != nil {
+			return doneOf(err)
+		}
+		return e.mailNotice(ctx, a, out)
 	case wire.OpHistory:
 		var a wire.HistoryArgs
 		if err := wire.DecodeArgs(req.Args, &a); err != nil {
