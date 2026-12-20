@@ -21,7 +21,11 @@ const (
 func channelWorld(t *testing.T) *world {
 	t.Helper()
 	return newWorldOf(t, []string{mailReader, mailSender, mailSeat}, func(doc map[string]any) {
-		doc["team"].(map[string]any)["comms"] = map[string]any{"reader": mailReader, "sender": mailSender, "room_seat": mailSeat}
+		team, ok := doc["team"].(map[string]any)
+		if !ok {
+			t.Fatalf("the team document has no team section: %v", doc)
+		}
+		team["comms"] = map[string]any{"reader": mailReader, "sender": mailSender, "room_seat": mailSeat}
 	})
 }
 

@@ -71,47 +71,92 @@ func DecodeMirror(content Value) (Mirror, error) {
 	if content.Kind() != KindObject {
 		return Mirror{}, errors.New("the roster mirror is not an object")
 	}
-	want := []string{"v", "rev", "coordinator", "humans", "written_ms"}
 	for _, m := range content.Members() {
-		if !slices.Contains(want, m.Key) {
+		if !slices.Contains(mirrorKeys, m.Key) {
 			return Mirror{}, fmt.Errorf("the roster mirror carries the unknown key %q", m.Key)
 		}
 	}
 	var out Mirror
-	ints := map[string]*int64{"rev": &out.Rev, "written_ms": &out.WrittenMS}
-	for _, k := range want {
-		v, ok := content.Get(k)
-		if !ok {
-			return Mirror{}, fmt.Errorf("the roster mirror has no %q", k)
-		}
-		switch k {
-		case "v":
-			if v.Kind() != KindInt || v.Int() != mirrorVersion {
-				return Mirror{}, errors.New("the roster mirror is not a version this reader knows")
-			}
-		case "rev", "written_ms":
-			if v.Kind() != KindInt || v.Int() < 0 {
-				return Mirror{}, fmt.Errorf("the roster mirror's %q is not a non-negative integer", k)
-			}
-			*ints[k] = v.Int()
-		case "coordinator":
-			if v.Kind() != KindString || (v.Str() != "" && !userIDForm(v.Str())) {
-				return Mirror{}, errors.New("the roster mirror's coordinator is not a user id or empty")
-			}
-			out.Coordinator = v.Str()
-		case "humans":
-			if v.Kind() != KindArray {
-				return Mirror{}, errors.New("the roster mirror's humans is not an array")
-			}
-			for _, h := range v.Items() {
-				if h.Kind() != KindString || !userIDForm(h.Str()) {
-					return Mirror{}, errors.New("the roster mirror names a human that is not a user id")
-				}
-				out.Humans = append(out.Humans, h.Str())
-			}
+	for _, step := range []func(Value, *Mirror) error{mirrorVersionOf, mirrorRevOf, mirrorCoordinatorOf, mirrorHumansOf, mirrorWrittenOf} {
+		if err := step(content, &out); err != nil {
+			return Mirror{}, err
 		}
 	}
 	return out, nil
+}
+
+// mirrorKeys are the five keys a mirror carries, and the only ones.
+var mirrorKeys = []string{"v", "rev", "coordinator", "humans", "written_ms"}
+
+// mirrorKey is the value under k, or the error that the mirror has none.
+func mirrorKey(content Value, k string) (Value, error) {
+	v, ok := content.Get(k)
+	if !ok {
+		return Value{}, fmt.Errorf("the roster mirror has no %q", k)
+	}
+	return v, nil
+}
+
+// mirrorCount is the non-negative integer under k.
+func mirrorCount(content Value, k string) (int64, error) {
+	v, err := mirrorKey(content, k)
+	if err != nil {
+		return 0, err
+	}
+	if v.Kind() != KindInt || v.Int() < 0 {
+		return 0, fmt.Errorf("the roster mirror's %q is not a non-negative integer", k)
+	}
+	return v.Int(), nil
+}
+
+func mirrorVersionOf(content Value, _ *Mirror) error {
+	v, err := mirrorKey(content, "v")
+	if err != nil {
+		return err
+	}
+	if v.Kind() != KindInt || v.Int() != mirrorVersion {
+		return errors.New("the roster mirror is not a version this reader knows")
+	}
+	return nil
+}
+
+func mirrorRevOf(content Value, out *Mirror) (err error) {
+	out.Rev, err = mirrorCount(content, "rev")
+	return err
+}
+
+func mirrorWrittenOf(content Value, out *Mirror) (err error) {
+	out.WrittenMS, err = mirrorCount(content, "written_ms")
+	return err
+}
+
+func mirrorCoordinatorOf(content Value, out *Mirror) error {
+	v, err := mirrorKey(content, "coordinator")
+	if err != nil {
+		return err
+	}
+	if v.Kind() != KindString || (v.Str() != "" && !userIDForm(v.Str())) {
+		return errors.New("the roster mirror's coordinator is not a user id or empty")
+	}
+	out.Coordinator = v.Str()
+	return nil
+}
+
+func mirrorHumansOf(content Value, out *Mirror) error {
+	v, err := mirrorKey(content, "humans")
+	if err != nil {
+		return err
+	}
+	if v.Kind() != KindArray {
+		return errors.New("the roster mirror's humans is not an array")
+	}
+	for _, h := range v.Items() {
+		if h.Kind() != KindString || !userIDForm(h.Str()) {
+			return errors.New("the roster mirror names a human that is not a user id")
+		}
+		out.Humans = append(out.Humans, h.Str())
+	}
+	return nil
 }
 
 // MirrorOf is the mirror the state read holds, judged for acting on at nowMS: the admin's event of

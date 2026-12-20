@@ -62,9 +62,13 @@ func (t *Team) verifyMail(ctx context.Context, c *matrix.Client, id string, room
 		return records.Verified{}, exits.New(exits.CodeUntrusted, &t.cfg.Team, notAuthentic, exits.Name(id))
 	}
 	sum := sha256.Sum256([]byte(m.text))
+	// A mail account holds no questions index, so this resolves to no question, as it does for any
+	// member that holds none; it is asked the same way as everywhere else.
+	in := t.QuestionIn(m.id, m.human)
 	return records.Verified{
 		Team: t.cfg.Team, ID: m.id, Item: m.kind, From: m.sender, Room: kind, Text: m.text,
 		BodySHA256: hex.EncodeToString(sum[:]), SentMS: m.ts, Human: m.kind == records.KindHuman,
+		Question: in.Name(), Headline: in.HeadlineName(),
 	}, nil
 }
 
@@ -86,11 +90,9 @@ func mirrorRoster(m proto.Mirror, a proto.Anchors) proto.Roster {
 // main it cannot verify, and tries again at a Wake. Everything else it does is verify, which makes
 // the room's checks again on every call.
 func (t *Team) runMail(ctx context.Context) error {
-	for {
+	for ctx.Err() == nil {
 		err := t.checkMailStart(ctx)
 		switch code, stop := stopCode(err); {
-		case ctx.Err() != nil:
-			return nil
 		case err == nil:
 			t.setHealth(func(h *team.Health) { h.Stopped = "" })
 			if !t.await(ctx) {
@@ -114,6 +116,7 @@ func (t *Team) runMail(ctx context.Context) error {
 			}
 		}
 	}
+	return nil
 }
 
 // checkMailStart reads the bundle's one room and judges it as CheckMailRoom does.

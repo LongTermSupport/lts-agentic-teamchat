@@ -462,6 +462,13 @@ func (r *reader) derived() *proto.Roster {
 	return &roster
 }
 
+// declarationRefused is whether apply refuses the files' roster. The refusal is reported by the
+// step that names it; a step that only stands down for it asks this, and has no error of its own.
+func (r *reader) declarationRefused() bool {
+	_, err := r.deriveWhy()
+	return err != nil
+}
+
 // deriveWhy is derived with the reason a roster is not made, for the caller that reports it.
 func (r *reader) deriveWhy() (*proto.Roster, error) {
 	roster, err := apply.DeriveRoster(r.in.Roster, r.in.Team, r.in.Armed)

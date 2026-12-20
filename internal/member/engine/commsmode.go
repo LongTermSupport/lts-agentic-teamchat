@@ -2,11 +2,13 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 )
 
@@ -92,17 +94,36 @@ func (e *Engine) checkMailAlone(h *held) error {
 // does not or op is on the allow-list. It judges the op before its args are read, so no shape of
 // args opens a refused op. The engine holds a mail team alone (checkMailAlone), so the refusal is
 // for the one team it serves.
-func (e *Engine) mailRefusal(ctx context.Context, op string) (wire.Done, bool) {
+func (e *Engine) mailRefusal(ctx context.Context, req wire.Request) (wire.Done, bool) {
+	op := req.Op
+	// A request that names a team is judged on the name alone, leniently read: a shape the strict
+	// decode refuses later is refused there, and a name that is no key reads as no name.
+	var named struct {
+		Team *paths.TeamID `json:"team"`
+	}
+	if json.Unmarshal(req.Args, &named) != nil {
+		named.Team = nil
+	}
 	mail := false
+	var downed error
 	if err := e.do(ctx, func() {
 		e.enforceMailAlone()
-		for _, h := range e.teams {
-			if !h.removed && h.countsAsMail() {
+		for id, h := range e.teams {
+			if h.removed {
+				continue
+			}
+			if h.countsAsMail() {
 				mail = true
+			}
+			if h.takenDown() && named.Team != nil && *named.Team == id && op != wire.OpStatus {
+				downed = exits.New(exits.CodeUsage, named.Team, msgMailAlone, exits.Team(id))
 			}
 		}
 	}); err != nil {
 		return doneOf(err), true
+	}
+	if downed != nil {
+		return doneOf(downed), true
 	}
 	if !mail || slices.Contains(commsAllowed, op) {
 		return wire.Done{}, false

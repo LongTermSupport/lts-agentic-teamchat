@@ -21,7 +21,7 @@ func (r *reader) mirror(ctx context.Context) error {
 	}
 	// A declaration apply refuses has been reported already, as approved and not applied with its
 	// reason (drift); its rooms are not made, so a second line about them would only repeat it.
-	if _, err := r.deriveWhy(); err != nil {
+	if r.declarationRefused() {
 		return nil
 	}
 	now := r.in.Now().UnixMilli()

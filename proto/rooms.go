@@ -1,6 +1,7 @@
 package proto
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -229,14 +230,9 @@ func mailOutSpec(r Roster, id, mainID string, full bool) RoomSpec {
 // declared comms channel are left out: the account that handles outside mail must never write
 // where the coordinator reads, so each is in its own mail room and no other (Plan 00024).
 func everyMember(r Roster) []string {
-	var out []string
-	for member := range r.Members {
-		if r.Comms.set() && (member == r.Comms.Reader || member == r.Comms.Sender) {
-			continue
-		}
-		out = append(out, member)
-	}
-	return out
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(r.Members)), func(member string) bool {
+		return r.Comms.set() && (member == r.Comms.Reader || member == r.Comms.Sender)
+	})
 }
 
 // everyMemberButTheSeat is everyMember without the comms room seat, for the rooms the seat has no

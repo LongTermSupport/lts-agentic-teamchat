@@ -102,12 +102,12 @@ func (s SeatBundles) Bundle(_ context.Context, team declare.Team, handle, mainRo
 // reader, mail-out for the sender, and "" for the room seat and every other seat, whose bundle then
 // carries no such key. An empty handle is nobody's account.
 func commsKindOf(c proto.Comms, handle string) string {
-	switch {
-	case handle == "":
+	switch handle {
+	case "":
 		return ""
-	case handle == c.Reader:
+	case c.Reader:
 		return proto.PurposeMailIn
-	case handle == c.Sender:
+	case c.Sender:
 		return proto.PurposeMailOut
 	}
 	return ""

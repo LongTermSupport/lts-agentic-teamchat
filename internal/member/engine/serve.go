@@ -35,7 +35,7 @@ const (
 // yet". A recv or wait that handed items out answers with an ack, which the link turns into Ack
 // or Return. The request's deadline is ctx's.
 func (e *Engine) Serve(ctx context.Context, req wire.Request, out RecordWriter) wire.Done {
-	if done, refused := e.mailRefusal(ctx, req.Op); refused {
+	if done, refused := e.mailRefusal(ctx, req); refused {
 		return done
 	}
 	switch req.Op {

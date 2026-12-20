@@ -89,6 +89,7 @@ func TestAPowerLevelEventUnderAnotherKeyIsNotTheRoomsOwn(t *testing.T) {
 
 func TestAnAccountAtAnotherLevelThanTheDesignGivesItIsRefused(t *testing.T) {
 	setLevel := func(t *testing.T, user string, level int64) func([]StateEvent) []StateEvent {
+		t.Helper()
 		return func(s []StateEvent) []StateEvent {
 			return with(s, PowerLevelsType, func(e StateEvent) *StateEvent {
 				users, found := e.Content.Get("users")
@@ -150,7 +151,7 @@ func TestACheckedRoomStillNeedsTheAdminsMirror(t *testing.T) {
 	if _, err := MirrorOf(s, testServer, mirrorNow, MirrorBoundMS); !errors.Is(err, ErrNoMirror) {
 		t.Fatalf("a room with no mirror read as %v, want absent", err)
 	}
-	s = append(slices.Clone(s), adminMirror(t, withComms(testRoster(t)), mirrorNow, mirrorNow))
+	s = append(slices.Clone(s), adminMirror(t, withComms(testRoster(t)), mirrorNow))
 	if _, err := MirrorOf(s, testServer, mirrorNow, MirrorBoundMS); err != nil {
 		t.Fatalf("a room with the admin's fresh mirror: %v", err)
 	}

@@ -318,28 +318,7 @@ func resolveAll(cands []sendCandidate, flag *paths.TeamID, names []string, toCoo
 func (e *Engine) candidates(ctx context.Context, flag *paths.TeamID) ([]sendCandidate, error) {
 	var cands []sendCandidate
 	var downed error
-	if err := e.do(ctx, func() {
-		for _, id := range e.order() {
-			h := e.teams[id]
-			if h.removed || flag != nil && *flag != id {
-				continue
-			}
-			// A team the one-team rule took down is no candidate: named, it is refused with the
-			// rule's reason; unnamed, it is passed over, so a send never reaches it.
-			if h.takenDown() {
-				if flag != nil {
-					downed = exits.New(exits.CodeUsage, flag, msgMailAlone, exits.Team(id))
-				}
-				continue
-			}
-			c := sendCandidate{id: id, tm: h.team, self: h.userID, anchors: h.anchors}
-			if h.roster != nil {
-				r := *h.roster
-				c.cached = &r
-			}
-			cands = append(cands, c)
-		}
-	}); err != nil {
+	if err := e.do(ctx, func() { cands, downed = e.heldCandidates(flag) }); err != nil {
 		return nil, err
 	}
 	if downed != nil {
@@ -351,6 +330,32 @@ func (e *Engine) candidates(ctx context.Context, flag *paths.TeamID) ([]sendCand
 		}
 		_, err := cli.ResolveTeam(nil, nil, nil)
 		return nil, err
+	}
+	return cands, nil
+}
+
+// heldCandidates is the held teams a send may go to, on the state goroutine. A team the one-team
+// rule took down is no candidate: named, it is refused with the rule's reason; unnamed, it is
+// passed over, so a send never reaches it.
+func (e *Engine) heldCandidates(flag *paths.TeamID) ([]sendCandidate, error) {
+	var cands []sendCandidate
+	for _, id := range e.order() {
+		h := e.teams[id]
+		if h.removed || flag != nil && *flag != id {
+			continue
+		}
+		if h.takenDown() {
+			if flag != nil {
+				return nil, exits.New(exits.CodeUsage, flag, msgMailAlone, exits.Team(id))
+			}
+			continue
+		}
+		c := sendCandidate{id: id, tm: h.team, self: h.userID, anchors: h.anchors}
+		if h.roster != nil {
+			r := *h.roster
+			c.cached = &r
+		}
+		cands = append(cands, c)
 	}
 	return cands, nil
 }

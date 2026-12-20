@@ -168,3 +168,93 @@ func TestAnEngineWithNoMailTeamIsNotGated(t *testing.T) {
 		t.Fatalf("an ordinary seat's say was refused as a mail account's: %+v", d)
 	}
 }
+
+// How a request that names a taken-down mail team is answered, per op: refused with the one-team
+// reason, served (status alone: it shows the team down), or an op that names no team at all. An op
+// the table does not classify fails the walk, so a new op is red until someone says which it is.
+const (
+	namedRefused = "refused"
+	namedServed  = "served"
+	namesNoTeam  = "names no team"
+)
+
+// takenDownTable is each op's class and the args that name the team and are otherwise valid for the
+// op, so the refusal is the rule's and not an argument error ahead of it. "ID" stands for any well
+// formed event id.
+var takenDownTable = map[string]struct{ class, args string }{
+	wire.OpRecv:      {namedRefused, `{"team":"alpha"}`},
+	wire.OpInbox:     {namedRefused, `{"team":"alpha"}`},
+	wire.OpStatus:    {namedServed, `{"team":"alpha"}`},
+	wire.OpWait:      {namedRefused, `{"team":"alpha","timeout_s":1}`},
+	wire.OpVerify:    {namedRefused, `{"team":"alpha","id":"$e","room":null}`},
+	wire.OpHistory:   {namedRefused, `{"team":"alpha","room":"main","limit":1}`},
+	wire.OpMedia:     {namedRefused, `{"team":"alpha","id":"$e","room":null,"out":null}`},
+	wire.OpPermalink: {namedRefused, `{"team":"alpha","id":"$e"}`},
+	wire.OpReply:     {namedRefused, `{"team":"alpha","id":"$e","verb":null,"ref":null,"to_coordinator":false,"quiet":false}`},
+	wire.OpSay:       {namedRefused, `{"team":"alpha","to":["x"],"to_coordinator":false,"wait_contact":false,"quiet":false}`},
+	wire.OpPing:      {namedRefused, `{"team":"alpha","verb":"ping","ref":null,"to":["x"],"to_coordinator":false,"branch":null}`},
+	wire.OpRestart:   {namedRefused, `{"team":"alpha","seat":"x"}`},
+	wire.OpReport:    {namedRefused, `{"team":"alpha"}`},
+	wire.OpAskHuman:  {namedRefused, `{"team":"alpha","for":[],"re":[],"remind_after_s":null,"check":false,"handoff":false,"direct":false}`},
+	wire.OpThread:    {namedRefused, `{"team":"alpha","q":"q","note":false,"notify":false,"quiet":false}`},
+	wire.OpClose:     {namedRefused, `{"team":"alpha","qs":["q"]}`},
+	wire.OpReopen:    {namedRefused, `{"team":"alpha","q":"q"}`},
+	wire.OpRetitle:   {namedRefused, `{"team":"alpha","q":"q"}`},
+	wire.OpBump:      {namedRefused, `{"team":"alpha","qs":["q"],"waiting":false,"note":null,"min_age_s":0}`},
+	wire.OpQuestions: {namedRefused, `{"team":"alpha","all":false,"waiting":false,"for":null,"digest":false}`},
+	wire.OpSentStatus: {namedRefused, `{"team":"alpha","id":null,"all_open":true}`},
+	wire.OpDropped:   {namedRefused, `{"team":"alpha"}`},
+	wire.OpBatch:     {namedRefused, `{"actions":[{"line":1,"op":"say","args":{"team":"alpha","to":["x"],"to_coordinator":false,"wait_contact":false,"quiet":false},"stdin":"x","stdin_bytes":0}]}`},
+	wire.OpHookSessionStart: {namesNoTeam, `{}`},
+	wire.OpHookPrompt:       {namesNoTeam, `{}`},
+	wire.OpHookStop:         {namesNoTeam, `{}`},
+	wire.OpHookSessionEnd:   {namesNoTeam, `{}`},
+	wire.OpHookPreToolUse:   {namesNoTeam, `{}`},
+}
+
+// Plan 00024 Task 1.12, go-qa-ci's table: a taken-down mail team is down for every op that names it.
+// Only status answers (it shows the team down); every other op that names a team is refused with the
+// one-team reason, verify included, so a team that counts for nothing is never read with the mail
+// account's credentials. The walk is over the wire package's own table of ops.
+func TestARequestNamingATakenDownMailTeamIsRefusedForEveryOpButStatus(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	w.held(tid(t, "ops"))
+	torn := tid(t, "alpha")
+	f := w.fake(torn)
+	check(t, w.e.Add(t.Context(), torn, w.seat(torn, true, encodeStore(t, w.newStore(torn))), nil, ""))
+	<-f.running
+	f.mu.Lock()
+	f.commsKind = proto.PurposeMailIn
+	f.mu.Unlock()
+	// The first Serve judges the rule and takes the learner down; status is served for it.
+	if d := w.e.Serve(t.Context(), wire.Request{V: 1, Op: wire.OpStatus, Args: []byte(`{"team":null}`)}, &recorder{}); d.Error != nil {
+		t.Fatalf("status taking the learner down: %+v", d)
+	}
+	for _, op := range wire.Ops() {
+		row, ok := takenDownTable[op]
+		if !ok {
+			t.Errorf("op %q is not classified in takenDownTable: say whether a request naming a taken-down mail team is refused, served or names no team", op)
+			continue
+		}
+		if row.class == namesNoTeam {
+			continue
+		}
+		stdin := "x"
+		d := w.e.Serve(t.Context(), wire.Request{V: 1, Op: op, Args: []byte(row.args), Stdin: &stdin}, &recorder{})
+		switch row.class {
+		case namedServed:
+			if d.Error != nil && strings.Contains(d.Error.Message, "one team only") {
+				t.Errorf("op %s naming the taken-down team was refused: %+v", op, d)
+			}
+		case namedRefused:
+			if d.Error == nil || !strings.Contains(d.Error.Message, "one team only") {
+				t.Errorf("op %s naming the taken-down team: %+v, want a refusal naming the one-team rule", op, d)
+			}
+		}
+	}
+	for op := range takenDownTable {
+		if !slices.Contains(wire.Ops(), op) {
+			t.Errorf("takenDownTable classifies %q, which is not an op", op)
+		}
+	}
+}

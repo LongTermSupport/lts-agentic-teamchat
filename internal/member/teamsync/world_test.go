@@ -72,10 +72,16 @@ type world struct {
 	comms bool
 }
 
-func newWorld(t *testing.T) *world { return buildWorld(t, false) }
+func newWorld(t *testing.T) *world {
+	t.Helper()
+	return buildWorld(t, false)
+}
 
 // newCommsWorld is newWorld for a team that declares the comms channel.
-func newCommsWorld(t *testing.T) *world { return buildWorld(t, true) }
+func newCommsWorld(t *testing.T) *world {
+	t.Helper()
+	return buildWorld(t, true)
+}
 
 func buildWorld(t *testing.T, comms bool) *world {
 	t.Helper()

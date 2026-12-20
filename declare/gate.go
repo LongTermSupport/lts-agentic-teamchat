@@ -557,28 +557,7 @@ func readGated(n node) (Gated, error) {
 			return Gated{}, err
 		}
 	}
-	if f.has(keyDuties) {
-		if g.Duties, err = f.at(keyDuties).duties(); err != nil {
-			return Gated{}, err
-		}
-	}
-	if err = checkDuties(g.Coordinator, g.Duties, f); err != nil {
-		return Gated{}, err
-	}
-	if f.has(keyStandbys) {
-		if g.Standbys, err = f.at(keyStandbys).standbys(); err != nil {
-			return Gated{}, err
-		}
-	}
-	if err = checkStandbys(g.Coordinator, g.Standbys, g.Duties, f); err != nil {
-		return Gated{}, err
-	}
-	if f.has(keyComms) {
-		if g.Comms, err = f.at(keyComms).comms(); err != nil {
-			return Gated{}, err
-		}
-	}
-	if err = checkComms(g.Comms, g.Coordinator, g.Standbys, g.Duties, f); err != nil {
+	if err = readSeats(f, &g); err != nil {
 		return Gated{}, err
 	}
 	if f.has(keyPolicy) {
@@ -600,6 +579,33 @@ func readGated(n node) (Gated, error) {
 	}
 	g.Humans, g.Networks = sorted(g.Humans), sorted(g.Networks)
 	return g, nil
+}
+
+// readSeats reads the keys that name seats, each checked against the ones read before it: duties,
+// then standbys, then the comms accounts, which may name none of the seats the others hold.
+func readSeats(f fields, g *Gated) (err error) {
+	if f.has(keyDuties) {
+		if g.Duties, err = f.at(keyDuties).duties(); err != nil {
+			return err
+		}
+	}
+	if err = checkDuties(g.Coordinator, g.Duties, f); err != nil {
+		return err
+	}
+	if f.has(keyStandbys) {
+		if g.Standbys, err = f.at(keyStandbys).standbys(); err != nil {
+			return err
+		}
+	}
+	if err = checkStandbys(g.Coordinator, g.Standbys, g.Duties, f); err != nil {
+		return err
+	}
+	if f.has(keyComms) {
+		if g.Comms, err = f.at(keyComms).comms(); err != nil {
+			return err
+		}
+	}
+	return checkComms(g.Comms, g.Coordinator, g.Standbys, g.Duties, f)
 }
 
 func readLXCEntries(n node) ([]LXCEntry, error) {

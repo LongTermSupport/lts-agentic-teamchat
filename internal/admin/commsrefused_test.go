@@ -28,6 +28,44 @@ func (w *world) writesSince(mark int) []string {
 	return out
 }
 
+func mustRead(t *testing.T, path string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// fileIs reports a file that is no longer the bytes it had.
+func fileIs(t *testing.T, name, path string, want []byte, run int) {
+	t.Helper()
+	got, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(got, want) {
+		t.Errorf("run %d: the %s file changed (read error %v)", run, name, err)
+	}
+}
+
+// beatIsRefusedAndWritesNothing is the mirror beat of the refused channel: refused for the reason the
+// apply was (the roster the files make does not hold the channel's accounts, so a beat that failed
+// for another cause would not pin the rule), and with nothing written to the homeserver since mark.
+func (w *world) beatIsRefusedAndWritesNothing(t *testing.T, mark int) {
+	t.Helper()
+	beat := ChildMirror{Child: inProcessChild{w: w}, Root: w.root}
+	err := beat.Beat(t.Context(), alpha(t))
+	if err == nil {
+		t.Errorf("the mirror beat of a refused channel reported success")
+	} else if !strings.Contains(err.Error(), "does not make a valid roster") || !strings.Contains(err.Error(), "comms") {
+		t.Errorf("the beat of a refused channel failed for another cause: %v", err)
+	}
+	if got := w.writesSince(mark); len(got) != 0 {
+		t.Errorf("the beat of a refused channel wrote %v", got)
+	}
+	if n := w.mirrorWrites(mark); n != 0 {
+		t.Errorf("the beat wrote the mirror %d times for a refused channel", n)
+	}
+}
+
 func TestARefusedCommsWritesNothingAndTheBeatWritesNothingForIt(t *testing.T) {
 	w := commsWorld(t)
 	// Parking the sender is itself the first refused run: the member is parked and the channel that
@@ -37,14 +75,7 @@ func TestARefusedCommsWritesNothingAndTheBeatWritesNothingForIt(t *testing.T) {
 	}
 	rosterPath := w.root + paths.RosterFile(alpha(t))
 	roomsPath := w.root + paths.RoomsFile(alpha(t))
-	roster, err := os.ReadFile(rosterPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rooms, err := os.ReadFile(roomsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	roster, rooms := mustRead(t, rosterPath), mustRead(t, roomsPath)
 	d := alphaDoc()
 	docTeam(d)["comms"] = map[string]any{
 		"reader": "myrepo.3+desk.podman", "sender": "myrepo.4+desk.podman", "room_seat": "myrepo.5+desk.podman",
@@ -63,27 +94,8 @@ func TestARefusedCommsWritesNothingAndTheBeatWritesNothingForIt(t *testing.T) {
 		if got := w.writesSince(mark); len(got) != 0 {
 			t.Errorf("run %d: a refused channel wrote %v", run, got)
 		}
-		if got, err := os.ReadFile(rosterPath); err != nil || !bytes.Equal(got, roster) {
-			t.Errorf("run %d: the roster file changed (read error %v)", run, err)
-		}
-		if got, err := os.ReadFile(roomsPath); err != nil || !bytes.Equal(got, rooms) {
-			t.Errorf("run %d: the rooms file changed (read error %v)", run, err)
-		}
+		fileIs(t, "roster", rosterPath, roster, run)
+		fileIs(t, "rooms", roomsPath, rooms, run)
 	}
-
-	beat := ChildMirror{Child: inProcessChild{w: w}, Root: w.root}
-	// The beat is refused for the reason the apply was: the roster the files make does not hold the
-	// channel's accounts. A beat that failed for any other cause would not pin the rule.
-	err = beat.Beat(t.Context(), alpha(t))
-	if err == nil {
-		t.Errorf("the mirror beat of a refused channel reported success")
-	} else if !strings.Contains(err.Error(), "does not make a valid roster") || !strings.Contains(err.Error(), "comms") {
-		t.Errorf("the beat of a refused channel failed for another cause: %v", err)
-	}
-	if got := w.writesSince(mark); len(got) != 0 {
-		t.Errorf("the beat of a refused channel wrote %v", got)
-	}
-	if n := w.mirrorWrites(mark); n != 0 {
-		t.Errorf("the beat wrote the mirror %d times for a refused channel", n)
-	}
+	w.beatIsRefusedAndWritesNothing(t, mark)
 }
