@@ -383,7 +383,9 @@ func (w *world) expectNoMoreMail() {
 // got; it answers every id taken, in the order taken.
 func (w *world) drainsAsTimePasses(got []string, total int) []string {
 	w.t.Helper()
-	expired := expiresIn(w.t, 90*time.Second)
+	// The judging of thousands of refused mail under the race detector on a loaded runner takes minutes
+	// of the wall clock, so the bound is the test budget and not a guess at the work.
+	expired := expiresIn(w.t, testwait.Budget)
 	for len(got) < total && !expired() {
 		w.eng.drainMail()
 		w.clk.Advance(mailRecheck)
