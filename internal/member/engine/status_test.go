@@ -491,6 +491,7 @@ var healthInReport = map[string]struct {
 	"Questions":       {why: "the questions room, a room record of status; a seat is joined without it"},
 	"ForgeLogin":      {why: "a team record's problem in status; the forge checks only hold pings, the seat stays joined"},
 	"MailFault":       {why: "a team record's problem in status; the seat stays joined, and says why it reads no mail"},
+	"MailBacklog":     {why: "the room seat's `mail unread:` line in its delivery, a number alone; a count that moves with every pass is no field of a report"},
 }
 
 func TestEveryHealthFieldReachesTheReportOrSaysWhyNot(t *testing.T) {

@@ -80,8 +80,11 @@ type Facts struct {
 	// MailWaiting are the room seat's notices for the acting coordinator, at most a delivery's cap:
 	// trailing facts that make a delivery of their own.
 	MailWaiting []proto.MailWaiting
-	Receipts    []state.Sent
-	Holds       func(ids []string, rows []state.SentKey) bool
+	// MailUnread is the room seat's count of mail it has not taken, a number alone: it rides in a
+	// delivery that is made anyway and makes none of its own.
+	MailUnread int
+	Receipts   []state.Sent
+	Holds      func(ids []string, rows []state.SentKey) bool
 	// Demoted is whether the seat is now a worker of the team: a `role` bounce among its
 	// receipts says it is no longer the coordinator (Plan 00002 Task 1.8b).
 	Demoted bool
@@ -146,7 +149,7 @@ func Build(t paths.TeamID, self string, items []Item, f Facts, from Namer, nonce
 	entries, held := holdable(m.entries, f.Holds)
 	d := proto.Delivery{
 		Team: t.String(), Answered: f.Answered, HeldBack: f.HeldBack, ForgeHolds: f.ForgeHolds, NotShown: m.notShown, Gap: f.Gap, GapSinceMS: f.GapSinceMS, GapUntilMS: f.GapUntilMS, Stopped: f.Stopped,
-		NoReceipt: f.NoReceipt, MailWaiting: f.MailWaiting, Pending: len(m.unfetched) + len(held),
+		NoReceipt: f.NoReceipt, MailWaiting: f.MailWaiting, MailUnread: f.MailUnread, Pending: len(m.unfetched) + len(held),
 	}
 	for _, r := range entries {
 		d.Entries = append(d.Entries, r.entry)

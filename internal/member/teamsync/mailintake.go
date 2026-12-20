@@ -55,10 +55,12 @@ func (s *sess) mailJudge(ctx context.Context, j *judged, a answer) error {
 			s.t.mailPager.arrived += s.takeMail(j, jr)
 		}
 	}
+	var err error
 	if s.t.mailPager.waiting() > 0 {
-		return s.mailCatchUp(ctx, j, room)
+		err = s.mailCatchUp(ctx, j, room)
 	}
-	return nil
+	s.t.setMailBacklog(s.t.mailPager.backlog())
+	return err
 }
 
 // mailLogEveryMS is the least time between two log lines about the mail the room seat could not take:
@@ -100,9 +102,11 @@ func (s *sess) takeMail(j *judged, jr roomJudged) (held int64) {
 			if free <= 0 {
 				j.batch.MailHeld++
 				held++
+				s.t.mailPager.hold(v.Event.ID)
 				continue
 			}
 			free--
+			s.t.mailPager.took(v.Event.ID)
 			j.batch.Items = append(j.batch.Items, team.Item{
 				Pending: state.Pending{
 					ID: v.Event.ID, Room: proto.PurposeMailIn, Item: records.KindMail, SentMS: v.Event.OriginTs, From: v.Event.Sender,
@@ -199,6 +203,8 @@ type mailPager struct {
 	caught bool
 	// arrived is how many events came by sync, untaken, since the cursor last reached the end.
 	arrived int64
+	// held are the event ids of the mail the cap refused and no pass has taken since (see backlog).
+	held map[string]struct{}
 }
 
 // waiting is how many mail the seat still has to take or find: the page in hand, the events that
@@ -315,6 +321,37 @@ func (s *sess) mailFloorReady(ctx context.Context, now int64) (bool, error) {
 	p.floorMS, p.floorRev, p.floorKnown, p.floorFault = floor, s.roster.Rev, true, false
 	s.t.setMailFault("")
 	return true, nil
+}
+
+// mailHeldKept bounds the held ids the pager remembers: past it the count stays at the bound, so a
+// flood of held mail costs a bounded amount of memory and the line still says there is a lot.
+const mailHeldKept = 4096
+
+// backlog is how many mail the seat has not taken, at least: the page in hand (what the cap left no
+// room for in the last chunk), or the ones the cap refused when a sync answer carried them, each by its
+// event id once however often it is found again, up to mailHeldKept. The two overlap, so the larger is
+// the count and not their sum. A seat whose cap is full reads no further, so mail it never read is not
+// counted, but the count is never zero while any is known to wait.
+func (p *mailPager) backlog() int64 {
+	return max(int64(len(p.ready)), int64(len(p.held)), min(1, p.waiting()))
+}
+
+// hold notes that the cap refused the mail of event id, and took notes it taken.
+func (p *mailPager) hold(id string) {
+	if p.held == nil {
+		p.held = map[string]struct{}{}
+	}
+	if len(p.held) < mailHeldKept {
+		p.held[id] = struct{}{}
+	}
+}
+
+func (p *mailPager) took(id string) { delete(p.held, id) }
+
+// setMailBacklog records in the team's health how many mail the room seat knows of and has not taken.
+func (t *Team) setMailBacklog(n int64) {
+	t.setHealthIf(func(h team.Health) bool { return h.MailBacklog != n },
+		func(h *team.Health) { h.MailBacklog = n })
 }
 
 // setMailFault records in the team's health why the room seat cannot read its mail, "" for none.

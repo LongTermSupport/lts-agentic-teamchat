@@ -152,15 +152,18 @@ func (r ReceiptLine) line() (string, bool) {
 // grammar takes the line's second form). Pending is the items of the team still pending past
 // the caps.
 type Delivery struct {
-	Nonce, Team  string
-	Entries      []Entry
-	Receipts     []ReceiptLine
-	Answered     []Answered
-	HeldBack     []HeldBack
-	ForgeHolds   []ForgeHold
-	NotShown     []string
-	NoReceipt    []NoReceipt
-	MailWaiting  []MailWaiting
+	Nonce, Team string
+	Entries     []Entry
+	Receipts    []ReceiptLine
+	Answered    []Answered
+	HeldBack    []HeldBack
+	ForgeHolds  []ForgeHold
+	NotShown    []string
+	NoReceipt   []NoReceipt
+	MailWaiting []MailWaiting
+	// MailUnread is how many mails the room seat has not read yet, a number alone (Plan 00024
+	// Task 1.6): 0 for none, and no line.
+	MailUnread   int
 	Pending      int
 	Gap, Stopped bool
 	// GapSinceMS and GapUntilMS are the times between which a gap's messages were sent, when
@@ -567,6 +570,12 @@ func (d Delivery) closingFacts(out []string, history string) ([]string, error) {
 	}
 	if d.Stopped {
 		out = append(out, "stopped: this team stopped on a failure that does not clear by itself; run teamchat status --team "+d.Team+" and tell a human")
+	}
+	if d.MailUnread < 0 || d.MailUnread > maxCount {
+		return nil, &SlotError{Slot: "mail unread"}
+	}
+	if d.MailUnread > 0 {
+		out = append(out, "mail unread: "+strconv.Itoa(d.MailUnread))
 	}
 	if d.Pending < 0 || d.Pending > maxCount {
 		return nil, &SlotError{Slot: "pending"}

@@ -234,6 +234,47 @@ func TestTheCapTakesMailInOrderAndHoldsTheRest(t *testing.T) {
 	}
 }
 
+// The mail the cap holds is told in the team's health as a count, which the room seat's delivery
+// shows as a number alone: with 62 of 64 rows pending and four mails posted, the count is above zero
+// while the cap holds mail, and it is back to zero once the seat has delivered what it held and taken
+// the rest.
+func TestTheMailTheCapHoldsIsACountInTheHealth(t *testing.T) {
+	w := newCommsWorld(t)
+	tm := w.seatReadingPages(mailCatchUpPages)
+	w.eng.addPending(pendingMail(state.MaxMailPending - 2)...)
+	for i := range 4 {
+		w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("mail %d", i)))
+	}
+	if !w.healthBacklog(tm, func(int64) bool {
+		for _, h := range w.eng.healths() {
+			if h.MailBacklog > 0 {
+				return true
+			}
+		}
+		return false
+	}) {
+		t.Fatalf("the health never counted the mail held; log: %s", w.log.String())
+	}
+	w.eng.drainMail()
+	if !w.healthBacklog(tm, func(n int64) bool { return n == 0 }) {
+		t.Fatalf("the health still counts %d mail held after the seat drained; log: %s", tm.healthNow().MailBacklog, w.log.String())
+	}
+}
+
+// healthBacklog polls until the team's mail backlog satisfies want, moving the fake clock on.
+func (w *world) healthBacklog(tm *Team, want func(int64) bool) bool {
+	w.t.Helper()
+	expired := expiresIn(w.t, 15*time.Second)
+	for !expired() {
+		w.clk.Advance(mailRecheck)
+		if want(tm.healthNow().MailBacklog) {
+			return true
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return false
+}
+
 // Only the reader can post in mail-in (the room's power levels forbid the humans), so the flood an
 // outsider can cause is the reader steered into posting what the judge refuses: each such post is
 // counted as a drop for its schema, is never an item and owes no bounce, and a pass over many of

@@ -263,6 +263,9 @@ type Health struct {
 	// MailFault is why the room seat cannot read its mail (Plan 00024 Task 1.6), "" for none: today
 	// the floor of its mail cannot be found in main's roster history. It clears when the floor is found.
 	MailFault string
+	// MailBacklog is how many mails the room seat knows of and has not taken (Plan 00024 Task 1.6):
+	// held by the cap or not yet read. A count in memory only; it is the room seat's `mail unread:` line.
+	MailBacklog int64
 }
 
 // The states of the questions room for a coordinator (the `room` record's `state` and `check`).
