@@ -291,9 +291,12 @@ owner then. Task 1.3 also waits on the ccy job runner.
   the op that posts the notice, as a message (checking the id is a mail-in event, once); the
   closed line a reader shows, `mail waiting: <kind> <event-id>`, capped per delivery, taken once
   per mail by the session; main's power levels the plain form for every team; and the hold: the
-  room seat's bundle is refused at issue while the owner's choice below is open. To build: the
-  seat's reader delivering mail-in and meta only, with recv, inbox and wait serving mail-in
-  only.
+  room seat's bundle is refused at issue while the owner's choice below is open; and the read set
+  (`proto.ReadPurposes`, the judge refusing any room a seat's kind does not read, one table over
+  five kinds of seat, a mail room failing closed until its rule exists). To build: delivering
+  mail-in itself, as ROOMS-DESIGN.md proposes ("Delivering mail-in to the room seat", for the
+  coordinator's ruling), with recv, inbox and wait serving mail-in only; the hold lifts only with
+  that rule and its tests.
   **The owner's open choice, found by a test of the whole join:** an earlier build gave the seat
   the level of a notice event type alone in main, and the members' own check,
   `CheckPowerLevels` I3, refused it (every event override other than `m.room.message` must sit
@@ -381,6 +384,14 @@ owner then. Task 1.3 also waits on the ccy job runner.
   that costs: which readers and writers of receipts change, how an old reader treats the new type,
   and the corpus test against the previous version; if the cost is too high the task says why and
   the coordinator decides.
+  **First finding, before any code:** the members' own check I3 (every `events` override other than
+  `m.room.message` sits above the highest non-admin user level) is the wall Task 1.6's notice met.
+  A receipt type that members post needs a level at or below theirs, which I3 refuses, and a
+  receipt that stays an `m.room.message` cannot be told from free text by the homeserver. So
+  "members post receipts, nobody posts text" cannot be enforced by the room without a named I3
+  exception, which is the owner's choice, the same one as the notice's. Until then the readers'
+  drop rule is the limit, as Task 1.6 states. The cost note (readers, writers, an old reader, the
+  corpus test) is written when the owner has chosen, since it is only needed if the exception is.
 
 ## Success Criteria
 
