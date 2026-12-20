@@ -79,7 +79,10 @@ func TestAContextLookupGivesAPlaceToReadOnFrom(t *testing.T) {
 	}
 	end := text(t, got["end"])
 	page := tm.ok(tm.call(tm.agent, "GET", tm.roomPath("messages"), url.Values{"dir": {"f"}, "from": {end}, "limit": {"10"}}, nil))
-	chunk, _ := page["chunk"].([]any)
+	chunk, isList := page["chunk"].([]any)
+	if !isList {
+		t.Fatalf("the page has no chunk: %v", page)
+	}
 	var ids []string
 	for _, c := range chunk {
 		if ev, ok := c.(map[string]any); ok && ev["type"] == "m.room.message" {
