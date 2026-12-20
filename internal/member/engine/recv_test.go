@@ -255,6 +255,56 @@ func TestARestoredItemThatIsGoneIsDroppedAndHoldsNothing(t *testing.T) {
 	}
 }
 
+// A mail row has no floor: mail-in's place is the catch-up's cursor in memory, and the store's floors
+// are of the rooms the sync position governs. A floor named for mail-in is a store the schema refuses,
+// so no rule that sets floors from pending rows may name it, when rows are owed or when they leave.
+func TestAMailRowNeverMakesAFloor(t *testing.T) {
+	ops := tid(t, "ops")
+	row := state.Pending{ID: evID(1), Room: proto.PurposeMailIn, Item: records.KindMail, SentMS: 100, From: agent(ops, 3)}
+	s := state.Store{Pending: []state.Pending{row}}
+	ownedFloors(&s)
+	if _, ok := s.Sync.Floor(proto.PurposeMailIn); ok {
+		t.Errorf("a pending mail row set a floor for mail-in")
+	}
+	if _, moved := raiseFloors(&s, []state.Pending{row}); moved {
+		t.Errorf("a mail row that left moved main's floor")
+	}
+	if _, ok := s.Sync.Floor(proto.PurposeMailIn); ok {
+		t.Errorf("a mail row that left set a floor for mail-in")
+	}
+}
+
+// A restored mail whose event the server will never serve again (redacted, or gone) is dropped with
+// nothing owed to anyone: it frees its slot of the cap, no bounce is made for it, and the mail after
+// it is still fetched again and delivered.
+func TestARestoredMailThatIsGoneIsDroppedAndFreesItsSlot(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	s := w.newStore(ops)
+	gone := state.Pending{ID: evID(1), Room: proto.PurposeMailIn, Item: records.KindMail, SentMS: 100, From: agent(ops, 3)}
+	kept := state.Pending{ID: evID(2), Room: proto.PurposeMailIn, Item: records.KindMail, SentMS: 200, From: agent(ops, 3)}
+	s.Pending = []state.Pending{gone, kept}
+	f := w.add(ops, encodeStore(t, s))
+	f.mu.Lock()
+	f.refetchErrs = map[string]error{evID(1): fmt.Errorf("%w: not found", team.ErrItemGone)}
+	f.mu.Unlock()
+	f.setVerdict(evID(2), proto.Verdict{Outcome: proto.Deliver, Kind: proto.KindMail, MailBody: "still here", Event: proto.Event{ID: evID(2)}})
+	d, out := w.serve(t.Context(), wire.OpRecv, wire.TeamsArgs{})
+	if d.Ack == "" || out.kinds() != "mail" {
+		t.Fatalf("recv = %+v %s; log %q", d, out.kinds(), w.log.String())
+	}
+	st := w.store(ops)
+	if len(st.Pending) != 1 || st.Pending[0].ID != evID(2) {
+		t.Fatalf("pending = %+v, want only the mail still there", st.Pending)
+	}
+	if len(st.Outbox.Pings) != 0 || len(st.Sent) != 0 {
+		t.Errorf("the drop of a mail made outbox %v and sent %v rows, want none owed", st.Outbox.Pings, st.Sent)
+	}
+	if !strings.Contains(w.log.String(), "restored item "+evID(1)+" dropped: it can no longer be fetched") {
+		t.Fatalf("link.log = %q", w.log.String())
+	}
+}
+
 // A4 (B 2.3.2): an ack that leaves the store owing less raises the floor, to just below the
 // oldest item still owed, or to the newest settled item when it owes none, and tells the team
 // goroutine, so a quiet room's marker follows.

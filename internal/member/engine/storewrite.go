@@ -673,9 +673,11 @@ func raiseFloors(s *state.Store, left []state.Pending) (state.Floor, bool) {
 
 // fromServer is whether p is an event the server handed, which a floor must keep fetchable; a
 // TIMEOUT is made by this member's clock and kept by the store alone, so a floor set by its time
-// would refuse an outage's events, sent before it was made, when the server returns.
+// would refuse an outage's events, sent before it was made, when the server returns. A mail row is
+// not counted either: mail-in's place is the catch-up's cursor in memory, and the store's floors are of
+// the rooms the sync position governs, so a floor named for mail-in is a store the schema refuses.
 func fromServer(p state.Pending) bool {
-	return p.Item != records.KindTimeout
+	return p.Item != records.KindTimeout && p.Item != records.KindMail
 }
 
 // wake ends every wait's sleep and pokes the delivery loop; on the state goroutine.

@@ -1196,6 +1196,8 @@ func itemKind(k string) string {
 		return records.KindPing
 	case proto.KindTimeout:
 		return records.KindTimeout
+	case proto.KindMail:
+		return records.KindMail
 	}
 	return records.KindNotice
 }

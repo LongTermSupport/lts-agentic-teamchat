@@ -52,8 +52,7 @@ const (
 	KindPermalink  = "permalink"
 	KindWork       = "work"
 	KindMedia      = "media"
-	// KindMail is the item kind of a mail the room seat is owed (Plan 00024 Task 1.6). It is an item
-	// kind only until recv, inbox and wait record it.
+	// KindMail is the kind of a mail the room seat is owed (Plan 00024 Task 1.6): an item and a record.
 	KindMail = "mail"
 )
 
@@ -62,7 +61,7 @@ var Kinds = []string{
 	KindHuman, KindPeer, KindPing, KindTimeout, KindNotice, KindFact, KindOutbox, KindSent,
 	KindQueued, KindPending, KindQuestion, KindBump, KindUnattached, KindHistory, KindShape, KindWindow, KindVerified, KindMore, KindTeam,
 	KindMember, KindRoom, KindRuntime, KindTeamFailed, KindVersion, KindReceipt, KindDropped, KindForgeHeld,
-	KindPermalink, KindWork, KindMedia,
+	KindPermalink, KindWork, KindMedia, KindMail,
 }
 
 // QuestionNone is the `question` of a human post in the questions room that no question holds;
@@ -134,6 +133,17 @@ type Peer struct {
 	SentMS   int64        `json:"sent_ms"`
 	Text     string       `json:"text"`
 	CopyOf   *string      `json:"copy_of"`
+	Restored bool         `json:"restored"`
+}
+
+// Mail is a mail item of the room seat: the text of a message the team's mail reader account posted in
+// the mail-in room, outside text with no authority, so it carries no reply, link or verb.
+type Mail struct {
+	Team     paths.TeamID `json:"team"`
+	ID       string       `json:"id"`
+	From     string       `json:"from"`
+	SentMS   int64        `json:"sent_ms"`
+	Text     string       `json:"text"`
 	Restored bool         `json:"restored"`
 }
 
@@ -732,6 +742,9 @@ func (Human) Kind() string { return KindHuman }
 func (Peer) Kind() string { return KindPeer }
 
 // Kind is the record kind.
+func (Mail) Kind() string { return KindMail }
+
+// Kind is the record kind.
 func (Ping) Kind() string { return KindPing }
 
 // Kind is the record kind.
@@ -817,6 +830,7 @@ func (Media) Kind() string { return KindMedia }
 
 func (Human) record()      {}
 func (Peer) record()       {}
+func (Mail) record()       {}
 func (Ping) record()       {}
 func (Timeout) record()    {}
 func (Notice) record()     {}
