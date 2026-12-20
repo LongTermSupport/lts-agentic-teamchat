@@ -5,14 +5,13 @@ import (
 	"testing"
 )
 
-// A mail room's delivery rule is Task 1.6's open design (the event's format, its floor and its
-// records), so until it exists an event there is a fault for the seat that reads the room, never an
-// ordinary main item: the judge fails closed, and lifting the room seat's hold needs that rule and
-// its tests, which replace this one.
+// A mail room no rule reads is a fault for a seat that reads it, never an ordinary main item: the
+// judge fails closed. The room seat's reading of mail-in has its own rule (mailin_test.go), so the
+// cases here are the rooms and seats with none: the reader account in mail-in, the sender account
+// in mail-out, and a seat that does not read the room.
 func TestAnEventInAMailRoomIsAFaultNotAMainItemUntilItsRuleExists(t *testing.T) {
 	roster := withComms(testRoster(t))
 	for name, tc := range map[string]struct{ self, purpose string }{
-		"the room seat in mail-in":   {roster.Comms.RoomSeat, PurposeMailIn},
 		"the reader in mail-in":      {roster.Comms.Reader, PurposeMailIn},
 		"the sender in mail-out":     {roster.Comms.Sender, PurposeMailOut},
 		"the coordinator in mail-in": {coordID, PurposeMailIn},

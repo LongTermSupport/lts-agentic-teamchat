@@ -160,10 +160,12 @@ type Verdict struct {
 	Class   SenderClass
 	Content Content
 	Human   Human
-	Carried bool
-	Answer  *Answer
-	Forge   *ForgeCheck
-	Redacts string
+	// MailBody is the body of a delivered mail (KindMail), the reader's text as data.
+	MailBody string
+	Carried  bool
+	Answer   *Answer
+	Forge    *ForgeCheck
+	Redacts  string
 	// Relayed is the relay a human post in questions was delivered through (A 10.6), nil for
 	// none.
 	Relayed *Relayed
@@ -261,6 +263,8 @@ func (j Judge) Judge(raw Value) Verdict {
 	switch {
 	case v.Class == SenderNone:
 		return drop(v, ReasonSender)
+	case j.Purpose == PurposeMailIn && j.Roster.Comms.KindOf(j.Self) == KindRoomSeat:
+		return j.mailIn(v)
 	case j.Purpose == PurposeMailIn || j.Purpose == PurposeMailOut:
 		// No rule reads a mail room yet (Plan 00024 Task 1.6's open design): an event there is a
 		// fault, logged and never delivered, so it cannot fall to the main rule below.
