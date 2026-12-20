@@ -154,6 +154,11 @@ type Team struct {
 	// qres resolves the questions room's relations apart from main's, so a relation there
 	// naming a main event marks nothing unknown for main (QS6).
 	qres *resolver
+	// mres resolves the relations of mail-in's events: a room of its own, so a relation naming
+	// another room's event poisons nothing there.
+	mres *resolver
+	// mail is the counts of mail-in's refused events not yet told in the log.
+	mail mailLog
 	// judging is held while an answer, or a builder's page, is judged, written and committed
 	// (judgingHold).
 	judging chan struct{}
@@ -220,7 +225,7 @@ func New(cfg Config) (*Team, error) {
 	}
 	l := newLogger(cfg.Log, cfg.Team)
 	t := &Team{
-		cfg: cfg, log: l, res: newResolver(l), wake: make(chan struct{}, 1), qmoved: make(chan struct{}, 1), qres: newResolver(l),
+		cfg: cfg, log: l, res: newResolver(l), wake: make(chan struct{}, 1), qmoved: make(chan struct{}, 1), qres: newResolver(l), mres: newResolver(l),
 		pendingSaid: map[string]bool{}, markerSaid: map[string]bool{}, unheard: newBounded[struct{}](memorySize), faulted: newBounded[struct{}](memorySize),
 		reports: newSideRoom(proto.PurposeReports), meta: newSideRoom(proto.PurposeMeta), mailIn: newSideRoom(proto.PurposeMailIn),
 		flood: proto.Window{Times: map[string][]int64{}}, freeze: freezeDetector{clk: cfg.Clock},

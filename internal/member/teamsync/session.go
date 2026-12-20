@@ -594,6 +594,9 @@ func (s *sess) handleHeld(ctx context.Context, since string, a answer) error {
 	if err = s.qjudge(ctx, &j, since, a); err != nil {
 		return err
 	}
+	if err = s.mailJudge(ctx, &j, a); err != nil {
+		return err
+	}
 	if gap {
 		j.batch.Gap = true
 		j.batch.Counts.Gaps++
@@ -696,6 +699,9 @@ func (s *sess) commitJudged(j judged) {
 	for _, line := range j.lines {
 		t.log.Print(line)
 	}
+	if line := t.mail.note(j.mailDropped, j.mailFaulted, t.cfg.Clock.WallMS()); line != "" {
+		t.log.Print(line)
+	}
 	t.noteForge(j.forge)
 }
 
@@ -744,7 +750,7 @@ func (j *judged) reserving(id string, f func()) {
 
 func empty(b team.Batch) bool {
 	return len(b.Items) == 0 && len(b.Redacts) == 0 && len(b.Floors) == 0 && len(b.Answered) == 0 &&
-		len(b.Echoes) == 0 && !b.Gap && b.Counts.IsZero() && len(b.HeldBack) == 0 &&
+		len(b.Echoes) == 0 && !b.Gap && b.Counts.IsZero() && len(b.HeldBack) == 0 && b.MailHeld == 0 &&
 		b.Questions == nil && !b.DropQuestions
 }
 
@@ -850,6 +856,9 @@ type judged struct {
 	// taken is each slot the judging took in flood and budget, by the event that took it, in
 	// order: a part written of a refused write keeps its own (commitWritten).
 	taken []took
+	// mailDropped and mailFaulted are the events of mail-in this judging refused or could not judge,
+	// which commitJudged tells in a line of the mail log at most once a minute.
+	mailDropped, mailFaulted int64
 }
 
 // took is one slot an event's judging took: in the delivery budget, else the flood window.

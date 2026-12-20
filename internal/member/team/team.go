@@ -39,6 +39,9 @@ type Batch struct {
 	// HeldBack is B 2.7.3's delivery budget: agent sender user id -> the items over its
 	// budget in this batch, which never entered pending (n3e-D1).
 	HeldBack map[string]int64
+	// MailHeld is how many of the reader's mail an answer carried that the room seat's cap left no
+	// room for: they are not taken, and stay on the homeserver for the catch-up, in order.
+	MailHeld int64
 	// MailWaiting are the mail notices the room seat posted that this batch took, for the acting
 	// coordinator: a trailing fact held in memory, never written to the store.
 	MailWaiting []proto.MailWaiting
@@ -195,6 +198,9 @@ type View struct {
 	// Events are ledger and outbox entries, filled by SY4a's rule.
 	Events   map[string]proto.Related
 	OwnPings map[string]proto.OwnPing
+	// MailPending is how many pending rows are mail (state.MaxMailPending bounds it): the room
+	// seat's intake takes no more than the cap leaves.
+	MailPending int
 }
 
 // Seen is whether id is in pending or the ledger.

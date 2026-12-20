@@ -169,6 +169,9 @@ func view(h *held, ids, relations []string, r proto.Roster) team.View {
 		if want[p.ID] {
 			v.SeenIDs[p.ID] = true
 		}
+		if p.Item == records.KindMail {
+			v.MailPending++
+		}
 	}
 	for _, l := range s.Ledger {
 		if want[l.ID] {

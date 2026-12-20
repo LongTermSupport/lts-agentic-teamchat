@@ -16,6 +16,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/rooms"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
@@ -492,6 +493,9 @@ func (e *fakeEngine) View(_ paths.TeamID, ids, relations []string, _ proto.Roste
 	for _, p := range e.store.Pending {
 		if slices.Contains(ids, p.ID) {
 			v.SeenIDs[p.ID] = true
+		}
+		if p.Item == records.KindMail {
+			v.MailPending++
 		}
 	}
 	for _, l := range e.store.Ledger {
