@@ -280,6 +280,21 @@ owner then. Task 1.3 also waits on the ccy job runner.
   seat in meta is ignored and never reaches a model's context. No reader or sender account is
   started until Task 1.2's room tests have landed; the room seat waits for this task as well and
   for Task 1.7.
+  Built so far, each test first with its mutation proved: the meta reader drop rule (it already
+  held: a receipt's states and reasons are closed sets); the bundle's `comms_kind` `room-seat`,
+  set at the root, which is no mail account (`proto.IsMailKind` is the mail-mode question); the
+  engine's allow-list for it (recv, inbox, status, wait, verify and the hooks; every other op
+  refused, the table walked over `wire.Ops()`), the engine holding a comms seat alone; the
+  `teamchat.mail_notice` event (the id of one mail-in event and a kind from new, approval-needed,
+  refused; strict decode; its body fixed by the kind); readers of main taking it only from the
+  declared seat, dropping everything else the seat posts, and taking one notice per mail-in event;
+  main's power levels, where the seat holds the notice type's level alone and `m.room.message`
+  is one level above it. To build: the op that posts the notice as its own event type (checking
+  the id is a mail-in event, once), readers taking that type, the closed line a reader shows, and
+  the seat's reader delivering mail-in and meta only, with recv, inbox and wait serving mail-in
+  only. Stated limit: receipts in meta are plain messages until Task 1.7, so until then the seat
+  can post free text in meta; readers drop it and it is shown to no model. Its meta level is
+  Task 1.7's.
 - [ ] ⬜ **Task 1.8**: the declaration of the channel, an **approved field** like the failover
   switch's: a team entry's `comms` (reader, sender, room seat, by handle) carried by `declare` and
   `apply` into the roster file and the derived roster, shipped off (a team that declares none is
