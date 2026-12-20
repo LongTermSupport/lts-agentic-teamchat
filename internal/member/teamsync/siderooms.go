@@ -3,6 +3,7 @@ package teamsync
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -55,10 +56,14 @@ func (t *Team) mailRead() bool { return t.MailInRoom().State == team.ReportsJoin
 // triesRoom is whether this member tries to join the side room sr: every member tries reports and
 // meta, and only the declared room seat tries mail-in. The caller holds t.mu.
 func (t *Team) triesRoom(sr *sideRoom) bool {
-	if sr.purpose != proto.PurposeMailIn {
+	switch sr.purpose {
+	case proto.PurposeReports, proto.PurposeMeta:
 		return true
+	case proto.PurposeMailIn:
+		return t.verified && t.roster.Comms.KindOf(anchorsOf(t.cfg.Team, t.pair).Self) == proto.KindRoomSeat
+	default:
+		return false
 	}
-	return t.verified && t.roster.Comms.KindOf(anchorsOf(t.cfg.Team, t.pair).Self) == proto.KindRoomSeat
 }
 
 // reportsState is a side room as the team last found it, with the room and the roster revision
@@ -168,11 +173,18 @@ func (t *Team) sideLoop(ctx context.Context, sr *sideRoom) {
 // its state too, so the room is found joined only once it verifies.
 func (t *Team) tryRoom(ctx context.Context, sr *sideRoom) error {
 	s, err := t.joinSide(ctx, sr)
-	if err != nil || sr.purpose != proto.PurposeMailIn {
+	if err != nil {
 		return err
 	}
-	_, err = t.judgeSideState(ctx, sr, s)
-	return err
+	switch sr.purpose {
+	case proto.PurposeReports, proto.PurposeMeta:
+		return nil
+	case proto.PurposeMailIn:
+		_, err = t.judgeSideState(ctx, sr, s)
+		return err
+	default:
+		return fmt.Errorf("teamsync: %q is not a side room this member joins", sr.purpose)
+	}
 }
 
 func (t *Team) joinEager(ctx context.Context, sr *sideRoom) {
@@ -302,10 +314,14 @@ func (t *Team) joinSide(ctx context.Context, sr *sideRoom) (sideSess, error) {
 // it is not found joined by the join: only judgeSideState says so, once the room's state verifies,
 // and nothing reads it before.
 func (t *Team) foundJoined(sr *sideRoom, s sideSess) {
-	if sr.purpose == proto.PurposeMailIn {
+	switch sr.purpose {
+	case proto.PurposeMailIn:
 		return
+	case proto.PurposeReports, proto.PurposeMeta:
+		t.setFound(sr, s, team.ReportsJoined, "")
+	default:
+		t.setFound(sr, s, team.ReportsRefused, fmt.Sprintf("%q is not a side room this member joins", sr.purpose))
 	}
-	t.setFound(sr, s, team.ReportsJoined, "")
 }
 
 // memberOf is whether the member is in room, read from the joined rooms, never from an error's
@@ -385,12 +401,15 @@ func (t *Team) judgeSideState(ctx context.Context, sr *sideRoom, s sideSess) (st
 // each is one line with its id, once, and never an item.
 func (s *sess) faults(join map[string]matrix.RoomUpdate) {
 	for _, sr := range s.t.sideRooms() {
-		if sr.purpose == proto.PurposeMailIn {
+		switch sr.purpose {
+		case proto.PurposeMailIn:
 			// The room seat reads mail-in, its events are judged and delivered as mail; no other
 			// seat's filter names it.
-			continue
+		case proto.PurposeReports, proto.PurposeMeta:
+			s.faultsIn(join, sr.purpose)
+		default:
+			s.t.log.Printf("the side room %q is of no known purpose and is not read for faults", sr.purpose)
 		}
-		s.faultsIn(join, sr.purpose)
 	}
 }
 

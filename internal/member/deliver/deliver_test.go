@@ -667,6 +667,22 @@ func mail(c byte, at int64, body string) deliver.Item {
 	return deliver.Item{Pending: p, Verdict: &proto.Verdict{MailBody: body}}
 }
 
+// A restored mail has no verdict until the engine fetches it again, and one whose fetch found nothing
+// to deliver has a verdict with no text: neither is an entry and neither panics. The first is left for
+// the next fetch; the second is never shown as a mail with no words.
+func TestARestoredMailWithNoVerdictOrNoTextIsNoEntry(t *testing.T) {
+	restored := mail('r', sentMS, "")
+	restored.Verdict = nil
+	b := build(t, []deliver.Item{restored}, deliver.Facts{})
+	if len(b.IDs) != 0 || len(b.Failed) != 0 || !slices.Equal(b.Left, []string{id('r')}) {
+		t.Errorf("a mail with no verdict built %+v, want it left to be fetched again and no entry", b)
+	}
+	empty := build(t, []deliver.Item{mail('e', sentMS, "")}, deliver.Facts{})
+	if len(empty.IDs) != 0 || strings.Contains(empty.Text, "kind: MAIL") {
+		t.Errorf("a mail with no text built %+v, want no entry", empty)
+	}
+}
+
 // A pending mail is delivered as a MAIL entry: the reader's text in the body line under the authority
 // of outside text, and the delivery counts it as mail. A mail with no verdict (a restored one not yet
 // fetched again) is left pending, as any item is.

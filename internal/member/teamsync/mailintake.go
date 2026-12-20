@@ -115,7 +115,9 @@ func (s *sess) takeMail(j *judged, jr roomJudged) (held int64) {
 			}
 		case proto.Redact:
 			j.batch.Counts.Redacted++
-		case proto.Fault:
+		case proto.Fault, proto.Record, proto.Index, proto.Fact:
+			// Mail-in judges to a delivery, a drop, an ignore, a redaction or a fault; an outcome
+			// of another room's is a fault of this one too, never taken for mail.
 			if s.refusedBefore(v.Event.ID) {
 				continue
 			}
@@ -155,7 +157,8 @@ const mailRecheck = 5 * time.Second
 
 // pollFor is how long the next sync request waits for an event.
 func (s *sess) pollFor() time.Duration {
-	if _, ok := s.mailInRoom(); ok && s.t.mailPager.waiting() > 0 {
+	p := &s.t.mailPager
+	if _, ok := s.mailInRoom(); ok && !p.floorFault && p.waiting() > 0 {
 		return mailRecheck
 	}
 	return longPoll
@@ -166,10 +169,15 @@ func (s *sess) pollFor() time.Duration {
 // store holds and what is before the floor, so a seat that restarts finds its place again, and no read
 // holds more than a page. A page is judged and taken as the cap leaves room, and the cursor moves on.
 type mailPager struct {
-	// floorMS is the floor of the room seat's mail (mailFloor), found once for the life of the process
-	// and known once floorKnown.
-	floorMS    int64
-	floorKnown bool
+	// floorMS is the floor of the room seat's mail (mailFloor), found for the roster revision floorRev
+	// and kept in memory: a new revision finds it again, as a roster that dropped this seat and named it
+	// again moves it. floorFault is whether the last attempt could not find it, and floorRetryMS when the
+	// next is due.
+	floorMS      int64
+	floorRev     int64
+	floorKnown   bool
+	floorFault   bool
+	floorRetryMS int64
 	// from is the cursor: the token the next page is read from, "" for the room's beginning.
 	from string
 	// ready is the page read and not yet taken, oldest first.
@@ -199,68 +207,95 @@ const mailCatchUpPages = 8
 // no seat ran, so the history of mail-in is read forward from the cursor, and what it reads is judged
 // as the intake judges it; the mail the store already holds is skipped by its id.
 func (s *sess) mailCatchUp(ctx context.Context, j *judged, room string) error {
-	t := s.t
 	if mailTaken(j.batch) > 0 {
 		return nil
 	}
-	if err := s.mailFloorKnown(ctx); err != nil {
+	if ok, err := s.mailFloorReady(ctx, j.now); err != nil || !ok {
 		return err
 	}
-	p := &t.mailPager
-	for range t.mailPages {
-		view, err := t.cfg.Engine.View(t.cfg.Team, nil, nil, s.roster)
-		if err != nil {
+	for range s.t.mailPages {
+		free, err := s.mailFree(j)
+		if err != nil || free <= 0 {
 			return err
 		}
-		free := state.MaxMailPending - view.MailPending - mailTaken(j.batch)
-		if free <= 0 {
-			return nil
-		}
-		if len(p.ready) == 0 {
-			if p.caught {
-				p.arrived = 0
-				if err := s.mailRead(ctx, room); err != nil {
-					return err
-				}
-				if len(p.ready) == 0 {
-					return nil
-				}
-			} else if err := s.mailRead(ctx, room); err != nil {
-				return err
-			}
-		}
-		n := min(len(p.ready), free)
-		if n == 0 {
-			continue
-		}
-		taking := p.ready[:n]
-		p.ready = p.ready[n:]
-		jr, err := s.judgeRoom(ctx, j, roomJudge{room: room, purpose: proto.PurposeMailIn, events: taking, res: t.mres})
-		if err != nil {
+		if more, err := s.mailFill(ctx, room); err != nil || !more {
 			return err
 		}
-		p.arrived += s.takeMail(j, jr)
+		if err := s.mailTakeChunk(ctx, j, room, free); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
-// mailFloorKnown finds the floor once for the life of the process. A floor that cannot be found is a
-// named health fault, shown by status, and the error that stops the pass; it clears when found.
-func (s *sess) mailFloorKnown(ctx context.Context) error {
-	p := &s.t.mailPager
-	if p.floorKnown {
-		return nil
-	}
-	floor, err := s.mailFloor(ctx)
+// mailFree is how many more mail the cap lets this pass take.
+func (s *sess) mailFree(j *judged) (int, error) {
+	view, err := s.t.cfg.Engine.View(s.t.cfg.Team, nil, nil, s.roster)
 	if err != nil {
-		if errors.Is(err, errMailFloor) {
-			s.t.setMailFault(err.Error())
-		}
+		return 0, err
+	}
+	return state.MaxMailPending - view.MailPending - mailTaken(j.batch), nil
+}
+
+// mailFill makes sure a page of mail is in hand, reading the next one when it is not, and says whether
+// there is any. Once the cursor is at the end of the history and a read finds nothing, the events that
+// arrived beyond it were judged elsewhere, and none is waiting.
+func (s *sess) mailFill(ctx context.Context, room string) (bool, error) {
+	p := &s.t.mailPager
+	if len(p.ready) > 0 {
+		return true, nil
+	}
+	if err := s.mailRead(ctx, room); err != nil {
+		return false, err
+	}
+	if len(p.ready) == 0 && p.caught {
+		p.arrived = 0
+	}
+	return len(p.ready) > 0, nil
+}
+
+// mailTakeChunk judges as many of the mail in hand as the cap leaves room for, and takes them.
+func (s *sess) mailTakeChunk(ctx context.Context, j *judged, room string, free int) error {
+	p := &s.t.mailPager
+	n := min(len(p.ready), free)
+	taking := p.ready[:n]
+	p.ready = p.ready[n:]
+	jr, err := s.judgeRoom(ctx, j, roomJudge{room: room, purpose: proto.PurposeMailIn, events: taking, res: s.t.mres})
+	if err != nil {
 		return err
 	}
-	p.floorMS, p.floorKnown = floor, true
-	s.t.setMailFault("")
+	p.arrived += s.takeMail(j, jr)
 	return nil
+}
+
+// mailFloorRetryMS is how long a floor that could not be found waits before it is looked for again.
+const mailFloorRetryMS = 60_000
+
+// mailFloorReady says whether the floor of the room seat's mail is known for the roster revision this
+// session holds, finding it when it is not. A floor that cannot be found (no declaration in the roster
+// history, too far back, a page that did not move) is a named health fault that status shows, and the
+// room's mail is not read until it is found; the rest of the pass, main and meta, goes on, and the floor
+// is looked for again after mailFloorRetryMS. An error the homeserver gave is the pass's, to be retried.
+func (s *sess) mailFloorReady(ctx context.Context, now int64) (bool, error) {
+	p := &s.t.mailPager
+	if p.floorKnown && p.floorRev == s.roster.Rev {
+		return true, nil
+	}
+	if p.floorFault && now < p.floorRetryMS {
+		return false, nil
+	}
+	floor, err := s.mailFloor(ctx)
+	if errors.Is(err, errMailFloor) {
+		p.floorFault, p.floorRetryMS = true, now+mailFloorRetryMS
+		s.t.setMailFault(err.Error())
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	p.floorMS, p.floorRev, p.floorKnown, p.floorFault = floor, s.roster.Rev, true, false
+	s.t.setMailFault("")
+	return true, nil
 }
 
 // setMailFault records in the team's health why the room seat cannot read its mail, "" for none.
@@ -279,41 +314,54 @@ func before(raw json.RawMessage, ms int64) bool {
 // store holds, or is before the floor, is skipped, and the rest is the page in hand, oldest first. The
 // cursor moves past the page; a page that holds no event is the end of the history.
 func (s *sess) mailRead(ctx context.Context, room string) error {
-	t := s.t
-	p := &t.mailPager
-	page, err := s.c.Messages(ctx, room, matrix.MessagesRequest{
+	p := &s.t.mailPager
+	req := matrix.MessagesRequest{
 		From: p.from, Dir: matrix.Forward, Limit: pageSize,
 		Types: []string{"m.room.message"}, Senders: []string{s.roster.Comms.Reader},
+	}
+	next, err := matrix.ReadPages(ctx, s.c, room, req, int(s.t.mailPages), func(page matrix.MessagesPage) (bool, error) {
+		// A page with no event and no end token is the head of the room; one with an end token is read past.
+		p.caught = len(page.Chunk) == 0 && page.End == ""
+		if err := s.mailKeep(page); err != nil {
+			return false, err
+		}
+		return len(p.ready) > 0 || p.caught, nil
 	})
-	if err != nil {
+	var capped *matrix.PageCapError
+	switch {
+	case errors.As(err, &capped):
+		// The pages of a pass are read and the history goes on: the cursor carries on from the next.
+		next = capped.Next
+	case err != nil:
 		return err
 	}
+	if next != "" {
+		p.from = next
+	}
+	return nil
+}
+
+// mailKeep adds to the mail in hand the events of page that the store does not hold, that are not before
+// the floor, and that are not in hand already (a page with no end token is read again from its cursor).
+func (s *sess) mailKeep(page matrix.MessagesPage) error {
 	if len(page.Chunk) == 0 {
-		p.caught = true
 		return nil
 	}
-	p.caught = page.End == ""
-	if page.End != "" && page.End == p.from {
-		return errors.New("teamsync: a page of mail-in's history did not move: its end is the token it was read from")
-	}
+	p := &s.t.mailPager
 	ids := make([]string, 0, len(page.Chunk))
 	for _, raw := range page.Chunk {
 		ids = append(ids, eventID(raw))
 	}
-	view, err := t.cfg.Engine.View(t.cfg.Team, ids, nil, s.roster)
+	view, err := s.t.cfg.Engine.View(s.t.cfg.Team, ids, nil, s.roster)
 	if err != nil {
 		return err
 	}
 	for _, raw := range page.Chunk {
 		id := eventID(raw)
-		// A page with no end token is read again from the same cursor: what is in hand is not added twice.
 		if view.Seen(id) || before(raw, p.floorMS) || slices.ContainsFunc(p.ready, func(r json.RawMessage) bool { return eventID(r) == id }) {
 			continue
 		}
 		p.ready = append(p.ready, raw)
-	}
-	if page.End != "" {
-		p.from = page.End
 	}
 	return nil
 }

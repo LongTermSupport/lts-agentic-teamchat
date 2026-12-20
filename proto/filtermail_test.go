@@ -27,14 +27,21 @@ func TestOnlyAReadyRoomSeatSyncsMailIn(t *testing.T) {
 			if bytes.Contains(seat, []byte(r.Rooms.MailOut)) {
 				t.Errorf("%s, ready %v: the room seat's filter names mail-out:\n%s", name, ready, seat)
 			}
-			for who, self := range map[string]string{
-				"the reader": r.Comms.Reader, "the sender": r.Comms.Sender, "the coordinator": coordID, "an ordinary worker": lxcWorkerID,
-			} {
-				for _, mail := range []bool{true, false} {
-					if got := form(r, anchors(self), ready, mail).Compact(); bytes.Contains(got, []byte(r.Rooms.MailIn)) || bytes.Contains(got, []byte(r.Rooms.MailOut)) {
-						t.Errorf("%s, ready %v, mail %v: %s syncs a mail room:\n%s", name, ready, mail, who, got)
-					}
-				}
+			noOtherSeatSyncsMail(t, r, name, form, ready)
+		}
+	}
+}
+
+// noOtherSeatSyncsMail checks that no seat but the room seat has a mail room in its filter, whatever
+// the mail flag and readiness say.
+func noOtherSeatSyncsMail(t *testing.T, r Roster, name string, form func(Roster, Anchors, bool, bool) Value, ready bool) {
+	t.Helper()
+	for who, self := range map[string]string{
+		"the reader": r.Comms.Reader, "the sender": r.Comms.Sender, "the coordinator": coordID, "an ordinary worker": lxcWorkerID,
+	} {
+		for _, mail := range []bool{true, false} {
+			if got := form(r, anchors(self), ready, mail).Compact(); bytes.Contains(got, []byte(r.Rooms.MailIn)) || bytes.Contains(got, []byte(r.Rooms.MailOut)) {
+				t.Errorf("%s, ready %v, mail %v: %s syncs a mail room:\n%s", name, ready, mail, who, got)
 			}
 		}
 	}

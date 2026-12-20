@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
@@ -19,6 +20,21 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
+
+// expiresIn answers a function that says whether d has run out, counted by the test's own budget and
+// not by the wall clock the fake one stands in for.
+func expiresIn(tb testing.TB, d time.Duration) func() bool {
+	tb.Helper()
+	done := testwait.DoneWithin(tb, d)
+	return func() bool {
+		select {
+		case <-done:
+			return true
+		default:
+			return false
+		}
+	}
+}
 
 // mailItems waits for batches until one holds at least want mail items, and answers the mail items
 // of every batch it read; it fails the test when none does.
@@ -116,8 +132,8 @@ func (e *fakeEngine) addPending(rows ...state.Pending) {
 }
 
 // seatReading starts the room seat with mail-in joined and named in its filter, the reader in the
-// room, and answers the world and the team.
-func (w *world) seatReading() *Team { return w.seatReadingPages(mailCatchUpPages) }
+// room, and answers nothing: the team is seatReadingPages's to answer.
+func (w *world) seatReading() { w.seatReadingPages(mailCatchUpPages) }
 
 // seatReadingPages is seatReading for a seat whose catch-up reads pages of mail-in's history in a
 // pass, so a backlog deeper than a pass reads takes few mails to make.
@@ -159,7 +175,7 @@ func (w *world) releaseRun(r *running) {
 			select {
 			case <-r.polls:
 			case <-r.waits:
-			case <-w.t.Context().Done():
+			case <-testwait.Done(w.t):
 				return
 			}
 		}
@@ -183,8 +199,7 @@ func pendingMail(n int) []state.Pending {
 // skipped in favour of a later one.
 func TestTheCapTakesMailInOrderAndHoldsTheRest(t *testing.T) {
 	w := newCommsWorld(t)
-	tm := w.seatReading()
-	_ = tm
+	w.seatReading()
 	w.eng.addPending(pendingMail(state.MaxMailPending - 2)...)
 	var ids []string
 	for i := range 4 {
@@ -298,8 +313,8 @@ func (w *world) mailIDs(n int) []string { return w.mailIDsHeld(n, 0) }
 func (w *world) mailIDsAsTimePasses(n int) []string {
 	w.t.Helper()
 	var got []string
-	deadline := time.Now().Add(20 * time.Second)
-	for len(got) < n && time.Now().Before(deadline) {
+	expired := expiresIn(w.t, 20*time.Second)
+	for len(got) < n && !expired() {
 		w.clk.Advance(mailRecheck)
 		select {
 		case b := <-w.eng.batches:
@@ -367,8 +382,8 @@ func (w *world) expectNoMoreMail() {
 // got; it answers every id taken, in the order taken.
 func (w *world) drainsAsTimePasses(got []string, total int) []string {
 	w.t.Helper()
-	deadline := time.Now().Add(90 * time.Second)
-	for len(got) < total && time.Now().Before(deadline) {
+	expired := expiresIn(w.t, 90*time.Second)
+	for len(got) < total && !expired() {
 		w.eng.drainMail()
 		w.clk.Advance(mailRecheck)
 		select {
@@ -399,7 +414,7 @@ func firstDifference(got, want []string) int {
 func (w *world) messagesCalls(mark int) int {
 	n := 0
 	for _, r := range w.srv.Requests()[mark:] {
-		if r.Method == "GET" && strings.Contains(r.Path, "/messages") &&
+		if r.Method == http.MethodGet && strings.Contains(r.Path, "/messages") &&
 			(strings.Contains(r.Path, w.ids.MailIn) || strings.Contains(r.Path, strings.ReplaceAll(w.ids.MailIn, "!", "%21"))) {
 			n++
 		}
@@ -562,9 +577,9 @@ func TestARestartedSeatFindsTheMailItHeld(t *testing.T) {
 // clock on as time passes; it answers the fault it ended on and whether it is the one wanted.
 func (w *world) healthMailFault(tm *Team, wantSet bool) (string, bool) {
 	w.t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
+	expired := expiresIn(w.t, 15*time.Second)
 	got := ""
-	for time.Now().Before(deadline) {
+	for !expired() {
 		w.clk.Advance(mailRecheck)
 		if got = tm.healthNow().MailFault; (got != "") == wantSet {
 			return got, true
@@ -599,6 +614,108 @@ func TestAFloorThatCannotBeFoundIsAHealthFaultUntilItIs(t *testing.T) {
 	}
 }
 
+// A page of mail-in the homeserver answers with no event but with an end token is not the end of the
+// history (it filtered what it scanned): the read goes on from its token, and the mail after it is
+// taken. Before, such a page ended the read at a cursor that never moved.
+func TestAnEmptyPageWithAnEndTokenIsNotTheEndOfMailIn(t *testing.T) {
+	w := newCommsWorld(t)
+	w.asRoomSeat()
+	w.writeMirror()
+	w.readerJoinsMailIn()
+	w.undeclareThenDeclare(func() {})
+	since := w.sayIn(w.ids.MailIn, peer, human("after an empty page"))
+	w.srv.Inject(fakehs.Fault{
+		Method: http.MethodGet, Path: strings.ReplaceAll(w.ids.MailIn, "!", "%21") + "/messages", Status: http.StatusOK,
+		Body: []byte(`{"chunk":[],"start":"","end":"0"}`),
+	})
+	tm := w.newTeam()
+	w.startTeam(tm)
+	waitMailInJoined(t, tm)
+	if got := w.mailIDsAsTimePasses(1); len(got) != 1 || got[0] != since {
+		t.Fatalf("delivered %v, want the mail after the empty page, %s", got, since)
+	}
+}
+
+// seatSession is a session of the team under test as the room seat, with a client, for the floor's
+// own function to be called on.
+func (w *world) seatSession(tm *Team) *sess {
+	w.t.Helper()
+	c, pair, err := tm.current()
+	check(w.t, err)
+	return &sess{t: tm, c: c, a: anchorsOf(tm.cfg.Team, pair), roster: w.roster}
+}
+
+// The floor is found again when the roster the session holds changes: a roster that dropped the seat
+// and named it again moves the floor to the later declaration, and the same revision keeps the floor
+// it has found, with no read of the history.
+func TestTheFloorMovesWithTheRoster(t *testing.T) {
+	w := newCommsWorld(t)
+	w.asRoomSeat()
+	w.writeMirror()
+	w.readerJoinsMailIn()
+	w.undeclareThenDeclare(func() {})
+	tm := w.newTeam()
+	s := w.seatSession(tm)
+	s.roster.Rev = 1
+	ready := func(rev int64) int64 {
+		t.Helper()
+		s.roster.Rev = rev
+		ok, err := s.mailFloorReady(t.Context(), 0)
+		if err != nil || !ok {
+			t.Fatalf("the floor was not found at revision %d: %v %v", rev, ok, err)
+		}
+		return tm.mailPager.floorMS
+	}
+	first := ready(1)
+	w.undeclareThenDeclare(func() {})
+	if got := ready(1); got != first {
+		t.Errorf("the floor moved to %d at the same revision, want it kept at %d", got, first)
+	}
+	if got := ready(2); got <= first {
+		t.Errorf("the floor is %d at the next revision, want it moved past %d", got, first)
+	}
+}
+
+// A floor that cannot be found stops the room seat's mail and nothing else: the call answers "not
+// ready" and no error, so the pass goes on (an error would fail the whole pass, main and meta with
+// it); the fault is named in the health, the history is not read again before the retry is due, and
+// the fault clears when the floor is found.
+func TestAFloorFaultStopsOnlyTheMail(t *testing.T) {
+	w := newCommsWorld(t)
+	w.asRoomSeat()
+	w.writeMirror()
+	w.readerJoinsMailIn()
+	for range 2*pageSize + 5 {
+		w.writeRoster(w.roster)
+	}
+	tm := w.newTeam()
+	tm.floorPages.Store(1)
+	s := w.seatSession(tm)
+	s.roster.Rev = 1
+	ready := func(now int64) bool {
+		t.Helper()
+		ok, err := s.mailFloorReady(t.Context(), now)
+		if err != nil {
+			t.Fatalf("an unreadable floor failed the pass: %v", err)
+		}
+		return ok
+	}
+	if ready(0) || !strings.Contains(tm.healthNow().MailFault, "pages back") {
+		t.Fatalf("ready, or no fault named: %q", tm.healthNow().MailFault)
+	}
+	reads := len(w.srv.Requests())
+	if ready(1_000) || len(w.srv.Requests()) != reads {
+		t.Errorf("the history was read again before the retry was due")
+	}
+	if ready(mailFloorRetryMS+1) || len(w.srv.Requests()) == reads {
+		t.Errorf("the retry did not read the history, or found a floor it cannot")
+	}
+	tm.floorPages.Store(mailFloorPages)
+	if !ready(2*mailFloorRetryMS+2) || tm.healthNow().MailFault != "" {
+		t.Errorf("the floor was not found when it could be, or the fault stands: %q", tm.healthNow().MailFault)
+	}
+}
+
 // A sync the homeserver answers late holds more mail than its timeline shows: the answer is limited
 // and its window is the newest of the events, so mail before the window is a gap in the sync. A gap is
 // a silent loss unless it makes the seat read the history, so every mail posted while a sync waited
@@ -615,7 +732,7 @@ func TestAMailGapInALimitedSyncAnswerIsNotLost(t *testing.T) {
 	// The next sync waits at the homeserver while the mail is posted, and is answered after it.
 	g := w.srv.Gate(http.MethodGet, "/sync")
 	arrived := false
-	for deadline := time.Now().Add(10 * time.Second); !arrived && time.Now().Before(deadline); {
+	for expired := expiresIn(t, 10*time.Second); !arrived && !expired(); {
 		w.clk.Advance(longPoll)
 		select {
 		case <-g.Arrived():
