@@ -171,13 +171,13 @@ func (s *sess) pollFor() time.Duration {
 type mailPager struct {
 	// floorMS is the floor of the room seat's mail (mailFloor), found for the roster revision floorRev
 	// and kept in memory: a new revision finds it again, as a roster that dropped this seat and named it
-	// again moves it. floorFault is whether the last attempt could not find it, and floorRetryMS when the
+	// again moves it. floorFault is whether the last attempt could not find it, and lookAgainMS when the
 	// next is due.
-	floorMS      int64
-	floorRev     int64
-	floorKnown   bool
-	floorFault   bool
-	floorRetryMS int64
+	floorMS     int64
+	floorRev    int64
+	floorKnown  bool
+	floorFault  bool
+	lookAgainMS int64
 	// from is the cursor: the token the next page is read from, "" for the room's beginning.
 	from string
 	// ready is the page read and not yet taken, oldest first.
@@ -281,12 +281,12 @@ func (s *sess) mailFloorReady(ctx context.Context, now int64) (bool, error) {
 	if p.floorKnown && p.floorRev == s.roster.Rev {
 		return true, nil
 	}
-	if p.floorFault && now < p.floorRetryMS {
+	if p.floorFault && now < p.lookAgainMS {
 		return false, nil
 	}
 	floor, err := s.mailFloor(ctx)
 	if errors.Is(err, errMailFloor) {
-		p.floorFault, p.floorRetryMS = true, now+mailFloorRetryMS
+		p.floorFault, p.lookAgainMS = true, now+mailFloorRetryMS
 		s.t.setMailFault(err.Error())
 		return false, nil
 	}
@@ -319,7 +319,7 @@ func (s *sess) mailRead(ctx context.Context, room string) error {
 		From: p.from, Dir: matrix.Forward, Limit: pageSize,
 		Types: []string{"m.room.message"}, Senders: []string{s.roster.Comms.Reader},
 	}
-	next, err := matrix.ReadPages(ctx, s.c, room, req, int(s.t.mailPages), func(page matrix.MessagesPage) (bool, error) {
+	next, err := matrix.ReadPages(ctx, s.c, room, req, s.t.mailPages, func(page matrix.MessagesPage) (bool, error) {
 		// A page with no event and no end token is the head of the room; one with an end token is read past.
 		p.caught = len(page.Chunk) == 0 && page.End == ""
 		if err := s.mailKeep(page); err != nil {
@@ -377,34 +377,31 @@ const mailFloorPages = 1000
 // to the later declaration. It is found once for the life of the process and never stored.
 func (s *sess) mailFloor(ctx context.Context) (int64, error) {
 	floor := int64(-1)
-	from := ""
-	pages := s.t.floorPages.Load()
-	for range pages {
-		page, err := s.c.Messages(ctx, s.a.MainRoom, matrix.MessagesRequest{
-			From: from, Dir: matrix.Backward, Limit: pageSize, Types: []string{proto.RosterType},
-		})
-		if err != nil {
-			return 0, err
-		}
+	pages := int(s.t.floorPages.Load())
+	req := matrix.MessagesRequest{Dir: matrix.Backward, Limit: pageSize, Types: []string{proto.RosterType}}
+	_, err := matrix.ReadPages(ctx, s.c, s.a.MainRoom, req, pages, func(page matrix.MessagesPage) (bool, error) {
 		for _, raw := range page.Chunk {
 			ms, kind := s.rosterFloorEvent(raw)
 			switch kind {
 			case floorEnded:
-				return floor, s.floorFound(floor)
+				return true, nil
 			case floorDeclared:
 				floor = ms
 			case floorSkipped:
 			}
 		}
-		if page.End == "" {
-			return floor, s.floorFound(floor)
-		}
-		if page.End == from {
-			return 0, fmt.Errorf("%w: a page of main's roster history did not move: its end is the token it was read from", errMailFloor)
-		}
-		from = page.End
+		return false, nil
+	})
+	var capped *matrix.PageCapError
+	switch {
+	case errors.As(err, &capped):
+		return 0, fmt.Errorf("%w: the room seat's declaration is more than %d pages back in main's roster history", errMailFloor, pages)
+	case errors.Is(err, matrix.ErrPageStuck):
+		return 0, fmt.Errorf("%w: a page of main's roster history did not move: its end is the token it was read from", errMailFloor)
+	case err != nil:
+		return 0, err
 	}
-	return 0, fmt.Errorf("%w: the room seat's declaration is more than %d pages back in main's roster history", errMailFloor, pages)
+	return floor, s.floorFound(floor)
 }
 
 // errMailFloor marks an error that says the floor cannot be found, as against one the homeserver gave

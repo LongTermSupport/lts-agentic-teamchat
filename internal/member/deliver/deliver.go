@@ -405,12 +405,9 @@ func entry(t paths.TeamID, self string, it Item, from Namer) (proto.Entry, bool)
 		}
 	case itemMail:
 		// The reader's text as data: no reply, no link, no verb (proto.Entry shows none for MAIL).
-		if it.Verdict.MailBody == "" {
-			// A verdict that is no delivery (a fetch again that found nothing to deliver) has no words:
-			// it is never shown as a mail with none.
+		if !mailEntry(&e, s, *it.Verdict) {
 			return proto.Entry{}, false
 		}
-		e.Kind, e.From, e.Role, e.Body = proto.KindMail, s.name, s.role, it.Verdict.MailBody
 	case itemNotice:
 		e.Kind, e.From, e.Role = proto.KindNotice, s.name, s.role
 		noticeFields(&e, *it.Verdict, from)
@@ -433,6 +430,17 @@ func entry(t paths.TeamID, self string, it Item, from Namer) (proto.Entry, bool)
 }
 
 // noticeFields are a NOTICE's event, subject and reason, or a carried item's account.
+// mailEntry fills e as a mail: the reader's text as data, no reply, no link, no verb (proto.Entry shows
+// none for MAIL). A verdict that is no delivery (a fetch again that found nothing to deliver) has no
+// words, and is never shown as a mail with none.
+func mailEntry(e *proto.Entry, s sender, v proto.Verdict) bool {
+	if v.MailBody == "" {
+		return false
+	}
+	e.Kind, e.From, e.Role, e.Body = proto.KindMail, s.name, s.role, v.MailBody
+	return true
+}
+
 func noticeFields(e *proto.Entry, v proto.Verdict, from Namer) {
 	if v.Carried {
 		c := v.Content.Carried
