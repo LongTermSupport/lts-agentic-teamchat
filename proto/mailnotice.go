@@ -13,6 +13,11 @@ import (
 // and one per mail-in event.
 const KeyMailNotice = "teamchat.mail_notice"
 
+// MailNoticeType is the Matrix event type the notice is posted as. It is its own type and not
+// m.room.message, so main's power levels can give the room seat the level of this type alone and keep
+// m.room.message above it: a message the seat posts by hand fails at the homeserver.
+const MailNoticeType = "teamchat.mail_notice"
+
 // The kinds of a mail notice: new mail, mail that needs a human's approval, and mail the seat
 // refused.
 const (

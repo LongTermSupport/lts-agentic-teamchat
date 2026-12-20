@@ -260,7 +260,7 @@ func mainSpec(r Roster, id, description, hex string, full bool) RoomSpec {
 	}
 	s := RoomSpec{
 		Purpose: PurposeMain, RoomID: id, RoomVersion: RoomVersion,
-		State:   commonState(r.Name, topic, Obj(M("join_rule", Str("invite"))), mainPowerLevels(r.Humans)),
+		State:   commonState(r.Name, topic, Obj(M("join_rule", Str("invite"))), mainPowerLevels(r)),
 		Members: sortedUnion(r.Humans, everyMember(r)),
 	}
 	if colour.Stored(hex) {
@@ -385,9 +385,33 @@ func commonState(name, topic string, join, power Value) []StateEvent {
 	}
 }
 
-// mainPowerLevels is A 4.2's main-room form, humans at 50, messages open to everyone.
-func mainPowerLevels(humans []string) Value {
-	return powerLevels(humans, humanMainLevel, agentMainLevel, mainRoomMentionLvl, agentMainLevel)
+// mainPowerLevels is A 4.2's main-room form, humans at 50, messages open to everyone. For a team that
+// declares a room seat (Plan 00024 Task 1.6) it is the homeserver's limit on that seat: the seat reads
+// text an outsider steers and holds its own token, so it holds the level of the mail notice's event
+// type alone, m.room.message sits one level above it, and every other member is raised to that level.
+// A message the seat posts by hand then fails at the homeserver, not only at a reader.
+func mainPowerLevels(r Roster) Value {
+	if r.Comms.RoomSeat == "" {
+		return powerLevels(r.Humans, humanMainLevel, agentMainLevel, mainRoomMentionLvl, agentMainLevel)
+	}
+	const seatLevel, messageLevel = agentMainLevel, agentMainLevel + 1
+	users := make([]Member, 0, len(r.Members)+len(r.Humans))
+	for _, id := range sortedUnion(r.Humans, everyMember(r)) {
+		level := int64(messageLevel)
+		if slices.Contains(r.Humans, id) {
+			level = humanMainLevel
+		}
+		if id != r.Comms.RoomSeat {
+			users = append(users, M(id, Int(level)))
+		}
+	}
+	return Obj(
+		M("users", Obj(users...)), M("users_default", Int(seatLevel)),
+		M("events_default", Int(closedLevel)), M("state_default", Int(closedLevel)),
+		M("invite", Int(closedLevel)), M("kick", Int(closedLevel)), M("ban", Int(closedLevel)),
+		M("redact", Int(closedLevel)), M("notifications", Obj(M("room", Int(mainRoomMentionLvl)))),
+		M("events", Obj(M(MessageType, Int(messageLevel)), M(MailNoticeType, Int(seatLevel)))),
+	)
 }
 
 func reportsPowerLevels(humans []string) Value {
