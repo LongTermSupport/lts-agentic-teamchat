@@ -543,7 +543,9 @@ func (e *fakeEngine) Persist(_ context.Context, b team.Batch) (state.Floor, erro
 		if !slices.ContainsFunc(s.Pending, func(p state.Pending) bool { return p.ID == it.Pending.ID }) {
 			s.Pending = append(s.Pending, it.Pending)
 		}
-		raiseFakeMailMark(s, it.Pending)
+		if it.InOrder {
+			raiseFakeMailMark(s, it.Pending)
+		}
 	}
 	// The questions keys as the engine's one writer leaves them (QX5, QS9): written only by a
 	// batch that holds them, dropped only by a demotion's.

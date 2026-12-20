@@ -247,7 +247,16 @@ Rules the review added, all ruled by the coordinator, each with its test:
    restart, however old the room is or however much mail the ledger has let go of. The catch-up
    reads from the room's beginning and skips by position up to the event the mark names; a mark
    whose event is gone is passed by time instead (the first event sent after it), so a mark that
-   points at nothing holds no mail back. A refused mail is counted once by its id, in memory.
+   points at nothing holds no mail back (an event of the same millisecond as a gone mark, after it
+   in the room, is skipped as behind it: it takes the mark's event redacted and a shared
+   millisecond). Only mail taken **in order** raises the mark, one with every older mail of the room
+   already taken: the sync's take while nothing older waits, and the catch-up's page, which the cap
+   stops at its first refusal; a mail taken ahead of an older one never does, so a restart does not
+   skip mail that was never taken. A restart reads the room from its beginning to find the mark, a
+   page of 100 events and up to 8 pages a pass, so a history of N events takes about N/800 passes
+   before new mail is seen. The key is new to the store: the store's decoder refuses an unknown
+   key, so a binary from before it cannot load a store that holds one, and a downgrade drops the
+   store. A refused mail is counted once by its id, in memory.
    Tests: an acknowledged mail does not return after a restart, nor does more than the ledger
    holds; the mark's place by position and by time; and: 70 mails posted, 64 taken, the seat
    drains, the other 6 delivered once each; the same with a restart in the middle, and with a fresh

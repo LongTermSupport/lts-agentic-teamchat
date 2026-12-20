@@ -1027,7 +1027,7 @@ func TestTakeMailCountsARedactionAndAppliesNone(t *testing.T) {
 		lk: &memLookup{view: team.View{}},
 		vs: []proto.Verdict{{Outcome: proto.Redact, Redacts: gone}},
 	}
-	if held := s.takeMail(j, jr); held != 0 {
+	if held := s.takeMail(j, jr, true); held != 0 {
 		t.Errorf("a redaction held %d mail", held)
 	}
 	if n := len(s.t.mailPager.held); n != 0 {
@@ -1050,8 +1050,8 @@ func TestTheSameMailOfferedTwiceInAPassIsTakenOnce(t *testing.T) {
 		vs: []proto.Verdict{{Outcome: proto.Deliver, Event: proto.Event{ID: id, Sender: user(peer)}, MailBody: "once"}},
 	}
 	j := &judged{}
-	s.takeMail(j, offer)
-	s.takeMail(j, offer)
+	s.takeMail(j, offer, true)
+	s.takeMail(j, offer, true)
 	if got := mailTaken(j.batch); got != 1 {
 		t.Errorf("the same mail offered twice in a pass was taken %d times, want once", got)
 	}
@@ -1067,8 +1067,8 @@ func TestARefusedMailIsCountedOnceWhereverItIsMetAgain(t *testing.T) {
 		vs: []proto.Verdict{{Outcome: proto.Drop, Reason: proto.ReasonSchema, Event: proto.Event{ID: id}}},
 	}
 	j := &judged{}
-	s.takeMail(j, drop)
-	s.takeMail(j, drop)
+	s.takeMail(j, drop, true)
+	s.takeMail(j, drop, true)
 	if j.mailDropped != 1 {
 		t.Errorf("one refused mail met twice counted %d times in the log's count, want 1", j.mailDropped)
 	}
@@ -1076,8 +1076,8 @@ func TestARefusedMailIsCountedOnceWhereverItIsMetAgain(t *testing.T) {
 		lk: &memLookup{view: team.View{}},
 		vs: []proto.Verdict{{Outcome: proto.Fault, Event: proto.Event{ID: "$" + strings.Repeat("f", 43)}}},
 	}
-	s.takeMail(j, fault)
-	s.takeMail(j, fault)
+	s.takeMail(j, fault, true)
+	s.takeMail(j, fault, true)
 	if j.mailFaulted != 1 {
 		t.Errorf("one faulted mail met twice counted %d times, want 1", j.mailFaulted)
 	}
@@ -1121,6 +1121,98 @@ func TestAnAcknowledgedMailDoesNotComeBackAfterARestart(t *testing.T) {
 		t.Fatalf("the restarted seat took %v, want only the mail posted since, %v", got, after)
 	}
 	w.expectNoMailAsTimePasses()
+}
+
+// A mail taken and not yet acknowledged is a pending row in the store, and the mark was raised with it
+// in the same write: a restart finds the row, takes nothing again, and the mail waits for its delivery.
+func TestAMailTakenAndNotAcknowledgedIsNotTakenAgainAfterARestart(t *testing.T) {
+	w := newCommsWorld(t)
+	w.seatReading()
+	var before []string
+	for i := range 3 {
+		before = append(before, w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("unacknowledged %d", i))))
+	}
+	if got := w.mailIDs(3); !slices.Equal(got, before) {
+		t.Fatalf("the mail were not taken in order: %v", got)
+	}
+	w.eng.forgetLedger() // the ledger holds nothing of them: only their pending rows and the mark are left
+	w.seatRun.stop()
+	err := <-w.seatRun.done
+	w.seatRun.done <- err // the run's own cleanup reads it again
+	if err != nil {
+		t.Fatalf("the first run ended with %v", err)
+	}
+	tm := w.newTeam()
+	w.releaseRun(w.startTeam(tm))
+	waitMailInJoined(t, tm)
+	w.expectNoMailAsTimePasses()
+	if n := w.eng.mailRows(); n != 3 {
+		t.Fatalf("the store holds %d pending mail after the restart, want the 3 taken before it", n)
+	}
+}
+
+// The cap holds older mail, a fresh mail arrives while it is held, and the seat restarts with the same
+// store: the mark is the newest mail taken in order, so the held mail and the fresh one are both found,
+// once each, in the room's order. A mark raised by the fresh mail would skip the older held mail for good.
+func TestAMailTakenWhileOlderMailIsHeldDoesNotHideTheHeldMailAfterARestart(t *testing.T) {
+	w := newCommsWorld(t)
+	w.seatReading()
+	const extra = 3
+	var ids []string
+	for i := range state.MaxMailPending + extra {
+		ids = append(ids, w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("m %d", i))))
+	}
+	if got := w.mailIDs(state.MaxMailPending); !slices.Equal(got, ids[:state.MaxMailPending]) {
+		t.Fatalf("the cap's worth was not taken in order: %v", got)
+	}
+	// One acknowledgement frees one slot while three older mail are held, and a fresh mail arrives:
+	// the slot is the oldest held mail's, never the fresh one's.
+	w.eng.drainOneMail()
+	fresh := w.sayIn(w.ids.MailIn, peer, human("fresh while the older are held"))
+	if got := w.mailIDsAsTimePasses(1); !slices.Equal(got, ids[state.MaxMailPending:state.MaxMailPending+1]) {
+		t.Fatalf("the freed slot went to %v, want the oldest held mail %v", got, ids[state.MaxMailPending])
+	}
+	w.seatRun.stop()
+	err := <-w.seatRun.done
+	w.seatRun.done <- err // the run's own cleanup reads it again
+	if err != nil {
+		t.Fatalf("the first run ended with %v", err)
+	}
+	w.eng.drainMail()
+	tm := w.newTeam()
+	w.releaseRun(w.startTeam(tm))
+	waitMailInJoined(t, tm)
+	want := append(slices.Clone(ids[state.MaxMailPending+1:]), fresh)
+	if got := w.mailIDsAsTimePasses(len(want)); !slices.Equal(got, want) {
+		t.Fatalf("the restarted seat took %v, want the rest of the held mail and then the fresh one, %v", got, want)
+	}
+	w.expectNoMailAsTimePasses()
+}
+
+// mailRows is how many mail rows the store holds pending.
+func (e *fakeEngine) mailRows() int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	n := 0
+	for _, p := range e.store.Pending {
+		if p.Item == records.KindMail {
+			n++
+		}
+	}
+	return n
+}
+
+// drainOneMail moves the oldest pending mail row to the ledger, as the seat's delivery of one does.
+func (e *fakeEngine) drainOneMail() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for i, p := range e.store.Pending {
+		if p.Item == records.KindMail {
+			e.store.Ledger = append(e.store.Ledger, state.Ledger{ID: p.ID, Room: p.Room, Item: p.Item, From: p.From, AtMS: p.SentMS})
+			e.store.Pending = slices.Delete(e.store.Pending, i, i+1)
+			return
+		}
+	}
 }
 
 // More mail acknowledged than the ledger's window holds is the same: the mark is the newest taken,

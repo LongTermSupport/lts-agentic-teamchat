@@ -260,6 +260,22 @@ func mailItem(ops paths.TeamID, n int, sent int64, body string) team.Item {
 	return team.Item{
 		Pending: state.Pending{ID: evID(n), Room: proto.PurposeMailIn, Item: records.KindMail, SentMS: sent, From: agent(ops, 3)},
 		Verdict: proto.Verdict{Outcome: proto.Deliver, Kind: proto.KindMail, MailBody: body, Event: proto.Event{ID: evID(n), OriginTs: sent}},
+		InOrder: true,
+	}
+}
+
+// A mail taken with an older one still waiting is not in order, and the mark says everything up to it is
+// taken: it is raised by mail taken in order alone, so a restart never skips an older mail not yet taken.
+func TestAMailTakenOutOfOrderDoesNotRaiseTheMark(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	w.held(ops)
+	w.persist(ops, mailItem(ops, 1, 100, "one"))
+	ahead := mailItem(ops, 2, 200, "ahead of an older mail")
+	ahead.InOrder = false
+	w.persist(ops, ahead)
+	if m := w.store(ops).MailMark; m == nil || m.ID != evID(1) {
+		t.Fatalf("the mark after a mail taken out of order = %+v, want the first, in order", m)
 	}
 }
 

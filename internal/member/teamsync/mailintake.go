@@ -52,7 +52,8 @@ func (s *sess) mailJudge(ctx context.Context, j *judged, a answer) error {
 			return err
 		}
 		if len(jr.evs) > 0 {
-			s.t.mailPager.arrived += s.takeMail(j, jr)
+			// Taken ahead of nothing: the case above keeps a mail from being taken while an older one waits.
+			s.t.mailPager.arrived += s.takeMail(j, jr, s.t.mailPager.waiting() == 0)
 		}
 	}
 	var err error
@@ -87,8 +88,9 @@ func (m *mailLog) note(dropped, faulted, now int64) string {
 // takeMail takes the verdicts of mail-in in order: a delivery while the cap leaves room, the rest of
 // the deliveries as held (counted, in order, never skipped past), a drop as a counted drop, a fault
 // as a count. A redaction in mail-in is nobody's to honour: the room's one reader posts, and nothing
-// it redacts changes a mail taken, so the verdict is only counted.
-func (s *sess) takeMail(j *judged, jr roomJudged) (held int64) {
+// it redacts changes a mail taken, so the verdict is only counted. inOrder is whether every older mail
+// of the room is taken already: only a mail taken so may raise the store's mail mark.
+func (s *sess) takeMail(j *judged, jr roomJudged, inOrder bool) (held int64) {
 	free := state.MaxMailPending - jr.lk.view.MailPending - mailTaken(j.batch)
 	for _, v := range jr.vs {
 		switch v.Outcome {
@@ -112,6 +114,7 @@ func (s *sess) takeMail(j *judged, jr roomJudged) (held int64) {
 					ID: v.Event.ID, Room: proto.PurposeMailIn, Item: records.KindMail, SentMS: v.Event.OriginTs, From: v.Event.Sender,
 				},
 				Verdict: v,
+				InOrder: inOrder,
 			})
 		case proto.Drop:
 			if s.refusedBefore(v.Event.ID) {
@@ -298,7 +301,8 @@ func (s *sess) mailTakeChunk(ctx context.Context, j *judged, room string, free i
 	if err != nil {
 		return err
 	}
-	p.arrived += s.takeMail(j, jr)
+	// The page is read from the cursor, oldest first, and the cap stops the taking at its first refusal.
+	p.arrived += s.takeMail(j, jr, true)
 	return nil
 }
 
@@ -435,6 +439,10 @@ func (s *sess) mailKeep(page matrix.MessagesPage) error {
 	return nil
 }
 
+// A mark whose event is gone is passed by time, so an event of the same millisecond as the gone mark,
+// after it in the room, is skipped as behind it: it takes the mark's event redacted and a shared
+// millisecond, and the alternative, holding mail back for good, is worse.
+//
 // behindMark is whether the event is at or before the store's mail mark in the room's order, so taken
 // before a restart and not to be taken again. The read skips every event up to the one the mark names. A
 // mark whose event is gone (redacted by an admin, or the room rebuilt) is not seen at all: the time says

@@ -147,6 +147,9 @@ type Item struct {
 	// delivery budget, a forge check still to run), "" for one not held; the engine owes its
 	// sender a held receipt with it (Plan 00267 C2).
 	Held string
+	// InOrder is set on a mail taken with every older mail of its room already taken: the store's
+	// mail mark is raised by such a mail alone, since the mark says everything up to it is taken.
+	InOrder bool
 }
 
 // Counts are a batch's counters (UH1), counted once per event. DroppedBy splits Dropped by its

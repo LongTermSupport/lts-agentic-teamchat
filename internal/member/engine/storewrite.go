@@ -541,7 +541,7 @@ func addItems(s *state.Store, b team.Batch, now int64, absent bool) (map[string]
 		}
 		known[it.Pending.ID] = true
 		err := s.AddPending(p)
-		if err == nil && p.Item == records.KindMail {
+		if err == nil && p.Item == records.KindMail && it.InOrder {
 			raiseMailMark(s, p)
 		}
 		switch {
