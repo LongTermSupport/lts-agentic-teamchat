@@ -199,7 +199,8 @@ func TestVerifyInMailOutRefusesARoomThatIsNotTheTeams(t *testing.T) {
 
 // What a mirror that names no one makes of senders: an empty coordinator is no one's, so no message
 // reads as the coordinator's request, and an empty list of humans makes no one a human. The
-// account itself is a worker and nothing more.
+// account itself has no standing in its own roster: its own post, a look-alike of an approval
+// included, is no one's request and no human's.
 func TestAMirrorThatNamesNoOneMakesNoOneTheCoordinatorOrAHuman(t *testing.T) {
 	a := proto.Anchors{Server: server, Team: teamName, Self: user(me)}
 	r := mirrorRoster(proto.Mirror{}, a)
@@ -208,10 +209,10 @@ func TestAMirrorThatNamesNoOneMakesNoOneTheCoordinatorOrAHuman(t *testing.T) {
 			t.Errorf("with no coordinator and no humans, %q reads as class %v, want none", from, got)
 		}
 	}
-	if got := r.Sender(user(me), server); got != proto.SenderWorker {
-		t.Errorf("the account itself reads as class %v, want a worker", got)
-	}
 	named := mirrorRoster(proto.Mirror{Coordinator: user(coord), Humans: []string{user(alice)}}, a)
+	if got := named.Sender(user(me), server); got != proto.SenderNone {
+		t.Errorf("the account itself reads as class %v, want none, even beside a named coordinator and humans", got)
+	}
 	if named.Sender(user(coord), server) != proto.SenderCoordinator || named.Sender(user(alice), server) != proto.SenderHuman {
 		t.Error("a mirror's named coordinator and human do not read as such")
 	}

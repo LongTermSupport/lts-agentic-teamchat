@@ -73,7 +73,7 @@ func (t *Team) verifyMail(ctx context.Context, c *matrix.Client, id string, room
 // none, so no one's message reads as the coordinator's; an empty list of humans makes no one a human.
 // It is never written anywhere, and it is not the team's roster.
 func mirrorRoster(m proto.Mirror, a proto.Anchors) proto.Roster {
-	members := map[string]proto.RosterMember{a.Self: {Role: proto.RoleWorker}}
+	members := map[string]proto.RosterMember{}
 	if m.Coordinator != "" {
 		members[m.Coordinator] = proto.RosterMember{Role: proto.RoleCoordinator}
 	}
