@@ -250,6 +250,11 @@ func (j Judge) Judge(raw Value) Verdict {
 	if ev.Sender == j.Self {
 		return ignore(v, IgnoreSelf)
 	}
+	if j.Purpose == PurposeMain && j.roomSeatSent(j.Self) {
+		// The room seat posts in main and need not read it (Plan 00024 Task 1.6): the team's traffic
+		// never reaches a model that also reads attacker-steered mail.
+		return ignore(v, IgnoreNotAddressed)
+	}
 	v.Class = j.Roster.Sender(ev.Sender, j.Server)
 	switch {
 	case v.Class == SenderNone:

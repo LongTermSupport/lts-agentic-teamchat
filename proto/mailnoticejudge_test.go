@@ -72,6 +72,28 @@ func TestAMailNoticeThatIsNotTakenIsNotRemembered(t *testing.T) {
 	}
 }
 
+// The room seat posts in main and need not read it: whatever is posted there, however it is shaped,
+// is judged as nothing for the seat, so the team's traffic never reaches a model that also reads
+// attacker-steered mail.
+func TestNothingInMainIsDeliveredToTheRoomSeat(t *testing.T) {
+	seat := commsJudge(t, roomSeatID)
+	for name, ev := range map[string]string{
+		"a text addressed to it":        event(coordID, 0, textContent([]string{roomSeatID}, "")),
+		"a ping addressed to it":        event(coordID, 0, pingContent("review", []string{roomSeatID}, "", "")),
+		"an admin notice":               event(adminID, 0, noticeContent(EventLeft, workerID, []string{roomSeatID})),
+		"a human mentioning it":         event(aliceID, 0, humanContent(mention(roomSeatID))),
+	} {
+		if v := seat.Judge(mustParse(t, ev)); v.Outcome != Ignore {
+			t.Errorf("%s: the room seat's verdict is %+v, want an ignore", name, v)
+		}
+	}
+	// The same events reach another member as before: only the seat's reading is narrowed.
+	other := commsJudge(t, workerID)
+	if v := other.Judge(mustParse(t, event(coordID, 0, textContent([]string{workerID}, "")))); v.Outcome != Deliver {
+		t.Errorf("a text addressed to a worker is no longer delivered: %+v", v)
+	}
+}
+
 func TestAMailNoticeFromAnyoneButTheRoomSeatIsDropped(t *testing.T) {
 	for name, sender := range map[string]string{"a worker": workerID, "the coordinator": coordID, "the reader account": workerID, "the sender account": lxcWorkerID} {
 		v := commsJudge(t, coordID).Judge(mustParse(t, event(sender, 0, noticeEventContent(t, MailNew))))
