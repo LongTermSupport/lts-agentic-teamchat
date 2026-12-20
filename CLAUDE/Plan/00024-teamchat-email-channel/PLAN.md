@@ -346,8 +346,10 @@ owner then. Task 1.3 also waits on the ccy job runner.
   the ccy team board (and any other program that reads the status file through this module) is
   upgraded to a build carrying the `status.Decode` that accepts the mail rooms' memberships, and the
   credential bundle's new room field of Task 1.12, which the coordinator carries to ccy with the
-  first tag that holds them, the same order as the nickname; Task 1.9 is done; and the owner
-  approves the declaration once.
+  first tag that holds them, the same order as the nickname; Task 1.9 is done; a real `/context`
+  answer at limit 0 is recorded on a host with the real server (the fake's is the specification's
+  shape: whether it gives `end`, and whether a read from it holds the event), proving or
+  correcting the fake; and the owner approves the declaration once.
 - [ ] ⬜ **Task 1.12**: how a comms account learns its room (the coordinator's ruling, the sender
   and reader cannot read the roster in main). The credential bundle the child issues carries the
   account's one room id and its kind (mail-in or mail-out), a field an older reader that rejects

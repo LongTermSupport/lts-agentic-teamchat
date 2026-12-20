@@ -256,7 +256,12 @@ Rules the review added, all ruled by the coordinator, each with its test:
    reads on from the token it gives, one request however long the history; a mark whose event the
    room does not hold (the lookup is 404) reads the room from its beginning, a page of 100 events
    and up to 8 pages a pass, so a history of N events takes about N/800 passes, and passes the
-   mark by time. The fake's /context is the specification's shape, no recorded Tuwunel exchange. The key is new to the store: the store's decoder refuses an unknown
+   mark by time. A context answer with no event or no end token reads as the 404 does: said once, the
+   room is read from the beginning. The fake's /context is the specification's shape, no recorded
+   Tuwunel exchange (the go-live order records one). The mark's own event is behind the mark
+   whenever it is seen, so a token that includes it brings back no mail already taken: the
+   event is skipped by its id, and no ledger is needed (a mail past the mark is not in the ledger once
+   acknowledged, so the mark's id is what stops it). The key is new to the store: the store's decoder refuses an unknown
    key, so a binary from before it cannot load a store that holds one, and a downgrade drops the
    store. A refused mail is counted once by its id, in memory.
    Tests: an acknowledged mail does not return after a restart, nor does more than the ledger

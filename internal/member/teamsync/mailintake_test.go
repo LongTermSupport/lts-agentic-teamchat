@@ -1331,6 +1331,59 @@ func TestMoreAcknowledgedMailThanTheLedgerHoldsStaysGone(t *testing.T) {
 	w.expectNoMailAsTimePasses()
 }
 
+// A read that starts from a token the server gave for the mark's event may or may not hold that event,
+// the specification not saying whether such a token excludes it: the mark's own event is behind the
+// mark either way, so it is never taken again, and the event after it is.
+func TestTheMarksOwnEventIsNeverTakenAgainWhateverTheTokenHolds(t *testing.T) {
+	mark := &state.MailMark{ID: "$b", MS: 200}
+	p := &mailPager{mark: mark, markKnown: true, markPassed: true}
+	for _, tc := range []struct {
+		id     string
+		behind bool
+	}{{"$b", true}, {"$c", false}} {
+		if got := p.behindMark(rawMailEvent(tc.id, 300), tc.id); got != tc.behind {
+			t.Errorf("after a jump, %s behind the mark = %v, want %v", tc.id, got, tc.behind)
+		}
+	}
+}
+
+// A server's context answer the client cannot use (no end token) means the seat cannot jump: it says so
+// once and reads the room from its beginning, passing the mark by time, as for an event the room does not
+// hold. It must not stop reading mail-in.
+func TestARestartWhoseContextAnswerHasNoEndWalksTheRoom(t *testing.T) {
+	w := newCommsWorld(t)
+	w.seatReading()
+	first := w.sayIn(w.ids.MailIn, peer, human("older"))
+	w.clk.StepWall(1000)
+	second := w.sayIn(w.ids.MailIn, peer, human("newer"))
+	if got := w.mailIDs(2); !slices.Equal(got, []string{first, second}) {
+		t.Fatalf("the first run took %v", got)
+	}
+	w.seatRun.stop()
+	err := <-w.seatRun.done
+	w.seatRun.done <- err // the run's own cleanup reads it again
+	if err != nil {
+		t.Fatalf("the first run ended with %v", err)
+	}
+	w.eng.drainMail()
+	w.eng.forgetLedger()
+	third := w.sayIn(w.ids.MailIn, peer, human("after"))
+	w.srv.Inject(fakehs.Fault{Method: http.MethodGet, Path: "/context/", Status: http.StatusOK, Body: []byte(`{"start":"s","event":{"event_id":"x"}}`), Times: 100})
+	mark := len(w.srv.Requests())
+	tm := w.newTeam()
+	w.releaseRun(w.startTeam(tm))
+	waitMailInJoined(t, tm)
+	if got := w.mailIDsAsTimePasses(1); !slices.Equal(got, []string{third}) {
+		t.Fatalf("the restarted seat took %v, want only the mail posted since, %v", got, third)
+	}
+	if n := w.mailInWalks(mark); n == 0 {
+		t.Fatalf("the seat did not walk the room when it could not jump")
+	}
+	if n := w.log.count("cannot jump"); n != 1 {
+		t.Errorf("the log says the seat cannot jump %d times, want once", n)
+	}
+}
+
 // rawMailEvent is a mail-in event of the reader, as the homeserver gives it.
 func rawMailEvent(id string, ts int64) json.RawMessage {
 	return json.RawMessage(fmt.Sprintf(`{"event_id":%q,"type":"m.room.message","sender":"@r:s","origin_server_ts":%d,"content":{"msgtype":"m.text","body":"x"}}`, id, ts))

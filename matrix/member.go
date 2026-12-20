@@ -271,6 +271,11 @@ type EventContext struct {
 	Event      json.RawMessage
 }
 
+// ErrNoPlace is a context answer with no event or no end token to read on from: the server answered, but
+// gave nothing to jump to. It is not a transport failure, and a caller that can do without the place
+// (it can read the room from its beginning) tells the two apart.
+var ErrNoPlace = errors.New("matrix: the context answer holds no event or no end token to read on from")
+
 // Context looks an event up with no events around it (limit 0), for the place it holds in the room: the
 // event, and a token to read on from it. An event the room does not hold, or the caller cannot see, is
 // ErrNotFound.
@@ -289,7 +294,7 @@ func (c *Client) Context(ctx context.Context, roomID, eventID string) (EventCont
 		return EventContext{}, err
 	}
 	if out.End == "" || len(out.Event) == 0 {
-		return EventContext{}, cl.malformed()
+		return EventContext{}, ErrNoPlace
 	}
 	return EventContext{Start: out.Start, End: out.End, Event: out.Event}, nil
 }

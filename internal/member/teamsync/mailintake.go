@@ -419,7 +419,9 @@ func (s *sess) mailRead(ctx context.Context, room string) error {
 // costs one lookup and not the history (Plan 00024 Task 1.6). A fresh store has no mark and reads from the
 // room's beginning, past the floor. A mark whose event the room does not hold is not found, and the read
 // walks the room as before and passes the mark by its time (behindMark); any other failure of the lookup
-// is the pass's, and it is made again at the next.
+// is the pass's, and it is made again at the next; an answer with no event or no end token to read on
+// from is read as the 404 is, and said once. The mark's own event is behind the mark whenever it is seen
+// (behindMark), so a token that includes it does not bring it back.
 func (s *sess) mailJump(ctx context.Context, room string) error {
 	p := &s.t.mailPager
 	if p.markKnown {
@@ -436,6 +438,10 @@ func (s *sess) mailJump(ctx context.Context, room string) error {
 	at, err := s.c.Context(ctx, room, view.MailMark.ID)
 	switch {
 	case errors.Is(err, matrix.ErrNotFound):
+		p.mark, p.markKnown = view.MailMark, true
+		return nil
+	case errors.Is(err, matrix.ErrNoPlace):
+		s.t.log.Printf("the homeserver gave no place to read mail-in on from: the seat cannot jump to its mail mark and reads the room from its beginning")
 		p.mark, p.markKnown = view.MailMark, true
 		return nil
 	case err != nil:
@@ -483,12 +489,15 @@ func (s *sess) mailKeep(page matrix.MessagesPage) error {
 // where it was, and the first event sent after that time ends the skipping, so mail is never held back
 // for good by a mark that points at nothing.
 func (p *mailPager) behindMark(raw json.RawMessage, id string) bool {
-	if p.mark == nil || p.markPassed {
+	if p.mark == nil {
 		return false
 	}
 	if id == p.mark.ID {
 		p.markPassed = true
 		return true
+	}
+	if p.markPassed {
+		return false
 	}
 	if ms, ok := mailSentMS(raw); ok && ms > p.mark.MS {
 		p.markPassed = true
