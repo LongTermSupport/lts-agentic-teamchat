@@ -53,6 +53,8 @@ type HookTeam struct {
 	Handover bool
 	// LiaisonActive is whether the team's verified roster has a liaison that is not parked.
 	LiaisonActive bool
+	// RoomSeat is whether this seat is the team's comms room seat (Plan 00024 Task 1.6).
+	RoomSeat bool
 }
 
 // TeamRole is one held team as the membership notice names it (DV6); Role is "" until the
@@ -75,6 +77,8 @@ type TeamRole struct {
 	// Fenced is whether the seat leads on a team that declares a standby and its sync has failed
 	// for proto.FenceAfter (Plan 00002 Task 1.8c).
 	Fenced bool
+	// RoomSeat is whether this seat is the team's comms room seat (Plan 00024 Task 1.6).
+	RoomSeat bool
 }
 
 // hookState is what the engine keeps for the hooks: the desired membership's last read, the
@@ -129,6 +133,7 @@ func hookTeam(h *held, live bool) HookTeam {
 	ht := HookTeam{
 		Team: h.id, Handle: r.Handle, Role: r.Role, Coordinator: r.Coordinator, Description: r.Description, Current: r.Current,
 		Down: h.health.Down, LiaisonActive: liaisonActive(h), StandingFor: r.StandingFor, Returning: r.Returning, Fenced: r.Fenced,
+		RoomSeat: r.RoomSeat,
 	}
 	if f, ok := failures[h.health.Stopped]; ok {
 		ht.Failed = &f
@@ -245,6 +250,7 @@ func teamRole(h *held) TeamRole {
 		r.StandingFor, r.Returning = *h.health.StandingFor, h.health.Returning
 	}
 	r.Fenced = h.health.Fenced
+	r.RoomSeat = h.kind() == proto.KindRoomSeat
 	return r
 }
 

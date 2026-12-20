@@ -338,3 +338,18 @@ func TestHookTeamSaysWhetherALiaisonIsActive(t *testing.T) {
 		t.Fatal("a parked liaison reads as active")
 	}
 }
+
+// Plan 00024 Task 1.6: the hooks' view says which held team this seat is the comms room seat of, from
+// the kind its bundle or its team has told; the frame then tells it what it reads and what it posts.
+func TestHookTeamSaysWhetherTheSeatIsTheRoomSeat(t *testing.T) {
+	ops := tid(t, "ops")
+	for kind, want := range map[string]bool{"": false, proto.KindRoomSeat: true, proto.PurposeMailIn: false} {
+		h := &held{id: ops, commsKind: kind}
+		if got := hookTeam(h, true).RoomSeat; got != want {
+			t.Errorf("a seat of kind %q has RoomSeat %v, want %v", kind, got, want)
+		}
+		if got := teamRole(h).RoomSeat; got != want {
+			t.Errorf("a seat of kind %q has a team role with RoomSeat %v, want %v", kind, got, want)
+		}
+	}
+}
