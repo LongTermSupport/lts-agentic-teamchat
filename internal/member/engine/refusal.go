@@ -177,26 +177,48 @@ func refForms(verb string) exits.Fill {
 
 const (
 	msgMailAccount exits.Template = "this seat is a mail account: it serves verify and status only, not {}"
-	msgMailAlone   exits.Template = "team {} is a mail account that was taken down: a mail account's engine holds that one team only"
+	msgRoomSeat    exits.Template = "this seat is the comms room seat: it posts only the closed-form mail notice, so {} is not for it"
+	msgMailAlone   exits.Template = "team {} is a comms seat that was taken down: a comms seat's engine holds that one team only"
 )
 
-// commsAllowed are the only ops a mail account's engine serves (Plan 00024 Task 1.12). It is an
-// allow-list: an op added to the link later is refused here until someone allows it on purpose.
-var commsAllowed = []string{wire.OpVerify, wire.OpStatus}
+// commsAllowed are the only ops a mail account's engine serves (Plan 00024 Task 1.12), and
+// roomSeatAllowed the only ones the room seat's does (Task 1.6): the reads that carry no words of
+// its own, and the harness's hooks. Each is an allow-list: an op added to the link later is refused
+// here until someone allows it on purpose.
+var (
+	commsAllowed    = []string{wire.OpVerify, wire.OpStatus}
+	roomSeatAllowed = []string{
+		wire.OpRecv, wire.OpInbox, wire.OpStatus, wire.OpWait, wire.OpVerify,
+		wire.OpHookSessionStart, wire.OpHookPrompt, wire.OpHookStop, wire.OpHookSessionEnd, wire.OpHookPreToolUse,
+	}
+)
 
-// isMail is whether h's seat is a mail account: its bundle said so at the add, or its team has
-// learned it since (a bundle that was torn at the add and read later). It stays true for the life of
-// the team, taken down or not: that is a different question from whether the team still counts
-// toward the one-team rule (countsAsMail), and the allow-list and every handler's refusal rest on
-// this one.
-func (h *held) isMail() bool {
-	return proto.IsMailKind(h.commsKind) || (h.team != nil && proto.IsMailKind(h.team.CommsKind()))
+// kind is h's seat's comms kind: its bundle's at the add, or what its team has learned since (a
+// bundle that was torn at the add and read later). "" for an ordinary seat.
+func (h *held) kind() string {
+	if h.commsKind != "" {
+		return h.commsKind
+	}
+	if h.team != nil {
+		return h.team.CommsKind()
+	}
+	return ""
 }
 
-// countsAsMail is whether h is a mail account the engine still serves: one the one-team rule has
+// isMail is whether h's seat is a mail account. It stays true for the life of the team, taken down
+// or not: that is a different question from whether the team still counts toward the one-team rule
+// (countsAsComms).
+func (h *held) isMail() bool { return proto.IsMailKind(h.kind()) }
+
+// isCommsSeat is whether h's seat is any seat of the comms channel that the engine holds alone: a
+// mail account or the room seat. The allow-list of its kind gates the engine and every handler's
+// refusal of a taken-down team rests on this one.
+func (h *held) isCommsSeat() bool { return h.isMail() || h.kind() == proto.KindRoomSeat }
+
+// countsAsComms is whether h is a comms seat the engine still serves: one the one-team rule has
 // not taken down. The engine-wide allow-list gate applies while one is held; a taken-down one is
-// refused by the handlers (takenDown) and no longer judges the team beside it.
-func (h *held) countsAsMail() bool { return h.isMail() && h.aloneErr == "" }
+// refused by the handlers (takenDown) and does not judge the team beside it.
+func (h *held) countsAsComms() bool { return h.isCommsSeat() && h.aloneErr == "" }
 
 // takenDown is whether the one-team rule took h down after its add. Every handler that resolves a
 // team refuses it (eligible, heldFor, stoppedErr, provable), so no request that names it reaches a
@@ -221,10 +243,10 @@ func (e *Engine) enforceMailAlone() {
 		return
 	}
 	for id, h := range e.teams {
-		if h.removed || !h.countsAsMail() {
+		if h.removed || !h.countsAsComms() {
 			continue
 		}
-		h.aloneErr = fmt.Sprintf("%v: team %s learned it is a mail account beside another team", ErrMailAccountAlone, id)
+		h.aloneErr = fmt.Sprintf("%v: team %s learned it is a comms seat beside another team", ErrMailAccountAlone, id)
 		e.logf("team %s: %s", id, h.aloneErr)
 		if h.cancel != nil {
 			h.cancel()
@@ -247,7 +269,7 @@ func (e *Engine) mailRefusal(ctx context.Context, req wire.Request) (wire.Done, 
 	if json.Unmarshal(req.Args, &named) != nil {
 		named.Team = nil
 	}
-	mail := false
+	kind := ""
 	var downed error
 	if err := e.do(ctx, func() {
 		e.enforceMailAlone()
@@ -255,8 +277,8 @@ func (e *Engine) mailRefusal(ctx context.Context, req wire.Request) (wire.Done, 
 			if h.removed {
 				continue
 			}
-			if h.countsAsMail() {
-				mail = true
+			if h.countsAsComms() {
+				kind = h.kind()
 			}
 			if h.takenDown() && named.Team != nil && *named.Team == id && op != wire.OpStatus {
 				downed = exits.New(exits.CodeUsage, named.Team, msgMailAlone, exits.Team(id))
@@ -268,8 +290,11 @@ func (e *Engine) mailRefusal(ctx context.Context, req wire.Request) (wire.Done, 
 	if downed != nil {
 		return doneOf(downed), true
 	}
-	if !mail || slices.Contains(commsAllowed, op) {
-		return wire.Done{}, false
+	switch {
+	case kind == proto.KindRoomSeat && !slices.Contains(roomSeatAllowed, op):
+		return doneOf(exits.New(exits.CodeUsage, nil, msgRoomSeat, exits.Name(op))), true
+	case proto.IsMailKind(kind) && !slices.Contains(commsAllowed, op):
+		return doneOf(exits.New(exits.CodeUsage, nil, msgMailAccount, exits.Name(op))), true
 	}
-	return doneOf(exits.New(exits.CodeUsage, nil, msgMailAccount, exits.Name(op))), true
+	return wire.Done{}, false
 }

@@ -160,16 +160,16 @@ func TestAMailTeamAloneAndOrdinaryTeamsTogetherAreHeld(t *testing.T) {
 }
 
 // The room seat is no mail account: it is in main and meta as well, so its bundle's room-seat kind
-// neither puts the engine in mail mode nor brings the one-team rule to bear. Held beside an ordinary
-// team it is added, and the allow-list does not gate the engine.
-func TestARoomSeatIsHeldBesideAnOrdinaryTeamAndTheEngineIsNotInMailMode(t *testing.T) {
+// does not put its team in mail mode (it syncs and runs a session as an ordinary seat does). What it
+// may do is the room seat's own allow-list (roomseat_test.go), which gates the engine, so it too is
+// held alone.
+func TestARoomSeatAloneIsHeldAndIsNotInMailMode(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
 	w.mailSeat(tid(t, "alpha"), proto.KindRoomSeat)
-	w.held(tid(t, "ops"))
 	w.held(tid(t, "alpha"))
 	d := w.e.Serve(t.Context(), wire.Request{Op: wire.OpRecv, Args: []byte(`{"team":null}`)}, &recorder{})
-	if d.Error != nil && (strings.Contains(d.Error.Message, "mail account") || strings.Contains(d.Error.Message, "one team only")) {
-		t.Fatalf("a room seat put the engine in mail mode: %+v", d)
+	if d.Error != nil && (strings.Contains(d.Error.Message, "mail account") || strings.Contains(d.Error.Message, "comms room seat")) {
+		t.Fatalf("a room seat's recv was refused as a mail account's or the seat's own: %+v", d)
 	}
 }
 

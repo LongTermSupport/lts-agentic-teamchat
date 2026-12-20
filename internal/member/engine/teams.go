@@ -507,9 +507,9 @@ func (e *Engine) EndTeams(ctx context.Context) ([]team.EndTeam, error) {
 }
 
 // ErrMailAccountAlone is an add the engine refuses because it would put a mail account's team beside
-// another team: a mail account's engine holds that one team only, so the account lives in a process
-// of its own and an ordinary seat's engine is as it was.
-var ErrMailAccountAlone = errors.New("engine: a mail account's engine holds that one team only")
+// another team: the engine of a comms seat, a mail account or the room seat, holds that one team
+// only, so the seat lives in a process of its own and an ordinary seat's engine is as it was.
+var ErrMailAccountAlone = errors.New("engine: a comms seat's engine holds that one team only")
 
 // checkMailAlone is the refusal of adding h, on the state goroutine: any other team held and either
 // side a mail account. Nothing is held for a refused add; the link shows it as a team that is down,
@@ -519,7 +519,7 @@ func (e *Engine) checkMailAlone(h *held) error {
 		if o.removed || id == h.id || o.takenDown() {
 			continue
 		}
-		if h.isMail() || o.isMail() {
+		if h.isCommsSeat() || o.isCommsSeat() {
 			return fmt.Errorf("%w: team %s is not added beside team %s", ErrMailAccountAlone, h.id, id)
 		}
 	}
