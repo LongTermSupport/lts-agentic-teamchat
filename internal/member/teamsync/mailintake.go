@@ -32,6 +32,10 @@ func (s *sess) mailJudge(ctx context.Context, j *judged, a answer) error {
 	if !ok {
 		return nil
 	}
+	if !s.t.mailPager.started {
+		s.t.mailPager.started = true
+		s.t.mailPager.arrived++
+	}
 	up, present := a.resp.Join[room]
 	switch {
 	case present && len(up.Timeline.Events) > 0 && s.t.mailPager.waiting() > 0:
@@ -121,6 +125,11 @@ func (s *sess) pollFor() time.Duration {
 	if s.t.mailPager.waiting() > 0 {
 		return mailRecheck
 	}
+	if _, ok := s.mailInRoom(); ok && !s.t.mailPager.started {
+		// The first pass with mail-in readable reads its history once; the sync may have no event
+		// to bring that pass, so it is asked for soon.
+		return mailRecheck
+	}
 	return longPoll
 }
 
@@ -133,6 +142,11 @@ const mailBacklogMax = 4096
 // progress, what it has read so far (newest first), the mail read to the cursor and not yet taken
 // (oldest first), and how many events arrived by sync, untaken, since the read began.
 type mailPager struct {
+	// started is whether this team has begun its first pass: that pass reads mail-in's history
+	// once, for the mail a sync position can have passed while no seat was running.
+	started bool
+	// floorMS is the floor of the read in progress (mailFloor).
+	floorMS int64
 	reading bool
 	from    string
 	read    []json.RawMessage
@@ -190,6 +204,12 @@ func (s *sess) mailCatchUp(ctx context.Context, j *judged, room string) error {
 	return nil
 }
 
+// before is whether a raw event was sent before ms.
+func before(raw json.RawMessage, ms int64) bool {
+	v, err := proto.Parse(raw)
+	return err == nil && originTs(v) < ms
+}
+
 // mailRead carries the read of mail-in's history on: backwards from its head, for at most
 // mailCatchUpPages pages a pass, to the first event the store has. At that event what was read
 // becomes the mail to take, oldest first; before it, the position is kept for the next pass.
@@ -197,7 +217,11 @@ func (s *sess) mailRead(ctx context.Context, j *judged, room string) error {
 	t := s.t
 	p := &t.mailPager
 	if !p.reading {
-		p.reading, p.from, p.read, p.arrived = true, "", nil, 0
+		floor, err := s.mailFloor(ctx)
+		if err != nil {
+			return err
+		}
+		p.reading, p.from, p.read, p.arrived, p.floorMS = true, "", nil, 0, floor
 	}
 	for range t.mailPages {
 		page, err := s.c.Messages(ctx, room, matrix.MessagesRequest{
@@ -217,7 +241,7 @@ func (s *sess) mailRead(ctx context.Context, j *judged, room string) error {
 		}
 		reached := page.End == ""
 		for _, raw := range page.Chunk {
-			if view.Seen(eventID(raw)) {
+			if view.Seen(eventID(raw)) || before(raw, p.floorMS) {
 				reached = true
 				break
 			}
@@ -242,6 +266,58 @@ func (s *sess) mailRead(ctx context.Context, j *judged, room string) error {
 			return errors.New("teamsync: a page of mail-in's history did not move: its end is the token it was read from")
 		}
 		p.from = page.End
+	}
+	return nil
+}
+
+// mailFloorPages is how many pages of main's history one read of the floor goes back through.
+const mailFloorPages = 8
+
+// mailFloor is the time the room seat's declaration took effect, the floor of the mail it takes:
+// the homeserver's time of the oldest roster event of the unbroken run, back from the newest, that
+// names this seat as the room seat. Mail from before it was posted before the seat was declared and
+// is never delivered; a roster that stopped naming the seat and then named it again moves the floor
+// to the later declaration. It is read at every start of a catch-up and never stored.
+func (s *sess) mailFloor(ctx context.Context) (int64, error) {
+	floor := int64(-1)
+	from := ""
+	for range mailFloorPages {
+		page, err := s.c.Messages(ctx, s.a.MainRoom, matrix.MessagesRequest{
+			From: from, Dir: matrix.Backward, Limit: pageSize, Types: []string{proto.RosterType},
+		})
+		if err != nil {
+			return 0, err
+		}
+		for _, raw := range page.Chunk {
+			v, err := proto.Parse(raw)
+			if err != nil {
+				return floor, s.floorFound(floor)
+			}
+			content, ok := v.Get("content")
+			if !ok {
+				return floor, s.floorFound(floor)
+			}
+			r, err := proto.DecodeRoster(content, s.a.Server, s.a.Team, s.a.MainRoom)
+			if err != nil || r.Comms.RoomSeat != s.a.Self {
+				return floor, s.floorFound(floor)
+			}
+			floor = originTs(v)
+		}
+		if page.End == "" {
+			return floor, s.floorFound(floor)
+		}
+		if page.End == from {
+			return 0, errors.New("teamsync: a page of main's roster history did not move: its end is the token it was read from")
+		}
+		from = page.End
+	}
+	return 0, fmt.Errorf("teamsync: the room seat's declaration is more than %d pages back in main's roster history", mailFloorPages)
+}
+
+// floorFound is nil when a roster naming this seat was found, an error when none was.
+func (s *sess) floorFound(floor int64) error {
+	if floor < 0 {
+		return errors.New("teamsync: no roster event in main's history names this seat as the room seat")
 	}
 	return nil
 }

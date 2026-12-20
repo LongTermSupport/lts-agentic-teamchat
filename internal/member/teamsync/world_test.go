@@ -71,6 +71,8 @@ type world struct {
 	// comms is whether the team declares the comms channel (Plan 00024): peer is the reader, me the
 	// sender and deaf the room seat, and the two comms rooms exist.
 	comms bool
+	// seatRun is the run the last seatReadingPages started.
+	seatRun *running
 }
 
 func newWorld(t *testing.T) *world {

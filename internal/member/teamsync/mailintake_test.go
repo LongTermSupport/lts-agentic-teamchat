@@ -127,18 +127,8 @@ func (w *world) seatReadingPages(pages int) *Team {
 	tm.mailPages = pages
 	named := w.watchMailInNamed(tm)
 	r := w.startTeam(tm)
-	// The team announces each poll and wait on channels of 64: a test that reads neither would stop
-	// the team at its sixty-fifth.
-	go func() {
-		for {
-			select {
-			case <-r.polls:
-			case <-r.waits:
-			case <-w.t.Context().Done():
-				return
-			}
-		}
-	}()
+	w.seatRun = r
+	w.releaseRun(r)
 	waitMailInJoined(w.t, tm)
 	named.wait(w.t)
 	// A test that fails stops reading the engine's batches, and the team would wait on its next
@@ -156,6 +146,21 @@ func (w *world) seatReadingPages(pages int) *Team {
 		}()
 	})
 	return tm
+}
+
+// releaseRun reads the poll and wait announcements of a run, which hold 64 each: a test that reads
+// neither would stop the team at its sixty-fifth poll.
+func (w *world) releaseRun(r *running) {
+	go func() {
+		for {
+			select {
+			case <-r.polls:
+			case <-r.waits:
+			case <-w.t.Context().Done():
+				return
+			}
+		}
+	}()
 }
 
 // pendingMail is n pending mail rows, as an earlier pass left them.
@@ -197,7 +202,9 @@ func TestTheCapTakesMailInOrderAndHoldsTheRest(t *testing.T) {
 			t.Fatalf("taken %v and held %d, want two taken and two held", taken, held)
 		}
 	}
-	if len(taken) != 2 || taken[0] != ids[0] || taken[1] != ids[1] || held != 2 {
+	// The held count is a diagnostic that the first pass's read of the history can count again, so
+	// it is at least the two held, and the mails taken are exactly the first two, in order.
+	if len(taken) != 2 || taken[0] != ids[0] || taken[1] != ids[1] || held < 2 {
 		t.Errorf("taken %v and held %d, want the first two %v taken in order and two held", taken, held, ids[:2])
 	}
 }
@@ -469,4 +476,81 @@ func (w *world) expectHeld(n int64) {
 			w.t.Fatalf("%d mails counted held, want %d", held, n)
 		}
 	}
+}
+
+// declaredOnlyFrom writes the roster as undeclared (no comms key and no mail room), which is how
+// it stood before the declaration, and later as declared, so the declaration took effect at the
+// second write: the seat's floor.
+func (w *world) undeclareThenDeclare(between func()) {
+	w.t.Helper()
+	full := w.roster
+	bare := full
+	bare.Comms = proto.Comms{}
+	bare.Rooms.MailIn, bare.Rooms.MailOut = "", ""
+	w.clk.Advance(time.Second)
+	w.writeRoster(bare)
+	w.clk.Advance(time.Second)
+	between()
+	w.clk.Advance(time.Second)
+	w.writeRoster(full)
+	w.clk.Advance(time.Second)
+}
+
+// The floor of a room seat is the time its declaration took effect: mail the reader posted since
+// then is delivered when the seat first starts, mail from before it is not, and nothing is taken
+// twice. A fresh store has no mail row to stop the catch-up at, so the floor is what bounds it.
+func TestMailSinceTheDeclarationIsDeliveredWhenTheSeatStarts(t *testing.T) {
+	w := newCommsWorld(t)
+	w.asRoomSeat()
+	w.writeMirror()
+	w.readerJoinsMailIn()
+	w.undeclareThenDeclare(func() { w.sayIn(w.ids.MailIn, peer, human("from before the declaration")) })
+	since := w.sayIn(w.ids.MailIn, peer, human("since the declaration"))
+	tm := w.newTeam()
+	w.startTeam(tm)
+	waitMailInJoined(t, tm)
+	got := w.mailIDs(1)
+	if len(got) != 1 || got[0] != since {
+		t.Fatalf("delivered %v, want only the mail posted since the declaration, %s", got, since)
+	}
+	w.expectNoMoreMail()
+}
+
+// A seat that restarts while mail is held finds it again: its pager is gone, its store holds the mail
+// it took before, and the sync position has passed the held mail, so the first pass of the new team
+// reads the history, stops at the mail the store holds, and takes the held mail once, in order.
+func TestARestartedSeatFindsTheMailItHeld(t *testing.T) {
+	w := newCommsWorld(t)
+	w.seatReading()
+	var before []string
+	for i := range 5 {
+		before = append(before, w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("before %d", i))))
+	}
+	if got := w.mailIDs(5); !slices.Equal(got, before) {
+		t.Fatalf("the first five were not taken in order: %v", got)
+	}
+	w.eng.drainMail()
+	// The seat is full, so the next three are held, then the seat stops.
+	w.eng.addPending(pendingMail(state.MaxMailPending)...)
+	var held []string
+	for i := range 3 {
+		held = append(held, w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("held %d", i))))
+	}
+	w.expectHeld(3)
+	w.seatRun.stop()
+	err := <-w.seatRun.done
+	w.seatRun.done <- err // the run's own cleanup reads it again
+	if err != nil {
+		t.Fatalf("the first run ended with %v", err)
+	}
+	// The seat has drained by the time the new team starts.
+	w.eng.drainMail()
+	tm := w.newTeam()
+	w.releaseRun(w.startTeam(tm))
+	waitMailInJoined(t, tm)
+	got := w.mailIDsAsTimePasses(len(held))
+	if !slices.Equal(got, held) {
+		t.Fatalf("the restarted seat took %v, want the three held mails %v once each, in order", got, held)
+	}
+	w.expectNoMoreMail()
 }
