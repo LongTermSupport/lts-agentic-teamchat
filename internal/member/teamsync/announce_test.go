@@ -81,9 +81,21 @@ func (w *world) announceLanded(n int) bool {
 // announceRetryWait on the fake clock, so the clock is moved on by that and no more.
 func (w *world) announceLands(t *testing.T, n int) {
 	t.Helper()
-	for retries := 0; !w.announceLanded(n); {
+	for looks, retries := 0, 0; ; {
 		if w.announcePuts() < n {
-			continue // not tried yet: the wait is the post's own
+			// Not tried yet: the wait is the post's own, with the clock still, and bounded, so a
+			// request that never comes fails this test by name and not the package at its watchdog.
+			if looks == announceSteps {
+				t.Fatalf("no request for the announce after %d looks of %d yields", looks, announceWindow)
+			}
+			looks++
+			for i := 0; i < announceWindow && w.announcePuts() < n; i++ {
+				runtime.Gosched()
+			}
+			continue
+		}
+		if w.announceLanded(n) {
+			return
 		}
 		if retries == announceRetries {
 			t.Fatalf("%d announces in the meta room after %d retries, want %d", len(w.announces()), retries, n)
