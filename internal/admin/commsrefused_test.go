@@ -72,8 +72,13 @@ func TestARefusedCommsWritesNothingAndTheBeatWritesNothingForIt(t *testing.T) {
 	}
 
 	beat := ChildMirror{Child: inProcessChild{w: w}, Root: w.root}
-	if err := beat.Beat(t.Context(), alpha(t)); err == nil {
+	// The beat is refused for the reason the apply was: the roster the files make does not hold the
+	// channel's accounts. A beat that failed for any other cause would not pin the rule.
+	err = beat.Beat(t.Context(), alpha(t))
+	if err == nil {
 		t.Errorf("the mirror beat of a refused channel reported success")
+	} else if !strings.Contains(err.Error(), "does not make a valid roster") || !strings.Contains(err.Error(), "comms") {
+		t.Errorf("the beat of a refused channel failed for another cause: %v", err)
 	}
 	if got := w.writesSince(mark); len(got) != 0 {
 		t.Errorf("the beat of a refused channel wrote %v", got)
