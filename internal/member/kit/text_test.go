@@ -432,7 +432,14 @@ func TestTheSkillNamesWhatTheBinaryHas(t *testing.T) {
 		}
 	}
 	for _, k := range records.Kinds {
-		if !kinds[k] {
+		switch {
+		case k == records.KindMail:
+			// Only the comms room seat is ever given a mail record, and the shared skill is at its
+			// byte limit: the room seat's own text names the kind. The shared skill stays clear of it.
+			if kinds[k] {
+				t.Errorf("SKILL.md names the record kind %s, which only the room seat's own text names", k)
+			}
+		case !kinds[k]:
 			t.Errorf("SKILL.md misses the record kind %s", k)
 		}
 	}
