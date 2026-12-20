@@ -195,8 +195,9 @@ room a seat does not read. What is not: the mail-in event itself, its floor and 
   kind `mail`: the text as data, shown to the model as outside text, never a ping, a verb or an
   address, whatever the body says. The body is held to the store's existing text cap.
 - **A floor, yes, set by the declaration.** History is `shared`, so a seat started later could
-  read every mail ever posted. Mail-in gets a floor like main's, **derived at every start from the
-  roster's applied `comms` value and never kept in the store**, so losing the store does not move
+  read every mail ever posted. Mail-in gets a floor like main's, **derived at every start of the
+  process from the admin's roster events (a roster-typed event from any other sender is skipped)
+  and never kept in the store**, so losing the store does not move
   it, and it is **the time the room seat's declaration took effect**
   (the homeserver timestamp of the roster event that first carried this seat as `comms.room_seat`),
   not the time the seat first reads: a first-read floor would silently lose mail posted while no
@@ -226,17 +227,26 @@ Rules the review added, all ruled by the coordinator, each with its test:
    pending the mail stays on the homeserver untaken, and the intake takes it, oldest first, once
    the seat drains below the cap. The count of mail waiting is a number kept in memory only, shown
    as one line made of numbers (`mail unread: N`), never a body and never a row list; a restart
-   loses the count and not the mail, which the catch-up finds again. The catch-up pages mail-in
-   backwards from its head to a cursor: the newest mail already in pending or the ledger, or, with
-   no mail row in the store (a fresh one), the floor above, so it never pages past the
-   declaration. Each pass pages a bounded number of pages and takes nothing from a pass that
-   stopped short of the cursor; a long backlog drains over several passes. The sync position is
-   shared with main, so the catch-up, not the position, is what finds held mail. Tests: 70 mails
-   posted, 64 taken, the seat drains, the other 6 delivered once each; and the same with a restart
-   in the middle, and with a fresh store. The cap also bounds the duplicates in (5).
+   loses the count and not the mail, which the catch-up finds again. The catch-up reads mail-in
+   **forward**, a page of the reader's messages at a time, from a cursor kept in memory: it starts
+   at the room's beginning, skips mail the store already holds (by id) and mail before the floor
+   above, judges the rest in order and takes as much as the cap leaves, and moves the cursor on, so
+   a seat that restarts finds its place again and no read holds more than a page, whatever the
+   backlog or however much refused mail lies in it. Each pass reads a bounded number of pages; a
+   long backlog drains over several passes. A limited sync answer (the homeserver showed only the
+   newest events of the room) is a gap: none of its window is taken, and the cursor reads the room
+   forward instead. The sync position is shared with main, so the catch-up, not the position, is
+   what finds held mail. The floor is found once for the life of the process and kept in memory
+   (never stored); a floor that cannot be found is a named health fault that status shows. A
+   refused mail is counted once by its id, in memory. Tests: 70 mails posted, 64 taken, the seat
+   drains, the other 6 delivered once each; the same with a restart in the middle, and with a fresh
+   store; 4097 refused mails and then one valid mail, which is taken; a gap in a limited answer.
+   The cap also bounds the duplicates in (5).
 4. **An edit or a redaction after delivery** is never delivered again and never changes the
-   ledger: an edit carries a typed key, so it is the schema drop above, and a redaction is no
-   message; a test for each, after the mail was delivered.
+   ledger: an edit carries a typed key, so it is the schema drop above. The reader cannot redact
+   (the homeserver refuses it), so the only redaction in mail-in is the admin's, and it is counted
+   and applied to nothing, neither a delivered mail nor a pending row; a test for each, after the
+   mail was delivered.
 5. **A fresh store** re-delivers the mail since the declaration (a duplicate, never a silent loss,
    bounded by (3)); the one-notice-per-mail memory is in memory, so a new session takes the notice
    again, the safe direction. A test holds it.

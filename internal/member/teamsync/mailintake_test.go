@@ -2,6 +2,7 @@ package teamsync
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
+	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
@@ -119,17 +121,13 @@ func (w *world) seatReading() *Team { return w.seatReadingPages(mailCatchUpPages
 
 // seatReadingPages is seatReading for a seat whose catch-up reads pages of mail-in's history in a
 // pass, so a backlog deeper than a pass reads takes few mails to make.
-func (w *world) seatReadingPages(pages int) *Team { return w.seatReadingWith(pages, mailBacklogMax) }
-
-// seatReadingWith is seatReadingPages for a seat that holds at most backlog events of a backlog.
-func (w *world) seatReadingWith(pages, backlog int) *Team {
+func (w *world) seatReadingPages(pages int) *Team {
 	w.t.Helper()
 	w.asRoomSeat()
 	w.writeMirror()
 	w.readerJoinsMailIn()
 	tm := w.newTeam()
 	tm.mailPages = pages
-	tm.mailBacklogMax.Store(int64(backlog))
 	named := w.watchMailInNamed(tm)
 	r := w.startTeam(tm)
 	w.seatRun = r
@@ -560,45 +558,44 @@ func TestARestartedSeatFindsTheMailItHeld(t *testing.T) {
 	w.expectNoMoreMail()
 }
 
-// healthBacklog polls until the team's health says whether the mail backlog is stuck, moving the
-// fake clock on and draining the seat's pending mail as time passes; it answers whether it got there.
-func (w *world) healthBacklog(tm *Team, want bool) bool {
+// healthMailFault polls until the team's health says why the seat reads no mail, moving the fake
+// clock on as time passes; it answers the fault it ended on and whether it is the one wanted.
+func (w *world) healthMailFault(tm *Team, wantSet bool) (string, bool) {
 	w.t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
+	got := ""
 	for time.Now().Before(deadline) {
-		w.eng.drainMail()
 		w.clk.Advance(mailRecheck)
-		if tm.healthNow().MailBacklog == want {
-			return true
+		if got = tm.healthNow().MailFault; (got != "") == wantSet {
+			return got, true
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	return false
+	return got, false
 }
 
-// A backlog deeper than the seat reads is a named fault of the team's health, which status shows,
-// and not only a line of the log: the seat is stuck on mail it does not take. It clears once a read
-// of the history completes.
-func TestAMailBacklogDeeperThanTheSeatReadsIsAHealthFault(t *testing.T) {
+// A floor that cannot be found is a named fault of the team's health, which status shows, and not a
+// silent wedge: the seat takes no mail until it is found. Here the declaration is more roster events
+// back than one read goes; with the read allowed deeper it is found, and the fault clears.
+func TestAFloorThatCannotBeFoundIsAHealthFaultUntilItIs(t *testing.T) {
 	w := newCommsWorld(t)
-	const bound = 150
-	tm := w.seatReadingWith(1, bound)
-	w.eng.addPending(pendingMail(state.MaxMailPending)...)
-	for i := range bound + 50 {
-		w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("backlog %d", i)))
+	w.asRoomSeat()
+	w.writeMirror()
+	w.readerJoinsMailIn()
+	for range 2*pageSize + 5 {
+		w.writeRoster(w.roster)
 	}
-	w.expectHeld(bound + 50)
-	if !w.healthBacklog(tm, true) {
-		t.Fatalf("the health does not name the mail backlog; log: %s", w.log.String())
+	tm := w.newTeam()
+	tm.floorPages.Store(1)
+	w.startTeam(tm)
+	waitMailInJoined(t, tm)
+	fault, ok := w.healthMailFault(tm, true)
+	if !ok || !strings.Contains(fault, "pages back") {
+		t.Fatalf("the health names %q, want the declaration being too far back; log: %s", fault, w.log.String())
 	}
-	if !strings.Contains(w.log.String(), "more than 150 mail wait") {
-		t.Errorf("the log does not tell it: %q", w.log.String())
-	}
-	// The bound is raised, as a shorter backlog would be, and the next mail makes the seat read again.
-	tm.mailBacklogMax.Store(10_000)
-	w.sayIn(w.ids.MailIn, peer, human("one more"))
-	if !w.healthBacklog(tm, false) {
-		t.Fatalf("the health still names the mail backlog after a read completed; log: %s", w.log.String())
+	tm.floorPages.Store(mailFloorPages)
+	if fault, ok = w.healthMailFault(tm, false); !ok {
+		t.Fatalf("the health still names %q after the read was let go deeper; log: %s", fault, w.log.String())
 	}
 }
 
@@ -657,5 +654,149 @@ func TestARestoredMailIsFetchedAgainFromMailIn(t *testing.T) {
 	}
 	if v.Outcome != proto.Deliver || v.Kind != proto.KindMail || v.MailBody != "lunch at noon" {
 		t.Errorf("the refetched mail is %+v, want a delivery of kind %s with its body", v, proto.KindMail)
+	}
+}
+
+// The floor is read from roster events in main's history, and only the admin's counts. The homeserver
+// refuses a member's roster-typed event, so the check is defence in depth, held on the events as the
+// floor reads them: a roster-typed event another sender posted is skipped, whatever it names, neither
+// moving the floor nor ending the run of declarations; the admin's naming the seat is a declaration.
+func TestOnlyTheAdminsRosterEventsAreDeclarations(t *testing.T) {
+	w := newCommsWorld(t)
+	w.asRoomSeat()
+	tm := w.newTeam()
+	_, pair, err := tm.current()
+	check(t, err)
+	s := &sess{t: tm, a: anchorsOf(tm.cfg.Team, pair)}
+	full := w.roster
+	bare := full
+	bare.Comms = proto.Comms{}
+	bare.Rooms.MailIn, bare.Rooms.MailOut = "", ""
+	event := func(sender string, r proto.Roster) json.RawMessage {
+		raw, err := json.Marshal(map[string]any{
+			"type": proto.RosterType, "sender": sender, "origin_server_ts": 1_000, "event_id": "$" + strings.Repeat("r", 43),
+			"state_key": "", "content": json.RawMessage(r.Encode().Compact()),
+		})
+		check(t, err)
+		return raw
+	}
+	adminID := proto.AdminID(s.a.Server)
+	for name, tc := range map[string]struct {
+		raw  json.RawMessage
+		want rosterFloor
+	}{
+		"the admin names the seat":       {event(adminID, full), floorDeclared},
+		"the admin's roster names none":  {event(adminID, bare), floorEnded},
+		"another sender names the seat":  {event(user(deaf), full), floorSkipped},
+		"another sender names no seat":   {event(user(deaf), bare), floorSkipped},
+		"an event that does not parse":   {json.RawMessage(`{"type":"x"`), floorEnded},
+		"an admin event with no content": {json.RawMessage(`{"type":"` + proto.RosterType + `","sender":"` + adminID + `"}`), floorEnded},
+	} {
+		if _, got := s.rosterFloorEvent(tc.raw); got != tc.want {
+			t.Errorf("%s: classified %v, want %v", name, got, tc.want)
+		}
+	}
+}
+
+// Mail the judge refuses is never delivered and never becomes a row the store holds, so a read that
+// stops at the newest mail taken meets it again every time. A flood of it must not wedge the seat: the
+// mail after 4097 refused events is taken, because the read goes forward from where it was and holds
+// no more than a page.
+func TestMailAfterAFloodOfRefusedMailIsStillTaken(t *testing.T) {
+	w := newCommsWorld(t)
+	w.seatReadingPages(8)
+	const junk = 4097
+	for i := range junk {
+		w.sayIn(w.ids.MailIn, peer, map[string]any{"msgtype": "m.text", "body": fmt.Sprintf("junk %d", i), "typed": i})
+	}
+	good := w.sayIn(w.ids.MailIn, peer, human("the one that matters"))
+	got := w.drainsAsTimePasses(nil, 1)
+	if !slices.Equal(got, []string{good}) {
+		t.Fatalf("taken %v after %d refused mails, want only %s; log: %s", got, junk, good, w.log.String())
+	}
+	w.expectNoMoreMail()
+}
+
+// A redaction in mail-in changes nothing the seat holds. The reader cannot redact (the homeserver
+// refuses it), so the only redaction there can be is the admin's, and it neither withdraws a mail
+// already delivered nor reaches the batch as a redaction; the mail posted after it is taken in order as
+// usual. (An edit carries a typed key and is the schema drop.)
+func TestARedactionOfADeliveredMailChangesNothing(t *testing.T) {
+	w := newCommsWorld(t)
+	w.seatReadingPages(1)
+	first := w.sayIn(w.ids.MailIn, peer, human("to be redacted"))
+	if got := w.mailIDs(1); !slices.Equal(got, []string{first}) {
+		t.Fatalf("the first mail was not taken: %v", got)
+	}
+	// The homeserver gives the reader no power to redact, even its own mail; the admin has it.
+	if _, err := w.client(peer).Redact(t.Context(), w.ids.MailIn, first, "", "changed my mind"); !errors.Is(err, matrix.ErrForbidden) {
+		t.Fatalf("the reader's redaction answered %v, want it forbidden", err)
+	}
+	if _, err := w.admin().Redact(t.Context(), w.ids.MailIn, first, "", "removed"); err != nil {
+		t.Fatalf("the admin redacts the mail: %v", err)
+	}
+	next := w.sayIn(w.ids.MailIn, peer, human("after the redaction"))
+	var redacts []string
+	var taken []string
+	for len(taken) < 1 {
+		select {
+		case b := <-w.eng.batches:
+			redacts = append(redacts, b.Redacts...)
+			for _, it := range b.Items {
+				if it.Pending.Item == records.KindMail {
+					taken = append(taken, it.Pending.ID)
+				}
+			}
+		case <-testwait.Done(t):
+			t.Fatalf("the mail after the redaction was not taken; log: %s", w.log.String())
+		}
+	}
+	if !slices.Equal(taken, []string{next}) || len(redacts) != 0 {
+		t.Errorf("taken %v and redacted %v, want only %s taken and nothing redacted", taken, redacts, next)
+	}
+	w.expectNoMoreMail()
+}
+
+// takeMail answers a redaction verdict of mail-in with a count and nothing else: it never withdraws
+// the mail it names, delivered or not, and never reaches the batch as an admin's redaction of an item.
+func TestTakeMailCountsARedactionAndAppliesNone(t *testing.T) {
+	s := &sess{}
+	j := &judged{}
+	jr := roomJudged{
+		lk: &memLookup{view: team.View{}},
+		vs: []proto.Verdict{{Outcome: proto.Redact, Redacts: "$" + strings.Repeat("r", 43)}},
+	}
+	if held := s.takeMail(j, jr); held != 0 {
+		t.Errorf("a redaction held %d mail", held)
+	}
+	if len(j.batch.Redacts) != 0 || len(j.batch.Items) != 0 || j.batch.Counts.Redacted != 1 {
+		t.Errorf("the batch after a redaction: redacts %v, items %d, counted %d; want none applied and one counted",
+			j.batch.Redacts, len(j.batch.Items), j.batch.Counts.Redacted)
+	}
+}
+
+// A refused mail is counted once, however often the intake meets it again: the sync brings it, the
+// catch-up reads over it later, and the figure the log and the counts hold is of mail, not of reads.
+func TestARefusedMailIsCountedOnceWhereverItIsMetAgain(t *testing.T) {
+	s := &sess{t: &Team{mailRefused: newBounded[struct{}](memorySize)}}
+	id := "$" + strings.Repeat("d", 43)
+	drop := roomJudged{
+		lk: &memLookup{view: team.View{}},
+		vs: []proto.Verdict{{Outcome: proto.Drop, Reason: proto.ReasonSchema, Event: proto.Event{ID: id}}},
+	}
+	j := &judged{}
+	s.takeMail(j, drop)
+	s.takeMail(j, drop)
+	if j.mailDropped != 1 {
+		t.Errorf("one refused mail met twice counted %d times in the log's count, want 1", j.mailDropped)
+	}
+	fault := roomJudged{
+		lk: &memLookup{view: team.View{}},
+		vs: []proto.Verdict{{Outcome: proto.Fault, Event: proto.Event{ID: "$" + strings.Repeat("f", 43)}}},
+	}
+	s.takeMail(j, fault)
+	s.takeMail(j, fault)
+	if j.mailFaulted != 1 {
+		t.Errorf("one faulted mail met twice counted %d times, want 1", j.mailFaulted)
 	}
 }

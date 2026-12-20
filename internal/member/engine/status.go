@@ -512,10 +512,10 @@ func teamProblems(v teamView) []records.TeamProblem {
 			Fix:  "log gh in as this seat's user (gh auth login --hostname github.com); this clears when the next forge check succeeds",
 		})
 	}
-	if v.health.MailBacklog {
+	if v.health.MailFault != "" {
 		out = append(out, records.TeamProblem{
-			What: "the room seat's mail-in holds more mail than the seat reads in one backlog: that mail stays on the homeserver, not taken, and the seat is stuck on it",
-			Fix:  "have the seat take what it holds (answer its mail), or ask the owner to clear mail-in; this clears when a read of the history completes",
+			What: "the room seat cannot read its mail, and takes none until it can: " + v.health.MailFault,
+			Fix:  "have the owner check that the roster names this seat as the room seat; this clears when the next read finds where its mail begins",
 		})
 	}
 	return out

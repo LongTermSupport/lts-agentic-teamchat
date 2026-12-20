@@ -165,9 +165,12 @@ type Team struct {
 	mailPager mailPager
 	// mailPages is how many pages of mail-in's history the catch-up reads in a pass.
 	mailPages int
-	// mailBacklogMax is how many events of mail-in's backlog a read holds in memory before the seat is
-	// stuck on it (mailBacklogMax by default); atomic because a test raises it while the team runs.
-	mailBacklogMax atomic.Int64
+	// mailRefused holds the ids of mail-in events the intake refused or could not judge, so a mail met
+	// again (by the sync, then by the catch-up) is counted once; memory only, bounded.
+	mailRefused *bounded[struct{}]
+	// floorPages is how many pages of main's roster history one read of the room seat's floor goes
+	// back through (mailFloorPages by default); atomic because a test lets it go deeper while the team runs.
+	floorPages atomic.Int64
 	// judging is held while an answer, or a builder's page, is judged, written and committed
 	// (judgingHold).
 	judging chan struct{}
@@ -250,7 +253,8 @@ func New(cfg Config) (*Team, error) {
 	if p, err := t.readPair(cfg.Root, cfg.Seat); err == nil {
 		t.noteComms(p)
 	}
-	t.mailBacklogMax.Store(mailBacklogMax)
+	t.floorPages.Store(mailFloorPages)
+	t.mailRefused = newBounded[struct{}](memorySize)
 	return t, nil
 }
 

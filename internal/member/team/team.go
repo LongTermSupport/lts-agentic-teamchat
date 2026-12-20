@@ -260,10 +260,9 @@ type Health struct {
 	// are held unresolved. It stays true after gh is fixed until the next forge check is
 	// answered, which clears it.
 	ForgeLogin bool
-	// MailBacklog is true while the room seat's mail-in holds more mail than the seat reads in one
-	// backlog (Plan 00024 Task 1.6): the mail stays on the homeserver and is not taken until the
-	// backlog shrinks, so the seat is stuck on it. It clears when a read of the history completes.
-	MailBacklog bool
+	// MailFault is why the room seat cannot read its mail (Plan 00024 Task 1.6), "" for none: today
+	// the floor of its mail cannot be found in main's roster history. It clears when the floor is found.
+	MailFault string
 }
 
 // The states of the questions room for a coordinator (the `room` record's `state` and `check`).
