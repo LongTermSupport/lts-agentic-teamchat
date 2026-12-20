@@ -60,7 +60,13 @@ func (j Judge) roomSeatSent(sender string) bool {
 // approval's. The notice is a fact for the acting coordinator, to be shown as its closed line and
 // never as text, and nothing for every other member.
 func (j Judge) mailNotice(v Verdict, fromSeat bool) Verdict {
-	if !fromSeat || v.Content.Key != KeyMailNotice {
+	isNotice := v.Content.Key == KeyMailNotice
+	switch {
+	case isNotice != (v.Event.Type == MailNoticeType):
+		// A notice is its own event type, and that type carries nothing else: the notice object in an
+		// m.room.message, or any other content in the notice's type, is no notice.
+		return drop(v, ReasonSchema)
+	case !fromSeat || !isNotice:
 		return drop(v, ReasonSender)
 	}
 	if coord, open := j.Roster.Coordinator(); !open || coord != j.Self {

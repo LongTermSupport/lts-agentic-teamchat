@@ -53,11 +53,13 @@ func TestACoordinatorWhoseQuestionsRoomIsNotReadyHasTheWorkersFilter(t *testing.
 }
 
 func TestFilterKeepsEveryTypeTheRulesRead(t *testing.T) {
-	read := []string{MessageType, RedactionType, CreateType, PowerLevelsType, JoinRulesType, RosterType, LinkType, MemberType, topicType, ColourType}
+	// The mail notice (Plan 00024 Task 1.6) is its own event type, and a reader that did not ask for
+	// it would never see the notice the room seat posts.
+	read := []string{MessageType, RedactionType, MailNoticeType, CreateType, PowerLevelsType, JoinRulesType, RosterType, LinkType, MemberType, topicType, ColourType}
 	if !slices.Equal(TimelineTypes, read) {
 		t.Fatalf("timeline types %v", TimelineTypes)
 	}
-	if !slices.Equal(StateTypes, read[2:]) {
+	if !slices.Equal(StateTypes, read[3:]) {
 		t.Fatalf("state types %v", StateTypes)
 	}
 }

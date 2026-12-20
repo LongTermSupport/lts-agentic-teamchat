@@ -75,7 +75,12 @@ func judge(t *testing.T, self, purpose string) Judge {
 
 // event is an m.room.message from sender with this content, sent ageMs ago.
 func event(sender string, ageMs int64, content string) string {
-	return `{"type":"m.room.message","event_id":"` + replyEvent + `","sender":"` + sender + `","origin_server_ts":` +
+	return typedEvent(MessageType, sender, ageMs, content)
+}
+
+// typedEvent is an event of this type, from sender with this content, sent ageMs ago.
+func typedEvent(typ, sender string, ageMs int64, content string) string {
+	return `{"type":"` + typ + `","event_id":"` + replyEvent + `","sender":"` + sender + `","origin_server_ts":` +
 		strconv.FormatInt(testNow-ageMs, 10) + `,"content":` + content + `}`
 }
 

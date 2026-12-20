@@ -231,10 +231,11 @@ func deliver(v Verdict, kind string) Verdict {
 // Judge is A 7.6's rules 01-10 over one raw event, in order; the first that decides wins.
 func (j Judge) Judge(raw Value) Verdict {
 	typ := stringMember(raw, "type")
-	if typ != MessageType {
+	if typ != MessageType && !(typ == MailNoticeType && j.Purpose == PurposeMain) {
 		return j.notMessage(raw, typ)
 	}
 	ev, ok := decodeEvent(raw)
+	ev.Type = typ
 	v := Verdict{Event: ev}
 	switch {
 	case !ok:
@@ -572,7 +573,7 @@ func (j Judge) agent(v Verdict) Verdict {
 		return drop(v, reason)
 	}
 	v.Content = c
-	if seat := j.roomSeatSent(v.Event.Sender); c.Key == KeyMailNotice || seat {
+	if seat := j.roomSeatSent(v.Event.Sender); c.Key == KeyMailNotice || seat || v.Event.Type == MailNoticeType {
 		return j.mailNotice(v, seat)
 	}
 	if c.Key == KeyTokens {

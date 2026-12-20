@@ -20,7 +20,7 @@ var (
 	StateTypes = []string{CreateType, PowerLevelsType, JoinRulesType, RosterType, LinkType, MemberType, topicType, ColourType}
 	// TimelineTypes are what 7.6 judges (messages, and the admin's redactions) and the trust
 	// types.
-	TimelineTypes = append([]string{MessageType, RedactionType}, StateTypes...)
+	TimelineTypes = append([]string{MessageType, RedactionType, MailNoticeType}, StateTypes...)
 )
 
 // SyncFilter is this member's sync filter (A 6.10): main for a worker or the probe, main and

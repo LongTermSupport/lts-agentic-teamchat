@@ -15,6 +15,12 @@ func noticeEventContent(t *testing.T, kind string) string {
 	return string(content.Compact())
 }
 
+// noticePost is a mail notice of this kind posted by sender as the notice's own event type.
+func noticePost(t *testing.T, sender, kind string) string {
+	t.Helper()
+	return typedEvent(MailNoticeType, sender, 0, noticeEventContent(t, kind))
+}
+
 func commsJudge(t *testing.T, self string) Judge {
 	t.Helper()
 	j := judge(t, self, PurposeMain)
@@ -23,7 +29,7 @@ func commsJudge(t *testing.T, self string) Judge {
 }
 
 func TestAMailNoticeFromTheRoomSeatIsAFactForTheCoordinatorAndIgnoredByEveryoneElse(t *testing.T) {
-	raw := mustParse(t, event(roomSeatID, 0, noticeEventContent(t, MailApprovalNeeded)))
+	raw := mustParse(t, noticePost(t, roomSeatID, MailApprovalNeeded))
 	v := commsJudge(t, coordID).Judge(raw)
 	if v.Outcome != Fact || v.Content.Key != KeyMailNotice || v.Content.MailNotice != (MailNotice{Event: noticeEvent, Kind: MailApprovalNeeded}) {
 		t.Fatalf("the coordinator's verdict of the room seat's notice: %+v", v)
@@ -41,11 +47,11 @@ func TestAMailNoticeFromTheRoomSeatIsAFactForTheCoordinatorAndIgnoredByEveryoneE
 func TestASecondMailNoticeForTheSameMailInEventIsIgnored(t *testing.T) {
 	j := commsJudge(t, coordID)
 	j.Notices = &NoticeSet{}
-	first := mustParse(t, event(roomSeatID, 0, noticeEventContent(t, MailNew)))
+	first := mustParse(t, noticePost(t, roomSeatID, MailNew))
 	if v := j.Judge(first); v.Outcome != Fact {
 		t.Fatalf("the first notice: %+v", v)
 	}
-	again := mustParse(t, event(roomSeatID, 0, noticeEventContent(t, MailApprovalNeeded)))
+	again := mustParse(t, noticePost(t, roomSeatID, MailApprovalNeeded))
 	if v := j.Judge(again); v.Outcome != Ignore || v.Reason != IgnoreSeen {
 		t.Errorf("a second notice for the same mail: %+v, want an ignore as seen", v)
 	}
@@ -53,7 +59,7 @@ func TestASecondMailNoticeForTheSameMailInEventIsIgnored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := j.Judge(mustParse(t, event(roomSeatID, 0, string(other.Compact())))); v.Outcome != Fact {
+	if v := j.Judge(mustParse(t, typedEvent(MailNoticeType, roomSeatID, 0, string(other.Compact())))); v.Outcome != Fact {
 		t.Errorf("a notice for another mail was not taken: %+v", v)
 	}
 }
@@ -64,11 +70,40 @@ func TestAMailNoticeThatIsNotTakenIsNotRemembered(t *testing.T) {
 	// A worker's notice is dropped, so it uses up nothing: the room seat's for the same mail is taken.
 	j := commsJudge(t, coordID)
 	j.Notices = &NoticeSet{}
-	if v := j.Judge(mustParse(t, event(workerID, 0, noticeEventContent(t, MailNew)))); v.Outcome != Drop {
+	if v := j.Judge(mustParse(t, noticePost(t, workerID, MailNew))); v.Outcome != Drop {
 		t.Fatalf("a worker's notice: %+v", v)
 	}
-	if v := j.Judge(mustParse(t, event(roomSeatID, 0, noticeEventContent(t, MailNew)))); v.Outcome != Fact {
+	if v := j.Judge(mustParse(t, noticePost(t, roomSeatID, MailNew))); v.Outcome != Fact {
 		t.Errorf("the seat's notice after a worker's for the same mail: %+v", v)
+	}
+}
+
+// The notice is its own event type, so the homeserver can give the room seat that type's level alone.
+// A reader holds the same line: a notice posted as m.room.message is dropped, an event of the
+// notice's type that carries no notice is dropped (it is never read as the text it might carry), and
+// the type is judged in main only.
+func TestAMailNoticeIsTakenOnlyAsItsOwnEventTypeInMain(t *testing.T) {
+	j := commsJudge(t, coordID)
+	asMessage := j.Judge(mustParse(t, event(roomSeatID, 0, noticeEventContent(t, MailNew))))
+	if asMessage.Outcome != Drop || asMessage.Reason != ReasonSchema {
+		t.Errorf("a notice posted as m.room.message: %+v, want a drop for the schema", asMessage)
+	}
+	for name, content := range map[string]string{
+		"a text":   textContent([]string{coordID}, ""),
+		"a ping":   pingContent("review", []string{coordID}, "", ""),
+		"nothing":  `{}`,
+		"a notice": noticeContent(EventLeft, workerID, []string{coordID}),
+	} {
+		if v := j.Judge(mustParse(t, typedEvent(MailNoticeType, roomSeatID, 0, content))); v.Outcome != Drop {
+			t.Errorf("an event of the notice's type carrying %s: %+v, want a drop", name, v)
+		}
+	}
+	for _, purpose := range []string{PurposeQuestions, PurposeMeta, PurposeReports} {
+		other := judge(t, coordID, purpose)
+		other.Roster = withComms(other.Roster)
+		if v := other.Judge(mustParse(t, noticePost(t, roomSeatID, MailNew))); v.Outcome != Ignore || v.Reason != IgnoreType {
+			t.Errorf("a notice event in %s: %+v, want an ignore for the type", purpose, v)
+		}
 	}
 }
 
@@ -96,7 +131,7 @@ func TestNothingInMainIsDeliveredToTheRoomSeat(t *testing.T) {
 
 func TestAMailNoticeFromAnyoneButTheRoomSeatIsDropped(t *testing.T) {
 	for name, sender := range map[string]string{"a worker": workerID, "the coordinator": coordID, "the reader account": workerID, "the sender account": lxcWorkerID} {
-		v := commsJudge(t, coordID).Judge(mustParse(t, event(sender, 0, noticeEventContent(t, MailNew))))
+		v := commsJudge(t, coordID).Judge(mustParse(t, noticePost(t, sender, MailNew)))
 		if sender == coordID {
 			// The coordinator is Self here: its own event is ignored as its own, which is no fact either.
 			if v.Outcome == Fact {

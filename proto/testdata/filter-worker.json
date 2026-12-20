@@ -17,6 +17,7 @@
       "types": [
         "m.room.message",
         "m.room.redaction",
+        "teamchat.mail_notice",
         "m.room.create",
         "m.room.power_levels",
         "m.room.join_rules",
