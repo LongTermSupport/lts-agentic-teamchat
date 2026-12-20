@@ -54,6 +54,9 @@ const (
 	announceWindow = 50000
 	announceLooks  = 200
 	announceSteps  = 500
+	// announceRetries is the most retry waits announceLands moves the clock on by: a spurious one, with
+	// the answer only slow, must stay far short of the announce period.
+	announceRetries = 60
 	// announceRetryWait is the wait of a client's retry of a lost send, which the matrix package holds as
 	// one second; an advance of at least that fires it.
 	announceRetryWait = time.Second
@@ -78,33 +81,35 @@ func (w *world) announceLanded(n int) bool {
 // announceRetryWait on the fake clock, so the clock is moved on by that and no more.
 func (w *world) announceLands(t *testing.T, n int) {
 	t.Helper()
-	for steps := 0; !w.announceLanded(n); steps++ {
-		if steps == announceSteps {
-			t.Fatalf("%d announces in the meta room after %d retries, want %d", len(w.announces()), steps, n)
+	for retries := 0; !w.announceLanded(n); {
+		if w.announcePuts() < n {
+			continue // not tried yet: the wait is the post's own
 		}
-		if w.announcePuts() >= n {
-			w.clk.Advance(announceRetryWait)
+		if retries == announceRetries {
+			t.Fatalf("%d announces in the meta room after %d retries, want %d", len(w.announces()), retries, n)
 		}
+		retries++
+		w.clk.Advance(announceRetryWait)
 	}
 }
 
-// announceTo advances the clock by maxBackoff until n announces have been posted, and waits for them to be in
-// the meta room. After each advance the post is given a window with the clock still: an advance
-// fires every wait the team has armed, the session's stall waits among them, so advancing at every
-// look ends each session before the announce is posted, and one made before the announce has armed
-// its wait is lost and made again. A post that was tried and did not land is a lost answer, and the
-// next advance fires the retry's wait too.
+// announceTo advances the clock by maxBackoff until a request for n announces has been seen, and then
+// waits for them to be in the meta room (announceLands). After each advance the post is given a window
+// with the clock still: an advance fires every wait the team has armed, the session's stall waits
+// among them, so advancing at every look ends each session before the announce is posted, and one
+// made before the announce has armed its wait is lost and made again.
 func (w *world) announceTo(t *testing.T, n int) {
 	t.Helper()
-	for steps := 0; w.announcePuts() < n || !w.announceLanded(n); steps++ {
+	for steps := 0; w.announcePuts() < n; steps++ {
 		if steps == announceSteps {
-			t.Fatalf("%d announces posted after %d advances of %s, want %d", w.announcePuts(), steps, maxBackoff, n)
+			t.Fatalf("%d announces requested after %d advances of %s, want %d", w.announcePuts(), steps, maxBackoff, n)
 		}
 		w.clk.Advance(maxBackoff)
 		for i := 0; i < announceWindow && w.announcePuts() < n; i++ {
 			runtime.Gosched()
 		}
 	}
+	w.announceLands(t, n)
 }
 
 // Plan 00002 Task 1.6a: a link that starts posts one kit announce in the meta room, so the host can
