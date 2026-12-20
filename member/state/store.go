@@ -127,6 +127,9 @@ const (
 	SendQuestion = "question"
 	SendThread   = "thread"
 	SendRetitle  = "retitle"
+	// SendMailNotice is the room seat's notice that mail waits (Plan 00024 Task 1.6): the one send
+	// of the notice's own event type, to main.
+	SendMailNotice = "mail-notice"
 
 	NoticeLeft         = "left"
 	NoticeDisconnected = "disconnected"
@@ -143,7 +146,7 @@ const (
 var (
 	storeRooms  = proto.HumanPurposes
 	storeItems  = []string{records.KindHuman, records.KindPeer, records.KindPing, records.KindNotice, records.KindTimeout}
-	sendKinds   = []string{SendText, SendPing, SendNotice, SendReport, SendRestart, SendQuestion, SendThread, SendRetitle}
+	sendKinds   = []string{SendText, SendPing, SendNotice, SendReport, SendRestart, SendQuestion, SendThread, SendRetitle, SendMailNotice}
 	endReasons  = []string{"exit", "logout", "other"}
 	noneReasons = []string{ReasonRestart, ReasonLaunchFailed}
 	nonceRe     = regexp.MustCompile(`^[0-9a-f]{8}$`)
@@ -579,8 +582,11 @@ func (s *Sending) Fits() error {
 func (s *Sending) check(c *rules, server string) {
 	// The meta room takes the restart request and nothing else, and the restart goes nowhere else.
 	room := slices.Contains(storeRooms, s.Room) && s.Kind != SendRestart || s.Room == proto.PurposeMeta && s.Kind == SendRestart
+	// The mail notice is the one send of its own event type, and it goes to main alone.
+	notice := s.Kind == SendMailNotice
+	typed := s.Type == proto.MessageType && !notice || s.Type == proto.MailNoticeType && notice
 	c.need(txnRe.MatchString(s.Txn) && room && slices.Contains(sendKinds, s.Kind) &&
-		validMS(s.SinceMS) && s.Type == proto.MessageType, "a send in flight is not well formed")
+		validMS(s.SinceMS) && typed && (!notice || s.Room == proto.PurposeMain), "a send in flight is not well formed")
 	content, err := proto.Parse(s.Content)
 	c.need(err == nil && content.Kind() == proto.KindObject && content.Size() <= maxSendContent,
 		fmt.Sprintf("a send in flight's content is not an object of at most %d bytes", maxSendContent))

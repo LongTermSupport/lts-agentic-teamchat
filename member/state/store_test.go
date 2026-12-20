@@ -508,6 +508,40 @@ func TestARestartInFlightRoundTrips(t *testing.T) {
 	}
 }
 
+// Plan 00024 Task 1.6: a mail notice in flight is a send of kind mail-notice, of the notice's own
+// event type, to main, and nothing else is: no other kind is of that type, the notice is of no
+// other type, and it goes to no other room.
+func TestAMailNoticeInFlightRoundTrips(t *testing.T) {
+	s := sampleStore(t)
+	s.Outbox.Sending = append(s.Outbox.Sending, Sending{
+		Txn: txn, Room: proto.PurposeMain, Kind: SendMailNotice, SinceMS: 1, Type: proto.MailNoticeType,
+		Content: json.RawMessage(`{"body":"mail waiting: new"}`),
+	})
+	data, err := s.encode()
+	check(t, err)
+	back, err := DecodeStore(data)
+	check(t, err)
+	got := back.Outbox.Sending[len(back.Outbox.Sending)-1]
+	if got.Kind != SendMailNotice || got.Type != proto.MailNoticeType || got.Room != proto.PurposeMain || got.Ping != nil {
+		t.Fatalf("the notice in flight read back as %+v", got)
+	}
+	last := len(s.Outbox.Sending) - 1
+	for name, mutate := range map[string]func(*Sending){
+		"a notice as a message":      func(x *Sending) { x.Type = proto.MessageType },
+		"a text of the notice type":  func(x *Sending) { x.Kind = SendText },
+		"a notice to questions":      func(x *Sending) { x.Room = proto.PurposeQuestions },
+		"a notice to reports":        func(x *Sending) { x.Room = proto.PurposeReports },
+		"a notice of another type":   func(x *Sending) { x.Type = "m.room.topic" },
+	} {
+		bad := s
+		bad.Outbox.Sending = slices.Clone(s.Outbox.Sending)
+		mutate(&bad.Outbox.Sending[last])
+		if _, err := bad.encode(); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}
+
 // TestStoreListCapsFireFirst holds each list's cap, entry count and entry size, firing before
 // the file cap: each grown store is refused by its own rule.
 func TestStoreListCapsFireFirst(t *testing.T) {

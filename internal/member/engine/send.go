@@ -653,7 +653,7 @@ func sendingOf(kind string, o proto.Outgoing, l proto.Limits) (state.Sending, er
 		return state.Sending{}, fmt.Errorf("engine: draw a transaction id: %w", err)
 	}
 	s := state.Sending{
-		Txn: "tc" + hex.EncodeToString(b), Room: o.Purpose, Kind: kind, Type: proto.MessageType,
+		Txn: "tc" + hex.EncodeToString(b), Room: o.Purpose, Kind: kind, Type: o.EventType(),
 		Content: o.Content.Compact(),
 	}
 	if kind != state.SendPing {
