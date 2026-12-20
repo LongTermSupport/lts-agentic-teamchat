@@ -138,9 +138,11 @@ type Team struct {
 	faulted *bounded[struct{}]
 	reports *sideRoom
 	meta    *sideRoom
-	flood   proto.Window
-	spent   spentChecks
-	freeze  freezeDetector
+	// mailIn is the room only the room seat tries (Plan 00024).
+	mailIn *sideRoom
+	flood  proto.Window
+	spent  spentChecks
+	freeze freezeDetector
 	// budget is B 2.7.3's delivery budget, per (team, sender); factsNote the colour note said
 	// last.
 	budget    proto.Window
@@ -220,7 +222,7 @@ func New(cfg Config) (*Team, error) {
 	t := &Team{
 		cfg: cfg, log: l, res: newResolver(l), wake: make(chan struct{}, 1), qmoved: make(chan struct{}, 1), qres: newResolver(l),
 		pendingSaid: map[string]bool{}, markerSaid: map[string]bool{}, unheard: newBounded[struct{}](memorySize), faulted: newBounded[struct{}](memorySize),
-		reports: newSideRoom(proto.PurposeReports), meta: newSideRoom(proto.PurposeMeta),
+		reports: newSideRoom(proto.PurposeReports), meta: newSideRoom(proto.PurposeMeta), mailIn: newSideRoom(proto.PurposeMailIn),
 		flood: proto.Window{Times: map[string][]int64{}}, freeze: freezeDetector{clk: cfg.Clock},
 		onPoll: func(string) {}, onFilter: func(json.RawMessage) {}, onWait: func(time.Duration) {}, onReceiptWait: func(time.Duration) {},
 		onSideRoom: func(string, team.ReportsRoom) {}, readPair: bundle.ReadPair,

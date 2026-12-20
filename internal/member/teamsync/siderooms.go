@@ -41,7 +41,21 @@ func newSideRoom(purpose string) *sideRoom {
 }
 
 // sideRooms are the team's side rooms, each with a join loop of its own.
-func (t *Team) sideRooms() []*sideRoom { return []*sideRoom{t.reports, t.meta} }
+func (t *Team) sideRooms() []*sideRoom { return []*sideRoom{t.reports, t.meta, t.mailIn} }
+
+// MailInRoom is the mail-in room's state as last found: joined only once the room seat has joined
+// it and its state verified against the roster (team.Team). Any other seat's stays joining, since
+// none but the room seat tries the room.
+func (t *Team) MailInRoom() team.ReportsRoom { return t.roomFound(t.mailIn) }
+
+// triesRoom is whether this member tries to join the side room sr: every member tries reports and
+// meta, and only the declared room seat tries mail-in. The caller holds t.mu.
+func (t *Team) triesRoom(sr *sideRoom) bool {
+	if sr.purpose != proto.PurposeMailIn {
+		return true
+	}
+	return t.verified && t.roster.Comms.KindOf(anchorsOf(t.cfg.Team, t.pair).Self) == proto.KindRoomSeat
+}
 
 // reportsState is a side room as the team last found it, with the room and the roster revision
 // it was found under: a state of another room or revision is not the room's.
@@ -142,13 +156,27 @@ func (t *Team) sideLoop(ctx context.Context, sr *sideRoom) {
 	}
 }
 
+// tryRoom is one try at sr: the join, and for mail-in, which the room seat reads, the judging of
+// its state too, so the room is found joined only once it verifies.
+func (t *Team) tryRoom(ctx context.Context, sr *sideRoom) error {
+	s, err := t.joinSide(ctx, sr)
+	if err != nil || sr.purpose != proto.PurposeMailIn {
+		return err
+	}
+	check, err := t.judgeSideState(ctx, sr, s)
+	if err == nil && check != "" {
+		t.log.Printf("the mail-in room fails its %s check; it is not read", check)
+	}
+	return err
+}
+
 func (t *Team) joinEager(ctx context.Context, sr *sideRoom) {
 	delay := firstBackoff
 	for ctx.Err() == nil {
 		if !t.joinDue(sr) {
 			return
 		}
-		if _, err := t.joinSide(ctx, sr); err == nil || !transient(err) {
+		if err := t.tryRoom(ctx, sr); err == nil || !transient(err) {
 			return
 		}
 		d := delay - t.cfg.Jitter(delay)
@@ -174,7 +202,7 @@ func (t *Team) joinDue(sr *sideRoom) bool {
 	r := &sr.found
 	room := t.roster.Rooms.ID(sr.purpose)
 	switch {
-	case !t.verified || room == "":
+	case !t.verified || room == "" || !t.triesRoom(sr):
 		return false
 	case r.room != room || r.state == "" || r.state == team.ReportsJoining:
 		return true
@@ -247,7 +275,7 @@ func (t *Team) joinSide(ctx context.Context, sr *sideRoom) (sideSess, error) {
 	defer done()
 	_, err = s.c.Join(jctx, s.room)
 	if err == nil {
-		t.setFound(sr, s, team.ReportsJoined, "")
+		t.foundJoined(sr, s)
 		return s, nil
 	}
 	if transient(err) {
@@ -258,11 +286,21 @@ func (t *Team) joinSide(ctx context.Context, sr *sideRoom) (sideSess, error) {
 	case readErr != nil:
 		return sideSess{}, readErr
 	case in:
-		t.setFound(sr, s, team.ReportsJoined, "")
+		t.foundJoined(sr, s)
 		return s, nil
 	}
 	t.setFound(sr, s, team.ReportsRefused, errcodeOf(err))
 	return sideSess{}, &refusedJoinError{cause: err}
+}
+
+// foundJoined records that the member is in the room. The mail-in room is the one that is read, so
+// it is not found joined by the join: only judgeSideState says so, once the room's state verifies,
+// and nothing reads it before.
+func (t *Team) foundJoined(sr *sideRoom, s sideSess) {
+	if sr.purpose == proto.PurposeMailIn {
+		return
+	}
+	t.setFound(sr, s, team.ReportsJoined, "")
 }
 
 // memberOf is whether the member is in room, read from the joined rooms, never from an error's
@@ -294,15 +332,32 @@ func (t *Team) VerifyReports(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	check, err := t.judgeSideState(ctx, sr, s)
+	switch {
+	case errors.Is(err, matrix.ErrForbidden):
+		return forbidden
+	case err != nil:
+		return err
+	case check != "":
+		return exits.New(exits.CodeUntrusted, &t.cfg.Team, msgReportsUntrusted, exits.Team(t.cfg.Team), exits.Words(check))
+	}
+	return nil
+}
+
+// judgeSideState reads the joined room's state and judges it against main's verified roster,
+// and records what it found: joined when it verifies, untrusted with the check that failed (the
+// check's name is the first result), refused when the homeserver forbids the read (that error is
+// the second result, as is any other failure of the read, which records nothing).
+func (t *Team) judgeSideState(ctx context.Context, sr *sideRoom, s sideSess) (string, error) {
 	raw, err := s.c.RoomState(ctx, s.room)
 	switch {
 	case errors.Is(err, matrix.ErrForbidden):
 		t.setFound(sr, s, team.ReportsRefused, errcodeOf(err))
-		return forbidden
+		return "", err
 	case errors.Is(err, matrix.ErrNotFound):
 		raw = nil
 	case err != nil:
-		return err
+		return "", err
 	}
 	if verr := proto.VerifySide(sr.purpose, s.room, proto.StateEvents(raw), s.roster, s.a); verr != nil {
 		check := "state"
@@ -310,10 +365,10 @@ func (t *Team) VerifyReports(ctx context.Context) error {
 			check = trust.Check
 		}
 		t.setFound(sr, s, team.ReportsUntrusted, check)
-		return exits.New(exits.CodeUntrusted, &t.cfg.Team, msgReportsUntrusted, exits.Team(t.cfg.Team), exits.Words(check))
+		return check, nil
 	}
 	t.setFound(sr, s, team.ReportsJoined, "")
-	return nil
+	return "", nil
 }
 
 // faults is RP2: an event of a side room in an answer, which no filter names, is judged as A 7.6
@@ -321,6 +376,11 @@ func (t *Team) VerifyReports(ctx context.Context) error {
 // each is one line with its id, once, and never an item.
 func (s *sess) faults(join map[string]matrix.RoomUpdate) {
 	for _, sr := range s.t.sideRooms() {
+		if sr.purpose == proto.PurposeMailIn {
+			// The room seat reads mail-in, its events are judged and delivered as mail; no other
+			// seat's filter names it.
+			continue
+		}
 		s.faultsIn(join, sr.purpose)
 	}
 }
