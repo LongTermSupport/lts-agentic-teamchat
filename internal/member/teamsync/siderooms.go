@@ -171,10 +171,7 @@ func (t *Team) tryRoom(ctx context.Context, sr *sideRoom) error {
 	if err != nil || sr.purpose != proto.PurposeMailIn {
 		return err
 	}
-	check, err := t.judgeSideState(ctx, sr, s)
-	if err == nil && check != "" {
-		t.log.Printf("the mail-in room fails its %s check; it is not read", check)
-	}
+	_, err = t.judgeSideState(ctx, sr, s)
 	return err
 }
 
@@ -373,6 +370,10 @@ func (t *Team) judgeSideState(ctx context.Context, sr *sideRoom, s sideSess) (st
 			check = trust.Check
 		}
 		t.setFound(sr, s, team.ReportsUntrusted, check)
+		if sr.purpose == proto.PurposeMailIn {
+			// Whichever path judged it, the room seat's mail room that fails a check is told, by name.
+			t.log.Printf("the mail-in room fails its %s check; it is not read", check)
+		}
 		return check, nil
 	}
 	t.setFound(sr, s, team.ReportsJoined, "")

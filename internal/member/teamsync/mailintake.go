@@ -34,10 +34,10 @@ func (s *sess) mailJudge(ctx context.Context, j *judged, a answer) error {
 	}
 	up, present := a.resp.Join[room]
 	switch {
-	case present && len(up.Timeline.Events) > 0 && s.t.mailWaiting > 0:
+	case present && len(up.Timeline.Events) > 0 && s.t.mailPager.waiting() > 0:
 		// Mail is held: a later mail is not taken before it. The catch-up reads the whole of
 		// mail-in from the history and takes it in order, these events with the held ones.
-		s.t.mailWaiting += int64(len(up.Timeline.Events))
+		s.t.mailPager.arrived += int64(len(up.Timeline.Events))
 		j.batch.MailHeld += int64(len(up.Timeline.Events))
 	case present && len(up.Timeline.Events) > 0:
 		jr, err := s.judgeRoom(ctx, j, roomJudge{room: room, purpose: proto.PurposeMailIn, events: up.Timeline.Events, res: s.t.mres})
@@ -45,10 +45,10 @@ func (s *sess) mailJudge(ctx context.Context, j *judged, a answer) error {
 			return err
 		}
 		if len(jr.evs) > 0 {
-			s.t.mailWaiting += s.takeMail(j, jr)
+			s.t.mailPager.arrived += s.takeMail(j, jr)
 		}
 	}
-	if s.t.mailWaiting > 0 {
+	if s.t.mailPager.waiting() > 0 {
 		return s.mailCatchUp(ctx, j, room)
 	}
 	return nil
@@ -118,10 +118,35 @@ const mailRecheck = 5 * time.Second
 
 // pollFor is how long the next sync request waits for an event.
 func (s *sess) pollFor() time.Duration {
-	if s.t.mailWaiting > 0 {
+	if s.t.mailPager.waiting() > 0 {
 		return mailRecheck
 	}
 	return longPoll
+}
+
+// mailBacklogMax is the most events of mail-in's history one backlog read holds in memory; a
+// deeper backlog is told in the log, still on the homeserver, and read again from its head when more
+// mail arrives.
+const mailBacklogMax = 4096
+
+// mailPager is where the catch-up has got to, in memory only: the paging position of a read in
+// progress, what it has read so far (newest first), the mail read to the cursor and not yet taken
+// (oldest first), and how many events arrived by sync, untaken, since the read began.
+type mailPager struct {
+	reading bool
+	from    string
+	read    []json.RawMessage
+	ready   []json.RawMessage
+	arrived int64
+}
+
+// waiting is how many mail the seat still has to take or find.
+func (p *mailPager) waiting() int64 {
+	n := int64(len(p.ready)) + p.arrived
+	if p.reading {
+		n++
+	}
+	return n
 }
 
 // mailCatchUpPages is how many pages of mail-in one pass reads backwards to find the mail the cap
@@ -144,43 +169,43 @@ func (s *sess) mailCatchUp(ctx context.Context, j *judged, room string) error {
 	if view.MailPending >= state.MaxMailPending {
 		return nil
 	}
-	newest, reached, err := s.mailBackward(ctx, room)
+	p := &t.mailPager
+	if len(p.ready) == 0 {
+		if err := s.mailRead(ctx, j, room); err != nil {
+			return err
+		}
+	}
+	free := state.MaxMailPending - view.MailPending
+	if len(p.ready) == 0 || free <= 0 {
+		return nil
+	}
+	n := min(len(p.ready), free)
+	taking := p.ready[:n]
+	p.ready = p.ready[n:]
+	jr, err := s.judgeRoom(ctx, j, roomJudge{room: room, purpose: proto.PurposeMailIn, events: taking, res: t.mres})
 	if err != nil {
 		return err
 	}
-	if !reached {
-		j.lines = append(j.lines, fmt.Sprintf("mail-in: more than %d pages of mail wait; none taken this pass", mailCatchUpPages))
-		return nil
-	}
-	oldestFirst := make([]json.RawMessage, 0, len(newest))
-	for i := len(newest) - 1; i >= 0; i-- {
-		oldestFirst = append(oldestFirst, newest[i])
-	}
-	if len(oldestFirst) == 0 {
-		t.mailWaiting = 0
-		return nil
-	}
-	jr, err := s.judgeRoom(ctx, j, roomJudge{room: room, purpose: proto.PurposeMailIn, events: oldestFirst, res: t.mres})
-	if err != nil {
-		return err
-	}
-	t.mailWaiting = s.takeMail(j, jr)
+	p.arrived += s.takeMail(j, jr)
 	return nil
 }
 
-// mailBackward reads mail-in's reader mail from its head backwards, newest first, until a page holds
-// an event the store has; it answers what it read before that event and whether it got there.
-func (s *sess) mailBackward(ctx context.Context, room string) ([]json.RawMessage, bool, error) {
+// mailRead carries the read of mail-in's history on: backwards from its head, for at most
+// mailCatchUpPages pages a pass, to the first event the store has. At that event what was read
+// becomes the mail to take, oldest first; before it, the position is kept for the next pass.
+func (s *sess) mailRead(ctx context.Context, j *judged, room string) error {
 	t := s.t
-	var all []json.RawMessage
-	from := ""
-	for range mailCatchUpPages {
+	p := &t.mailPager
+	if !p.reading {
+		p.reading, p.from, p.read, p.arrived = true, "", nil, 0
+	}
+	for range t.mailPages {
 		page, err := s.c.Messages(ctx, room, matrix.MessagesRequest{
-			From: from, Dir: matrix.Backward, Limit: pageSize,
+			From: p.from, Dir: matrix.Backward, Limit: pageSize,
 			Types: []string{"m.room.message"}, Senders: []string{s.roster.Comms.Reader},
 		})
 		if err != nil {
-			return nil, false, err
+			return err
 		}
 		ids := make([]string, 0, len(page.Chunk))
 		for _, raw := range page.Chunk {
@@ -188,21 +213,35 @@ func (s *sess) mailBackward(ctx context.Context, room string) ([]json.RawMessage
 		}
 		view, err := t.cfg.Engine.View(t.cfg.Team, ids, nil, s.roster)
 		if err != nil {
-			return nil, false, err
+			return err
 		}
+		reached := page.End == ""
 		for _, raw := range page.Chunk {
 			if view.Seen(eventID(raw)) {
-				return all, true, nil
+				reached = true
+				break
 			}
-			all = append(all, raw)
+			p.read = append(p.read, raw)
 		}
-		if page.End == "" {
-			return all, true, nil
+		if len(p.read) > mailBacklogMax {
+			j.lines = append(j.lines, fmt.Sprintf("mail-in: more than %d mail wait to be read; they stay on the homeserver and are read again from its head when more arrives", mailBacklogMax))
+			*p = mailPager{}
+			return nil
 		}
-		if page.End == from {
-			return nil, false, errors.New("teamsync: a page of mail-in's history did not move: its end is the token it was read from")
+		if reached {
+			for i := len(p.read) - 1; i >= 0; i-- {
+				p.ready = append(p.ready, p.read[i])
+			}
+			p.reading, p.read = false, nil
+			if len(p.ready) == 0 {
+				p.arrived = 0
+			}
+			return nil
 		}
-		from = page.End
+		if page.End == p.from {
+			return errors.New("teamsync: a page of mail-in's history did not move: its end is the token it was read from")
+		}
+		p.from = page.End
 	}
-	return all, false, nil
+	return nil
 }

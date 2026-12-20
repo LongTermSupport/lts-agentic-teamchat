@@ -114,16 +114,47 @@ func (e *fakeEngine) addPending(rows ...state.Pending) {
 
 // seatReading starts the room seat with mail-in joined and named in its filter, the reader in the
 // room, and answers the world and the team.
-func (w *world) seatReading() *Team {
+func (w *world) seatReading() *Team { return w.seatReadingPages(mailCatchUpPages) }
+
+// seatReadingPages is seatReading for a seat whose catch-up reads pages of mail-in's history in a
+// pass, so a backlog deeper than a pass reads takes few mails to make.
+func (w *world) seatReadingPages(pages int) *Team {
 	w.t.Helper()
 	w.asRoomSeat()
 	w.writeMirror()
 	w.readerJoinsMailIn()
 	tm := w.newTeam()
+	tm.mailPages = pages
 	named := w.watchMailInNamed(tm)
-	w.startTeam(tm)
+	r := w.startTeam(tm)
+	// The team announces each poll and wait on channels of 64: a test that reads neither would stop
+	// the team at its sixty-fifth.
+	go func() {
+		for {
+			select {
+			case <-r.polls:
+			case <-r.waits:
+			case <-w.t.Context().Done():
+				return
+			}
+		}
+	}()
 	waitMailInJoined(w.t, tm)
 	named.wait(w.t)
+	// A test that fails stops reading the engine's batches, and the team would wait on its next
+	// persist for ever: the team is let go of by reading them while it stops.
+	w.t.Cleanup(func() {
+		go func() {
+			stop := time.After(30 * time.Second)
+			for {
+				select {
+				case <-w.eng.batches:
+				case <-stop:
+					return
+				}
+			}
+		}()
+	})
 	return tm
 }
 
@@ -292,7 +323,16 @@ func (w *world) mailIDsHeld(n int, held int64) []string {
 			}
 			heldSoFar += b.MailHeld
 		case <-time.After(15 * time.Second):
-			w.t.Fatalf("%d mail items taken, want %d; log: %s", len(got), n, w.log.String())
+			go func() {
+				for {
+					select {
+					case <-w.eng.batches:
+					case <-w.t.Context().Done():
+						return
+					}
+				}
+			}()
+			w.t.Fatalf("%d mail items taken (want %d) and %d held (want %d); log: %s", len(got), n, heldSoFar, held, w.log.String())
 		}
 	}
 	return got
@@ -309,5 +349,124 @@ func (w *world) expectNoMoreMail() {
 			}
 		}
 	case <-time.After(300 * time.Millisecond):
+	}
+}
+
+// drainsAsTimePasses drains the seat's mail, moves the fake clock on by the recheck interval and
+// collects what is taken, over and over, until total mail items were taken after the first ones in
+// got; it answers every id taken, in the order taken.
+func (w *world) drainsAsTimePasses(got []string, total int) []string {
+	w.t.Helper()
+	deadline := time.Now().Add(90 * time.Second)
+	for len(got) < total && time.Now().Before(deadline) {
+		w.eng.drainMail()
+		w.clk.Advance(mailRecheck)
+		select {
+		case b := <-w.eng.batches:
+			for _, it := range b.Items {
+				if it.Pending.Item == records.KindMail {
+					got = append(got, it.Pending.ID)
+				}
+			}
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	return got
+}
+
+// firstDifference is the index where got and want first differ, the length of the shorter if one is
+// a prefix of the other.
+func firstDifference(got, want []string) int {
+	for i := range min(len(got), len(want)) {
+		if got[i] != want[i] {
+			return i
+		}
+	}
+	return min(len(got), len(want))
+}
+
+// messagesCalls is the history reads of mail-in made since mark.
+func (w *world) messagesCalls(mark int) int {
+	n := 0
+	for _, r := range w.srv.Requests()[mark:] {
+		if r.Method == "GET" && strings.Contains(r.Path, "/messages") &&
+			(strings.Contains(r.Path, w.ids.MailIn) || strings.Contains(r.Path, strings.ReplaceAll(w.ids.MailIn, "!", "%21"))) {
+			n++
+		}
+	}
+	return n
+}
+
+// A backlog deeper than one pass reads still drains, in order and once each: the catch-up carries its
+// paging position across passes, and the mail it has read is taken from memory as the seat drains,
+// so the history is read once and not again from its head for every drain.
+func TestABacklogDeeperThanOnePassReadsStillDrainsInOrder(t *testing.T) {
+	w := newCommsWorld(t)
+	const pages = 2
+	w.seatReadingPages(pages)
+	const held = (pages+1)*pageSize + 30
+	posted := state.MaxMailPending + held
+	var ids []string
+	for i := range posted {
+		ids = append(ids, w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("mail %d", i))))
+	}
+	got := w.mailIDs(state.MaxMailPending)
+	mark := len(w.srv.Requests())
+	got = w.drainsAsTimePasses(got, posted)
+	if !slices.Equal(got, ids) {
+		t.Fatalf("%d mails taken, want the %d posted once each, in order; first difference at %d; log: %s", len(got), posted, firstDifference(got, ids), w.log.String())
+	}
+	w.expectNoMoreMail()
+	if calls, most := w.messagesCalls(mark), 3*(held/pageSize+1); calls > most {
+		t.Errorf("%d history reads for a backlog of %d, want at most %d: the history is read once, not from its head at every drain", calls, held, most)
+	}
+}
+
+// The catch-up reads back only as far as the newest mail the store already holds: with 150 mails
+// taken and a page of 100 events, the three held after them are found in the first page, which ends
+// in mail already taken, so the history is read once and not on to the room's start; the mail it
+// reads over is never taken again.
+func TestTheCatchUpStopsAtMailTheStoreHolds(t *testing.T) {
+	w := newCommsWorld(t)
+	w.seatReadingPages(1)
+	const before = 150
+	var ids []string
+	for i := range before {
+		ids = append(ids, w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("old %d", i))))
+	}
+	got := w.drainsAsTimePasses(w.mailIDs(state.MaxMailPending), before)
+	if !slices.Equal(got, ids) {
+		t.Fatalf("the first %d mails were not taken once each, in order: %d taken, first difference at %d", before, len(got), firstDifference(got, ids))
+	}
+	// The seat is full again, so the next three mails are held.
+	w.eng.addPending(pendingMail(state.MaxMailPending)...)
+	var late []string
+	for i := range 3 {
+		late = append(late, w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("late %d", i))))
+	}
+	w.expectHeld(3)
+	mark := len(w.srv.Requests())
+	taken := w.drainsAsTimePasses(nil, len(late))
+	if !slices.Equal(taken, late) {
+		t.Fatalf("after the drain %v were taken, want the three late mails %v once each, in order", taken, late)
+	}
+	w.expectNoMoreMail()
+	if calls := w.messagesCalls(mark); calls != 1 {
+		t.Errorf("the catch-up read mail-in's history %d times, want once: it ends at the mail the store holds", calls)
+	}
+}
+
+// expectHeld waits until n mails were counted as held in the engine's batches.
+func (w *world) expectHeld(n int64) {
+	w.t.Helper()
+	var held int64
+	deadline := time.After(15 * time.Second)
+	for held < n {
+		select {
+		case b := <-w.eng.batches:
+			held += b.MailHeld
+		case <-deadline:
+			w.t.Fatalf("%d mails counted held, want %d", held, n)
+		}
 	}
 }

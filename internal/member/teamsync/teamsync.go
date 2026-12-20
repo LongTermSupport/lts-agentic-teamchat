@@ -159,9 +159,11 @@ type Team struct {
 	mres *resolver
 	// mail is the counts of mail-in's refused events not yet told in the log.
 	mail mailLog
-	// mailWaiting is how many of the reader's mail the cap held and the catch-up has not yet taken:
-	// memory only, so a restart forgets the number and the catch-up finds the mail again.
-	mailWaiting int64
+	// mailPager is where the catch-up of the mail the cap held has got to: memory only, so a restart
+	// forgets it and the catch-up finds the mail again.
+	mailPager mailPager
+	// mailPages is how many pages of mail-in's history the catch-up reads in a pass.
+	mailPages int
 	// judging is held while an answer, or a builder's page, is judged, written and committed
 	// (judgingHold).
 	judging chan struct{}
@@ -228,7 +230,7 @@ func New(cfg Config) (*Team, error) {
 	}
 	l := newLogger(cfg.Log, cfg.Team)
 	t := &Team{
-		cfg: cfg, log: l, res: newResolver(l), wake: make(chan struct{}, 1), qmoved: make(chan struct{}, 1), qres: newResolver(l), mres: newResolver(l),
+		cfg: cfg, log: l, res: newResolver(l), wake: make(chan struct{}, 1), qmoved: make(chan struct{}, 1), qres: newResolver(l), mres: newResolver(l), mailPages: mailCatchUpPages,
 		pendingSaid: map[string]bool{}, markerSaid: map[string]bool{}, unheard: newBounded[struct{}](memorySize), faulted: newBounded[struct{}](memorySize),
 		reports: newSideRoom(proto.PurposeReports), meta: newSideRoom(proto.PurposeMeta), mailIn: newSideRoom(proto.PurposeMailIn),
 		flood: proto.Window{Times: map[string][]int64{}}, freeze: freezeDetector{clk: cfg.Clock},

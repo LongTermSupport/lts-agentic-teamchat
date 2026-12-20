@@ -83,9 +83,8 @@ func TestAMailInRoomWhosePowerLevelsAreBrokenIsNeverFoundJoined(t *testing.T) {
 	if slices.Contains(seen, team.ReportsJoined) {
 		t.Errorf("the room was found joined on the way to untrusted: %v", seen)
 	}
-	if log := w.log.String(); !strings.Contains(log, "the mail-in room fails its") {
-		t.Errorf("the log does not name the failed check: %q", log)
-	}
+	// The state is set before the line is written, so the line is waited for.
+	leakcheck.Poll(t, func() bool { return strings.Contains(w.log.String(), "the mail-in room fails its") })
 }
 
 // The room seat's sync names mail-in only after the room is found joined and verified, and then
