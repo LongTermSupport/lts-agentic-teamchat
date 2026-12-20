@@ -543,10 +543,7 @@ func (e *fakeEngine) Persist(_ context.Context, b team.Batch) (state.Floor, erro
 		if !slices.ContainsFunc(s.Pending, func(p state.Pending) bool { return p.ID == it.Pending.ID }) {
 			s.Pending = append(s.Pending, it.Pending)
 		}
-		// A stand-in for the engine's mail mark rule, which the engine's own tests prove.
-		if p := it.Pending; p.Item == records.KindMail && (s.MailMark == nil || p.SentMS >= s.MailMark.MS) {
-			s.MailMark = &state.MailMark{ID: p.ID, MS: p.SentMS}
-		}
+		raiseFakeMailMark(s, it.Pending)
 	}
 	// The questions keys as the engine's one writer leaves them (QX5, QS9): written only by a
 	// batch that holds them, dropped only by a demotion's.
@@ -569,6 +566,14 @@ func (e *fakeEngine) Persist(_ context.Context, b team.Batch) (state.Floor, erro
 	e.mu.Unlock()
 	e.batches <- b
 	return floor, nil
+}
+
+// raiseFakeMailMark is a stand-in for the engine's mail mark rule, which the engine's own tests prove:
+// the newest mail taken is the mark, and it never moves back.
+func raiseFakeMailMark(s *state.Store, p state.Pending) {
+	if p.Item == records.KindMail && (s.MailMark == nil || p.SentMS >= s.MailMark.MS) {
+		s.MailMark = &state.MailMark{ID: p.ID, MS: p.SentMS}
+	}
 }
 
 func (e *fakeEngine) ResetPosition(_ context.Context, _ paths.TeamID, epoch int64) error {

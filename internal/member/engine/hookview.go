@@ -250,8 +250,18 @@ func teamRole(h *held) TeamRole {
 		r.StandingFor, r.Returning = *h.health.StandingFor, h.health.Returning
 	}
 	r.Fenced = h.health.Fenced
-	r.RoomSeat = h.kind() == proto.KindRoomSeat
+	r.RoomSeat = roomSeat(h)
 	return r
+}
+
+// roomSeat is whether the team's verified roster names this seat its comms room seat. The bundle's kind
+// is not asked: it is a file, and the frame that tells the seat what to do takes the server's word.
+func roomSeat(h *held) bool {
+	if h.team == nil {
+		return false
+	}
+	roster, verified := h.team.Notices().Roster()
+	return verified && roster.Comms.RoomSeat != "" && roster.Comms.RoomSeat == h.userID
 }
 
 // tellTeams tells OnTeams the held teams when they differ from the last told; on the state

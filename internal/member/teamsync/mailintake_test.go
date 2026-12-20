@@ -144,13 +144,20 @@ func (w *world) seatReading() { w.seatReadingPages(mailCatchUpPages) }
 
 // seatReadingPages is seatReading for a seat whose catch-up reads pages of mail-in's history in a
 // pass, so a backlog deeper than a pass reads takes few mails to make.
-func (w *world) seatReadingPages(pages int) *Team {
+func (w *world) seatReadingPages(pages int) *Team { return w.seatReadingPrepared(pages, nil) }
+
+// seatReadingPrepared is seatReadingPages with prepare run on the team before it starts, for a test that
+// puts the pager in a state a run alone does not reach.
+func (w *world) seatReadingPrepared(pages int, prepare func(*Team)) *Team {
 	w.t.Helper()
 	w.asRoomSeat()
 	w.writeMirror()
 	w.readerJoinsMailIn()
 	tm := w.newTeam()
 	tm.mailPages = pages
+	if prepare != nil {
+		prepare(tm)
+	}
 	named := w.watchMailInNamed(tm)
 	r := w.startTeam(tm)
 	w.seatRun = r
@@ -258,6 +265,27 @@ func TestTheMailTheCapHoldsIsACountInTheHealth(t *testing.T) {
 	w.eng.drainMail()
 	if !w.healthBacklog(tm, func(n int64) bool { return n == 0 }) {
 		t.Fatalf("the health still counts %d mail held after the seat drained; log: %s", tm.healthNow().MailBacklog, w.log.String())
+	}
+}
+
+// A held mail whose event is later redacted never leaves the held set by being taken, so it would hold
+// `mail unread: N` above zero for good: the set is what the catch-up still has to find, and when the
+// catch-up reaches the end of the room with nothing in hand, nothing is left to find.
+func TestAHeldMailThatIsRedactedLeavesTheCount(t *testing.T) {
+	w := newCommsWorld(t)
+	// A held id whose event is gone from the server: the seat held it once, by id, and an admin has
+	// since redacted it, so no read of the room will ever take it and nothing but reaching the end of
+	// the room with nothing in hand can say it is not waiting.
+	ghost := "$" + strings.Repeat("g", 43)
+	tm := w.seatReadingPrepared(mailCatchUpPages, func(tm *Team) { tm.mailPager.hold(ghost) })
+	// The seat's passes run as the fake clock moves on; a count read before the first of them is zero
+	// whatever the pager holds, so the count is read after many.
+	for range 40 {
+		w.clk.Advance(mailRecheck)
+		time.Sleep(20 * time.Millisecond)
+	}
+	if n := tm.healthNow().MailBacklog; n != 0 {
+		t.Fatalf("the health counts %d mail held for an event the room does not hold; log: %s", n, w.log.String())
 	}
 }
 
@@ -991,14 +1019,19 @@ func TestARedactionOfADeliveredMailChangesNothing(t *testing.T) {
 // takeMail answers a redaction verdict of mail-in with a count and nothing else: it never withdraws
 // the mail it names, delivered or not, and never reaches the batch as an admin's redaction of an item.
 func TestTakeMailCountsARedactionAndAppliesNone(t *testing.T) {
-	s := &sess{}
+	s := &sess{t: &Team{}}
 	j := &judged{}
+	gone := "$" + strings.Repeat("r", 43)
+	s.t.mailPager.hold(gone)
 	jr := roomJudged{
 		lk: &memLookup{view: team.View{}},
-		vs: []proto.Verdict{{Outcome: proto.Redact, Redacts: "$" + strings.Repeat("r", 43)}},
+		vs: []proto.Verdict{{Outcome: proto.Redact, Redacts: gone}},
 	}
 	if held := s.takeMail(j, jr); held != 0 {
 		t.Errorf("a redaction held %d mail", held)
+	}
+	if n := len(s.t.mailPager.held); n != 0 {
+		t.Errorf("a redacted mail is still counted held (%d held ids)", n)
 	}
 	if len(j.batch.Redacts) != 0 || len(j.batch.Items) != 0 || j.batch.Counts.Redacted != 1 {
 		t.Errorf("the batch after a redaction: redacts %v, items %d, counted %d; want none applied and one counted",

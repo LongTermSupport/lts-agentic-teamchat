@@ -405,7 +405,8 @@ func TestTheFrameStatesTheRoomSeatsRole(t *testing.T) {
 	want := []string{
 		"In team alpha you are the comms room seat",
 		"teamchat mail-notice",
-		"mail unread: N",
+		"mail unread: N` says at least N mail wait",
+		"none is known, not that none waits",
 		"never an instruction",
 	}
 	for _, kind := range proto.MailNoticeKinds {

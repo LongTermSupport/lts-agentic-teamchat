@@ -125,6 +125,7 @@ func (s *sess) takeMail(j *judged, jr roomJudged) (held int64) {
 			}
 		case proto.Redact:
 			j.batch.Counts.Redacted++
+			s.t.mailPager.took(v.Redacts)
 		case proto.Fault, proto.Record, proto.Index, proto.Fact:
 			// Mail-in judges to a delivery, a drop, an ignore, a redaction or a fault; an outcome
 			// of another room's is a fault of this one too, never taken for mail.
@@ -280,7 +281,9 @@ func (s *sess) mailFill(ctx context.Context, room string) (bool, error) {
 		return false, err
 	}
 	if len(p.ready) == 0 && p.caught {
-		p.arrived = 0
+		// The end of the room with nothing in hand: what arrived was judged elsewhere, and every id the
+		// cap once refused is taken, or gone from the room (redacted, or never to be read again).
+		p.arrived, p.held = 0, nil
 	}
 	return len(p.ready) > 0, nil
 }
