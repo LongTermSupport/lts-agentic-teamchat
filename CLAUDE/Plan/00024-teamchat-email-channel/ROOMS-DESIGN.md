@@ -194,10 +194,17 @@ room a seat does not read. What is not: the mail-in event itself, its floor and 
   (`sender`), drops one carrying any typed key (`schema`), and delivers the rest as a new item
   kind `mail`: the text as data, shown to the model as outside text, never a ping, a verb or an
   address, whatever the body says. The body is held to the store's existing text cap.
-- **A floor, yes.** History is `shared`, so a seat started later could read every mail ever
-  posted. Mail-in gets a sync floor like main's: the time the seat first reads the room, kept per
-  room in the store's floor map (a new key, `mail-in`), so a replaced seat does not re-read old
-  mail, and a mail posted before the seat existed is not delivered by it.
+- **A floor, yes, set by the declaration.** History is `shared`, so a seat started later could
+  read every mail ever posted. Mail-in gets a floor like main's, **derived at every start from the
+  roster's applied `comms` value and never kept in the store**, so losing the store does not move
+  it, and it is **the time the room seat's declaration took effect**
+  (the homeserver timestamp of the roster event that first carried this seat as `comms.room_seat`),
+  not the time the seat first reads: a first-read floor would silently lose mail posted while no
+  seat ran, between the declaration and the first start or between a seat's death and its
+  replacement on a fresh store, and a lost mail is silent. A mail before the declaration is not
+  delivered; every mail after it is, once, through the ledger. A test holds that a mail posted
+  before the seat first starts is delivered when it starts, and that one posted before the
+  declaration is not. (Ruled by the coordinator, with this change to the floor.)
 - **Records.** A pending and a ledger row per delivered mail, keyed by event id with room
   `mail-in`, so recv, inbox and wait serve it and it is delivered once; the store's room fields
   accept `mail-in` for those two lists and no other. No receipt is owed: the reader is in no meta
@@ -205,3 +212,26 @@ room a seat does not read. What is not: the mail-in event itself, its floor and 
   per-mail memory stays in memory.
 - **Cost.** A member built before this refuses a store row for room `mail-in`, which is the safe
   direction; only the member binary reads that file.
+
+Rules the review added, all ruled by the coordinator, each with its test:
+
+1. **The judge does not trust the adapter's check.** It holds the body to the text cap itself and
+   refuses control characters and anything the adapter's grammar refuses; the test feeds it a body
+   the adapter would have refused.
+2. **Mail is shown through the existing fence and escape code** (`proto/fence.go`, `escape.go`).
+   A body holding a fence terminator, an envelope-looking line, a closed-verb line or a bidi or
+   zero-width character stays inside the fence and is never an address, a verb or a ping; a test
+   for each.
+3. **Pending mail has its own cap, 64 rows.** Past it nothing more is stored: a count of the mail
+   not stored is kept as a number, and shown as one line made of numbers (`mail unread: N`),
+   never a body and never an unbounded row list. The cap also bounds the duplicates in (5).
+4. **An edit or a redaction after delivery** is never delivered again and never changes the
+   ledger: an edit carries a typed key, so it is the schema drop above, and a redaction is no
+   message; a test for each, after the mail was delivered.
+5. **A fresh store** re-delivers the mail since the declaration (a duplicate, never a silent loss,
+   bounded by (3)); the one-notice-per-mail memory is in memory, so a new session takes the notice
+   again, the safe direction. A test holds it.
+6. **Faults collapse.** A fault in a mail room is never a halt and never a line each: today the
+   main path ignores a fault and the side-room path logs one line per event id from a bounded set;
+   for a mail room the faults of one pass are one line with a count, so an outsider who steers
+   the reader into posting cannot fill the log or stop the seat. A test posts a flood.
