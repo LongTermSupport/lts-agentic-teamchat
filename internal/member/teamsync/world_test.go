@@ -505,6 +505,10 @@ func (e *fakeEngine) View(_ paths.TeamID, ids, relations []string, _ proto.Roste
 			v.SeenIDs[l.ID] = true
 		}
 	}
+	if e.store.MailMark != nil {
+		mark := *e.store.MailMark
+		v.MailMark = &mark
+	}
 	for _, id := range relations {
 		if r, ok := e.related[id]; ok {
 			v.Events[id] = r
@@ -538,6 +542,10 @@ func (e *fakeEngine) Persist(_ context.Context, b team.Batch) (state.Floor, erro
 	for _, it := range b.Items {
 		if !slices.ContainsFunc(s.Pending, func(p state.Pending) bool { return p.ID == it.Pending.ID }) {
 			s.Pending = append(s.Pending, it.Pending)
+		}
+		// A stand-in for the engine's mail mark rule, which the engine's own tests prove.
+		if p := it.Pending; p.Item == records.KindMail && (s.MailMark == nil || p.SentMS >= s.MailMark.MS) {
+			s.MailMark = &state.MailMark{ID: p.ID, MS: p.SentMS}
 		}
 	}
 	// The questions keys as the engine's one writer leaves them (QX5, QS9): written only by a

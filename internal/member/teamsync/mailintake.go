@@ -205,6 +205,12 @@ type mailPager struct {
 	arrived int64
 	// held are the event ids of the mail the cap refused and no pass has taken since (see backlog).
 	held map[string]struct{}
+	// mark is the store's mail mark as this pager started, taken once at its first read: the catch-up
+	// takes nothing at or before it, in the room's order. markKnown is whether it was taken, and
+	// markPassed whether the read has gone by it. A mark taken later, by this run, is behind the cursor
+	// already and is not this one's business.
+	mark                  *state.MailMark
+	markKnown, markPassed bool
 }
 
 // waiting is how many mail the seat still has to take or find: the page in hand, the events that
@@ -413,14 +419,46 @@ func (s *sess) mailKeep(page matrix.MessagesPage) error {
 	if err != nil {
 		return err
 	}
+	if !p.markKnown {
+		p.mark, p.markKnown = view.MailMark, true
+	}
 	for _, raw := range page.Chunk {
 		id := eventID(raw)
-		if view.Seen(id) || before(raw, p.floorMS) || slices.ContainsFunc(p.ready, func(r json.RawMessage) bool { return eventID(r) == id }) {
+		if p.behindMark(raw, id) || view.Seen(id) || before(raw, p.floorMS) || slices.ContainsFunc(p.ready, func(r json.RawMessage) bool { return eventID(r) == id }) {
 			continue
 		}
 		p.ready = append(p.ready, raw)
 	}
 	return nil
+}
+
+// behindMark is whether the event is at or before the store's mail mark in the room's order, so taken
+// before a restart and not to be taken again. The read skips every event up to the one the mark names. A
+// mark whose event is gone (redacted by an admin, or the room rebuilt) is not seen at all: the time says
+// where it was, and the first event sent after that time ends the skipping, so mail is never held back
+// for good by a mark that points at nothing.
+func (p *mailPager) behindMark(raw json.RawMessage, id string) bool {
+	if p.mark == nil || p.markPassed {
+		return false
+	}
+	if id == p.mark.ID {
+		p.markPassed = true
+		return true
+	}
+	if ms, ok := mailSentMS(raw); ok && ms > p.mark.MS {
+		p.markPassed = true
+		return false
+	}
+	return true
+}
+
+// mailSentMS is the time the server gave a raw event, and whether it could be read.
+func mailSentMS(raw json.RawMessage) (int64, bool) {
+	v, err := proto.Parse(raw)
+	if err != nil {
+		return 0, false
+	}
+	return originTs(v), true
 }
 
 // mailFloorPages is how many pages of main's history one read of the floor goes back through: 100

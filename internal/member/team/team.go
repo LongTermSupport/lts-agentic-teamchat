@@ -201,6 +201,9 @@ type View struct {
 	// MailPending is how many pending rows are mail (state.MaxMailPending bounds it): the room
 	// seat's intake takes no more than the cap leaves.
 	MailPending int
+	// MailMark is the newest mail the store took, nil for none: a restart's catch-up of mail-in takes
+	// nothing at or before it, in the room's order.
+	MailMark *state.MailMark
 }
 
 // Seen is whether id is in pending or the ledger.

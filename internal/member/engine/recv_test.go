@@ -255,6 +255,40 @@ func TestARestoredItemThatIsGoneIsDroppedAndHoldsNothing(t *testing.T) {
 	}
 }
 
+// mailItem is a mail the room seat took at sent, as a sync leaves it.
+func mailItem(ops paths.TeamID, n int, sent int64, body string) team.Item {
+	return team.Item{
+		Pending: state.Pending{ID: evID(n), Room: proto.PurposeMailIn, Item: records.KindMail, SentMS: sent, From: agent(ops, 3)},
+		Verdict: proto.Verdict{Outcome: proto.Deliver, Kind: proto.KindMail, MailBody: body, Event: proto.Event{ID: evID(n), OriginTs: sent}},
+	}
+}
+
+// The store keeps the newest mail the room seat took (Plan 00024 Task 1.6): taking a mail sets the
+// mark, an older mail taken after it does not lower it, and the delivery and acknowledgement of the
+// mail, and the ledger forgetting it, leave it. A restart's catch-up takes nothing at or before it.
+func TestTakingMailKeepsTheNewestAsTheMark(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	w.held(ops)
+	if m := w.store(ops).MailMark; m != nil {
+		t.Fatalf("a store with no mail has the mark %+v", m)
+	}
+	w.persist(ops, mailItem(ops, 1, 100, "one"), mailItem(ops, 2, 200, "two"))
+	if m := w.store(ops).MailMark; m == nil || m.ID != evID(2) || m.MS != 200 {
+		t.Fatalf("the mark after two mail = %+v, want the second", m)
+	}
+	w.persist(ops, mailItem(ops, 3, 150, "older"))
+	if m := w.store(ops).MailMark; m == nil || m.ID != evID(2) {
+		t.Fatalf("an older mail lowered the mark to %+v", m)
+	}
+	done, out := w.serve(t.Context(), wire.OpRecv, wire.TeamsArgs{})
+	check(t, w.e.Ack(t.Context(), done.Ack))
+	st := w.store(ops)
+	if len(st.Pending) != 0 || st.MailMark == nil || st.MailMark.ID != evID(2) {
+		t.Fatalf("after the ack of %s the pending %d and the mark %+v, want none pending and the mark kept", out.kinds(), len(st.Pending), st.MailMark)
+	}
+}
+
 // A mail row has no floor: mail-in's place is the catch-up's cursor in memory, and the store's floors
 // are of the rooms the sync position governs. A floor named for mail-in is a store the schema refuses,
 // so no rule that sets floors from pending rows may name it, when rows are owed or when they leave.

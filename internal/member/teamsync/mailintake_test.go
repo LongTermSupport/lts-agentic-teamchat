@@ -425,6 +425,25 @@ func (w *world) expectNoMoreMail() {
 	}
 }
 
+// expectNoMailAsTimePasses fails if a mail item is taken while the fake clock moves on by the recheck
+// interval, many times: a seat that has mail to find asks again on every recheck, so a quiet of the
+// wall clock alone is no proof it has none.
+func (w *world) expectNoMailAsTimePasses() {
+	w.t.Helper()
+	for range 40 {
+		w.clk.Advance(mailRecheck)
+		select {
+		case b := <-w.eng.batches:
+			for _, it := range b.Items {
+				if it.Pending.Item == records.KindMail {
+					w.t.Fatalf("mail %s taken again", it.Pending.ID)
+				}
+			}
+		case <-time.After(25 * time.Millisecond):
+		}
+	}
+}
+
 // drainsAsTimePasses drains the seat's mail, moves the fake clock on by the recheck interval and
 // collects what is taken, over and over, until total mail items were taken after the first ones in
 // got; it answers every id taken, in the order taken.
@@ -1028,5 +1047,115 @@ func TestARefusedMailIsCountedOnceWhereverItIsMetAgain(t *testing.T) {
 	s.takeMail(j, fault)
 	if j.mailFaulted != 1 {
 		t.Errorf("one faulted mail met twice counted %d times, want 1", j.mailFaulted)
+	}
+}
+
+// forgetLedger is the ledger let go of what it held: the store's window of acknowledged items is
+// bounded, and the mail mark must outlast it.
+func (e *fakeEngine) forgetLedger() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.store.Ledger = []state.Ledger{}
+}
+
+// A mail delivered and acknowledged does not come back after a restart, however long ago: the store
+// keeps the newest mail taken as a mark that outlasts the ledger's window, and a fresh pager starts
+// after it, so the five mails the ledger has forgotten are not delivered again and the mail posted
+// since is, once.
+func TestAnAcknowledgedMailDoesNotComeBackAfterARestart(t *testing.T) {
+	w := newCommsWorld(t)
+	w.seatReading()
+	var before []string
+	for i := range 5 {
+		before = append(before, w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("before %d", i))))
+	}
+	if got := w.mailIDs(5); !slices.Equal(got, before) {
+		t.Fatalf("the first five were not taken in order: %v", got)
+	}
+	w.eng.drainMail()
+	w.eng.forgetLedger()
+	w.seatRun.stop()
+	err := <-w.seatRun.done
+	w.seatRun.done <- err // the run's own cleanup reads it again
+	if err != nil {
+		t.Fatalf("the first run ended with %v", err)
+	}
+	after := w.sayIn(w.ids.MailIn, peer, human("after the restart"))
+	tm := w.newTeam()
+	w.releaseRun(w.startTeam(tm))
+	waitMailInJoined(t, tm)
+	if got := w.mailIDsAsTimePasses(1); !slices.Equal(got, []string{after}) {
+		t.Fatalf("the restarted seat took %v, want only the mail posted since, %v", got, after)
+	}
+	w.expectNoMailAsTimePasses()
+}
+
+// More mail acknowledged than the ledger's window holds is the same: the mark is the newest taken,
+// whatever the ledger kept, so the oldest of a long history is not read as new.
+func TestMoreAcknowledgedMailThanTheLedgerHoldsStaysGone(t *testing.T) {
+	w := newCommsWorld(t)
+	w.seatReading()
+	const posted = 3 * state.MaxMailPending
+	var ids []string
+	for i := range posted {
+		ids = append(ids, w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("old %d", i))))
+		if (i+1)%state.MaxMailPending == 0 {
+			if got := w.mailIDs(state.MaxMailPending); !slices.Equal(got, ids[i+1-state.MaxMailPending:]) {
+				t.Fatalf("the mails up to %d were not taken in order: %v", i+1, got)
+			}
+			w.eng.drainMail()
+			w.eng.forgetLedger()
+		}
+	}
+	w.seatRun.stop()
+	err := <-w.seatRun.done
+	w.seatRun.done <- err // the run's own cleanup reads it again
+	if err != nil {
+		t.Fatalf("the first run ended with %v", err)
+	}
+	tm := w.newTeam()
+	w.releaseRun(w.startTeam(tm))
+	waitMailInJoined(t, tm)
+	w.expectNoMailAsTimePasses()
+}
+
+// rawMailEvent is a mail-in event of the reader, as the homeserver gives it.
+func rawMailEvent(id string, ts int64) json.RawMessage {
+	return json.RawMessage(fmt.Sprintf(`{"event_id":%q,"type":"m.room.message","sender":"@r:s","origin_server_ts":%d,"content":{"msgtype":"m.text","body":"x"}}`, id, ts))
+}
+
+// The mark's place is by the room's order: every event up to the one it names is behind it, and the
+// next is not. A mark whose event is gone is not seen at all: the time says where it was, so the first
+// event sent after that time ends the skipping, and a mark that points at nothing holds no mail back.
+func TestTheMailMarkIsPassedByPositionAndByTimeWhenItsEventIsGone(t *testing.T) {
+	const a, b, c, d = "$a", "$b", "$c", "$d"
+	mark := &state.MailMark{ID: b, MS: 200}
+	cases := map[string]struct {
+		events []json.RawMessage
+		behind []bool
+	}{
+		"the mark's event is seen": {
+			[]json.RawMessage{rawMailEvent(a, 100), rawMailEvent(b, 200), rawMailEvent(c, 200), rawMailEvent(d, 300)},
+			[]bool{true, true, false, false},
+		},
+		"the mark's event is gone": {
+			[]json.RawMessage{rawMailEvent(a, 100), rawMailEvent(c, 200), rawMailEvent(d, 300)},
+			[]bool{true, true, false},
+		},
+		"no mark takes everything": {
+			[]json.RawMessage{rawMailEvent(a, 100), rawMailEvent(b, 200)},
+			[]bool{false, false},
+		},
+	}
+	for name, tc := range cases {
+		p := &mailPager{mark: mark}
+		if name == "no mark takes everything" {
+			p.mark = nil
+		}
+		for i, raw := range tc.events {
+			if got := p.behindMark(raw, eventID(raw)); got != tc.behind[i] {
+				t.Errorf("%s: event %d behind the mark = %v, want %v", name, i, got, tc.behind[i])
+			}
+		}
 	}
 }

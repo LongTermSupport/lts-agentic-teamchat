@@ -165,6 +165,10 @@ func view(h *held, ids, relations []string, r proto.Roster) team.View {
 	for _, id := range relations {
 		related[id] = true
 	}
+	if s.MailMark != nil {
+		mark := *s.MailMark
+		v.MailMark = &mark
+	}
 	for _, p := range s.Pending {
 		if want[p.ID] {
 			v.SeenIDs[p.ID] = true
@@ -537,6 +541,9 @@ func addItems(s *state.Store, b team.Batch, now int64, absent bool) (map[string]
 		}
 		known[it.Pending.ID] = true
 		err := s.AddPending(p)
+		if err == nil && p.Item == records.KindMail {
+			raiseMailMark(s, p)
+		}
 		switch {
 		case err == nil && p.ForgeUntil != 0:
 			// An unproven ping keeps no verdict, so it is re-fetched and checked again before it
@@ -669,6 +676,14 @@ func raiseFloors(s *state.Store, left []state.Pending) (state.Floor, bool) {
 	}
 	after, _ := s.Sync.Floor(proto.PurposeMain)
 	return after, !after.Equal(before)
+}
+
+// raiseMailMark keeps p, a mail just taken, as the store's mail mark when it is the newest one taken:
+// the mark never moves back, so mail taken out of order does not let an acknowledged one return.
+func raiseMailMark(s *state.Store, p state.Pending) {
+	if s.MailMark == nil || p.SentMS >= s.MailMark.MS {
+		s.MailMark = &state.MailMark{ID: p.ID, MS: p.SentMS}
+	}
 }
 
 // fromServer is whether p is an event the server handed, which a floor must keep fetchable; a

@@ -229,8 +229,9 @@ Rules the review added, all ruled by the coordinator, each with its test:
    as one line made of numbers (`mail unread: N`), never a body and never a row list; a restart
    loses the count and not the mail, which the catch-up finds again. The catch-up reads mail-in
    **forward**, a page of the reader's messages at a time, from a cursor kept in memory: it starts
-   at the room's beginning, skips mail the store already holds (by id) and mail before the floor
-   above, judges the rest in order and takes as much as the cap leaves, and moves the cursor on, so
+   at the room's beginning, skips mail the store already holds (by id), mail before the floor
+   above and everything up to the store's **mail mark**, judges the rest in order and takes as much
+   as the cap leaves, and moves the cursor on, so
    a seat that restarts finds its place again and no read holds more than a page, whatever the
    backlog or however much refused mail lies in it. Each pass reads a bounded number of pages; a
    long backlog drains over several passes. A limited sync answer (the homeserver showed only the
@@ -240,8 +241,15 @@ Rules the review added, all ruled by the coordinator, each with its test:
    kept in memory (never stored); a floor that cannot be found is a named health fault that status
    shows, the rest of the pass goes on, and it is looked for again after a minute. A page with no
    end token is the end of the history, whatever it holds; a page with an end token is read on
-   from it. A
-   refused mail is counted once by its id, in memory. Tests: 70 mails posted, 64 taken, the seat
+   from it. The mail mark is the newest mail the seat took, its event id and time, a key of the
+   store of its own, raised as a mail is taken and never lowered, and kept for as long as the store
+   is, not for a window as the ledger's ids are: an acknowledged mail does not return after a
+   restart, however old the room is or however much mail the ledger has let go of. The catch-up
+   reads from the room's beginning and skips by position up to the event the mark names; a mark
+   whose event is gone is passed by time instead (the first event sent after it), so a mark that
+   points at nothing holds no mail back. A refused mail is counted once by its id, in memory.
+   Tests: an acknowledged mail does not return after a restart, nor does more than the ledger
+   holds; the mark's place by position and by time; and: 70 mails posted, 64 taken, the seat
    drains, the other 6 delivered once each; the same with a restart in the middle, and with a fresh
    store; 4097 refused mails and then one valid mail, which is taken; a gap in a limited answer.
    The cap also bounds the duplicates in (5).

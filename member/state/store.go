@@ -175,7 +175,12 @@ type Store struct {
 	Owed     []Owed     `json:"owed,omitempty"`
 	Sent     []Sent     `json:"sent,omitempty"`
 	Recorded []Recorded `json:"recorded,omitempty"`
-	Outbox   Outbox     `json:"outbox"`
+	// MailMark is the newest mail the room seat took (Plan 00024 Task 1.6), absent for none: a
+	// restart's catch-up of mail-in takes nothing at or before it, in the room's order, however
+	// many mail the ledger has since let go of. It is a key of its own, not a floor: a floor
+	// names a millisecond and its events, and two mail can share one.
+	MailMark *MailMark `json:"mail_mark,omitempty"`
+	Outbox   Outbox    `json:"outbox"`
 	// Questions is the room's question index, null for a seat with none (SPEC-n3f QX5).
 	Questions *proto.QuestionsState `json:"questions"`
 	// RemindedMS is the latest due time this seat has reminded; RemindLate the open questions a
@@ -183,6 +188,12 @@ type Store struct {
 	RemindedMS int64    `json:"reminded_ms"`
 	RemindLate []int64  `json:"remind_late"`
 	Run        StoreRun `json:"run"`
+}
+
+// MailMark is a mail's event id and the time the server gave it.
+type MailMark struct {
+	ID string `json:"id"`
+	MS int64  `json:"ms"`
 }
 
 // Sync is the sync position, its restore epoch and the room floors.
@@ -864,6 +875,7 @@ func (s *Store) check(c *rules) {
 	h, agent := proto.AgentHandle(s.UserID, server)
 	c.need(agent && h.Seat == s.Seat && len(s.UserID) <= maxUserID, "user_id is not the agent of this seat on the team's server")
 	s.Sync.check(c)
+	c.need(s.MailMark == nil || proto.ValidEventID(s.MailMark.ID) && validMS(s.MailMark.MS), "mail_mark is not an event id and a time")
 	c.need(s.Pending != nil && s.Awaiting != nil && s.Missed != nil && s.Ledger != nil && s.Receipts != nil, "a list is not a list")
 	s.checkPending(c, server)
 	s.checkDelivered(c, server)
