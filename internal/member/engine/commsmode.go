@@ -24,7 +24,34 @@ var ErrMailAccountAlone = errors.New("engine: a mail account's engine holds that
 // isMail is whether h's seat is a mail account: its bundle said so at the add, or its team has
 // learned it since (a bundle that was torn at the add and read later).
 func (h *held) isMail() bool {
-	return h.commsKind != "" || (h.team != nil && h.team.CommsKind() != "")
+	return h.aloneErr == "" && (h.commsKind != "" || (h.team != nil && h.team.CommsKind() != ""))
+}
+
+// enforceMailAlone judges the one-team rule again, on the state goroutine, for a team that learned
+// it is a mail account after its add (a bundle that was torn then and read since). The learner is
+// taken down alone, its goroutine cancelled and the reason shown as its health, so the team beside
+// it is served as an ordinary team and not refused for a neighbour's file.
+func (e *Engine) enforceMailAlone() {
+	live := 0
+	for _, h := range e.teams {
+		if !h.removed && h.aloneErr == "" {
+			live++
+		}
+	}
+	if live < 2 {
+		return
+	}
+	for id, h := range e.teams {
+		if h.removed || !h.isMail() {
+			continue
+		}
+		h.aloneErr = fmt.Sprintf("%v: team %s learned it is a mail account beside another team", ErrMailAccountAlone, id)
+		e.logf("team %s: %s", id, h.aloneErr)
+		if h.cancel != nil {
+			h.cancel()
+		}
+		e.publish()
+	}
 }
 
 // checkMailAlone is the refusal of adding h, on the state goroutine: any other team held and either
@@ -47,20 +74,18 @@ func (e *Engine) checkMailAlone(h *held) error {
 // args opens a refused op. The engine holds a mail team alone (checkMailAlone), so the refusal is
 // for the one team it serves.
 func (e *Engine) mailRefusal(ctx context.Context, op string) (wire.Done, bool) {
-	if slices.Contains(commsAllowed, op) {
-		return wire.Done{}, false
-	}
 	mail := false
 	if err := e.do(ctx, func() {
+		e.enforceMailAlone()
 		for _, h := range e.teams {
-			if !h.removed && h.team != nil && h.team.CommsKind() != "" {
+			if !h.removed && h.isMail() {
 				mail = true
 			}
 		}
 	}); err != nil {
 		return doneOf(err), true
 	}
-	if !mail {
+	if !mail || slices.Contains(commsAllowed, op) {
 		return wire.Done{}, false
 	}
 	return doneOf(exits.New(exits.CodeUsage, nil, msgMailAccount, exits.Name(op))), true

@@ -5,8 +5,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
@@ -99,6 +101,43 @@ func TestASecondMailTeamIsRefused(t *testing.T) {
 	if !errors.Is(err, ErrMailAccountAlone) {
 		t.Fatalf("a second mail team: %v, want ErrMailAccountAlone", err)
 	}
+}
+
+// The rule is judged again when a team learns its kind: a seat whose bundle was torn at the add looks
+// ordinary then, so it is added beside an ordinary team, and reads as a mail account later. The one
+// taken down is the learner, with the reason named; the ordinary team keeps serving every op, and is
+// not refused by a neighbour's file.
+func TestATeamThatLearnsItIsAMailAccountBesideAnotherIsTakenDownAlone(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	w.held(tid(t, "ops"))
+	torn := tid(t, "alpha")
+	f := w.fake(torn)
+	check(t, w.e.Add(t.Context(), torn, w.seat(torn, true, encodeStore(t, w.newStore(torn))), nil, ""))
+	<-f.running
+	f.mu.Lock()
+	f.commsKind = proto.PurposeMailIn
+	f.mu.Unlock()
+
+	d := w.e.Serve(t.Context(), wire.Request{Op: wire.OpSay, Args: []byte(`{}`)}, &recorder{})
+	if d.Error != nil && strings.Contains(d.Error.Message, "mail account") {
+		t.Fatalf("an ordinary team's say was refused for a neighbour's kind: %+v", d)
+	}
+	var hl team.Health
+	var stopped <-chan struct{}
+	w.local(func() { hl, stopped = w.e.teams[torn].shown(), w.e.teams[torn].stopped })
+	if !hl.Down || !strings.Contains(hl.DownCause, "holds that one team only") {
+		t.Errorf("the learner's health is %+v, want down with the one-team reason", hl)
+	}
+	select {
+	case <-stopped:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the learner's team goroutine was not stopped")
+	}
+	w.local(func() {
+		if o := w.e.teams[tid(t, "ops")].shown(); o.Down || o.Stopped != "" {
+			t.Errorf("the ordinary team was shown %+v by a neighbour's file", o)
+		}
+	})
 }
 
 // A mail team alone is held, and ordinary teams together are held as before.

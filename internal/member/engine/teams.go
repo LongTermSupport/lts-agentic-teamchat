@@ -106,6 +106,8 @@ type held struct {
 	bundleErr string
 	// commsKind is the kind of mail account seat.json said at the add, "" for an ordinary seat.
 	commsKind string
+	// aloneErr is why the one-team rule took the team down after its add, "" while it has not.
+	aloneErr string
 
 	// The flags sit together so the struct carries no padding; each is described above.
 	refused        bool
@@ -118,6 +120,9 @@ type held struct {
 // shown is the team's health as the sends and status read it: a send-side stop is a stop.
 func (h *held) shown() team.Health {
 	hl := h.health
+	if h.aloneErr != "" {
+		hl.Down, hl.DownCause = true, h.aloneErr
+	}
 	if hl.Stopped == "" {
 		hl.Stopped = h.sendStop
 	}
