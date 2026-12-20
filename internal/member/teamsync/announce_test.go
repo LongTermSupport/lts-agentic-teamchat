@@ -88,19 +88,19 @@ func (w *world) announceLands(t *testing.T, n int) {
 	}
 }
 
-// announceTo advances the clock by d until n announces have been posted, and waits for them to be in
+// announceTo advances the clock by maxBackoff until n announces have been posted, and waits for them to be in
 // the meta room. After each advance the post is given a window with the clock still: an advance
 // fires every wait the team has armed, the session's stall waits among them, so advancing at every
 // look ends each session before the announce is posted, and one made before the announce has armed
 // its wait is lost and made again. A post that was tried and did not land is a lost answer, and the
 // next advance fires the retry's wait too.
-func (w *world) announceTo(t *testing.T, n int, d time.Duration) {
+func (w *world) announceTo(t *testing.T, n int) {
 	t.Helper()
-	for steps := 0; !(w.announcePuts() >= n && w.announceLanded(n)); steps++ {
+	for steps := 0; w.announcePuts() < n || !w.announceLanded(n); steps++ {
 		if steps == announceSteps {
-			t.Fatalf("%d announces posted after %d advances of %s, want %d", w.announcePuts(), steps, d, n)
+			t.Fatalf("%d announces posted after %d advances of %s, want %d", w.announcePuts(), steps, maxBackoff, n)
 		}
-		w.clk.Advance(d)
+		w.clk.Advance(maxBackoff)
 		for i := 0; i < announceWindow && w.announcePuts() < n; i++ {
 			runtime.Gosched()
 		}
@@ -112,7 +112,7 @@ func (w *world) announceTo(t *testing.T, n int, d time.Duration) {
 func TestALinkAnnouncesItsKitOnce(t *testing.T) {
 	w := newWorld(t)
 	w.joinedOwedTeam(newFakeReceipts())
-	w.announceTo(t, 1, maxBackoff)
+	w.announceTo(t, 1)
 	if got := w.announces(); len(got) != 1 || got[0] != user(me) {
 		t.Fatalf("announces = %v, want one from this member", got)
 	}
@@ -162,7 +162,7 @@ func TestAnAnnounceWhoseRequestIsLostIsPostedAfterTheRetryWait(t *testing.T) {
 	w := newWorld(t)
 	w.srv.Inject(fakehs.Fault{Method: http.MethodPut, Path: "kitannounce", Drop: true})
 	w.joinedOwedTeam(newFakeReceipts())
-	w.announceTo(t, 1, maxBackoff)
+	w.announceTo(t, 1)
 	if got := w.announces(); len(got) != 1 || got[0] != user(me) {
 		t.Fatalf("announces = %v, want one from this member", got)
 	}
@@ -173,12 +173,12 @@ func TestAnAnnounceWhoseRequestIsLostIsPostedAfterTheRetryWait(t *testing.T) {
 func TestANewRunAnnouncesAgain(t *testing.T) {
 	w := newWorld(t)
 	w.joinedOwedTeam(newFakeReceipts())
-	w.announceTo(t, 1, maxBackoff)
+	w.announceTo(t, 1)
 	// A run's first announce is under a transaction ID taken from the wall clock when it starts, so
 	// the second run starts a wall later, as one never starts in the same millisecond as the first.
 	w.clk.StepWall(1000)
 	tm := w.newTeam(withReceipts(newFakeReceipts()))
 	w.startTeam(tm)
 	waitMetaJoined(t, tm)
-	w.announceTo(t, 2, maxBackoff)
+	w.announceTo(t, 2)
 }
