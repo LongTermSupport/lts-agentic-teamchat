@@ -90,7 +90,7 @@ func TestFrame(t *testing.T) {
 	}, state.DeliverySocket)
 	want := proto.FrameText + "\n\n" +
 		"team alpha: you are myrepo.2+desk.podman, the coordinator (coordinator: myrepo.2+desk.podman). Builds the thing.\n" +
-		"In team alpha you direct the team's agents: load the teamchat:coordinator skill, your procedure, now and at every launch; ask the humans with teamchat ask-human --team alpha, and follow up with teamchat questions --team alpha.\n" +
+		"In team alpha you direct the team's agents: load the teamchat:coordinator skill, your procedure, now and at every launch; ask the humans with teamchat ask-human --team alpha, and follow up with teamchat questions --team alpha. Your terminal is not read: after a message went through teamchat, print at most one line in it (a stop rule that names a prefix is that line), never the message again; print a failure, never hide it.\n" +
 		"team beta: you are myrepo.3+desk.podman, the worker; the team has no coordinator now.\n" +
 		workerLine("beta") + "\n" +
 		"team gamma: you are ?, the member (coordinator: ?).\n" +
@@ -390,5 +390,33 @@ func TestDenyRefusesTheCall(t *testing.T) {
 	}
 	if empty := string(Deny("").Line); !strings.Contains(empty, `"permissionDecision":"deny"`) {
 		t.Fatalf("a denial with no reason allowed the call: %s", empty)
+	}
+}
+
+// A coordinator's terminal is read by no one: its frame tells it to print one line at most after a
+// message went through teamchat, to print a failure and never hide it, and to treat a stop rule's
+// required prefix as that one line. The text names no project's stop rule (issue 167).
+func TestTheCoordinatorFrameSaysItsTerminalIsNotRead(t *testing.T) {
+	role := string(tmplRoleCoordinator)
+	for _, want := range []string{
+		"Your terminal is not read",
+		"at most one line",
+		"print a failure, never hide it",
+		"a stop rule that names a prefix",
+	} {
+		if !strings.Contains(role, want) {
+			t.Errorf("the coordinator's role line lacks %q:\n%s", want, role)
+		}
+	}
+	for _, other := range []string{string(tmplRoleWorker), string(tmplRoleLiaison), string(tmplRoleProbe)} {
+		if strings.Contains(other, "Your terminal is not read") {
+			t.Errorf("a role other than the coordinator's carries the terminal rule: %s", other)
+		}
+	}
+	if strings.Contains(role, "STOPPING BECAUSE") {
+		t.Errorf("the shared text names one project's stop rule: %s", role)
+	}
+	if len(role) > 700 {
+		t.Errorf("the coordinator's role line is %d bytes, over the 700 the frame keeps it to", len(role))
 	}
 }
