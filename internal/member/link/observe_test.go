@@ -170,8 +170,7 @@ func TestEveryReturnOfAnswerHookIsSettled(t *testing.T) {
 	}
 	returns := 0
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
-		switch n.(type) {
-		case *ast.FuncLit:
+		if _, lit := n.(*ast.FuncLit); lit {
 			return false
 		}
 		ret, ok := n.(*ast.ReturnStmt)

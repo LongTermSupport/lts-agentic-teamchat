@@ -68,14 +68,21 @@ func TestRenderKeepsClaudeCodeTheOnlyOneInTheRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service := string(text)[strings.Index(string(text), "[Service]"):]
+	_, service, found := strings.Cut(string(text), "[Service]")
+	if !found {
+		t.Fatalf("the unit has no [Service] section:\n%s", text)
+	}
+	beforeExec, _, found := strings.Cut(service, execStartKey)
+	if !found {
+		t.Fatalf("the unit has no ExecStart:\n%s", text)
+	}
 	for _, want := range []string{"Environment=CLAUDE_CODE_DISABLE_AGENT_VIEW=1", "Environment=DISABLE_AUTOUPDATER=1"} {
 		if n := strings.Count(service, "\n"+want+"\n"); n != 1 {
 			t.Errorf("the [Service] section holds %q %d times, want once:\n%s", want, n, text)
 		}
-	}
-	if strings.Index(string(text), "Environment=DISABLE_AUTOUPDATER=1") > strings.Index(string(text), execStartKey) {
-		t.Errorf("the unit sets its environment after ExecStart:\n%s", text)
+		if !strings.Contains(beforeExec, "\n"+want+"\n") {
+			t.Errorf("the unit sets %q after ExecStart:\n%s", want, text)
+		}
 	}
 }
 

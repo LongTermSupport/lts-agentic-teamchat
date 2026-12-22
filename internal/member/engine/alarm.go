@@ -225,10 +225,10 @@ func (e *Engine) sendSilent(rep alarm.Report) {
 // episode was, in whole minutes.
 func silentText(r alarm.Report) string {
 	parts := []string{"no sign of life for " + minutes(r.SilentFor)}
-	switch {
-	case r.Unproven == 0:
+	switch r.Unproven {
+	case 0:
 		parts = append(parts, "no delivery unproven")
-	case r.Unproven == 1:
+	case 1:
 		parts = append(parts, "1 delivery unproven (oldest "+r.OldestID+")")
 	default:
 		parts = append(parts, fmt.Sprintf("%d deliveries unproven (oldest %s)", r.Unproven, r.OldestID))
