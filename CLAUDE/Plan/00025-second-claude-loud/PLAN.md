@@ -1,6 +1,6 @@
 # Plan 00025: a refused second Claude Code is loud
 
-**Status**: Not Started
+**Status**: In Progress
 **Created**: 2026-12-22
 **Owner**: dev
 **Priority**: High
@@ -46,12 +46,29 @@ one step, are separate (the first is the launcher's).
 
 ### Phase 1: the record and the logs
 
-- [ ] ⬜ **Task 1.1**: read before writing: where `teamchat status` renders its text, where the
-  delivery text for the first conversation is assembled, whether the keeper has a log line to
-  write and a channel from the link, and whether the link, keeper and engine of one run always run
-  one binary (the kit is assembled per binary, so likely); write each answer here before Task 1.3
-  onward.
-- [ ] ⬜ **Task 1.2**: `member/state`: `session.json` gains `refused_claude` (pid, start ticks,
+- [x] ✅ **Task 1.1**: read before writing. What the code says:
+  - **Status text.** `teamchat status` prints `records.Team` rows built by `teamRecords`
+    (`internal/member/engine/status.go`); `records.Team.Problems` is "what is wrong with this seat's
+    team and what to run" and `teamProblems` builds it, so the refusal is one more problem on each
+    team row, with its fix. `status.json` (read by the status line) is built by `buildStatus` and
+    gets the new `second_claude`.
+  - **How the engine learns it.** A refused hook returns before `tellSession`, and
+    `SessionFacts` carries `Idle`, which `takeSession` always takes, so the refusal must not ride
+    on `SessionFacts`. It gets its own engine call, `NoteSecondClaude`, run on the state goroutine
+    like `SetSession`; the link repeats it from `session.json` when it starts, so a restarted link
+    shows a record already made. The first Claude's liveness is a function the link gives the
+    engine's configuration (pid and start ticks from `session.json`, checked with the link's own
+    process reader), nil read as alive.
+  - **The delivery's line.** The facts lines after a delivery's entries (`answered:`, `held back:`, and the others) are rendered in `proto/delivery.go`; the refusal is one more such line,
+    `second claude:`, taken from the engine's trailing facts.
+  - **Keeper.** The messages the link handles from the keeper are add, remove, owed, pid, claude
+    and token; I found no link-to-keeper kind to carry a refusal, so no keeper line (the decision
+    below stands).
+  - **One binary.** `link` is a verb of the one member binary (`internal/member/wiring`), and the
+    engine runs inside the link, so those two cannot differ; the keeper is the same binary's verb
+    by the kit's one-binary tree, which Task 1.2 confirms by reading the keeper's start before it
+    claims no migration.
+- [x] ✅ **Task 1.2**: `member/state`: `session.json` gains `refused_claude` (pid, start ticks,
   at_ms, count; omitted when none, so a file written before it reads as it was); strict decode and
   its rules, tests first, including the largest session still within `MaxSession` and the count's
   cap. The effect on an older reader is named in the task's commit: the strict reader of a binary
