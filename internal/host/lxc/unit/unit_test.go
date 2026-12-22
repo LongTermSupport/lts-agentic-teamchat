@@ -59,6 +59,26 @@ func TestRenderNeverStartsAtBootOrByItself(t *testing.T) {
 	}
 }
 
+// The owner's decision (issue 187): Claude Code is the only one in a run. Agent view's on-demand
+// daemon is off and the auto-updater is off, each as its own Environment line in [Service], once,
+// so the unit, which runs claude directly, is the one place that sets them. This is the detector of
+// the class: a session unit that lets Claude Code start a second process or replace itself.
+func TestRenderKeepsClaudeCodeTheOnlyOneInTheRun(t *testing.T) {
+	text, err := Render(session(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := string(text)[strings.Index(string(text), "[Service]"):]
+	for _, want := range []string{"Environment=CLAUDE_CODE_DISABLE_AGENT_VIEW=1", "Environment=DISABLE_AUTOUPDATER=1"} {
+		if n := strings.Count(service, "\n"+want+"\n"); n != 1 {
+			t.Errorf("the [Service] section holds %q %d times, want once:\n%s", want, n, text)
+		}
+	}
+	if strings.Index(string(text), "Environment=DISABLE_AUTOUPDATER=1") > strings.Index(string(text), execStartKey) {
+		t.Errorf("the unit sets its environment after ExecStart:\n%s", text)
+	}
+}
+
 func TestRenderRefusesAValueOutsideItsGrammar(t *testing.T) {
 	cases := map[string]struct {
 		edit  func(*Session)
