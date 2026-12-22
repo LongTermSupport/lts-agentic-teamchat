@@ -29,29 +29,35 @@ func shipped(t *testing.T, root string, allowed ...string) []string {
 	t.Helper()
 	skip := []string{".git", ".claude", "untracked", "CLAUDE", "node_modules"}
 	var found []string
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	tree, err := os.OpenRoot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if cerr := tree.Close(); cerr != nil {
+			t.Error(cerr)
+		}
+	}()
+	fsys := tree.FS()
+	err = fs.WalkDir(fsys, ".", func(rel string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		rel, rerr := filepath.Rel(root, path)
-		if rerr != nil {
-			return rerr
-		}
 		if d.IsDir() {
 			if slices.Contains(skip, rel) {
-				return filepath.SkipDir
+				return fs.SkipDir
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() || slices.Contains(allowed, filepath.ToSlash(rel)) || strings.HasSuffix(rel, "_test.go") {
+		if !d.Type().IsRegular() || slices.Contains(allowed, rel) || strings.HasSuffix(rel, "_test.go") {
 			return nil
 		}
-		raw, rerr := os.ReadFile(path)
+		raw, rerr := fs.ReadFile(fsys, rel)
 		if rerr != nil {
 			return rerr
 		}
 		if bytes.IndexByte(raw, 0) < 0 && switchOn.Match(raw) {
-			found = append(found, filepath.ToSlash(rel))
+			found = append(found, rel)
 		}
 		return nil
 	})

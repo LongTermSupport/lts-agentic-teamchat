@@ -72,6 +72,23 @@ func unusableStandby(standby *StandbyFacts, announced []string) []status.Problem
 	return nil
 }
 
+// problemWithCause is one failover problem under its own words. A problem names its cause as a fixed
+// class and never carries an error's own text: the cause goes to the diagnostic sink, and a sink that
+// cannot be written adds a problem of its own.
+func (t *Tick) problemWithCause(team Team, what, fix string, cause error) []status.Problem {
+	problems := []status.Problem{{What: what, Fix: fix}}
+	if cause == nil {
+		return problems
+	}
+	if err := t.cfg.Diag(team.ID, what, cause); err != nil {
+		problems = append(problems, status.Problem{
+			What: "the tick's diagnostic output cannot be written, so the cause of a failover step is lost",
+			Fix:  "check that the admin binary's standard error is writable",
+		})
+	}
+	return problems
+}
+
 // failoverStep is the coordinator switch decision for one tick, taken under the team lock: the
 // problems it adds to the team's record. It decides nothing without a view, with a restore
 // recorded, or for a team that declares no standby, and it keeps no runs then either.
@@ -87,38 +104,24 @@ func (t *Tick) failoverStep(ctx context.Context, team Team, f *facts) []status.P
 		return nil
 	}
 	path := t.cfg.FailoverPath(team.ID)
-	// A problem names its cause as a fixed class and never carries an error's own text: the cause
-	// goes to the diagnostic sink, under the problem's own words.
-	bad := func(what, fix string, cause error) []status.Problem {
-		problems := []status.Problem{{What: what, Fix: fix}}
-		if cause != nil {
-			if err := t.cfg.Diag(team.ID, what, cause); err != nil {
-				problems = append(problems, status.Problem{
-					What: "the tick's diagnostic output cannot be written, so the cause of a failover step is lost",
-					Fix:  "check that the admin binary's standard error is writable",
-				})
-			}
-		}
-		return problems
-	}
 	// A restore, a carry or a drill import under way makes no switch, and a guard that cannot tell
 	// is the same: the runs are kept as they were. The problem says both causes, the sink which.
 	if err := t.cfg.FailoverGuard(team.ID); err != nil {
-		return bad("the coordinator switch is held while a restore, a carry or a drill import is recorded, or the guard could not tell whether one is",
+		return t.problemWithCause(team, "the coordinator switch is held while a restore, a carry or a drill import is recorded, or the guard could not tell whether one is",
 			"finish or remove a record, or see the tick's diagnostic output for what the guard could not read; the switch is decided again at the next tick", err)
 	}
 	// A start time that cannot be read would be stored as zero, and a restart of the homeserver would
 	// not show against it (Plan 00002 Task 4.8): the step decides nothing and says so.
 	if f.unit.ActiveSince.IsZero() {
-		return bad("the homeserver's start time cannot be read, so a restart of it would not be seen", "check that the homeserver's unit state can be read", nil)
+		return t.problemWithCause(team, "the homeserver's start time cannot be read, so a restart of it would not be seen", "check that the homeserver's unit state can be read", nil)
 	}
 	prev, found, err := failover.Load(path)
 	if err != nil {
-		return bad("the failover record cannot be read", "inspect the team's failover.json in the status directory, and remove it once it is understood", err)
+		return t.problemWithCause(team, "the failover record cannot be read", "inspect the team's failover.json in the status directory, and remove it once it is understood", err)
 	}
 	bootID, bootMS, err := t.cfg.Boot()
 	if err != nil {
-		return bad("the failover step cannot read the boot clock", "check that the host's boot id and boot clock can be read", err)
+		return t.problemWithCause(team, "the failover step cannot read the boot clock", "check that the host's boot id and boot clock can be read", err)
 	}
 	now := failover.Stamp{BootID: bootID, BootMS: bootMS, HomeserverSinceMS: f.unit.ActiveSince.UnixMilli()}
 	reading := failover.Reading{
@@ -148,7 +151,7 @@ func (t *Tick) failoverStep(ctx context.Context, team Team, f *facts) []status.P
 	if decision.Kind != failover.KindNone {
 		if err := t.cfg.Failover.Apply(ctx, team.ID, decision); err != nil {
 			// The runs are kept as they were, so the next tick decides the same again.
-			return bad("the coordinator switch could not be made", "see the tick's diagnostic output for the cause", err)
+			return t.problemWithCause(team, "the coordinator switch could not be made", "see the tick's diagnostic output for the cause", err)
 		}
 	}
 	if decision.Damped && standby.Acting == standby.Standby {
@@ -158,7 +161,7 @@ func (t *Tick) failoverStep(ctx context.Context, team Team, f *facts) []status.P
 		})
 	}
 	if err := failover.Save(path, failover.Saved{State: next, Stamp: now}, t.cfg.GID); err != nil {
-		return append(problems, bad("the failover record cannot be written", "check the status directory is writable and has space", err)...)
+		return append(problems, t.problemWithCause(team, "the failover record cannot be written", "check the status directory is writable and has space", err)...)
 	}
 	return problems
 }

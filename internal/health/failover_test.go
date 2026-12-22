@@ -529,13 +529,13 @@ func TestAGuardThatRefusesMakesNoSwitch(t *testing.T) {
 // the guard could not tell.
 
 // diagFor is the cause the tick gave its sink for the failover problem what, and whether it gave one.
-func (w *world) diagFor(what string) (error, bool) {
+func (w *world) diagFor(what string) (bool, error) {
 	for _, d := range w.diags {
 		if d.what == what {
-			return d.err, true
+			return true, d.err
 		}
 	}
-	return nil, false
+	return false, nil
 }
 
 func TestAFailedSwitchSaysItsCauseOnTheDiagnosticSink(t *testing.T) {
@@ -546,7 +546,7 @@ func TestAFailedSwitchSaysItsCauseOnTheDiagnosticSink(t *testing.T) {
 	for range failover.AbsentAfter {
 		w.tick1(t, b)
 	}
-	got, said := w.diagFor("the coordinator switch could not be made")
+	said, got := w.diagFor("the coordinator switch could not be made")
 	if !said || !errors.Is(got, cause) {
 		t.Fatalf("the sink got %v (said %v), want the cause %v", got, said, cause)
 	}
@@ -564,7 +564,7 @@ func TestACorruptRunsFileSaysItsCauseOnTheDiagnosticSink(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.tick1(t, b)
-	if got, said := w.diagFor("the failover record cannot be read"); !said || got == nil {
+	if said, got := w.diagFor("the failover record cannot be read"); !said || got == nil {
 		t.Fatalf("the sink got %v (said %v), want the decode error", got, said)
 	}
 }
@@ -576,7 +576,7 @@ func TestAGuardSaysItsCauseAndItsProblemNamesBothCauses(t *testing.T) {
 	w.presence(t, "offline")
 	w.tick1(t, b)
 	const held = "the coordinator switch is held while a restore, a carry or a drill import is recorded, or the guard could not tell whether one is"
-	got, said := w.diagFor(held)
+	said, got := w.diagFor(held)
 	if !said || !errors.Is(got, cause) || len(sw.got) != 0 {
 		t.Fatalf("the sink got %v (said %v), decisions %+v; problems %v", got, said, sw.got, whats(w.record(t, "alpha").Problems))
 	}

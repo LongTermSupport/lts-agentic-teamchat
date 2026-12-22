@@ -68,14 +68,49 @@ var (
 	tokenValue = "s" + "yt" + "_YWxwaGE" + "_AbCdEfGhIj" + "KlMnOpQr" + "_1a2B3c"
 )
 
+// causeCase is one cause and what the line written for it must and must not hold.
+type causeCase struct {
+	cause      string
+	mustNot    []string
+	mustHave   []string
+	mustBeLess int
+}
+
+// checkCause writes tc's cause through the seam's sink and holds the line to tc.
+func checkCause(t *testing.T, tc causeCase) {
+	t.Helper()
+	var out strings.Builder
+	m := (&fakeMachine{root: t.TempDir()}).machine()
+	m.failover, m.diag = true, &out
+	team, err := paths.ParseTeamID("alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.failoverSeam(nil).Diag(team, "the coordinator switch could not be made", errors.New(tc.cause)); err != nil {
+		t.Fatal(err)
+	}
+	line := out.String()
+	if strings.Count(line, "\n") != 1 || !strings.HasSuffix(line, "\n") {
+		t.Fatalf("diagnostic output %q is not one line", line)
+	}
+	for _, s := range tc.mustNot {
+		if strings.Contains(line, s) {
+			t.Errorf("diagnostic output %q carries %q", line, s)
+		}
+	}
+	for _, s := range tc.mustHave {
+		if !strings.Contains(line, s) {
+			t.Errorf("diagnostic output %q lost %q", line, s)
+		}
+	}
+	if tc.mustBeLess != 0 && len(line) >= tc.mustBeLess {
+		t.Errorf("diagnostic output is %d bytes, want under %d", len(line), tc.mustBeLess)
+	}
+}
+
 func TestACauseIsWrittenAsOneBoundedLineWithNothingSecretInIt(t *testing.T) {
 	long := strings.Repeat("x ", 400)
-	for name, tc := range map[string]struct {
-		cause      string
-		mustNot    []string
-		mustHave   []string
-		mustBeLess int
-	}{
+	for name, tc := range map[string]causeCase{
 		"plain":           {cause: "the child could not write the roster", mustHave: []string{"the child could not write the roster"}},
 		"a path":          {cause: "open /var/lib/teamchat/alpha/failover.json: permission denied", mustHave: []string{"/var/lib/teamchat/alpha/failover.json", "permission denied"}},
 		"a newline":       {cause: "first\nsecond\r\nthird", mustNot: []string{"\r", "first\nsecond"}, mustHave: []string{"first second", "third"}},
@@ -85,35 +120,7 @@ func TestACauseIsWrittenAsOneBoundedLineWithNothingSecretInIt(t *testing.T) {
 		"a password":      {cause: "login refused: password: hunter2hunter2 for web.1", mustNot: []string{"hunter2"}, mustHave: []string{"login refused"}},
 		"a long run":      {cause: "the child said 0123456789abcdef0123456789abcdef0123456789abcdef", mustNot: []string{"0123456789abcdef0123456789abcdef"}, mustHave: []string{"the child said"}},
 	} {
-		t.Run(name, func(t *testing.T) {
-			var out strings.Builder
-			m := (&fakeMachine{root: t.TempDir()}).machine()
-			m.failover, m.diag = true, &out
-			team, err := paths.ParseTeamID("alpha")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := m.failoverSeam(nil).Diag(team, "the coordinator switch could not be made", errors.New(tc.cause)); err != nil {
-				t.Fatal(err)
-			}
-			line := out.String()
-			if strings.Count(line, "\n") != 1 || !strings.HasSuffix(line, "\n") {
-				t.Fatalf("diagnostic output %q is not one line", line)
-			}
-			for _, s := range tc.mustNot {
-				if strings.Contains(line, s) {
-					t.Errorf("diagnostic output %q carries %q", line, s)
-				}
-			}
-			for _, s := range tc.mustHave {
-				if !strings.Contains(line, s) {
-					t.Errorf("diagnostic output %q lost %q", line, s)
-				}
-			}
-			if tc.mustBeLess != 0 && len(line) >= tc.mustBeLess {
-				t.Errorf("diagnostic output is %d bytes, want under %d", len(line), tc.mustBeLess)
-			}
-		})
+		t.Run(name, func(t *testing.T) { checkCause(t, tc) })
 	}
 }
 
