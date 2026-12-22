@@ -310,7 +310,8 @@ func silentDetail(r alarm.Report) *proto.SilentDetail {
 
 // sendSilent posts the episode's notice for each of the teams that can, beside the state goroutine,
 // each send's outcome taken back by the state goroutine: a failed send is logged, shown in status
-// and sent again to that team (armRetry).
+// and sent again to that team (armRetry). A held team that cannot post now is sent it again too,
+// at the same back-off, so it is told once it can.
 func (e *Engine) sendSilent(ids []paths.TeamID, epoch uint64) {
 	type job struct {
 		id paths.TeamID
@@ -318,8 +319,14 @@ func (e *Engine) sendSilent(ids []paths.TeamID, epoch uint64) {
 	}
 	var jobs []job
 	for _, id := range ids {
-		if h := e.teams[id]; h != nil && e.postable(h) {
+		h := e.teams[id]
+		switch {
+		case h == nil || h.removed:
+		case e.postable(h):
 			jobs = append(jobs, job{id, h.team.Notices()})
+		default:
+			e.stopRetry(id)
+			e.armRetry(id, epoch)
 		}
 	}
 	s := e.alarm.notice

@@ -17,6 +17,12 @@
 // the report time are. A refusal that arrives when the earlier ones are a
 // window old or older starts a fresh count and a fresh silence clock.
 //
+// The stray-refusal rule means a deaf conversation whose refusals come
+// further apart than the window is not reported by the refused-hooks path:
+// hooks fire at turn boundaries, so turns longer than the window (15 minutes
+// by default) space the refusals that far. Unproven deliveries cover that
+// case: a delivery written and not proven is owed whatever the refusals do.
+//
 // A Tracker is not safe for concurrent use; the engine's state goroutine owns
 // it.
 package alarm

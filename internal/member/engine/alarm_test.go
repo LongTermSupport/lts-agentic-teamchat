@@ -547,3 +547,93 @@ func TestASignOfLifeStopsTheRetries(t *testing.T) {
 		t.Fatalf("%d attempts after a sign of life", n)
 	}
 }
+
+// bravoDown is a world with a second team held and down when the report is made: the report is at
+// the 15th minute, the notice goes to alpha, and bravo is waited for.
+func bravoDown(t *testing.T) (*alarmWorld, paths.TeamID) {
+	t.Helper()
+	aw := newAlarmWorld(t)
+	b := tid(t, "bravo")
+	aw.live(b)
+	aw.e.SetHealth(b, team.Health{Down: true})
+	aw.refusing(15, "chain")
+	calls := aw.waitCalls(1)
+	if calls[0].team != aw.a {
+		t.Fatalf("the first notice went to %v, want alpha", calls[0].team)
+	}
+	armed := false
+	aw.local(func() { armed = aw.e.alarm.retry[b] != nil })
+	if !armed {
+		t.Fatalf("no retry is armed for the team that could not post at the report")
+	}
+	return aw, b
+}
+
+// retried moves the clock one retry delay on, the timer waited for, and lets the state goroutine
+// take what it fired.
+func (aw *alarmWorld) retried(d time.Duration) {
+	aw.t.Helper()
+	aw.awaitDue(d)
+	aw.clk.Advance(d)
+	aw.settleHooks()
+}
+
+// A team that cannot post at the report is skipped, and its notice is sent when it can: one notice
+// to alpha at the report, one to bravo at the retry that follows its coming up, none twice, all of
+// the one episode.
+func TestATeamDownAtTheReportIsToldWhenItComesUp(t *testing.T) {
+	aw, b := bravoDown(t)
+	start := aw.clk.Boot() - 15*time.Minute
+	aw.retried(time.Minute)
+	aw.awaitDue(2 * time.Minute)
+	aw.clk.Advance(time.Minute)
+	aw.e.SetHealth(b, team.Health{})
+	aw.settleHooks()
+	if n := len(aw.ends.tried()); n != 1 {
+		t.Fatalf("%d attempts before the retry that follows bravo coming up: %+v", n, aw.ends.tried())
+	}
+	aw.clk.Advance(time.Minute)
+	aw.waitCalls(2)
+	tried := aw.ends.tried()
+	if len(tried) != 2 || tried[1].team != b || tried[1].at != start+18*time.Minute || tried[1].txn != tried[0].txn {
+		t.Fatalf("attempts %+v, want one to alpha then one to bravo at 18 minutes of the same episode", tried)
+	}
+	aw.clk.Advance(time.Hour)
+	aw.settleHooks()
+	if n := len(aw.ends.tried()); n != 2 {
+		t.Fatalf("%d attempts after both were told: %+v", n, aw.ends.tried())
+	}
+	if got := aw.alarmProblemsNow(); len(got) != 1 {
+		t.Fatalf("status after both were told: %+v", got)
+	}
+}
+
+// A sign of life before the team comes up cancels its notice.
+func TestASignOfLifeCancelsTheNoticeOfATeamThatWasDown(t *testing.T) {
+	aw, b := bravoDown(t)
+	aw.retried(time.Minute)
+	aw.awaitDue(2 * time.Minute)
+	aw.accepted()
+	aw.e.SetHealth(b, team.Health{})
+	aw.clk.Advance(2 * time.Hour)
+	aw.settleHooks()
+	if tried := aw.ends.tried(); len(tried) != 1 {
+		t.Fatalf("attempts after a sign of life: %+v", tried)
+	}
+}
+
+// A team that never comes up is tried again at 1, 2, 4, 8 minutes then every 15, and a sign of life
+// ends it.
+func TestATeamThatNeverComesUpIsRetriedToTheCapUntilALife(t *testing.T) {
+	aw, _ := bravoDown(t)
+	for _, d := range []time.Duration{time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 15 * time.Minute, 15 * time.Minute} {
+		aw.retried(d)
+	}
+	aw.awaitDue(15 * time.Minute)
+	aw.accepted()
+	aw.clk.Advance(2 * time.Hour)
+	aw.settleHooks()
+	if tried := aw.ends.tried(); len(tried) != 1 {
+		t.Fatalf("attempts of a team that never came up: %+v", tried)
+	}
+}
