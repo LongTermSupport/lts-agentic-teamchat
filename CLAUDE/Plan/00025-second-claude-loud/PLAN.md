@@ -74,7 +74,7 @@ one step, are separate (the first is the launcher's).
   cap. The effect on an older reader is named in the task's commit: the strict reader of a binary
   from before this key refuses a file that has it as an unknown key, which holds no harm only while
   one run's processes share a binary (Task 1.1).
-- [ ] ⬜ **Task 1.3**: `internal/member/link`: `acceptWith` records the refused process before it
+- [x] ✅ **Task 1.3**: `internal/member/link`: `acceptWith` records the refused process before it
   returns `msgOneClaude`; the doc comment on `AcceptFacts` ("a refusal changes nothing") says what
   it now changes. A refused hook fires on every tool call of the second Claude, so the file is not
   written per refusal: it is written on the first refusal of each distinct process and then when

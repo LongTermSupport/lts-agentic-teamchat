@@ -80,6 +80,10 @@ type Session struct {
 	started bool
 	// pidKnown is closed once the keeper has told the session's pid.
 	pidKnown chan struct{}
+	// refused is the last second Claude Code refused, and refusals how many times it was: the
+	// count lives here between the writes to session.json.
+	refused  *state.Process
+	refusals int64
 }
 
 // newSession reads session.json back. One that is missing is a session not yet started; one
@@ -90,6 +94,10 @@ func newSession(d sessionDeps) (*Session, error) {
 	switch {
 	case err == nil:
 		s.file, s.claude, s.started = f, f.Claude, f.Started()
+		if f.Refused != nil {
+			p := f.Refused.Process()
+			s.refused, s.refusals = &p, f.Refused.Count
+		}
 	case errors.Is(err, fs.ErrNotExist):
 	case errors.As(err, new(*state.InvalidError)):
 		if _, logErr := fmt.Fprintf(d.log, "link: session.json does not decode, so it starts afresh: %v\n", err); logErr != nil {
@@ -247,7 +255,7 @@ func (s *Session) acceptWith(f Facts, edit func(*state.Session)) error {
 		return err
 	}
 	if s.claude != nil && *s.claude != claude {
-		return refuseFacts(exits.CodeClaude, msgOneClaude)
+		return s.refuseSecond(claude)
 	}
 	if refused := s.checkTranscript(f); refused != nil {
 		return refused
@@ -260,6 +268,47 @@ func (s *Session) acceptWith(f Facts, edit func(*state.Session)) error {
 		edit(&next)
 	}
 	return s.keep(f, next, claude)
+}
+
+// refuseSecond is the refusal of facts from a second Claude Code (issue 183), with the refusal
+// recorded: session.json names the process at its first refusal and at each power of ten after,
+// the count in between kept in memory, and one log line names both processes the first time. A
+// record or line that cannot be written is reported with the refusal, never in place of it. The
+// run's own facts are untouched.
+func (s *Session) refuseSecond(second state.Process) error {
+	refusal := refuseFacts(exits.CodeClaude, msgOneClaude)
+	first := s.refused == nil || *s.refused != second
+	if first {
+		s.refused, s.refusals = &second, 1
+	} else {
+		s.refusals++
+	}
+	var failed []error
+	if first || isPowerOfTen(s.refusals) {
+		next := s.file
+		next.Refused = &state.RefusedClaude{PID: second.PID, StartTicks: second.StartTicks, AtMS: s.d.clock.WallMS(), Count: s.refusals}
+		if err := s.writeLocked(next); err != nil {
+			failed = append(failed, fmt.Errorf("link: record the refused second Claude Code in session.json: %w", err))
+		}
+	}
+	if first {
+		if _, err := fmt.Fprintf(s.d.log, "link: a second Claude Code (pid %d) was refused; this run's own is pid %d, the only conversation that receives deliveries\n",
+			second.PID, s.claude.PID); err != nil {
+			failed = append(failed, fmt.Errorf("link: log the refused second Claude Code: %w", err))
+		}
+	}
+	return errors.Join(append([]error{refusal}, failed...)...)
+}
+
+// isPowerOfTen is whether n is 10, 100, 1000 and on.
+func isPowerOfTen(n int64) bool {
+	if n < 10 {
+		return false
+	}
+	for n%10 == 0 {
+		n /= 10
+	}
+	return n == 1
 }
 
 // chain is the peer and its parents up to the session's process, which must be found, with

@@ -1,0 +1,127 @@
+package link
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+)
+
+// secondClaude adds a second Claude Code to the process table under the session's process, with
+// its hook shell and the CLI the hook runs, and is the facts that CLI tells: claude is its pid.
+func (w *factsWorld) secondClaude(t *testing.T, claude int, ticks int64) Facts {
+	t.Helper()
+	w.proc.add(claude, pidSession, ticks)
+	w.proc.add(claude+1, claude, ticks+1)
+	w.proc.add(claude+2, claude+1, ticks+2)
+	sock, err := paths.InboxSocket(w.inbox, claude)
+	check(t, err)
+	return Facts{Op: wire.OpHookPrompt, Peer: claude + 2, SessionID: sessA, Socket: sock,
+		Transcript: w.cfgDir + "/projects/-work-my-repo-x/" + sessA + ".jsonl"}
+}
+
+// started is a world whose first Claude Code has been accepted.
+func (w *factsWorld) started(t *testing.T) {
+	t.Helper()
+	w.s.SetSessionPID(state.Process{PID: pidSession, StartTicks: 1000})
+	check(t, w.s.AcceptFacts(w.facts(wire.OpHookSessionStart, sessA, state.SourceStartup)))
+}
+
+func (w *factsWorld) refusedClaude(t *testing.T) *state.RefusedClaude {
+	t.Helper()
+	return w.sessionFile(t).Refused
+}
+
+func refusedLines(w *factsWorld) int {
+	return strings.Count(w.log.String(), "second Claude Code")
+}
+
+// A second Claude Code is refused as it always was, and the refusal is now recorded: the process,
+// when, and a count, in session.json, with one log line naming both processes.
+func TestARefusedSecondClaudeIsRecorded(t *testing.T) {
+	w := newFactsWorld(t)
+	w.started(t)
+	second := w.secondClaude(t, 201, 2000)
+	w.clk.Advance(5_000_000_000)
+	refusedWith(t, w.s.AcceptFacts(second), exits.CodeClaude, "one Claude Code per run")
+	got := w.refusedClaude(t)
+	want := state.RefusedClaude{PID: 201, StartTicks: 2000, AtMS: w.clk.WallMS(), Count: 1}
+	if got == nil || *got != want {
+		t.Fatalf("refused_claude = %+v, want %+v", got, want)
+	}
+	if n := refusedLines(w); n != 1 {
+		t.Fatalf("%d log lines about the second Claude Code, want 1: %q", n, w.log.String())
+	}
+	if line := w.log.String(); !strings.Contains(line, "pid 201") || !strings.Contains(line, "pid 101") {
+		t.Fatalf("the log line does not name both processes: %q", line)
+	}
+	if f := w.sessionFile(t); f.Claude == nil || f.Claude.PID != pidClaude {
+		t.Fatalf("the refusal changed the run's own Claude Code: %+v", f.Claude)
+	}
+}
+
+// The same process refused again is counted in memory and written at the tens, never logged
+// again; another process is a new record and a new line; a new link carries on from the file.
+func TestARefusedProcessIsWrittenAtTheFirstAndEachPowerOfTen(t *testing.T) {
+	w := newFactsWorld(t)
+	w.started(t)
+	second := w.secondClaude(t, 201, 2000)
+	written := map[int64]bool{}
+	for i := int64(1); i <= 101; i++ {
+		refusedWith(t, w.s.AcceptFacts(second), exits.CodeClaude, "one Claude Code per run")
+		if r := w.refusedClaude(t); r.Count != lastWritten(i) {
+			t.Fatalf("after %d refusals session.json counts %d, want %d", i, r.Count, lastWritten(i))
+		}
+		written[w.refusedClaude(t).Count] = true
+	}
+	if !written[1] || !written[10] || !written[100] || written[2] || written[11] {
+		t.Fatalf("counts written %v, want exactly the first and each power of ten", written)
+	}
+	if n := refusedLines(w); n != 1 {
+		t.Fatalf("%d log lines for one process refused 101 times, want 1", n)
+	}
+	third := w.secondClaude(t, 211, 3000)
+	refusedWith(t, w.s.AcceptFacts(third), exits.CodeClaude, "one Claude Code per run")
+	if r := w.refusedClaude(t); r.PID != 211 || r.Count != 1 {
+		t.Fatalf("another process: refused_claude = %+v, want pid 211 count 1", r)
+	}
+	if n := refusedLines(w); n != 2 {
+		t.Fatalf("%d log lines for two processes, want 2", n)
+	}
+	// A pid reused with another start time is another process.
+	reused := w.secondClaude(t, 211, 4000)
+	refusedWith(t, w.s.AcceptFacts(reused), exits.CodeClaude, "one Claude Code per run")
+	if r := w.refusedClaude(t); r.StartTicks != 4000 || r.Count != 1 || refusedLines(w) != 3 {
+		t.Fatalf("a reused pid: refused_claude = %+v, %d lines", r, refusedLines(w))
+	}
+	// A new link knows the process from the file and says nothing again.
+	again := w.open(t)
+	again.SetSessionPID(state.Process{PID: pidSession, StartTicks: 1000})
+	refusedWith(t, again.AcceptFacts(reused), exits.CodeClaude, "one Claude Code per run")
+	if refusedLines(w) != 3 {
+		t.Fatalf("a new link logged a process the file already holds: %q", w.log.String())
+	}
+}
+
+// lastWritten is the count session.json holds after n refusals of one process: the largest
+// power of ten, or one, that is at most n.
+func lastWritten(n int64) int64 {
+	last := int64(1)
+	for p := int64(10); p <= n; p *= 10 {
+		last = p
+	}
+	return last
+}
+
+// The first Claude Code's own facts are never taken for a refusal.
+func TestTheFirstClaudeIsNotRecordedAsRefused(t *testing.T) {
+	w := newFactsWorld(t)
+	w.started(t)
+	check(t, w.s.AcceptFacts(w.facts(wire.OpHookPrompt, sessA, "")))
+	if r := w.refusedClaude(t); r != nil || refusedLines(w) != 0 {
+		t.Fatalf("the first Claude Code recorded as refused: %+v", r)
+	}
+}
