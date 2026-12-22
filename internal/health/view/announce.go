@@ -21,9 +21,12 @@ const (
 
 // announces is, for a team that declares a standby, the declared seats that posted a kit announce
 // in the meta room within proto.KitAnnounceFresh of the view's clock, by the homeserver's own
-// timestamp (Plan 00002 Task 1.6a). A seat with none, or only an older one, is left out: its kit may
-// predate the announce, or it may have restarted onto one that does not post it, and the tick reads
-// either as a kit that cannot stand in. A read the homeserver fails is the view's error.
+// timestamp on the event (Plan 00002 Task 1.6a). The cutoff itself is the view's clock minus the
+// window, so a host clock that is skewed moves the window by the skew; a clock ahead of the
+// homeserver's hides announces it should believe, and one behind it believes older ones. A seat
+// with none, or only an older one, is left out: its kit may predate the announce, or it may have
+// restarted onto one that does not post it, and the tick reads either as a kit that cannot stand
+// in. A read the homeserver fails is the view's error.
 func (r *reader) announces(ctx context.Context) error {
 	team := r.in.Team
 	if len(team.Standbys) == 0 || team.Coordinator == "" || r.in.Rooms.Meta == "" {

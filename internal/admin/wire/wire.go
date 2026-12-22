@@ -10,6 +10,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"sync"
@@ -67,6 +68,9 @@ type machine struct {
 	stateOwnerUID uint32
 	// failover is the host's switch for the coordinator failover (FailoverEnv); off by default.
 	failover bool
+	// diag is where the health tick says the cause of a failover step that could not go on:
+	// the admin binary's stderr. With none the tick is given no sink, and refuses the failover.
+	diag io.Writer
 }
 
 func production() machine {
@@ -76,6 +80,7 @@ func production() machine {
 		readPin:    func() (host.Pin, error) { return admin.ReadPin("") },
 		runner:     execx.OS{}, dial: units.SystemBus, kernel: guestroot.LinuxKernel{},
 		stateOwnerUID: rootUID, failover: os.Getenv(FailoverEnv) == FailoverOn,
+		diag: os.Stderr,
 	}
 }
 
@@ -124,7 +129,7 @@ func (m machine) system(digest string) (*admin.System, error) {
 			LXCOnlinePath: func(t paths.TeamID) string { return root + paths.LXCOnlineFile(t) },
 			GID:           gid,
 			// Plan 00002: the coordinator failover, given only while the host's switch is on.
-			Failover: seam.Failover, Boot: seam.Boot, Period: seam.Period, FailoverPath: seam.Path, FailoverGuard: seam.Guard,
+			Failover: seam.Failover, Boot: seam.Boot, Period: seam.Period, FailoverPath: seam.Path, FailoverGuard: seam.Guard, Diag: seam.Diag,
 			// The child verbs cannot read the switch: the timer's run records it where every roster
 			// derivation does, and no other verb writes it.
 			RecordSwitch: func() error { return failover.SetArmed(root+paths.FailoverArmedFile, m.failover) },

@@ -3,6 +3,7 @@ package wire
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"reflect"
 	"slices"
@@ -110,7 +111,7 @@ func (f *fakeMachine) machine() machine {
 			f.n.pins++
 			return host.Pin{MemoryHigh: "512M", Version: pinVersion(f.tuwunel)}, f.pinErr
 		},
-		runner: &execx.Fake{}, kernel: guestroot.LinuxKernel{}, kitOwner: f.kitOwner,
+		runner: &execx.Fake{}, kernel: guestroot.LinuxKernel{}, kitOwner: f.kitOwner, diag: io.Discard,
 		dial: func(context.Context) (units.Conn, error) {
 			f.n.dials++
 			if f.conn != nil {

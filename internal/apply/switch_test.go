@@ -147,6 +147,12 @@ func TestARecordedSwitchIsNotMadeToASeatParkedSinceItWasRecorded(t *testing.T) {
 	if got := w.file(t).roster; got.Coordinator == other || got.Pending != nil {
 		t.Fatalf("acting %q, pending %+v: the parked seat was promoted or the record was kept", got.Coordinator, got.Pending)
 	}
+	// The run succeeds and leaves the declared coordinator acting, which may be the very seat that
+	// was absent: the Note is the only trace of that run, and the next tick reports the team as
+	// uncovered if the seat is still absent (issue 175, D).
+	if got := w.file(t).roster.Coordinator; got != coord {
+		t.Fatalf("acting %q after the switch was not made, want the declared coordinator %q", got, coord)
+	}
 	if slices.Contains(res.Roles, RoleChange{other, RolePromoted}) {
 		t.Fatalf("roles %v promote the parked seat", res.Roles)
 	}
