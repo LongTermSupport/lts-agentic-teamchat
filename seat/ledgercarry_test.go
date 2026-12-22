@@ -1,8 +1,10 @@
 package seat
 
 import (
+	"errors"
 	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -33,6 +35,17 @@ func (w *world) plantLedger(session, body string, at time.Time) string {
 	if err != nil {
 		w.t.Fatal(err)
 	}
+	return w.plantLedgerClaim(session, claim.String(), body, at)
+}
+
+// plantLedgerClaim is plantLedger with the claim id's text chosen, so a test can fix the names the
+// released directories sort by.
+func (w *world) plantLedgerClaim(session, claimText, body string, at time.Time) string {
+	w.t.Helper()
+	claim, err := paths.ParseClaimID(claimText)
+	if err != nil {
+		w.t.Fatal(err)
+	}
 	dir := w.store.store.ReleasedSession(mustSession(w.t, session), w.seat.Team, claim).Dir()
 	path := dir + "/" + "work.json"
 	writeFile(w.t, path, body)
@@ -59,12 +72,30 @@ func TestATakeCarriesTheLedgerOfTheSessionsReleasedSeat(t *testing.T) {
 	if fi, err := os.Stat(second.Dir + "/work.json"); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Errorf("the carried ledger is %v, %v; want a file of mode 0600", fi, err)
 	}
+	ledger, token := statOf(t, second.Dir+"/work.json"), statOf(t, second.Dir+"/token")
+	if ledger.Uid != token.Uid || ledger.Gid != token.Gid {
+		t.Errorf("the carried ledger is owned by %d:%d, the token by %d:%d", ledger.Uid, ledger.Gid, token.Uid, token.Gid)
+	}
 	if exists(t, second.Dir+"/notes.txt") {
 		t.Error("a file other than work.json was carried")
 	}
 	if _, err := memberstate.DecodeWork([]byte(w.readFile(second.Dir + "/work.json"))); err != nil {
 		t.Errorf("the carried ledger does not decode: %v", err)
 	}
+}
+
+// statOf is a file's raw status, for its owner.
+func statOf(t *testing.T, path string) *syscall.Stat_t {
+	t.Helper()
+	fi, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok {
+		t.Fatalf("%s has no raw status", path)
+	}
+	return st
 }
 
 // A release for good carries as a leave does: the same session taking the same team again finds its ledger.
@@ -175,6 +206,15 @@ var badLedgers = map[string]func(w *world, dir string){
 			w.t.Fatal(err)
 		}
 	},
+	"a released directory that is a link": func(w *world, dir string) {
+		elsewhere := w.home + "/elsewhere-dir"
+		if err := os.Rename(dir, elsewhere); err != nil {
+			w.t.Fatal(err)
+		}
+		if err := os.Symlink(elsewhere, dir); err != nil {
+			w.t.Fatal(err)
+		}
+	},
 	"a directory": func(w *world, dir string) {
 		if err := os.Remove(dir + "/work.json"); err != nil {
 			w.t.Fatal(err)
@@ -219,5 +259,50 @@ func TestATakeWithAGoodLedgerGivesNoNotice(t *testing.T) {
 	w.plantLedger("s1", ledgerGood, ledgerEpoch)
 	if taken := w.take("s1"); taken.LedgerNotice != "" {
 		t.Fatalf("a notice for a good ledger: %q", taken.LedgerNotice)
+	}
+}
+
+// Equal times go to the first by name: the released directories are looked at in sorted order and
+// only a strictly newer ledger replaces the one held, so the choice does not depend on how the
+// directory lists.
+func TestATakeBreaksATieByTheFirstNameAndNotByTheListing(t *testing.T) {
+	w := newWorld(t)
+	w.seed()
+	w.plantLedgerClaim("s1", "00000000000000b2", ledgerOther, ledgerEpoch)
+	w.plantLedgerClaim("s1", "00000000000000a1", ledgerGood, ledgerEpoch)
+	taken := w.take("s1")
+	if got := w.readFile(taken.Dir + "/work.json"); got != ledgerGood {
+		t.Fatalf("the carried ledger is %q, want the first by name", got)
+	}
+}
+
+// Nothing a take does touches a work.json that is already in the session's seat directory: a take
+// into a session that has the team's seat directory is refused before anything is carried.
+func TestATakeNeverTouchesALedgerAlreadyInTheSeatDirectory(t *testing.T) {
+	w := newWorld(t)
+	w.seed()
+	first := w.take("s1")
+	writeFile(t, first.Dir+"/work.json", ledgerOther)
+	w.plantLedger("s1", ledgerGood, ledgerEpoch)
+	if _, err := w.tryTake("s1", StateActive); !errors.Is(err, ErrHeld) {
+		t.Fatalf("a second take into the same session: %v, want ErrHeld", err)
+	}
+	if got := w.readFile(first.Dir + "/work.json"); got != ledgerOther {
+		t.Fatalf("the live ledger became %q", got)
+	}
+}
+
+// The notice is written as one line of its own, and nothing is written when there is none.
+func TestTheLedgerNoticeIsWrittenOnALineOfItsOwn(t *testing.T) {
+	var out strings.Builder
+	if err := (Taken{LedgerNotice: "the released ledger x could not be carried"}).WriteLedgerNotice(&out); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.String(); got != "the released ledger x could not be carried\n" {
+		t.Fatalf("the notice was written as %q", got)
+	}
+	out.Reset()
+	if err := (Taken{}).WriteLedgerNotice(&out); err != nil || out.Len() != 0 {
+		t.Fatalf("a take with no notice wrote %q, %v", out.String(), err)
 	}
 }

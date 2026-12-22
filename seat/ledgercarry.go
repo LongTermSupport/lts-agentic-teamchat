@@ -31,6 +31,12 @@ const ledgerName = "work.json"
 // The newest ledger is the one judged: falling back to an older one would hand the session an
 // out-of-date record as though it were the latest.
 //
+// Two limits are accepted, not defended against. The ordering key is a time a container can set,
+// so it can make any of its own released ledgers the newest, and only the decode gate stands
+// between a crafted one and the session. And one planted link, or any one ledger that cannot be
+// looked at, is the newest or fails the look, so it vetoes the carry for as long as it stays: the
+// seat starts empty and the notice repeats until the owner removes or fixes the file.
+//
 // A ledger that cannot be carried does not stop the take: a seat that cannot start is worse than a
 // ledger the owner can still recover from the released directory. The seat starts with an empty
 // ledger, the file is left where it is, and the notice returned names it; the caller reports the
@@ -97,7 +103,8 @@ func (s *Store) newestLedgerDir(parent string, names []string, team paths.TeamID
 }
 
 // modTime is the modification time of what full names, a link read as the link itself, and whether
-// there is anything: a name that is absent, or whose directory is not one, has none.
+// there is anything: only a name that is absent has none. A directory that is a link, or not a
+// directory, is an error and not an absence, so a planted link is reported and not skipped.
 func (d *dir) modTime(full string) (time.Time, bool, error) {
 	var at time.Time
 	found := false
@@ -109,7 +116,7 @@ func (d *dir) modTime(full string) (time.Time, bool, error) {
 		at, found = time.Unix(st.Mtim.Sec, st.Mtim.Nsec), true
 		return nil
 	})
-	if errors.Is(err, unix.ENOENT) || errors.Is(err, unix.ENOTDIR) {
+	if errors.Is(err, unix.ENOENT) {
 		return time.Time{}, false, nil
 	}
 	return at, found, err

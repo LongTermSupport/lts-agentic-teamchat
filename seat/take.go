@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
 	"strings"
 
@@ -63,6 +64,19 @@ type Taken struct {
 	Claim        paths.ClaimID
 	Dir          string
 	LedgerNotice string
+}
+
+// WriteLedgerNotice writes the notice as one line of its own to w, and nothing when there is none.
+//
+// The take has no caller in this repository: the launcher that takes a seat for a session calls
+// it, and calls this with its own diagnostic stream, so the notice reaches the person who starts
+// the seat. A notice nobody writes is the silent empty ledger this change removes.
+func (t Taken) WriteLedgerNotice(w io.Writer) error {
+	if t.LedgerNotice == "" {
+		return nil
+	}
+	_, err := io.WriteString(w, t.LedgerNotice+"\n")
+	return err
 }
 
 // Take takes a pool seat for a session, as the owner, under the store's allocation lock (C 3.7.3
