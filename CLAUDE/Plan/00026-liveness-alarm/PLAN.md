@@ -104,13 +104,13 @@ What the code gives, read for this plan:
   (above: closed set, `schema`, dropped and counted).
 - [x] ✅ **Task 1.2**: what `declareMissing` does to the entry (above: deletes it, `Missed` is
   stamped at the declaration), and which clock the age uses (the engine's own, Decision 4).
-- [ ] ⬜ **Task 1.3**: read `answerHook` and `sessionEnd` (`internal/member/link/hooks.go`) for every
+- [x] ✅ **Task 1.3**: read `answerHook` and `sessionEnd` (`internal/member/link/hooks.go`) for every
   non-nil error path, to place the counter where an error becomes `{}`; read how a coordinator's
   delivery renders a NOTICE entry, for Task 2.7's test.
 
 ### Phase 2: test first, then build
 
-- [ ] ⬜ **Task 2.1** (a pure tracker, in a new package): `Tracker` holds the last sign of life, what
+- [x] ✅ **Task 2.1** (a pure tracker, in a new package): `Tracker` holds the last sign of life, what
   is owed, the refusals by kind, and whether this episode was reported, with the clock passed in.
   Tests first with the fake clock: 14 minutes nothing; 15 minutes one report; a sign of life (a
   hook accepted, a nonce proven) clears it; a second episode reports again; many unproven
@@ -118,24 +118,24 @@ What the code gives, read for this plan:
   report a fresh delivery as 15 minutes old; **the real case's shape: one hook accepted, then only
   refusals, the transcript growing every minute for 15 minutes, one notice**, and transcript
   growth alone never clears a reported episode.
-- [ ] ⬜ **Task 2.2** (link): the counter at `answerHook`, by kind, and "last accepted" set where the
+- [x] ✅ **Task 2.2** (link): the counter at `answerHook`, by kind, and "last accepted" set where the
   facts are accepted. A test asserts that every non-nil error path of `answerHook` goes through the
   counter (an AST check of the function), so a refusal added later in `facts.go` cannot escape: the
   defence for the class "a refusal answered `{}` that records nothing". Each refusal's log line names
   the peer pid and its ancestors up to where the walk ended.
-- [ ] ⬜ **Task 2.3** (engine): the owed state from `Awaiting` and unfound `Missed` entries, the
+- [x] ✅ **Task 2.3** (engine): the owed state from `Awaiting` and unfound `Missed` entries, the
   signs of life from proof and the transcript's growth, fed to the tracker; one one-shot timer
   re-armed at the next due time. Tests with the fake clock: no report for a seat that is down, parked
   or stopped, nor for items held back by the flood limit; proven after the report clears it.
-- [ ] ⬜ **Task 2.4** (the event): the new notice event in A 7.4's table, its fields (a reason from a
+- [x] ✅ **Task 2.4** (the event): the new notice event in A 7.4's table, its fields (a reason from a
   closed set: unacknowledged, hooks refused), its decoder and composer, its gloss with the ages; a
   round-trip test, and a test that an event this decoder does not know stays `schema`.
-- [ ] ⬜ **Task 2.5** (addressing): `notice.CoordinatorAddressees`: the non-parked coordinator
+- [x] ✅ **Task 2.5** (addressing): `notice.CoordinatorAddressees`: the non-parked coordinator
   only; the humans when the silent seat is the coordinator, or the coordinator is parked or absent.
-- [ ] ⬜ **Task 2.6**: the setting, its name, its default and where it is read.
-- [ ] ⬜ **Task 2.7**: a test with the fake clock that a coordinator's delivery shows the notice, from
+- [x] ✅ **Task 2.6**: the setting, its name, its default and where it is read.
+- [x] ✅ **Task 2.7**: a test with the fake clock that a coordinator's delivery shows the notice, from
   the tracker to the rendered entry.
-- [ ] ⬜ **Task 2.8**: `teamchat status` names a check that cannot tell (no proof state, an
+- [x] ✅ **Task 2.8**: `teamchat status` names a check that cannot tell (no proof state, an
   unreadable record) and the alarm's own state; a test.
 
 ### Phase 3: review, land, release
