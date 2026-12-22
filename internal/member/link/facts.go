@@ -87,6 +87,9 @@ type Session struct {
 	// count lives here between the writes to session.json.
 	refused  *state.Process
 	refusals int64
+	// recorded is whether session.json holds the refused process: false after a write that
+	// failed, so the next refusal writes again.
+	recorded bool
 }
 
 // newSession reads session.json back. One that is missing is a session not yet started; one
@@ -99,7 +102,7 @@ func newSession(d sessionDeps) (*Session, error) {
 		s.file, s.claude, s.started = f, f.Claude, f.Started()
 		if f.Refused != nil {
 			p := f.Refused.Process()
-			s.refused, s.refusals = &p, f.Refused.Count
+			s.refused, s.refusals, s.recorded = &p, f.Refused.Count, true
 		}
 	case errors.Is(err, fs.ErrNotExist):
 	case errors.As(err, new(*state.InvalidError)):
@@ -274,26 +277,32 @@ func (s *Session) acceptWith(f Facts, edit func(*state.Session)) error {
 }
 
 // refuseSecond is the refusal of facts from a second Claude Code (issue 183), with the refusal
-// recorded: session.json names the process at its first refusal and at each power of ten after,
-// the count in between kept in memory, and one log line names both processes the first time. A
+// recorded: session.json names the process at each change of the refused process and at each
+// power of ten of its count after, the count in between kept in memory, and one log line names
+// both processes at each change. A write that failed is tried again at the next refusal, and the
+// engine is told the refusal whether or not the write worked, so status shows what happened. A
 // record or line that cannot be written is reported with the refusal, never in place of it. The
 // run's own facts are untouched.
 func (s *Session) refuseSecond(second state.Process) error {
 	refusal := refuseFacts(exits.CodeClaude, msgOneClaude)
 	first := s.refused == nil || *s.refused != second
 	if first {
-		s.refused, s.refusals = &second, 1
+		s.refused, s.refusals, s.recorded = &second, 1, false
 	} else {
 		s.refusals++
 	}
 	var failed []error
-	if first || isPowerOfTen(s.refusals) {
+	if first || !s.recorded || isPowerOfTen(s.refusals) {
+		record := state.RefusedClaude{PID: second.PID, StartTicks: second.StartTicks, AtMS: s.d.clock.WallMS(), Count: s.refusals}
 		next := s.file
-		next.Refused = &state.RefusedClaude{PID: second.PID, StartTicks: second.StartTicks, AtMS: s.d.clock.WallMS(), Count: s.refusals}
+		next.Refused = &record
 		if err := s.writeLocked(next); err != nil {
 			failed = append(failed, fmt.Errorf("link: record the refused second Claude Code in session.json: %w", err))
-		} else if s.d.onRefused != nil {
-			s.d.onRefused(*next.Refused)
+		} else {
+			s.recorded = true
+		}
+		if s.d.onRefused != nil {
+			s.d.onRefused(record)
 		}
 	}
 	if first {

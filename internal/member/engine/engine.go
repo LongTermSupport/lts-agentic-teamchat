@@ -81,8 +81,9 @@ type Config struct {
 	// status (issue 183); nil for none. SetSecondClaude replaces it.
 	SecondClaude *state.RefusedClaude
 	// FirstClaudeGone is whether the run's own Claude Code has ended, asked each time status is
-	// built while a refusal is shown, on the state goroutine, so it must not block. It is true
-	// only when the end is proven; nil, or one that cannot tell, says false.
+	// built and published while a refusal is shown, on the state goroutine, so it must not
+	// block: the link's reads one /proc stat file. It is true only when the end is proven; nil, or
+	// one that cannot tell, says false.
 	FirstClaudeGone func() bool
 }
 

@@ -1,6 +1,7 @@
 package link
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -159,6 +160,35 @@ func TestTheFirstClaudeIsGoneWhenItIsNoLongerThatProcess(t *testing.T) {
 	w.proc.drop(pidClaude)
 	if !w.s.ClaudeGone() {
 		t.Fatal("a Claude Code that is not in the process table is called alive")
+	}
+}
+
+// A refusal whose record cannot be written is still shown: the engine is told it, the error is
+// returned with the refusal, and the next refusal of the same process writes again instead of
+// waiting for the tenth (the review of issue 183's change).
+func TestARefusalThatCannotBeWrittenIsStillShownAndWrittenAgain(t *testing.T) {
+	w := newFactsWorld(t)
+	w.started(t)
+	second := w.secondClaude(t, 201, 2000)
+	path := w.layout.Run(w.run).Session()
+	check(t, os.Remove(path))
+	check(t, os.Mkdir(path, 0o700))
+	check(t, os.WriteFile(path+"/held", []byte("x"), 0o600))
+	err := w.s.AcceptFacts(second)
+	refusedWith(t, err, exits.CodeClaude, "one Claude Code per run")
+	if !strings.Contains(err.Error(), "record the refused second Claude Code") {
+		t.Fatalf("the refusal does not carry the failed write: %v", err)
+	}
+	if len(w.owedRefusals) != 1 || w.owedRefusals[0].Count != 1 {
+		t.Fatalf("the engine is owed %+v after a failed write, want the first refusal", w.owedRefusals)
+	}
+	check(t, os.RemoveAll(path))
+	refusedWith(t, w.s.AcceptFacts(second), exits.CodeClaude, "one Claude Code per run")
+	if r := w.refusedClaude(t); r == nil || r.Count != 2 {
+		t.Fatalf("the next refusal after a failed write left session.json with %+v, want count 2", r)
+	}
+	if len(w.owedRefusals) != 2 {
+		t.Fatalf("the engine is owed %+v, want both", w.owedRefusals)
 	}
 }
 
