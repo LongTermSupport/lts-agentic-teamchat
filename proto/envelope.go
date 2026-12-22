@@ -155,6 +155,7 @@ var eventGlosses = map[string]string{
 	EventParked:       "the owner parked the member; it cannot read or post",
 	EventRole:         "the owner changed the member's role",
 	EventMoved:        "this team moved to teamchat; use only teamchat verbs",
+	EventSilent:       "the member reports its own session has gone silent",
 }
 
 // lines collects an entry's lines and the first slot that failed.
@@ -403,6 +404,8 @@ func reasons(event string) []string {
 	switch event {
 	case EventLeft:
 		return LeftReasons
+	case EventSilent:
+		return SilentReasons
 	case EventAdded, EventRole:
 		return []string{RoleCoordinator, RoleWorker, RoleLiaison}
 	}
