@@ -75,14 +75,16 @@ one step, are separate (the first is the launcher's).
 - [ ] ⬜ **Task 3.2**: tag the next release at the landed `main` by the repository's own release
   rules (signed annotated tag, the Release workflow), and report the tag and sha256 values.
 
-## Open questions for the review
+## Decisions (the coordinator's engineering calls)
 
-- The keeper has Claude Code's pid but the link refuses, so a keeper log line needs a new message
-  from the link to the keeper. This plan proposes the link's log and the engine's status as the
-  places and leaves the keeper log out unless Task 1.1 finds a channel that already exists.
-- The record clears when the run ends. Whether it should clear sooner (the first Claude's
-  SessionEnd) is not decided here: after that end the run serves no Claude Code, so a new run is
-  still the only way.
+- **No keeper log line.** The keeper has Claude Code's pid but the link makes the refusal, so a
+  keeper line needs a new link-to-keeper message. The link's log, the status and the status line are
+  the deliverable; the keeper's log carries nothing for this unless Task 1.1 finds a channel that
+  already exists, so nobody should expect it.
+- **The record clears only when the run ends**, because a new run is the only way to rebind. The
+  count is shown so a repeated refusal is visible.
+- **The sender's receipt is out of reach.** "Delivered" there is the bus's word, said before the
+  seat, so the delivery line to the first conversation is the place this plan can speak.
 
 ## Success Criteria
 
