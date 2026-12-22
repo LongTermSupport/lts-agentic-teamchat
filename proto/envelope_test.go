@@ -43,7 +43,7 @@ func pingEntry() Entry {
 func noticeEntry(event string) Entry {
 	e := Entry{Kind: KindNotice, Team: envTeam, Handle: envHandle, From: AdminLocalpart, Role: RoleAdmin, EventID: qid('n'), SentMs: envSent, Event: event, Subject: envWorker}
 	switch event {
-	case EventLeft, EventDisconnected, EventBack:
+	case EventLeft, EventDisconnected, EventBack, EventSilent:
 		e.From, e.Role = envWorker, RoleWorker
 	case EventMoved:
 		e.Subject = ""
@@ -317,12 +317,15 @@ func TestEntryNotices(t *testing.T) {
 	glosses := map[string]string{
 		EventDisconnected: "the member's session ended without a goodbye", EventBack: "the member's session is running again after a disconnect",
 		EventRemoved: "the owner removed the member from the team", EventParked: "the owner parked the member; it cannot read or post",
-		EventRole: "the owner changed the member's role",
+		EventRole: "the owner changed the member's role", EventSilent: "the member reports its own session has gone silent",
 	}
 	for event, gloss := range glosses {
 		e := noticeEntry(event)
-		if event == EventRole {
+		switch event {
+		case EventRole:
 			e.Reason = RoleCoordinator
+		case EventSilent:
+			e.Reason = "hooks-refused"
 		}
 		if got := mustLines(t, e)[7]; got != "event: "+event+" ("+gloss+")" {
 			t.Errorf("%s: %q", event, got)

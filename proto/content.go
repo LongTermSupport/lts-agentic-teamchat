@@ -104,13 +104,17 @@ const (
 	EventParked       = "parked"
 	EventRole         = "role"
 	EventMoved        = "moved"
+	EventSilent       = "silent"
 )
 
 var (
 	// NoticeEvents is A 7.4's closed set: an unknown event is dropped `schema`.
-	NoticeEvents = []string{EventLeft, EventDisconnected, EventBack, EventAdded, EventRemoved, EventParked, EventRole, EventMoved}
+	NoticeEvents = []string{EventLeft, EventDisconnected, EventBack, EventAdded, EventRemoved, EventParked, EventRole, EventMoved, EventSilent}
 	// LeftReasons are a `left` notice's reasons.
 	LeftReasons = []string{"exit", "logout", "released", "other"}
+	// SilentReasons are a `silent` notice's reasons: the member's turn went unacknowledged, or its
+	// hooks refused it.
+	SilentReasons = []string{"unacknowledged", "hooks-refused"}
 	// CarriedKinds are a carried item's kinds (A 7.7).
 	CarriedKinds = []string{"ping", "text", "human", "timeout", "forwarded"}
 )
@@ -120,7 +124,7 @@ const CarriedPing = "ping"
 
 // MemberNotice is whether a member posts this event about itself; the admin posts the others.
 func MemberNotice(event string) bool {
-	return event == EventLeft || event == EventDisconnected || event == EventBack
+	return event == EventLeft || event == EventDisconnected || event == EventBack || event == EventSilent
 }
 
 // RelKind is the shape of an `m.relates_to` (A 7.1): none, a plain reply, or the thread form.
@@ -286,7 +290,7 @@ type Relay struct {
 	Q        int64
 }
 
-// Notice is `teamchat.notice` (A 7.4): Reason for `left`, Role for `added` and `role`, no
+// Notice is `teamchat.notice` (A 7.4): Reason for `left` and `silent`, Role for `added` and `role`, no
 // Subject for `moved`.
 type Notice struct {
 	Event, Subject, Reason, Role string
@@ -545,6 +549,11 @@ func decodeNoticeObject(c *Content, obj Value) string {
 	case EventLeft:
 		n.Reason = f.str("reason", true, ReasonSchema)
 		if !slices.Contains(LeftReasons, n.Reason) {
+			return ReasonSchema
+		}
+	case EventSilent:
+		n.Reason = f.str("reason", true, ReasonSchema)
+		if !slices.Contains(SilentReasons, n.Reason) {
 			return ReasonSchema
 		}
 	case EventAdded, EventRole:

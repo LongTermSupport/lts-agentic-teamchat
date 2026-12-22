@@ -201,7 +201,7 @@ func idList(n int) string {
 
 func TestMemberNotice(t *testing.T) {
 	for _, event := range NoticeEvents {
-		if want := event == EventLeft || event == EventDisconnected || event == EventBack; MemberNotice(event) != want {
+		if want := event == EventLeft || event == EventDisconnected || event == EventBack || event == EventSilent; MemberNotice(event) != want {
 			t.Errorf("MemberNotice(%q) = %v", event, !want)
 		}
 	}
@@ -324,6 +324,54 @@ func TestDecodeHumanRefuses(t *testing.T) {
 	for name, tc := range cases {
 		if _, reason := DecodeHuman(mustParse(t, tc.json)); reason != tc.want {
 			t.Errorf("%s: reason %q, want %q", name, reason, tc.want)
+		}
+	}
+}
+
+func TestMemberNoticeTruthTable(t *testing.T) {
+	want := map[string]bool{
+		EventLeft: true, EventDisconnected: true, EventBack: true, EventSilent: true,
+		EventAdded: false, EventRemoved: false, EventParked: false, EventRole: false, EventMoved: false,
+	}
+	if len(want) != len(NoticeEvents) {
+		t.Fatalf("the table has %d events, NoticeEvents %d", len(want), len(NoticeEvents))
+	}
+	for _, event := range NoticeEvents {
+		if got, known := want[event]; !known || MemberNotice(event) != got {
+			t.Errorf("MemberNotice(%q) = %v, want %v (known %v)", event, MemberNotice(event), got, known)
+		}
+	}
+	if MemberNotice("unknown_event") {
+		t.Error("an unknown event is no member notice")
+	}
+}
+
+func silentContent(reason string) string {
+	r := ""
+	if reason != "" {
+		r = `,"reason":"` + reason + `"`
+	}
+	return `{"msgtype":"m.notice","body":"x","teamchat.notice":{"v":1,"event":"silent","subject":"` + workerID + `"` + r + `,"to":["` + coordID + `"]}}`
+}
+
+func TestDecodeSilentNotice(t *testing.T) {
+	if !slices.Equal(SilentReasons, []string{"unacknowledged", "hooks-refused"}) {
+		t.Fatalf("SilentReasons = %v", SilentReasons)
+	}
+	for _, reason := range SilentReasons {
+		c := mustDecode(t, []string{KeyNotice}, silentContent(reason))
+		if c.Notice.Event != EventSilent || c.Notice.Subject != workerID || c.Notice.Reason != reason {
+			t.Errorf("%s: decoded %+v", reason, c.Notice)
+		}
+	}
+	for name, content := range map[string]string{
+		"no reason":      silentContent(""),
+		"left's reason":  silentContent("exit"),
+		"unknown reason": silentContent("bored"),
+		"unknown event":  strings.Replace(silentContent("unacknowledged"), `"silent"`, `"unknown_event"`, 1),
+	} {
+		if _, reason := decode(t, []string{KeyNotice}, content); reason != ReasonSchema {
+			t.Errorf("%s: reason %q, want %q", name, reason, ReasonSchema)
 		}
 	}
 }

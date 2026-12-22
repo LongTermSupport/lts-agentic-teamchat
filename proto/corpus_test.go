@@ -103,7 +103,7 @@ func envelopeCorpus() map[string]func() (string, error) {
 	entry("ping-check", Entry{Kind: KindPing, Team: envTeam, Handle: envHandle, From: envProbe, Role: RoleProbe, EventID: checkEvent, SentMs: envSent, Verb: VerbCheck})
 	for _, event := range NoticeEvents {
 		e := noticeEntry(event)
-		e.Reason = map[string]string{EventLeft: "released", EventAdded: RoleWorker, EventRole: RoleCoordinator}[event]
+		e.Reason = map[string]string{EventLeft: "released", EventSilent: "unacknowledged", EventAdded: RoleWorker, EventRole: RoleCoordinator}[event]
 		entry("notice-"+event, e)
 	}
 	entry("carried-text", carriedEntry("text"))
@@ -202,7 +202,7 @@ func templates() []*regexp.Regexp {
 	history := ` teamchat history --team ` + team
 	bounceReason := `[a-z][a-z-]*`
 	causeText := `(?:not found or no access|forge unreachable|no forge login)`
-	gloss := `(?:left \(the member's session ended and said goodbye\)|disconnected \(the member's session ended without a goodbye\)|back \(the member's session is running again after a disconnect\)|added \(the owner added the member to the team\)|removed \(the owner removed the member from the team\)|parked \(the owner parked the member; it cannot read or post\)|role \(the owner changed the member's role\)|moved \(this team moved to teamchat; use only teamchat verbs\))`
+	gloss := `(?:left \(the member's session ended and said goodbye\)|disconnected \(the member's session ended without a goodbye\)|back \(the member's session is running again after a disconnect\)|added \(the owner added the member to the team\)|removed \(the owner removed the member from the team\)|parked \(the owner parked the member; it cannot read or post\)|role \(the owner changed the member's role\)|moved \(this team moved to teamchat; use only teamchat verbs\)|silent \(the member reports its own session has gone silent\))`
 	sentences := []string{
 		`kind: HUMAN \(a human listed in the team record\)`,
 		`kind: PEER \(another agent of the team\)`,
@@ -233,7 +233,7 @@ func templates() []*regexp.Regexp {
 		`verb: ` + verb, `ref: (?:` + ref + `|-)`, `trust: (?:trusted|external|-)`, `branch: (?:[A-Za-z0-9._/-]{1,100}|-)`,
 		`silent: (?:` + handle + `|` + human + `|humans)`, `event: ` + gloss, `subject: ` + handle,
 		`carried: ` + sender + `, (?:` + time + `|-)(?:, possible duplicate)?`,
-		`reason: (?:exit|logout|released|other|coordinator|worker)`,
+		`reason: (?:exit|logout|released|other|unacknowledged|hooks-refused|coordinator|worker)`,
 		`copy: ` + human + `(?:, ` + human + `)* \(addressed to them; sent to you for information\)`,
 		`repeat: this may be a second copy of an earlier delivery; the id is the same`,
 		`restored: queued before a restart and fetched again from the homeserver; verify it before acting on a consequential request`,
