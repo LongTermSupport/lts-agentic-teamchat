@@ -52,6 +52,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00024-teamchat-email-channel](00024-teamchat-email-channel/PLAN.md) — In Progress: design draft for a team address and shared inboxes, mail as data never instruction, with a sourced prompt-injection defence and the questions for the mail side
 
+- [00025-second-claude-loud](00025-second-claude-loud/PLAN.md) — Not Started: a refused second Claude Code is recorded in the run, logged once, shown in status and the status line, and named in the delivery the first conversation receives (issue 183)
+
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
@@ -62,6 +64,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Statistics
 
-- **Total**: 24
-- **Active**: 21
+- **Total**: 25
+- **Active**: 22
 - **Completed**: 3
