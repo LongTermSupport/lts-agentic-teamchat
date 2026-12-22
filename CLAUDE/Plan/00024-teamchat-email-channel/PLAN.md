@@ -221,7 +221,8 @@ owner then. Task 1.3 also waits on the ccy job runner.
 
 - [ ] ⬜ **Task 1.1**: the adapter contract ([ADAPTER-CONTRACT.md](ADAPTER-CONTRACT.md)) reviewed
   and settled with the infrastructure side, the ccy job-runner design and the adapter's own
-  repository, which the owner creates (its plan, drafted:
+  repository, [lts-agentic-mail-adapter](https://github.com/LongTermSupport/lts-agentic-mail-adapter)
+  (created; its plan is there, `CLAUDE/Plan/00001-mail-adapter/PLAN.md`; the first draft is kept here:
   [MAIL-ADAPTER-PLAN-DRAFT.md](MAIL-ADAPTER-PLAN-DRAFT.md)). Exit criteria: the two-room shape (mail-in and mail-out,
   the reader in mail-in and the sender in mail-out, each in its one room) is settled, and the
   approval check is the `teamchat verify` command run as an enrolled account that sees the room
