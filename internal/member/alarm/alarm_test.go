@@ -133,8 +133,9 @@ func TestRefusalsOnly(t *testing.T) {
 	f := newFixture(0)
 	f.tr.HookRefused("stale")
 	f.tr.HookRefused("stale")
+	f.advance(silence - time.Minute)
 	f.tr.HookRefused("auth")
-	f.advance(silence)
+	f.advance(time.Minute)
 	r, ok := f.tr.Take(true)
 	if !ok {
 		t.Fatal("no report")
@@ -148,9 +149,11 @@ func TestRefusalsOnly(t *testing.T) {
 	r.Refusals["stale"] = 99
 	f.tr.HookAccepted()
 	f.tr.HookRefused("stale")
-	f.advance(silence)
+	f.advance(silence - time.Minute)
+	f.tr.HookRefused("stale")
+	f.advance(time.Minute)
 	r2, ok := f.tr.Take(true)
-	if !ok || r2.Refusals["stale"] != 1 {
+	if !ok || r2.Refusals["stale"] != 2 {
 		t.Fatalf("refusals not a copy or not reset: %+v ok=%v", r2, ok)
 	}
 }
@@ -303,6 +306,7 @@ func TestNextDueIsFirstTakeInstant(t *testing.T) {
 		t.Fatal("no NextDue")
 	}
 	f.clock = due - time.Nanosecond
+	f.tr.HookRefused("x")
 	if _, early := f.tr.Take(true); early {
 		t.Fatal("Take true before NextDue")
 	}
@@ -400,5 +404,88 @@ func TestForgetDropsAnOwedDeliveryWithoutASignOfLife(t *testing.T) {
 	f.tr.Forget("nope")
 	if _, due := f.tr.NextDue(); due {
 		t.Fatal("nothing owed, yet a due time")
+	}
+}
+
+// A single stray refusal on an idle seat is no episode: 15 quiet minutes later nothing is reported
+// and nothing is due. Refusals owe only while they keep arriving: the latest is less than the
+// window old at the report time, and no hook was accepted after it.
+func TestAStrayRefusalOnAnIdleSeatReportsNothing(t *testing.T) {
+	f := newFixture(0)
+	f.tr.HookAccepted()
+	f.advance(time.Minute)
+	f.tr.HookRefused("chain")
+	f.advance(silence)
+	if r, ok := f.tr.Take(true); ok {
+		t.Fatalf("a stray refusal reported: %+v", r)
+	}
+	if _, ok := f.tr.NextDue(); ok {
+		t.Fatal("a stray refusal left a due time")
+	}
+}
+
+// The real case without a delivery: refusals keep arriving, so 15 minutes after the first the seat
+// is reported, once.
+func TestRefusalsKeepingArrivingReportAtTheWindow(t *testing.T) {
+	f := newFixture(0)
+	f.tr.HookAccepted()
+	f.advance(time.Minute)
+	for range 5 {
+		f.tr.HookRefused("chain")
+		f.advance(3 * time.Minute)
+	}
+	r, ok := f.tr.Take(true)
+	if !ok || r.Reason != alarm.ReasonHooksRefused || r.Refusals["chain"] != 5 {
+		t.Fatalf("report %+v ok=%v", r, ok)
+	}
+	if _, again := f.tr.Take(true); again {
+		t.Fatal("reported twice")
+	}
+}
+
+// A refusal after a gap of more than the window starts the count again: the old strays are no part
+// of the episode and its clock starts at the new refusal.
+func TestARefusalAfterALongGapRestartsTheEpisode(t *testing.T) {
+	f := newFixture(0)
+	f.tr.HookRefused("socket")
+	f.advance(silence + time.Minute)
+	f.tr.HookRefused("chain")
+	f.advance(silence - time.Minute)
+	f.tr.HookRefused("chain")
+	f.advance(time.Minute)
+	r, ok := f.tr.Take(true)
+	if !ok || r.SilentFor != silence || r.Refusals["socket"] != 0 || r.Refusals["chain"] != 2 {
+		t.Fatalf("report %+v ok=%v", r, ok)
+	}
+}
+
+// A tool hook is neither a sign of life nor a refusal: it does not end an episode or restart the
+// silence, and the report carries its age.
+func TestAToolHookIsNotASignOfLifeAndIsReported(t *testing.T) {
+	f := newFixture(0)
+	f.tr.Delivered("a")
+	f.advance(10 * time.Minute)
+	f.tr.ToolHook()
+	f.advance(5 * time.Minute)
+	r, ok := f.tr.Take(true)
+	if !ok || r.ToolHookAgo != 5*time.Minute || r.SilentFor != silence {
+		t.Fatalf("report %+v ok=%v", r, ok)
+	}
+	f.tr.ToolHook()
+	f.advance(silence)
+	if _, again := f.tr.Take(true); again {
+		t.Fatal("a tool hook ended the reported episode")
+	}
+	g := newFixture(0)
+	g.tr.Delivered("a")
+	g.advance(silence)
+	if r, ok := g.tr.Take(true); !ok || r.ToolHookAgo != -1 {
+		t.Fatalf("no tool hook: %+v ok=%v", r, ok)
+	}
+	h := newFixture(0)
+	h.tr.ToolHook()
+	h.advance(10 * silence)
+	if _, ok := h.tr.Take(true); ok {
+		t.Fatal("a tool hook alone owed something")
 	}
 }

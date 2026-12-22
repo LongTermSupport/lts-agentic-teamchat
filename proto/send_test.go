@@ -377,6 +377,20 @@ func TestOutgoingDuplicateKey(t *testing.T) {
 	}
 }
 
+func TestComposeSilentNoticeCarriesItsDetail(t *testing.T) {
+	c := composer(t, workerID)
+	d := &SilentDetail{Oldest: "3f9c2a71", Unproven: 2, SilentMin: 16, GrewMin: 1, HookMin: NotSeen, ToolMin: 4}
+	out := mustSend(t)(c.Notice(Notice{Event: EventSilent, Subject: workerID, Reason: "unacknowledged", To: []string{coordID}, Silent: d}, "silent"))
+	got := mustDecode(t, []string{KeyNotice}, string(out.Content.Compact()))
+	if got.Notice.Silent == nil || *got.Notice.Silent != *d {
+		t.Fatalf("round trip gave %+v, want %+v", got.Notice.Silent, d)
+	}
+	bad := *d
+	bad.Oldest = "nope"
+	_, err := c.Notice(Notice{Event: EventSilent, Subject: workerID, Reason: "unacknowledged", To: []string{coordID}, Silent: &bad}, "silent")
+	refusedWith(t, "bad detail", err, ReasonSchema)
+}
+
 func TestComposeSilentNotice(t *testing.T) {
 	c := composer(t, workerID)
 	for _, reason := range SilentReasons {

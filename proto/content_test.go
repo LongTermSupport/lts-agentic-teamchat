@@ -354,6 +354,53 @@ func silentContent(reason string) string {
 	return `{"msgtype":"m.notice","body":"x","teamchat.notice":{"v":1,"event":"silent","subject":"` + workerID + `"` + r + `,"to":["` + coordID + `"]}}`
 }
 
+// silentDetailContent is a silent notice with the detail members given, as JSON members.
+func silentDetailContent(members string) string {
+	return strings.Replace(silentContent("unacknowledged"), `,"to":`, members+`,"to":`, 1)
+}
+
+func TestDecodeSilentDetail(t *testing.T) {
+	full := `,"oldest":"3f9c2a71","unproven":2,"silent_min":16,"grew_min":1,"hook_min":15,"tool_min":0`
+	c := mustDecode(t, []string{KeyNotice}, silentDetailContent(full))
+	want := &SilentDetail{Oldest: "3f9c2a71", Unproven: 2, SilentMin: 16, GrewMin: 1, HookMin: 15, ToolMin: 0}
+	if c.Notice.Silent == nil || *c.Notice.Silent != *want {
+		t.Fatalf("decoded detail %+v, want %+v", c.Notice.Silent, want)
+	}
+	c = mustDecode(t, []string{KeyNotice}, silentDetailContent(`,"unproven":0,"silent_min":15`))
+	want = &SilentDetail{Unproven: 0, SilentMin: 15, GrewMin: NotSeen, HookMin: NotSeen, ToolMin: NotSeen}
+	if c.Notice.Silent == nil || *c.Notice.Silent != *want {
+		t.Fatalf("decoded detail %+v, want %+v", c.Notice.Silent, want)
+	}
+	if c := mustDecode(t, []string{KeyNotice}, silentContent("unacknowledged")); c.Notice.Silent != nil {
+		t.Errorf("a notice with no detail decoded %+v", c.Notice.Silent)
+	}
+	for name, members := range map[string]string{
+		"oldest not an id":       `,"oldest":"NOT-AN-ID","unproven":1,"silent_min":15`,
+		"oldest too long":        `,"oldest":"3f9c2a713f9c2a71","unproven":1,"silent_min":15`,
+		"oldest not a string":    `,"oldest":7,"unproven":1,"silent_min":15`,
+		"oldest with none owed":  `,"oldest":"3f9c2a71","unproven":0,"silent_min":15`,
+		"owed with no oldest":    `,"unproven":3,"silent_min":15`,
+		"negative unproven":      `,"unproven":-1,"silent_min":15`,
+		"unproven past range":    `,"oldest":"3f9c2a71","unproven":1000000000,"silent_min":15`,
+		"silent past range":      `,"unproven":0,"silent_min":1000001`,
+		"negative age":           `,"unproven":0,"silent_min":15,"hook_min":-1`,
+		"age past range":         `,"unproven":0,"silent_min":15,"grew_min":1000001`,
+		"tool age not an int":    `,"unproven":0,"silent_min":15,"tool_min":"3"`,
+		"no silent age":          `,"unproven":0`,
+		"no unproven":            `,"silent_min":15`,
+		"detail on another kind": ``,
+	} {
+		content := silentDetailContent(members)
+		if name == "detail on another kind" {
+			content = strings.Replace(silentContent("exit"), `"silent"`, `"left"`, 1)
+			content = strings.Replace(content, `,"to":`, `,"unproven":0,"silent_min":15,"to":`, 1)
+		}
+		if _, reason := decode(t, []string{KeyNotice}, content); reason != ReasonSchema {
+			t.Errorf("%s: reason %q, want %q", name, reason, ReasonSchema)
+		}
+	}
+}
+
 func TestDecodeSilentNotice(t *testing.T) {
 	if !slices.Equal(SilentReasons, []string{"unacknowledged", "hooks-refused"}) {
 		t.Fatalf("SilentReasons = %v", SilentReasons)

@@ -106,6 +106,12 @@ func envelopeCorpus() map[string]func() (string, error) {
 		e.Reason = map[string]string{EventLeft: "released", EventSilent: "unacknowledged", EventAdded: RoleWorker, EventRole: RoleCoordinator}[event]
 		entry("notice-"+event, e)
 	}
+	silent := noticeEntry(EventSilent)
+	silent.Reason = "unacknowledged"
+	silent.Detail = &SilentDetail{Oldest: "3f9c2a71", Unproven: 3, SilentMin: 16, GrewMin: 2, HookMin: NotSeen, ToolMin: 0}
+	entry("notice-silent-detail", silent)
+	silent.Reason, silent.Detail = "hooks-refused", &SilentDetail{SilentMin: 15, GrewMin: NotSeen, HookMin: 15, ToolMin: NotSeen}
+	entry("notice-silent-refused", silent)
 	entry("carried-text", carriedEntry("text"))
 	carried := carriedEntry(CarriedPing)
 	carried.Carried.PossibleDuplicate = true
@@ -232,6 +238,8 @@ func templates() []*regexp.Regexp {
 		`thread: (?:` + id + `(?: ` + jsonASCII + `| \(not known\))?|none \(not in a thread\))`,
 		`verb: ` + verb, `ref: (?:` + ref + `|-)`, `trust: (?:trusted|external|-)`, `branch: (?:[A-Za-z0-9._/-]{1,100}|-)`,
 		`silent: (?:` + handle + `|` + human + `|humans)`, `event: ` + gloss, `subject: ` + handle,
+		`unproven: (?:none|1 delivery, oldest [0-9a-f]{8}|` + k + ` deliveries, oldest [0-9a-f]{8})`, `silent for: ` + k + ` min`,
+		`(?:transcript grew|last hook|last tool hook): (?:` + k + ` min ago|not seen)`,
 		`carried: ` + sender + `, (?:` + time + `|-)(?:, possible duplicate)?`,
 		`reason: (?:exit|logout|released|other|unacknowledged|hooks-refused|coordinator|worker)`,
 		`copy: ` + human + `(?:, ` + human + `)* \(addressed to them; sent to you for information\)`,

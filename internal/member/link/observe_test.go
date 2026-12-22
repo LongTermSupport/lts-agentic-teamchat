@@ -1,6 +1,7 @@
 package link
 
 import (
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -18,7 +19,20 @@ import (
 type fakeObserver struct {
 	mu       sync.Mutex
 	accepted int
+	tools    int
 	refused  []string
+}
+
+func (o *fakeObserver) ToolHook() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.tools++
+}
+
+func (o *fakeObserver) toolHooks() int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.tools
 }
 
 func (o *fakeObserver) HookAccepted() {
@@ -53,7 +67,7 @@ func newObservedHookWorld(t *testing.T, obs HookObserver) *linkWorld {
 	return w
 }
 
-func TestEveryHookIsAcceptedOrRefusedByKind(t *testing.T) {
+func TestEveryHookIsCountedByKind(t *testing.T) {
 	obs := &fakeObserver{}
 	w := newObservedHookWorld(t, obs)
 	w.hook(wire.OpHookSessionStart)
@@ -207,5 +221,37 @@ func TestEngineHearsHooks(t *testing.T) {
 	w := newObservedHookWorld(t, obs)
 	if got := len(w.ln.observers()); got != 2 {
 		t.Fatalf("%d observers with a config observer and an engine, want 2", got)
+	}
+}
+
+// A hook whose facts were accepted is a sign of life even when the answer after them fails: the
+// engine's view being down, or a line that could not be recorded, is not a refusal of the hook.
+func TestAnswerErrAfterFactsCounts(t *testing.T) {
+	obs := &fakeObserver{}
+	w := newObservedHookWorld(t, obs)
+	answerErr := errors.New("the engine's view: down")
+	if got := w.ln.settle(true, true, answerErr); !errors.Is(got, answerErr) {
+		t.Fatalf("settle returned %v, want the error given", got)
+	}
+	if acc, ref := obs.seen(); acc != 1 || len(ref) != 0 {
+		t.Fatalf("an answer error after accepted facts: accepted %d, refused %v", acc, ref)
+	}
+	if got := w.ln.settle(true, false, answerErr); !errors.Is(got, answerErr) {
+		t.Fatalf("settle returned %v", got)
+	}
+	if acc, ref := obs.seen(); acc != 1 || !reflect.DeepEqual(ref, []string{KindOther}) {
+		t.Fatalf("an error with the facts refused: accepted %d, refused %v", acc, ref)
+	}
+}
+
+// A pre-tool-use hook is told to the observers as a tool hook: neither accepted nor refused.
+func TestPreToolUseIsAToolHook(t *testing.T) {
+	obs := &fakeObserver{}
+	w := newObservedHookWorld(t, obs)
+	w.hook(wire.OpHookSessionStart)
+	w.preToolUse("Bash", "ls")
+	acc, ref := obs.seen()
+	if acc != 1 || len(ref) != 0 || obs.toolHooks() != 1 {
+		t.Fatalf("accepted %d, refused %v, tool hooks %d: want 1, none, 1", acc, ref, obs.toolHooks())
 	}
 }

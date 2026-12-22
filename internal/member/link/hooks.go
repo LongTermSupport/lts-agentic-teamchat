@@ -62,6 +62,7 @@ func isHookOp(op string) bool {
 // holds no role to judge by. A call that names no tool, or that the guard cannot judge, is
 // refused for a liaison, never passed. The op records nothing.
 func (l *link) preToolUse(ctx context.Context, a wire.HookArgs) hookReply {
+	l.toolHook()
 	v, err := l.eng.HookView(ctx)
 	if err != nil {
 		return hookReply{err: fmt.Errorf("pre-tool-use: the engine's view: %w", err)}
@@ -229,12 +230,12 @@ func factsOf(op string, a wire.HookArgs, peer int) Facts {
 func (l *link) answerHook(ctx context.Context, op string, a wire.HookArgs, usable bool, peer int) (hooktext.Answer, error) {
 	if op == wire.OpHookSessionEnd {
 		ans, err := l.sessionEnd(a, usable, peer)
-		return ans, l.settle(usable, err)
+		return ans, l.settle(usable, false, err)
 	}
 	if usable {
 		facts := factsOf(op, a, peer)
 		if err := l.session.AcceptFacts(facts); err != nil {
-			return hooktext.Empty(), l.settle(usable, fmt.Errorf("%s refused: %w", op, err))
+			return hooktext.Empty(), l.settle(usable, false, fmt.Errorf("%s refused: %w", op, err))
 		}
 		l.logf("link: hook %s (%s): facts accepted: %s, %s, %s", hookEvent(op), facts.Source,
 			told("socket", facts.Socket), told("transcript", facts.Transcript), told("token", strOrEmpty(a.Token)))
@@ -244,9 +245,9 @@ func (l *link) answerHook(ctx context.Context, op string, a wire.HookArgs, usabl
 		missed := fmt.Errorf("%s: the engine's view: %w; the session's facts are owed to the engine until it takes them, and the seat is shown down until it does", op, err)
 		if op == wire.OpHookSessionStart {
 			frame, told := l.bareFrame()
-			return frame, l.settle(usable, errors.Join(missed, told))
+			return frame, l.settle(usable, true, errors.Join(missed, told))
 		}
-		return hooktext.Empty(), l.settle(usable, missed)
+		return hooktext.Empty(), l.settle(usable, true, missed)
 	}
 	var ans hooktext.Answer
 	switch op {
@@ -257,7 +258,7 @@ func (l *link) answerHook(ctx context.Context, op string, a wire.HookArgs, usabl
 	default:
 		ans, err = l.stop(v, a.StopHookFalse)
 	}
-	return ans, l.settle(usable, err)
+	return ans, l.settle(usable, true, err)
 }
 
 // tellSession owes the engine the accepted socket and transcript, the token (told the keeper
