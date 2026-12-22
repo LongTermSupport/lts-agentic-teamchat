@@ -51,11 +51,14 @@ What the code gives, read for this plan:
 - One notice per seat per episode to each held team's coordinator, naming the seat, the oldest
   unproven delivery's id and how many, how long the seat has been silent, when its transcript last
   grew and when it last accepted a hook, and the refusals by kind.
-- **Silence** is the time since the last sign of life: a hook accepted, a delivery proven, the
-  transcript growing. An **episode** is silence while something is owed (a delivery written and not
-  proven, or a hook refused since the last accepted one). The notice is made when the silence
-  reaches 15 minutes with the seat live and none made in this episode; any sign of life ends the
-  episode and clears the "made" mark, so a later episode reports again.
+- **Silence** is the time since the last sign of life: a hook accepted or an owed delivery's nonce
+  proven, and nothing else. The transcript growing is **not** a sign of life: in the real case the
+  refusing process is the one writing the transcript, so it grows while every hook is refused and
+  every delivery stays unproven, and counting it would stop the alarm firing. Its last growth is a
+  field of the notice (Decision 3). An **episode** is silence while something is owed (a delivery
+  written and not proven, or a hook refused since the last accepted one). The notice is made when
+  the silence reaches 15 minutes with the seat live and none made in this episode; a sign of life
+  ends the episode and clears the "made" mark, so a later episode reports again.
 - Every hook refusal is counted by kind at the one place it becomes `{}`, and names the peer process
   and its ancestors up to where the check stopped in the log (the diagnosis the real case lacked).
 - A check that cannot tell is named in `teamchat status`, never read as answered.
@@ -76,11 +79,9 @@ What the code gives, read for this plan:
    is doing or not doing), added to A 7.4's closed table with its gloss; an older reader drops it.
    It reaches a coordinator only once that member has the version that knows the event, which is why
    it releases with the change that adds it.
-2. **Addressing: a choice for the coordinator.** The issue says the coordinator decides and no human
-   is paged; `notice.Addressees` also sends to the team's humans. Option A: the coordinator only,
-   the humans only when the silent seat is the coordinator or the coordinator is parked, which needs
-   a narrower addressing function. Option B: the existing addressing. Recommendation: A, as the
-   issue words it.
+2. **Addressing, decided by the coordinator: the coordinator only.** The humans are told only when
+   the silent seat is the coordinator or the coordinator is parked. `notice.Addressees` also sends
+   to the team's humans, so this needs a narrower addressing function (Task 2.5).
 3. **A busy seat reads as unproven.** The nonce reaches the transcript only when Claude Code takes
    the delivery, so a seat in one long turn can be silent. The notice carries the discriminator, "the
    transcript last grew N minutes ago" and "the last accepted hook N minutes ago": a busy seat has
@@ -89,6 +90,7 @@ What the code gives, read for this plan:
    sees something owed, never from a stored `AtMS`, so a restart or a host reboot cannot make a
    fresh delivery look 15 minutes old. A link restart restarts the silence, so a deaf seat reports
    once more 15 minutes after the restart: at most one repeat per link run, said here and not hidden.
+   The coordinator accepted this and asked for no persisted mark.
    The transaction id is derived from the seat and the episode's start in wall milliseconds, so a
    retried send of one episode is one event. Persisting the mark is the alternative if the
    coordinator wants no repeat.
@@ -110,9 +112,12 @@ What the code gives, read for this plan:
 
 - [ ] ⬜ **Task 2.1** (a pure tracker, in a new package): `Tracker` holds the last sign of life, what
   is owed, the refusals by kind, and whether this episode was reported, with the clock passed in.
-  Tests first with the fake clock: 14 minutes nothing; 15 minutes one report; a sign of life clears
-  it; a second episode reports again; many unproven deliveries are one report (oldest id, count);
-  a restart that starts the clock afresh does not report a fresh delivery as 15 minutes old.
+  Tests first with the fake clock: 14 minutes nothing; 15 minutes one report; a sign of life (a
+  hook accepted, a nonce proven) clears it; a second episode reports again; many unproven
+  deliveries are one report (oldest id, count); a restart that starts the clock afresh does not
+  report a fresh delivery as 15 minutes old; **the real case's shape: one hook accepted, then only
+  refusals, the transcript growing every minute for 15 minutes, one notice**, and transcript
+  growth alone never clears a reported episode.
 - [ ] ⬜ **Task 2.2** (link): the counter at `answerHook`, by kind, and "last accepted" set where the
   facts are accepted. A test asserts that every non-nil error path of `answerHook` goes through the
   counter (an AST check of the function), so a refusal added later in `facts.go` cannot escape: the
@@ -125,8 +130,8 @@ What the code gives, read for this plan:
 - [ ] ⬜ **Task 2.4** (the event): the new notice event in A 7.4's table, its fields (a reason from a
   closed set: unacknowledged, hooks refused), its decoder and composer, its gloss with the ages; a
   round-trip test, and a test that an event this decoder does not know stays `schema`.
-- [ ] ⬜ **Task 2.5** (addressing): the coordinator-only function with its fallbacks, if the
-  coordinator chooses A; else the existing one.
+- [ ] ⬜ **Task 2.5** (addressing): `notice.CoordinatorAddressees`: the non-parked coordinator
+  only; the humans when the silent seat is the coordinator, or the coordinator is parked or absent.
 - [ ] ⬜ **Task 2.6**: the setting, its name, its default and where it is read.
 - [ ] ⬜ **Task 2.7**: a test with the fake clock that a coordinator's delivery shows the notice, from
   the tracker to the rendered entry.
@@ -137,8 +142,10 @@ What the code gives, read for this plan:
 
 - [ ] ⬜ **Task 3.1**: independent review of the diff; full gate; CI and Public safety green on the
   merge's own sha; land by a signed merge from `main`.
-- [ ] ⬜ **Task 3.2**: release with the refused-second-Claude change (PR 185) as `v0.1.70` when both
-  are ready, else this first; name the tag's number when it is cut and report the sha256 values.
+- [ ] ⬜ **Task 3.2**: release this first, as `v0.1.70`, the moment it is built, reviewed and
+  green; the refused-second-Claude change (PR 185) follows as `v0.1.71` when the owner's answer
+  (Q175) is in; the alarm does not wait for it. A coordinator reads the alarm only with the new
+  member binary, so the tag and its sha256 values go to the image's seat as soon as the tag exists.
 
 ## Success Criteria
 
