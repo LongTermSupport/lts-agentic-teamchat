@@ -1,7 +1,6 @@
 package seat
 
 import (
-	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -148,10 +147,13 @@ func TestATakeWithNothingReleasedLeavesTheLedgerAbsent(t *testing.T) {
 	}
 }
 
-// The released directory is what a container could write to, so a ledger that is not a ledger
-// stops the take by name, before held/ is made and before a token is minted. The newest ledger is
-// the one judged: an older good one is not a fallback, since that would skip a failure.
-func TestATakeRefusesALedgerItCannotTrust(t *testing.T) {
+// The released directory is what a container could write to, so a ledger that is not a ledger is
+// not carried. It must not stop the seat starting either: a seat that cannot start is worse than a
+// ledger the owner can still recover from the released directory. The take goes on with an empty
+// ledger, leaves the bad file where it is, and says so by name in Taken.LedgerNotice. The newest
+// ledger is the one judged: an older good one is not a fallback, which would hand the session an
+// out-of-date record as the latest.
+func TestATakeWithALedgerItCannotTrustStartsEmptyAndSaysSo(t *testing.T) {
 	for name, plant := range map[string]func(w *world, dir string){
 		"not json": func(w *world, dir string) { writeFile(w.t, dir+"/work.json", "{not json") },
 		"oversize": func(w *world, dir string) {
@@ -181,16 +183,32 @@ func TestATakeRefusesALedgerItCannotTrust(t *testing.T) {
 			w.plantLedger("s1", ledgerGood, ledgerEpoch)
 			bad := w.plantLedger("s1", ledgerGood, ledgerEpoch.Add(time.Hour))
 			plant(w, bad)
-			_, err := w.tryTake("s1", StateActive)
-			if !errors.Is(err, ErrLedgerCarry) || !strings.Contains(err.Error(), bad) {
-				t.Fatalf("a take over %s: %v, want ErrLedgerCarry naming %s", name, err, bad)
+			taken, err := w.tryTake("s1", StateActive)
+			if err != nil {
+				t.Fatalf("a take over %s stopped the seat starting: %v", name, err)
 			}
-			if exists(t, w.pool().Held()) {
-				t.Error("held/ was made for a take that was refused")
+			if !strings.Contains(taken.LedgerNotice, bad) || !strings.Contains(taken.LedgerNotice, "work.json") {
+				t.Errorf("the notice %q does not name the released ledger %s", taken.LedgerNotice, bad)
 			}
-			if exists(t, w.sessionSeat("s1").Dir()) {
-				t.Error("a seat directory was made for a take that was refused")
+			if exists(t, taken.Dir+"/work.json") {
+				t.Error("a ledger was written for a take that could not trust the released one")
+			}
+			if !exists(t, taken.Dir+"/token") {
+				t.Error("the seat directory was not made")
+			}
+			if !exists(t, bad+"/work.json") {
+				t.Error("the released file was moved or removed: the owner can no longer recover it")
 			}
 		})
+	}
+}
+
+// A take with nothing wrong says nothing.
+func TestATakeWithAGoodLedgerGivesNoNotice(t *testing.T) {
+	w := newWorld(t)
+	w.seed()
+	w.plantLedger("s1", ledgerGood, ledgerEpoch)
+	if taken := w.take("s1"); taken.LedgerNotice != "" {
+		t.Fatalf("a notice for a good ledger: %q", taken.LedgerNotice)
 	}
 }

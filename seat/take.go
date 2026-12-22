@@ -25,10 +25,6 @@ var (
 	// has the team's seat directory already (n2c-D12): another pool seat cannot be taken into it
 	// either, so seat choice does not answer it by trying the next seat.
 	ErrHeld = errors.New("seat: the seat is held")
-	// ErrLedgerCarry is a released work ledger the take cannot trust (issue 178): the newest
-	// released work.json of the session and team is not a regular file, is over its cap, or does
-	// not decode. The take stops before held/ is made, naming the released directory.
-	ErrLedgerCarry = errors.New("seat: the released work ledger cannot be carried")
 	// ErrReturn is a parked or lost handle: `member return` places it again.
 	ErrReturn = errors.New("seat: the handle needs member return")
 	// ErrRetired is a retired handle; its pool directory goes to quarantine.
@@ -59,10 +55,14 @@ type Take struct {
 	State   HandleState
 }
 
-// Taken is a seat taken: the take's claim and the session's seat directory.
+// Taken is a seat taken: the take's claim and the session's seat directory, and a notice that is
+// empty unless a released work ledger could not be carried (issue 178). A caller prints the notice
+// where its user reads it: the seat has started with an empty ledger, and the notice names the
+// released directory that still holds the file.
 type Taken struct {
-	Claim paths.ClaimID
-	Dir   string
+	Claim        paths.ClaimID
+	Dir          string
+	LedgerNotice string
 }
 
 // Take takes a pool seat for a session, as the owner, under the store's allocation lock (C 3.7.3
@@ -97,10 +97,7 @@ func (s *Store) Take(ctx context.Context, a *Alloc, t Take) (Taken, error) {
 	if err = s.refuseSessionSeat(seat); err != nil {
 		return Taken{}, err
 	}
-	ledger, err := s.releasedLedger(t.Session, t.Seat.Team)
-	if err != nil {
-		return Taken{}, err
-	}
+	ledger, notice := s.releasedLedger(t.Session, t.Seat.Team)
 	claim, err := NewClaim()
 	if err != nil {
 		return Taken{}, err
@@ -115,7 +112,7 @@ func (s *Store) Take(ctx context.Context, a *Alloc, t Take) (Taken, error) {
 	if err := s.copyToSession(s.store.Session(t.Session), seat, token, heldBundle, ledger); err != nil {
 		return Taken{}, err
 	}
-	return Taken{Claim: claim, Dir: seat.Dir()}, nil
+	return Taken{Claim: claim, Dir: seat.Dir(), LedgerNotice: notice}, nil
 }
 
 // pinTaken is step 1's homeserver: the pool seat.json must name the homeserver the checkout has
