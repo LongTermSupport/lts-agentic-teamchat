@@ -295,7 +295,26 @@ type Relay struct {
 type Notice struct {
 	Event, Subject, Reason, Role string
 	To                           []string
+	// Silent is a `silent` notice's detail, nil when the notice carries none.
+	Silent *SilentDetail
 }
+
+// MaxSilentMin bounds a `silent` notice's ages, in minutes.
+const MaxSilentMin = 1_000_000
+
+// SilentDetail is a `silent` notice's optional structured detail: the seat's oldest unproven
+// delivery (Oldest, a delivery's id, "" when none) and how many are unproven, how long it has been
+// silent, and how long ago its transcript last grew, it last accepted a hook and it last ran a
+// tool hook. Ages are whole minutes within 0..MaxSilentMin; NotSeen is an age the member has not
+// seen since its link started.
+type SilentDetail struct {
+	Oldest                               string
+	Unproven                             int64
+	SilentMin, GrewMin, HookMin, ToolMin int64
+}
+
+// NotSeen is a SilentDetail age that was never seen.
+const NotSeen = -1
 
 // Question is `teamchat.question` (A 10.2); RemindAfterS 0 is none, Why "" none (the admin's
 // carried questions).
@@ -556,11 +575,15 @@ func decodeNoticeObject(c *Content, obj Value) string {
 		if !slices.Contains(SilentReasons, n.Reason) {
 			return ReasonSchema
 		}
+		n.Silent = readSilentDetail(f)
 	case EventAdded, EventRole:
 		n.Role = f.str("role", true, ReasonSchema)
 		if !slices.Contains([]string{RoleCoordinator, RoleWorker, RoleLiaison}, n.Role) {
 			return ReasonSchema
 		}
+	}
+	if n.Event != EventSilent && slices.ContainsFunc(silentDetailKeys, f.has) {
+		return ReasonSchema
 	}
 	if f.rule != "" || !slices.Contains(NoticeEvents, n.Event) {
 		return ReasonSchema

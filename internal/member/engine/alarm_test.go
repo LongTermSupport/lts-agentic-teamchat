@@ -31,19 +31,41 @@ type silentCall struct {
 type recEnds struct {
 	fakeEnds
 
-	mu    sync.Mutex
-	calls []silentCall
-	err   error
+	mu       sync.Mutex
+	calls    []silentCall
+	attempts []silentAttempt
+	err      error
+	// failFirst is how many sends to each team still fail before one succeeds.
+	failFirst map[paths.TeamID]int
+	now       func() time.Duration
+}
+
+// silentAttempt is one send the engine made, successful or not, at the clock's boot time.
+type silentAttempt struct {
+	team paths.TeamID
+	at   time.Duration
+	txn  int64
 }
 
 func (r *recEnds) Silent(_ context.Context, t paths.TeamID, _ team.Notices, s team.SilentNotice) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.attempts = append(r.attempts, silentAttempt{t, r.now(), s.EpisodeMS})
 	if r.err != nil {
 		return r.err
 	}
+	if r.failFirst[t] > 0 {
+		r.failFirst[t]--
+		return errors.New("homeserver down")
+	}
 	r.calls = append(r.calls, silentCall{t, s})
 	return nil
+}
+
+func (r *recEnds) tried() []silentAttempt {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.attempts)
 }
 
 func (r *recEnds) got() []silentCall {
@@ -68,7 +90,7 @@ func newAlarmWorld(t *testing.T) *alarmWorld {
 
 func alarmWorldOf(t *testing.T, pw *pworld) *alarmWorld {
 	t.Helper()
-	aw := &alarmWorld{pworld: pw, a: tid(t, "alpha"), ends: &recEnds{}, obs: pw.e.HookObserver()}
+	aw := &alarmWorld{pworld: pw, a: tid(t, "alpha"), ends: &recEnds{now: pw.clk.Boot, failFirst: map[paths.TeamID]int{}}, obs: pw.e.HookObserver()}
 	pw.live(aw.a)
 	pw.local(func() { pw.e.ends = aw.ends })
 	return aw
@@ -85,6 +107,16 @@ func (aw *alarmWorld) accepted() {
 func (aw *alarmWorld) refused(kind string) {
 	aw.obs.HookRefused(kind)
 	aw.settleHooks()
+}
+
+// refusing is a refusal now and one more at the end of each of n minutes: refusals that keep arriving.
+func (aw *alarmWorld) refusing(n int, kind string) {
+	aw.t.Helper()
+	aw.refused(kind)
+	for range n {
+		aw.clk.Advance(time.Minute)
+		aw.refused(kind)
+	}
 }
 
 // minutes moves the clock n minutes, one at a time, each with the transcript growing and the
@@ -144,6 +176,11 @@ func TestTheRealCaseOneNoticePerEpisode(t *testing.T) {
 			t.Fatalf("text lacks %q: %q", want, first.s.Text)
 		}
 	}
+	d := first.s.Detail
+	if d == nil || !d.Valid() || d.Unproven != 1 || d.SilentMin != 15 || d.HookMin != 15 || d.GrewMin != 1 || d.ToolMin != proto.NotSeen ||
+		!strings.Contains(first.s.Text, d.Oldest) {
+		t.Fatalf("the notice's detail is %+v", d)
+	}
 	aw.minutes(10, func() { aw.refused("chain") })
 	aw.waitCalls(1)
 
@@ -199,10 +236,9 @@ func TestRefusedHooksAloneAreTheHooksRefusedReason(t *testing.T) {
 	for _, delivery := range []string{state.DeliverySocket, state.DeliveryWait, state.DeliveryNone} {
 		t.Run(delivery, func(t *testing.T) {
 			aw := alarmWorldOf(t, proofWorldOf(newDeliveryWorld(t, delivery)))
-			aw.refused("socket")
-			aw.clk.Advance(15 * time.Minute)
+			aw.refusing(15, "socket")
 			got := aw.waitCalls(1)[0]
-			if got.s.Reason != alarm.ReasonHooksRefused || !strings.Contains(got.s.Text, "socket 1") {
+			if got.s.Reason != alarm.ReasonHooksRefused || !strings.Contains(got.s.Text, "socket 15") {
 				t.Fatalf("notice %+v", got)
 			}
 		})
@@ -237,14 +273,13 @@ func TestPendingItemsAreNotOwed(t *testing.T) {
 func TestNoNoticeForASeatThatIsParkedOrGone(t *testing.T) {
 	aw := newAlarmWorld(t)
 	aw.accepted()
-	aw.refused("chain")
+	aw.refusing(5, "chain")
 	parked := roster(aw.a)
 	m := parked.Members[agent(aw.a, 1)]
 	m.Parked = true
 	parked.Members[agent(aw.a, 1)] = m
 	aw.fake(aw.a).notices.set(parked)
-	aw.clk.Advance(30 * time.Minute)
-	aw.settleHooks()
+	aw.refusing(30, "chain")
 	if got := aw.ends.got(); len(got) != 0 {
 		t.Fatalf("a parked seat was reported: %+v", got)
 	}
@@ -254,10 +289,9 @@ func TestNoNoticeForASeatThatIsParkedOrGone(t *testing.T) {
 	aw.waitCalls(1)
 
 	gone := alarmWorldOf(t, aw.another())
-	gone.refused("chain")
+	gone.refusing(5, "chain")
 	gone.local(func() { gone.e.sess.gone = true })
-	gone.clk.Advance(30 * time.Minute)
-	gone.settleHooks()
+	gone.refusing(30, "chain")
 	if got := gone.ends.got(); len(got) != 0 {
 		t.Fatalf("a seat whose socket is gone was reported: %+v", got)
 	}
@@ -267,8 +301,7 @@ func TestNoNoticeForASeatThatIsParkedOrGone(t *testing.T) {
 func TestAFailedNoticeIsShownInStatus(t *testing.T) {
 	aw := newAlarmWorld(t)
 	aw.ends.err = errors.New("homeserver down")
-	aw.refused("chain")
-	aw.clk.Advance(15 * time.Minute)
+	aw.refusing(15, "chain")
 	aw.until(func() bool { return len(aw.e.alarm.failed) > 0 })
 	problems := aw.alarmProblemsNow()
 	if len(problems) < 1 || !strings.Contains(problems[len(problems)-1].What, "homeserver down") || problems[0].Fix == "" {
@@ -293,8 +326,7 @@ func (aw *alarmWorld) alarmProblemsNow() []records.TeamProblem {
 // socket told with no transcript to prove deliveries by, is named too.
 func TestStatusNamesTheAlarmAndTheCheckThatCannotTell(t *testing.T) {
 	aw := newAlarmWorld(t)
-	aw.refused("chain")
-	aw.clk.Advance(15 * time.Minute)
+	aw.refusing(15, "chain")
 	aw.waitCalls(1)
 	var found bool
 	for _, r := range aw.statusRecords(&aw.a) {
@@ -360,8 +392,7 @@ func TestTheSilenceWindowIsASettingWithADefault(t *testing.T) {
 	}
 	pw := proofWorldOf(buildDeliveryWorldWith(t, state.DeliverySocket, func(c *Config) { c.SilentAfter = 5 * time.Minute }))
 	aw := alarmWorldOf(t, pw)
-	aw.refused("chain")
-	aw.clk.Advance(5 * time.Minute)
+	aw.refusing(5, "chain")
 	aw.waitCalls(1)
 }
 
@@ -378,4 +409,141 @@ func buildDeliveryWorldWith(t *testing.T, delivery string, prep func(*Config)) *
 	dw.transcript = filepath.Join(t.TempDir(), "session.jsonl")
 	check(t, os.WriteFile(dw.transcript, []byte("{\"type\":\"user\"}\n"), 0o600))
 	return dw
+}
+
+// A tool hook is neither a sign of life nor a refusal: it does not end an episode, and the notice
+// carries how long ago the last one ran.
+func TestToolHooksAreReportedAndNeverASignOfLife(t *testing.T) {
+	aw := newAlarmWorld(t)
+	aw.deliver(aw.a, false, humanItem(aw.a, 1, startWall, "hello"))
+	aw.clk.Advance(10 * time.Minute)
+	aw.obs.ToolHook()
+	aw.settleHooks()
+	aw.clk.Advance(5 * time.Minute)
+	got := aw.waitCalls(1)[0]
+	if d := got.s.Detail; d == nil || d.ToolMin != 5 || d.SilentMin != 15 {
+		t.Fatalf("detail %+v", got.s.Detail)
+	}
+	aw.obs.ToolHook()
+	aw.settleHooks()
+	aw.clk.Advance(time.Hour)
+	aw.waitCalls(1)
+	if got := aw.alarmProblemsNow(); len(got) == 0 || !strings.Contains(got[0].What, "silent") {
+		t.Fatalf("a tool hook cleared the reported episode: %+v", got)
+	}
+}
+
+// The hook queue holds one entry per refusal kind, however many refusals arrive before the state
+// goroutine takes it; an accepted hook drops the refusals before it and holds one entry itself.
+func TestARefusalFloodQueuesOneEntryPerKind(t *testing.T) {
+	aw := newAlarmWorld(t)
+	kinds := []string{"chain", "socket", "other"}
+	aw.local(func() {
+		for i := range 100000 {
+			aw.obs.HookRefused(kinds[i%len(kinds)])
+		}
+		if n := aw.e.hookBacklog(); n != len(kinds) {
+			t.Errorf("%d queue entries for 100000 refusals of %d kinds", n, len(kinds))
+		}
+		aw.obs.HookAccepted()
+		aw.obs.HookAccepted()
+		if n := aw.e.hookBacklog(); n != 1 {
+			t.Errorf("%d queue entries after accepted hooks, want 1", n)
+		}
+		aw.obs.HookRefused("socket")
+		aw.obs.HookRefused("socket")
+		aw.obs.ToolHook()
+		aw.obs.ToolHook()
+		if n := aw.e.hookBacklog(); n != 3 {
+			t.Errorf("%d queue entries, want accepted, socket and a tool hook", n)
+		}
+	})
+	aw.settleHooks()
+	aw.refusing(15, "socket")
+	got := aw.waitCalls(1)[0]
+	if !strings.Contains(got.s.Text, "refused hooks: socket 17") || strings.Contains(got.s.Text, "chain") {
+		t.Fatalf("the refusals before the accepted hook were kept, or the count is wrong: %q", got.s.Text)
+	}
+}
+
+func TestRetryDelayDoublesToTheCap(t *testing.T) {
+	want := []time.Duration{time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 15 * time.Minute, 15 * time.Minute}
+	for i, w := range want {
+		if got := retryDelay(i + 1); got != w {
+			t.Errorf("retryDelay(%d) = %v, want %v", i+1, got, w)
+		}
+	}
+	if got := retryDelay(1000); got != 15*time.Minute {
+		t.Errorf("retryDelay(1000) = %v", got)
+	}
+}
+
+// A notice that could not be sent is sent again, to that team, at 1, 2 then 4 minutes, until it is
+// sent; the same episode is the same transaction every time, and one notice is made.
+func TestAFailedNoticeIsSentAgainWithBackoff(t *testing.T) {
+	aw := newAlarmWorld(t)
+	start := aw.clk.Boot()
+	aw.ends.failFirst[aw.a] = 2
+	aw.refusing(15, "chain")
+	aw.until(func() bool { return len(aw.ends.tried()) == 1 })
+	aw.awaitDue(time.Minute)
+	aw.clk.Advance(time.Minute)
+	aw.until(func() bool { return len(aw.ends.tried()) == 2 })
+	aw.awaitDue(2 * time.Minute)
+	aw.clk.Advance(2 * time.Minute)
+	aw.waitCalls(1)
+	tried := aw.ends.tried()
+	if len(tried) != 3 {
+		t.Fatalf("%d attempts: %+v", len(tried), tried)
+	}
+	for i, at := range []time.Duration{15 * time.Minute, 16 * time.Minute, 18 * time.Minute} {
+		if tried[i].at != start+at || tried[i].txn != tried[0].txn {
+			t.Errorf("attempt %d at %v with episode %d, want %v with episode %d", i, tried[i].at-start, tried[i].txn, at, tried[0].txn)
+		}
+	}
+	aw.clk.Advance(time.Hour)
+	aw.settleHooks()
+	if n := len(aw.ends.tried()); n != 3 {
+		t.Fatalf("%d attempts after the notice was sent", n)
+	}
+	if got := aw.alarmProblemsNow(); len(got) != 1 || strings.Contains(got[0].What, "not sent") {
+		t.Fatalf("status after the retry: %+v", got)
+	}
+}
+
+// Each team is retried on its own: the team whose send went through is not sent again, and the one
+// that failed is.
+func TestEachTeamIsRetriedOnItsOwn(t *testing.T) {
+	aw := newAlarmWorld(t)
+	b := tid(t, "bravo")
+	aw.live(b)
+	aw.ends.failFirst[aw.a] = 1
+	aw.refusing(15, "chain")
+	aw.until(func() bool { return len(aw.ends.tried()) == 2 })
+	aw.awaitDue(time.Minute)
+	aw.clk.Advance(time.Minute)
+	calls := aw.waitCalls(2)
+	if calls[0].team != b || calls[1].team != aw.a {
+		t.Fatalf("calls %+v", calls)
+	}
+	aw.clk.Advance(time.Hour)
+	aw.settleHooks()
+	if n := len(aw.ends.tried()); n != 3 {
+		t.Fatalf("%d attempts, want 3: %+v", n, aw.ends.tried())
+	}
+}
+
+// A sign of life ends the retries: no send is made after it for the episode that ended.
+func TestASignOfLifeStopsTheRetries(t *testing.T) {
+	aw := newAlarmWorld(t)
+	aw.ends.err = errors.New("homeserver down")
+	aw.refusing(15, "chain")
+	aw.until(func() bool { return len(aw.ends.tried()) == 1 })
+	aw.awaitDue(time.Minute)
+	aw.accepted()
+	aw.clk.Advance(2 * time.Hour)
+	aw.settleHooks()
+	if n := len(aw.ends.tried()); n != 1 {
+		t.Fatalf("%d attempts after a sign of life", n)
+	}
 }

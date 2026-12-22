@@ -315,11 +315,12 @@ func (e *ends) logf(format string, args ...any) {
 // post sends the member's own lifecycle notice event by txn and records it as an own send;
 // false, with no error, for a probe seat, which posts nothing.
 func post(ctx context.Context, n team.Notices, event, reason, txn string) (bool, error) {
-	return postTo(ctx, n, event, reason, txn, glosses[event], notice.Addressees)
+	return postTo(ctx, n, event, reason, txn, glosses[event], nil, notice.Addressees)
 }
 
-// postTo is post with the body text after the handle and the addressing function given.
-func postTo(ctx context.Context, n team.Notices, event, reason, txn, text string, addressees func(proto.Roster, string) []string) (bool, error) {
+// postTo is post with the body text after the handle, a `silent` notice's detail (nil for none) and
+// the addressing function given.
+func postTo(ctx context.Context, n team.Notices, event, reason, txn, text string, detail *proto.SilentDetail, addressees func(proto.Roster, string) []string) (bool, error) {
 	a := n.Anchors()
 	handle, ok := proto.Localpart(a.Self, a.Server)
 	if !ok {
@@ -338,7 +339,7 @@ func postTo(ctx context.Context, n team.Notices, event, reason, txn, text string
 	}
 	to := addressees(roster, a.Self)
 	out, err := proto.Composer{Server: a.Server, Self: a.Self, Token: n.Token(), Roster: roster}.Notice(
-		proto.Notice{Event: event, Subject: a.Self, Reason: reason, To: to}, handle+": "+text)
+		proto.Notice{Event: event, Subject: a.Self, Reason: reason, To: to, Silent: detail}, handle+": "+text)
 	if err != nil {
 		return false, err
 	}
@@ -367,7 +368,7 @@ func (e *ends) Silent(ctx context.Context, t paths.TeamID, n team.Notices, s tea
 	}
 	txn := silentTxn(handle, s.EpisodeMS)
 	return e.turn(ctx, t, func() error {
-		_, err := postTo(ctx, n, proto.EventSilent, s.Reason, txn, s.Text, notice.CoordinatorAddressees)
+		_, err := postTo(ctx, n, proto.EventSilent, s.Reason, txn, s.Text, s.Detail, notice.CoordinatorAddressees)
 		return err
 	})
 }

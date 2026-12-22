@@ -660,3 +660,28 @@ func TestChoose(t *testing.T) {
 		}
 	}
 }
+
+// Plan 00026 Task 2.7: a coordinator's delivery of a silent notice shows the seat, the oldest
+// unproven delivery's id, the count and the silent age, from the decoded notice to the rendered entry.
+func TestASilentNoticeShowsItsDetailInTheDelivery(t *testing.T) {
+	it := deliver.Item{
+		Pending: pending('s', "notice", worker, sentMS),
+		Verdict: &proto.Verdict{Content: proto.Content{Notice: proto.Notice{
+			Event: proto.EventSilent, Subject: worker, Reason: "unacknowledged",
+			Silent: &proto.SilentDetail{Oldest: "3f9c2a71", Unproven: 3, SilentMin: 17, GrewMin: 2, HookMin: proto.NotSeen, ToolMin: 1},
+		}}},
+	}
+	b := build(t, []deliver.Item{it}, deliver.Facts{})
+	for _, want := range []string{
+		"\nsubject: myrepo.2+desk.podman\n",
+		"\nunproven: 3 deliveries, oldest 3f9c2a71\n",
+		"\nsilent for: 17 min\n",
+		"\ntranscript grew: 2 min ago\n",
+		"\nlast hook: not seen\n",
+		"\nlast tool hook: 1 min ago\n",
+	} {
+		if !strings.Contains(b.Text, want) {
+			t.Errorf("the delivery lacks %q:\n%s", want, b.Text)
+		}
+	}
+}

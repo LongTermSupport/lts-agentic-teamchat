@@ -4,9 +4,18 @@
 //
 // An episode starts when something is owed and ends at a sign of life, an
 // accepted hook or a proof of delivery. Within one episode the tracker yields
-// at most one Report. Transcript growth is recorded for the report but is
-// not a sign of life: a session that refuses every hook still writes its
-// transcript.
+// at most one Report. Transcript growth and tool hooks are recorded for the
+// report but are not signs of life: a session that refuses every hook still
+// writes its transcript, and a tool hook skips the check that tells a
+// refused hook from an accepted one.
+//
+// What is owed is a delivery written and not proven, or refused hooks that
+// keep arriving. Refused hooks are owed only while the latest refusal is less
+// than the silence window old and no hook was accepted after it: a single
+// stray refusal on an idle seat that then goes quiet is owed for no longer
+// than the window and is never reported, while refusals that continue up to
+// the report time are. A refusal that arrives when the earlier ones are a
+// window old or older starts a fresh count and a fresh silence clock.
 //
 // A Tracker is not safe for concurrent use; the engine's state goroutine owns
 // it.
@@ -40,6 +49,8 @@ type Report struct {
 	// LastHookAgo is the time since the last accepted hook, -1 when none
 	// since the tracker was made.
 	LastHookAgo time.Duration
+	// ToolHookAgo is the time since the last tool hook, -1 when none since the tracker was made.
+	ToolHookAgo time.Duration
 	// Refusals counts refused hooks by kind since the last accepted one.
 	Refusals map[string]int
 	// Reason is ReasonUnacknowledged or ReasonHooksRefused.
@@ -62,6 +73,9 @@ type Tracker struct {
 	haveLastHook, haveGrew bool
 	reported               bool
 	refusalTotal           int
+	lastRefusal            time.Duration
+	lastTool               time.Duration
+	haveTool               bool
 }
 
 // New returns a tracker that reports after silence has passed with something
@@ -77,8 +91,15 @@ func New(silence time.Duration, now func() time.Duration) *Tracker {
 	}
 }
 
+// owed is whether anything is owed now: a delivery unproven, or refusals still arriving.
 func (t *Tracker) owed() bool {
-	return len(t.order) > 0 || t.refusalTotal > 0
+	return len(t.order) > 0 || t.refusalsOwed()
+}
+
+// refusalsOwed is whether refused hooks since the last accepted one are still arriving: the latest
+// is less than the silence window old.
+func (t *Tracker) refusalsOwed() bool {
+	return t.refusalTotal > 0 && t.now()-t.lastRefusal < t.silence
 }
 
 // startOwed notes when the tracker went from owed-free to owed.
@@ -144,7 +165,13 @@ func (t *Tracker) Delivered(id string) {
 // HookRefused counts a refused hook of the given kind since the last
 // accepted one.
 func (t *Tracker) HookRefused(kind string) {
+	if !t.refusalsOwed() {
+		// The earlier refusals were strays: they are no part of this episode.
+		t.refusals = map[string]int{}
+		t.refusalTotal = 0
+	}
 	t.startOwed()
+	t.lastRefusal = t.now()
 	t.refusals[kind]++
 	t.refusalTotal++
 }
@@ -166,6 +193,7 @@ func (t *Tracker) Take(live bool) (Report, bool) {
 		SilentFor:         silent,
 		TranscriptGrewAgo: -1,
 		LastHookAgo:       -1,
+		ToolHookAgo:       -1,
 		Refusals:          make(map[string]int, len(t.refusals)),
 		Reason:            ReasonHooksRefused,
 	}
@@ -178,6 +206,9 @@ func (t *Tracker) Take(live bool) (Report, bool) {
 	}
 	if t.haveGrew {
 		r.TranscriptGrewAgo = t.now() - t.lastGrew
+	}
+	if t.haveTool {
+		r.ToolHookAgo = t.now() - t.lastTool
 	}
 	if t.haveLastHook {
 		r.LastHookAgo = t.now() - t.lastHook
@@ -202,4 +233,11 @@ func (t *Tracker) Forget(id string) {
 	}
 	delete(t.delivered, id)
 	t.order = slices.DeleteFunc(t.order, func(v string) bool { return v == id })
+}
+
+// ToolHook records a tool hook: its age is in the report, and it is neither a sign of life nor a
+// refusal.
+func (t *Tracker) ToolHook() {
+	t.lastTool = t.now()
+	t.haveTool = true
 }

@@ -194,8 +194,7 @@ type Engine struct {
 	// alarm is the liveness alarm's tracker and timer (alarm.go).
 	alarm alarmState
 	// hookQ is the hook observations queued for the state goroutine, hookWake its wake (alarm.go).
-	hookMu   sync.Mutex
-	hookQ    []func()
+	hookQ    hookQueue
 	hookWake chan struct{}
 }
 
@@ -240,6 +239,7 @@ func (e *Engine) Run(ctx context.Context) error {
 	defer loop.Wait()
 	e.alarm.ctx, e.alarm.wg = ctx, &loop
 	defer e.disarmAlarm()
+	defer e.stopRetries()
 	if e.delivers() {
 		loop.Go(func() { e.deliverLoop(ctx) })
 		e.startProof(ctx, &loop)

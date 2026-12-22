@@ -166,3 +166,25 @@ func TestSilentTxnDiffersBySeatAndEpisode(t *testing.T) {
 		t.Fatalf("txns %q %q %q", a, b, c)
 	}
 }
+
+// The notice carries the structured detail the coordinator's delivery shows, and a detail the
+// strict decoder refuses is not posted.
+func TestSilentCarriesItsDetail(t *testing.T) {
+	w := newWorld(t)
+	f := newEnds(t, nil)
+	s := silentNotice("unacknowledged")
+	s.Detail = &proto.SilentDetail{Oldest: "3f9c2a71", Unproven: 2, SilentMin: 15, GrewMin: 1, HookMin: proto.NotSeen, ToolMin: 3}
+	if err := f.e.Silent(t.Context(), teamOf(t, teamID), w.notices(t, worker, true), s); err != nil {
+		t.Fatalf("Silent: %v", err)
+	}
+	got := w.silentIn(t)
+	if len(got) != 1 || got[0].Notice.Silent == nil || *got[0].Notice.Silent != *s.Detail {
+		t.Fatalf("got %+v", got)
+	}
+	bad := silentNotice("unacknowledged")
+	bad.EpisodeMS++
+	bad.Detail = &proto.SilentDetail{Oldest: "no", Unproven: 1, SilentMin: 15}
+	if err := f.e.Silent(t.Context(), teamOf(t, teamID), w.notices(t, worker, true), bad); err == nil {
+		t.Fatal("a malformed detail was posted")
+	}
+}

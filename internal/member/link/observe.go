@@ -9,11 +9,14 @@ import (
 
 // HookObserver is told the outcome of every hook the link answers: each accepted once, each
 // refused once with the kind of its refusal, one of the Kind constants. A hook is accepted when
-// its facts were taken and its answer made; it is refused when its payload was unusable, its
-// facts were judged and refused, or the link could not answer it.
+// its facts were taken, whether or not its answer then succeeded: accepted facts are the sign that
+// the session's own Claude Code ran it. It is refused when its payload was unusable, its facts
+// were judged and refused, or the link could not take them. A pre-tool-use hook skips the check
+// that judges the facts, so it is told as ToolHook, neither accepted nor refused.
 type HookObserver interface {
 	HookAccepted()
 	HookRefused(kind string)
+	ToolHook()
 }
 
 // The closed set of a refusal's kinds.
@@ -93,13 +96,22 @@ func (l *link) refused(kind string) {
 	}
 }
 
-// settle is where answerHook returns its error: it counts the hook once, as refused by the
-// kind of err (an unusable payload being refused as such), or as accepted, and returns err.
-func (l *link) settle(usable bool, err error) error {
+// toolHook tells the observers of one pre-tool-use hook.
+func (l *link) toolHook() {
+	for _, o := range l.observers() {
+		o.ToolHook()
+	}
+}
+
+// settle is where answerHook returns its error: it counts the hook once and returns err. A hook is
+// refused by the kind of err when its payload was unusable (as such) or its facts were refused
+// (accepted false); it is accepted when err is nil or the facts were accepted (accepted true) and
+// a later step of the answer failed.
+func (l *link) settle(usable, accepted bool, err error) error {
 	switch {
 	case !usable:
 		l.refused(KindUnusable)
-	case err != nil:
+	case err != nil && !accepted:
 		l.refused(kindOf(err))
 	default:
 		for _, o := range l.observers() {

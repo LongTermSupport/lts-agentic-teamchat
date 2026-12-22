@@ -437,8 +437,10 @@ func noticeFields(e *proto.Entry, v proto.Verdict, from Namer) {
 		e.Subject = ask(from, n.Subject).name
 	}
 	switch n.Event {
-	case proto.EventLeft, proto.EventSilent:
+	case proto.EventLeft:
 		e.Reason = n.Reason
+	case proto.EventSilent:
+		e.Reason, e.Detail = n.Reason, n.Silent
 	case proto.EventAdded, proto.EventRole:
 		e.Reason = n.Role
 	}

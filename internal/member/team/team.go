@@ -532,6 +532,9 @@ type Ends interface {
 type SilentNotice struct {
 	Reason, Text string
 	EpisodeMS    int64
+	// Detail is the notice's structured detail: the oldest unproven delivery, the count and the
+	// ages the coordinator's delivery shows.
+	Detail *proto.SilentDetail
 }
 
 // End is how the session ended: How is one of wire's End kinds, or "keeper-died" (LN1).

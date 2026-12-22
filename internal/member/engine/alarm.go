@@ -13,6 +13,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // silentAfter is the liveness alarm's window: the silence of a seat with something owed that is
@@ -22,6 +23,24 @@ const (
 	silentAfter    = 15 * time.Minute
 	silentPostWait = 30 * time.Second
 )
+
+// A notice that could not be sent is sent again after retryFirst, the delay doubling to retryCap.
+const (
+	retryFirst = time.Minute
+	retryCap   = 15 * time.Minute
+)
+
+// retryDelay is the wait after n failed sends of one team's notice (n from 1).
+func retryDelay(n int) time.Duration {
+	d := retryFirst
+	for range n - 1 {
+		d *= 2
+		if d >= retryCap {
+			return retryCap
+		}
+	}
+	return min(d, retryCap)
+}
 
 // alarmState is the liveness alarm's memory (Plan 00026), the state goroutine's alone but for the
 // run's context and group, set once by Run: the tracker of this link's session, in memory on the
@@ -35,9 +54,22 @@ type alarmState struct {
 	// it; failed is each team whose notice could not be sent, and why.
 	reported *alarm.Report
 	failed   map[paths.TeamID]string
+	// notice is the episode's notice, sent unchanged to each team and again to a team whose send
+	// failed, so one episode is one transaction; retry is each such team's timer and failure count;
+	// epoch numbers the episodes, so a send or a timer of an episode that ended does nothing.
+	notice team.SilentNotice
+	retry  map[paths.TeamID]*retrying
+	epoch  uint64
 	// ctx and wg are Run's: a notice is sent beside the state goroutine, which makes no network call.
 	ctx context.Context
 	wg  *sync.WaitGroup
+}
+
+// retrying is one team's retry of its notice: the timer armed for the next attempt and how many
+// attempts have failed.
+type retrying struct {
+	stop func() bool
+	n    int
 }
 
 // newAlarm is the engine's tracker, its window cfg.SilentAfter or silentAfter.
@@ -46,62 +78,131 @@ func newAlarm(cfg Config) alarmState {
 	if window <= 0 {
 		window = silentAfter
 	}
-	return alarmState{tr: alarm.New(window, cfg.Clock.Boot), failed: map[paths.TeamID]string{}}
+	return alarmState{tr: alarm.New(window, cfg.Clock.Boot), failed: map[paths.TeamID]string{}, retry: map[paths.TeamID]*retrying{}}
 }
 
-// HookObserver tells the engine each hook the link answered: accepted, or refused with its kind.
-// It satisfies the link's observer interface, the link importing the engine and not the other
-// way about. Each call queues its observation for the state goroutine and returns at once: a hook
-// is never held by a state goroutine that is busy, and the goroutine takes the queue in order
-// before its next request.
+// HookObserver tells the engine each hook the link answered: accepted, refused with its kind, or a
+// tool hook. It satisfies the link's observer interface, the link importing the engine and not the
+// other way about. Each call queues its observation for the state goroutine and returns at once: a
+// hook is never held by a state goroutine that is busy, and the goroutine takes the queue before
+// its next request.
 type HookObserver struct{ e *Engine }
 
 // HookObserver is the engine's observer of the hooks the link answers.
 func (e *Engine) HookObserver() HookObserver { return HookObserver{e} }
 
+// hookQueue is the observations waiting for the state goroutine, coalesced so a flood of hooks
+// holds one entry per kind: the refusals by kind with their counts and the order their kinds first
+// came, whether a hook was accepted since the last take, and whether a tool hook ran. An accepted
+// hook ends every refusal before it, so it drops them.
+type hookQueue struct {
+	mu       sync.Mutex
+	accepted bool
+	tool     bool
+	kinds    []string
+	counts   map[string]int
+}
+
 // HookAccepted is a hook the link accepted: a sign of life.
-func (o HookObserver) HookAccepted() { o.e.postOp(func() { o.e.alarmHook("") }) }
+func (o HookObserver) HookAccepted() {
+	q := &o.e.hookQ
+	q.mu.Lock()
+	q.accepted, q.kinds, q.counts = true, nil, nil
+	q.mu.Unlock()
+	o.e.wakeHooks()
+}
 
 // HookRefused is a hook the link refused, of the kind given.
-func (o HookObserver) HookRefused(kind string) { o.e.postOp(func() { o.e.alarmHook(kind) }) }
+func (o HookObserver) HookRefused(kind string) {
+	q := &o.e.hookQ
+	q.mu.Lock()
+	if q.counts == nil {
+		q.counts = map[string]int{}
+	}
+	if q.counts[kind] == 0 {
+		q.kinds = append(q.kinds, kind)
+	}
+	q.counts[kind]++
+	q.mu.Unlock()
+	o.e.wakeHooks()
+}
 
-// postOp queues f for the state goroutine and wakes it; f runs before the next request.
-func (e *Engine) postOp(f func()) {
-	e.hookMu.Lock()
-	e.hookQ = append(e.hookQ, f)
-	e.hookMu.Unlock()
+// ToolHook is a tool hook the link answered: its age is in the notice, and it is no sign of life.
+func (o HookObserver) ToolHook() {
+	q := &o.e.hookQ
+	q.mu.Lock()
+	q.tool = true
+	q.mu.Unlock()
+	o.e.wakeHooks()
+}
+
+// wakeHooks wakes the state goroutine to take the queue.
+func (e *Engine) wakeHooks() {
 	select {
 	case e.hookWake <- struct{}{}:
 	default:
 	}
 }
 
-// drainHooks runs the queued observations in order, on the state goroutine.
-func (e *Engine) drainHooks() {
-	e.hookMu.Lock()
-	q := e.hookQ
-	e.hookQ = nil
-	e.hookMu.Unlock()
-	for _, f := range q {
-		f()
+// hookBacklog is how many entries the queue holds.
+func (e *Engine) hookBacklog() int {
+	q := &e.hookQ
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	n := len(q.kinds)
+	if q.accepted {
+		n++
 	}
+	if q.tool {
+		n++
+	}
+	return n
 }
 
-// alarmHook is one hook's observation: kind "" for an accepted hook.
-func (e *Engine) alarmHook(kind string) {
-	if kind == "" {
-		e.alarm.tr.HookAccepted()
+// drainHooks gives the tracker what was queued, on the state goroutine: an accepted hook first,
+// then the refusals since it in the order their kinds came, then a tool hook.
+func (e *Engine) drainHooks() {
+	q := &e.hookQ
+	q.mu.Lock()
+	accepted, tool, kinds, counts := q.accepted, q.tool, q.kinds, q.counts
+	q.accepted, q.tool, q.kinds, q.counts = false, false, nil, nil
+	q.mu.Unlock()
+	if !accepted && !tool && len(kinds) == 0 {
+		return
+	}
+	tr := e.alarm.tr
+	if accepted {
+		tr.HookAccepted()
 		e.alarmLife()
-	} else {
-		e.alarm.tr.HookRefused(kind)
+	}
+	for _, k := range kinds {
+		for range counts[k] {
+			tr.HookRefused(k)
+		}
+	}
+	if tool {
+		tr.ToolHook()
 	}
 	e.armAlarm()
 }
 
-// alarmLife ends the shown episode: a sign of life clears what status said of it.
+// alarmLife ends the shown episode: a sign of life clears what status said of it and stops the
+// retries of its notice.
 func (e *Engine) alarmLife() {
 	e.alarm.reported = nil
 	clear(e.alarm.failed)
+	e.alarm.epoch++
+	e.stopRetries()
+}
+
+// stopRetries stops every team's retry timer.
+func (e *Engine) stopRetries() {
+	for id, r := range e.alarm.retry {
+		if r.stop != nil {
+			r.stop()
+		}
+		delete(e.alarm.retry, id)
+	}
 }
 
 // alarmDelivered notes a delivery written to the session, owed until its nonce is found.
@@ -185,40 +286,104 @@ func (e *Engine) alarmDue(gen uint64) {
 		return
 	}
 	a.reported = &rep
-	e.sendSilent(rep)
+	a.epoch++
+	a.notice = team.SilentNotice{
+		Reason: rep.Reason, Text: silentText(rep), Detail: silentDetail(rep),
+		EpisodeMS: e.cfg.Clock.WallMS() - rep.SilentFor.Milliseconds(),
+	}
+	e.sendSilent(e.order(), a.epoch)
 }
 
-// sendSilent posts the report's notice for each team that can, beside the state goroutine; a
-// failed send is logged and shown in status until the next sign of life.
-func (e *Engine) sendSilent(rep alarm.Report) {
+// silentDetail is the report's structured detail, its ages in whole minutes.
+func silentDetail(r alarm.Report) *proto.SilentDetail {
+	age := func(d time.Duration) int64 {
+		if d < 0 {
+			return proto.NotSeen
+		}
+		return min(int64(d/time.Minute), proto.MaxSilentMin)
+	}
+	return &proto.SilentDetail{
+		Oldest: r.OldestID, Unproven: int64(r.Unproven), SilentMin: age(r.SilentFor),
+		GrewMin: age(r.TranscriptGrewAgo), HookMin: age(r.LastHookAgo), ToolMin: age(r.ToolHookAgo),
+	}
+}
+
+// sendSilent posts the episode's notice for each of the teams that can, beside the state goroutine,
+// each send's outcome taken back by the state goroutine: a failed send is logged, shown in status
+// and sent again to that team (armRetry).
+func (e *Engine) sendSilent(ids []paths.TeamID, epoch uint64) {
 	type job struct {
 		id paths.TeamID
 		n  team.Notices
 	}
 	var jobs []job
-	for _, id := range e.order() {
-		if h := e.teams[id]; e.postable(h) {
+	for _, id := range ids {
+		if h := e.teams[id]; h != nil && e.postable(h) {
 			jobs = append(jobs, job{id, h.team.Notices()})
 		}
 	}
-	s := team.SilentNotice{Reason: rep.Reason, Text: silentText(rep), EpisodeMS: e.cfg.Clock.WallMS() - rep.SilentFor.Milliseconds()}
+	s := e.alarm.notice
 	ends, ctx := e.ends, e.alarm.ctx
 	e.alarm.wg.Go(func() {
 		for _, j := range jobs {
 			sendCtx, cancel := context.WithTimeout(ctx, silentPostWait)
 			err := ends.Silent(sendCtx, j.id, j.n, s)
 			cancel()
-			if err == nil {
-				continue
-			}
-			if doErr := e.do(ctx, func() {
-				e.alarm.failed[j.id] = err.Error()
-				e.logf("team %s: the silent notice was not sent: %v", j.id, err)
-			}); doErr != nil {
+			if doErr := e.do(ctx, func() { e.alarmSent(j.id, epoch, err) }); doErr != nil {
 				return
 			}
 		}
 	})
+}
+
+// alarmSent is one team's send of the notice done: a failure is shown and armed to be retried, so
+// long as the episode it was for is still the shown one.
+func (e *Engine) alarmSent(id paths.TeamID, epoch uint64, err error) {
+	a := &e.alarm
+	if epoch != a.epoch || a.reported == nil {
+		return
+	}
+	if err == nil {
+		delete(a.failed, id)
+		e.stopRetry(id)
+		return
+	}
+	a.failed[id] = err.Error()
+	e.logf("team %s: the silent notice was not sent: %v", id, err)
+	e.armRetry(id, epoch)
+}
+
+func (e *Engine) stopRetry(id paths.TeamID) {
+	if r := e.alarm.retry[id]; r != nil && r.stop != nil {
+		r.stop()
+	}
+	delete(e.alarm.retry, id)
+}
+
+// armRetry arms team id's next attempt at the delay its failures so far give.
+func (e *Engine) armRetry(id paths.TeamID, epoch uint64) {
+	a := &e.alarm
+	r := a.retry[id]
+	if r == nil {
+		r = &retrying{}
+		a.retry[id] = r
+	}
+	r.n++
+	r.stop = e.cfg.Clock.AfterFunc(retryDelay(r.n), func() { e.onGoroutine(func() { e.alarmRetry(id, epoch) }) })
+}
+
+// alarmRetry is a retry timer's fire: the notice is sent again to the team when it can post, and
+// the wait grows when it cannot; it never gives up while the episode lasts.
+func (e *Engine) alarmRetry(id paths.TeamID, epoch uint64) {
+	a := &e.alarm
+	if epoch != a.epoch || a.reported == nil {
+		return
+	}
+	if h := e.teams[id]; h == nil || !e.alarmLive() || !e.postable(h) {
+		e.armRetry(id, epoch)
+		return
+	}
+	e.sendSilent([]paths.TeamID{id}, epoch)
 }
 
 // silentText is a notice's body after the member's handle: anonymous plain text of what the
@@ -273,7 +438,7 @@ func (e *Engine) alarmProblems() []records.TeamProblem {
 	for _, id := range ids {
 		out = append(out, records.TeamProblem{
 			What: "the silent notice to team " + id.String() + " was not sent: " + e.alarm.failed[id],
-			Fix:  "check the team's connection; the notice is not sent again until a sign of life ends this episode",
+			Fix:  "check the team's connection; the notice is sent again at 1 minute, then at doubling intervals up to 15 minutes, until it is sent or the seat gives a sign of life",
 		})
 	}
 	if e.cfg.Delivery == "socket" && e.sess.socket != "" && e.sess.transcript == "" {

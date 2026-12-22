@@ -198,6 +198,9 @@ func (c Composer) Notice(n Notice, display string) (Outgoing, error) {
 	if n.Role != "" {
 		obj = append(obj, M("role", Str(n.Role)))
 	}
+	if n.Silent != nil {
+		obj = append(obj, n.Silent.members()...)
+	}
 	obj = append(obj, M("to", strArray(sortedStrs(n.To))))
 	content := agentContent(MsgNotice, display, n.To, Relation{}, KeyNotice, kitted(obj))
 	if err := c.checkNotice(content); err != nil {
