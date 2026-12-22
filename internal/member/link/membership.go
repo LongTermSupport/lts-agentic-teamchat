@@ -37,6 +37,8 @@ type membership struct {
 
 // onTeams is the engine's held teams, on its state goroutine: kept for announceTeams, so the
 // goroutine never waits on the socket.
+//
+//startpath:out the held teams' diff and its memory, pure or in memory, with no error to log
 func (l *link) onTeams(teams []engine.TeamRole) {
 	l.mem.mu.Lock()
 	l.mem.teams, l.mem.known = teams, true
@@ -48,6 +50,8 @@ func (l *link) onTeams(teams []engine.TeamRole) {
 }
 
 // noteFarewell keeps why t is being removed, for its left line.
+//
+//startpath:out the held teams' diff and its memory, pure or in memory, with no error to log
 func (l *link) noteFarewell(t paths.TeamID, farewell *string) {
 	reason := proto.FarewellNone
 	if farewell != nil {
@@ -61,6 +65,7 @@ func (l *link) noteFarewell(t paths.TeamID, farewell *string) {
 	l.mem.farewells[t] = reason
 }
 
+//startpath:out the held teams' diff and its memory, pure or in memory, with no error to log
 func (l *link) setGeneration(g int64) {
 	l.mem.mu.Lock()
 	defer l.mem.mu.Unlock()
@@ -68,6 +73,8 @@ func (l *link) setGeneration(g int64) {
 }
 
 // snapshot is the teams, whether the engine has told any, the farewells and the generation.
+//
+//startpath:out the held teams' diff and its memory, pure or in memory, with no error to log
 func (m *membership) snapshot() ([]engine.TeamRole, bool, map[paths.TeamID]string, int64) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -98,6 +105,8 @@ type change struct {
 
 // changeNow is the change from what the session was told to the teams now; none before the
 // session's frame was told, which says it all, or before the engine told the teams.
+//
+//startpath:out the held teams' diff and its memory, pure or in memory, with no error to log
 func (l *link) changeNow() change {
 	f := l.session.File()
 	teams, known, farewells, gen := l.mem.snapshot()
@@ -204,6 +213,8 @@ func (l *link) recordTold(c change) {
 // verified current and its server answers. A team that cannot reach its server stays current
 // for the membership notice, so a blip in the network makes no noise, but the frame is a
 // definite claim and the verification it would rest on may predate a handover (issue 192).
+//
+//startpath:out the held teams' diff and its memory, pure or in memory, with no error to log
 func framedCurrent(t engine.HookTeam) bool { return t.Current && !t.Down }
 
 // tellFrame records SessionStart's frame: frame_told, and told as the roles and a worker's
@@ -236,6 +247,8 @@ func (l *link) tellFrame(v engine.HookView) error {
 }
 
 // newTold is an empty told at generation gen.
+//
+//startpath:out the held teams' diff and its memory, pure or in memory, with no error to log
 func newTold(gen int64) state.Told {
 	return state.Told{
 		Generation: gen, Roles: map[paths.TeamID]string{}, Coordinators: map[paths.TeamID]string{}, NotKnown: []paths.TeamID{},
@@ -245,6 +258,8 @@ func newTold(gen int64) state.Told {
 
 // keepTold copies team t's told role and coordinator, or its being told as not known, from
 // told into next.
+//
+//startpath:out the held teams' diff and its memory, pure or in memory, with no error to log
 func keepTold(next, told state.Told, t paths.TeamID) {
 	if slices.Contains(told.NotKnown, t) {
 		next.NotKnown = append(next.NotKnown, t)
@@ -272,6 +287,8 @@ func keepTold(next, told state.Told, t paths.TeamID) {
 // team told and no longer held has left when a remove was seen for it (with farewells'
 // reason); else it stays told, as an add that has not come back yet. A probe's role is
 // recorded quietly: the notice has no probe line.
+//
+//startpath:out the held teams' diff and its memory, pure or in memory, with no error to log
 func diffMembership(told state.Told, teams []engine.TeamRole, farewells map[paths.TeamID]string) (proto.Membership, state.Told, bool) {
 	var m proto.Membership
 	next := newTold(0)
@@ -299,6 +316,8 @@ func diffMembership(told state.Told, teams []engine.TeamRole, farewells map[path
 // notice under the line it belongs to: a team the session has (inSession: told a role, or
 // framed as not known yet) gets a role line when its role is not the one told, or a
 // coordinator line when only a worker's coordinator differs; any other team is joined.
+//
+//startpath:out the held teams' diff and its memory, pure or in memory, with no error to log
 func tellTeam(m *proto.Membership, next, told state.Told, t engine.TeamRole, inSession bool) {
 	role := t.Role
 	next.Roles[t.Team] = role
@@ -328,6 +347,8 @@ func tellTeam(m *proto.Membership, next, told state.Told, t engine.TeamRole, inS
 // coordinatingFacts puts into mt and next what a coordinator is told besides its role: whom it
 // stands in for (Plan 00002 Task 1.8a) and that its sync has failed while a standby is declared,
 // or that it has recovered (Task 1.8c). It says whether either differs from what was told.
+//
+//startpath:out the held teams' diff and its memory, pure or in memory, with no error to log
 func coordinatingFacts(mt *proto.MembershipTeam, next, told state.Told, t engine.TeamRole) bool {
 	if !teamroles.IsCoordinator(t.Role) {
 		return false
@@ -351,6 +372,8 @@ func coordinatingFacts(mt *proto.MembershipTeam, next, told state.Told, t engine
 
 // markDemoted says on mt, a worker's line for a team it was told a coordinator of, what it was
 // and whether a fence it was told is over, so the one line says who leads now.
+//
+//startpath:out the held teams' diff and its memory, pure or in memory, with no error to log
 func markDemoted(mt *proto.MembershipTeam, told state.Told, t engine.TeamRole) {
 	if !teamroles.IsWorker(t.Role) {
 		return
@@ -368,6 +391,8 @@ func markDemoted(mt *proto.MembershipTeam, told state.Told, t engine.TeamRole) {
 
 // diffGone is the told teams not held now that left (a remove seen, with its reason); every
 // other told team not held stays told in next.
+//
+//startpath:out the held teams' diff and its memory, pure or in memory, with no error to log
 func diffGone(next, told state.Told, held map[paths.TeamID]bool, farewells map[paths.TeamID]string) []proto.MembershipLeft {
 	var left []proto.MembershipLeft
 	gone := append(slices.Collect(maps.Keys(told.Roles)), told.NotKnown...)
@@ -387,6 +412,8 @@ func diffGone(next, told state.Told, held map[paths.TeamID]bool, farewells map[p
 }
 
 // newNonce is a delivery nonce, 8 hex digits from crypto/rand.
+//
+//startpath:out the held teams' diff and its memory, pure or in memory, with no error to log
 func newNonce() (string, error) {
 	var b [4]byte
 	if _, err := rand.Read(b[:]); err != nil {

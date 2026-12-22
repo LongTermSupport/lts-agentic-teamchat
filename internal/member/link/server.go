@@ -1,5 +1,7 @@
 package link
 
+//startpath:out-file after the start: a hook's peer chain and request server, the /proc reading, the keeper's pidfd, the log stamp and the command's wiring, which answer a request or return an error to their caller
+
 import (
 	"bufio"
 	"context"

@@ -114,6 +114,8 @@ type held struct {
 }
 
 // shown is the team's health as the sends and status read it: a send-side stop is a stop.
+//
+//startpath:out a team's removal and the engine's shutdown, where an error has nothing left to reach, or a pure view of a held team
 func (h *held) shown() team.Health {
 	hl := h.health
 	if hl.Stopped == "" {
@@ -123,6 +125,8 @@ func (h *held) shown() team.Health {
 }
 
 // pokeSender wakes the team's sender, never blocking: one pending wake is enough.
+//
+//startpath:out a team's removal and the engine's shutdown, where an error has nothing left to reach, or a pure view of a held team
 func (h *held) pokeSender() {
 	select {
 	case h.poke <- struct{}{}:
@@ -232,6 +236,8 @@ const maxBundle = 16 << 10
 // restoreHanded returns every handed item to pending, marked repeat and restored (B 2.4.4: a
 // link that crashed while items were handed), and is how many it returned. An item awaiting
 // proof stays: its delivery's proof settles it.
+//
+//startpath:out a team's removal and the engine's shutdown, where an error has nothing left to reach, or a pure view of a held team
 func restoreHanded(s *state.Store) int {
 	n := 0
 	awaiting := awaitingIDs(s)
@@ -286,6 +292,8 @@ func (e *Engine) start(ctx context.Context, h *held, tm team.Team, newErr error)
 // teamEnded shows a team whose goroutine ended in an error, not by its cancel, as a team that is
 // down with that cause: a seat whose team no longer runs must not look healthy (issue 112). Off the
 // state goroutine; an engine that has ended has nothing left to show.
+//
+//startpath:out a team's removal and the engine's shutdown, where an error has nothing left to reach, or a pure view of a held team
 func (e *Engine) teamEnded(h *held, cause error) {
 	e.logf("team %s: the team goroutine ended: %v", h.id, cause)
 	if err := e.do(context.Background(), func() {
@@ -301,6 +309,8 @@ func (e *Engine) teamEnded(h *held, cause error) {
 // marker put within 2 s at best, the team's pending, handed and awaiting items dropped with
 // one log line, its store deleted (never seat.lock), and its seat descriptor closed. It
 // returns within about 4 s whatever the homeserver does.
+//
+//startpath:out a team's removal and the engine's shutdown, where an error has nothing left to reach, or a pure view of a held team
 func (e *Engine) Remove(ctx context.Context, t paths.TeamID) (Removed, error) {
 	var (
 		h      *held
@@ -341,6 +351,8 @@ func (e *Engine) Remove(ctx context.Context, t paths.TeamID) (Removed, error) {
 // stop cancels a team's goroutine and its sender and waits for both at most stopWait: a team
 // stuck in a call that ignores its context is left to end on its own, and its later writes are
 // refused.
+//
+//startpath:out a team's removal and the engine's shutdown, where an error has nothing left to reach, or a pure view of a held team
 func (e *Engine) stop(t paths.TeamID, cancel context.CancelFunc, stopped <-chan struct{}) {
 	if cancel != nil {
 		cancel()
@@ -357,6 +369,8 @@ func (e *Engine) stop(t paths.TeamID, cancel context.CancelFunc, stopped <-chan 
 // stopAndFlush stops t's team goroutine, then puts its floor marker and posts the receipts owed
 // (a removal's, Plan 00267 C2) beside it, both within flushWait, logging a marker or receipts not
 // put (when says at what end). The puts are bounded by flushWait alone, not by ctx.
+//
+//startpath:out a team's removal and the engine's shutdown, where an error has nothing left to reach, or a pure view of a held team
 func (e *Engine) stopAndFlush(ctx context.Context, t paths.TeamID, tm team.Team, cancel context.CancelFunc, stopped <-chan struct{}, when string, owed []state.Owed) {
 	e.stop(t, cancel, stopped)
 	if tm == nil {
@@ -379,6 +393,8 @@ func (e *Engine) stopAndFlush(ctx context.Context, t paths.TeamID, tm team.Team,
 }
 
 // drop is Remove's local half, on the state goroutine.
+//
+//startpath:out a team's removal and the engine's shutdown, where an error has nothing left to reach, or a pure view of a held team
 func (e *Engine) drop(h *held) error {
 	if h.store != nil {
 		handed := 0
@@ -409,6 +425,8 @@ func (e *Engine) drop(h *held) error {
 
 // droppedErr answers an op whose send a removal drops: 4 for one tried, which may have reached
 // the room and must not be sent again, else 64 not held.
+//
+//startpath:out a team's removal and the engine's shutdown, where an error has nothing left to reach, or a pure view of a held team
 func droppedErr(h *held, txn string) error {
 	if h.store != nil {
 		if i := sendingIndex(h.store, txn); i >= 0 && h.store.Outbox.Sending[i].Tried {
@@ -427,6 +445,8 @@ const msgRemovedInFlight exits.Template = "team {} was removed while the send wa
 // link's last act before it exits. The 4 s add to the link's time in finish, and the keeper
 // kills the link 5 s after End, so on a slow homeserver this put can be killed; the put at the
 // next session's start (A2) covers it, and only a seat taken with no store between replays.
+//
+//startpath:out a team's removal and the engine's shutdown, where an error has nothing left to reach, or a pure view of a held team
 func (e *Engine) Shutdown(ctx context.Context) error {
 	type running struct {
 		id      paths.TeamID
@@ -467,6 +487,8 @@ func (e *Engine) Shutdown(ctx context.Context) error {
 
 // EndTeams are the held teams with a store, for the ends' End (EN1): each with its notices and
 // its store's run.
+//
+//startpath:out a team's removal and the engine's shutdown, where an error has nothing left to reach, or a pure view of a held team
 func (e *Engine) EndTeams(ctx context.Context) ([]team.EndTeam, error) {
 	type pending struct {
 		tm  team.Team

@@ -24,6 +24,8 @@ type owed struct {
 
 // session owes f, numbered after every fact owed before it; a field f leaves empty keeps the
 // value of facts owed and not yet taken. It is the facts now owed.
+//
+//startpath:out the debt's own bookkeeping, in memory, with no error to log
 func (o *owed) session(f engine.SessionFacts) engine.SessionFacts {
 	o.mu.Lock()
 	o.seq++
@@ -41,6 +43,8 @@ func (o *owed) session(f engine.SessionFacts) engine.SessionFacts {
 
 // taken is the engine's word that it took the facts numbered seq (and every one before it), on its
 // state goroutine: what is owed is then no longer owed, whatever is still to be given again.
+//
+//startpath:out the debt's own bookkeeping, in memory, with no error to log
 func (o *owed) taken(seq int64) {
 	o.mu.Lock()
 	o.given = max(o.given, seq)
@@ -49,6 +53,8 @@ func (o *owed) taken(seq int64) {
 
 // pending is whether facts numbered are not yet taken by the engine: a seat that cannot receive
 // until they are.
+//
+//startpath:out the debt's own bookkeeping, in memory, with no error to log
 func (o *owed) pending() bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -56,6 +62,8 @@ func (o *owed) pending() bool {
 }
 
 // restore owes again what a failed give took, unless something newer was owed meanwhile.
+//
+//startpath:out the debt's own bookkeeping, in memory, with no error to log
 func (o *owed) restore(f *engine.SessionFacts, u *state.Unusable) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -67,6 +75,7 @@ func (o *owed) restore(f *engine.SessionFacts, u *state.Unusable) {
 	}
 }
 
+//startpath:out the debt's own bookkeeping, in memory, with no error to log
 func cmpOr(s, fallback string) string {
 	if s == "" {
 		return fallback
@@ -76,6 +85,8 @@ func cmpOr(s, fallback string) string {
 
 // unusableCounts owes u, which replaces any counts owed: they are session.json's, so the latest
 // holds every earlier one.
+//
+//startpath:out the debt's own bookkeeping, in memory, with no error to log
 func (o *owed) unusableCounts(u state.Unusable) {
 	o.mu.Lock()
 	o.unusable = &u
@@ -83,6 +94,7 @@ func (o *owed) unusableCounts(u state.Unusable) {
 	o.poke()
 }
 
+//startpath:out the debt's own bookkeeping, in memory, with no error to log
 func (o *owed) poke() {
 	select {
 	case o.wake <- struct{}{}:
@@ -91,6 +103,8 @@ func (o *owed) poke() {
 }
 
 // take empties the slot: the facts and counts owed, nil for none.
+//
+//startpath:out the debt's own bookkeeping, in memory, with no error to log
 func (o *owed) take() (*engine.SessionFacts, *state.Unusable) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -100,9 +114,13 @@ func (o *owed) take() (*engine.SessionFacts, *state.Unusable) {
 }
 
 // oweSession owes the engine the session's facts, and is them, numbered.
+//
+//startpath:out the debt's own bookkeeping, in memory, with no error to log
 func (l *link) oweSession(f engine.SessionFacts) engine.SessionFacts { return l.debt.session(f) }
 
 // oweUnusable owes the engine the unusable counts.
+//
+//startpath:out the debt's own bookkeeping, in memory, with no error to log
 func (l *link) oweUnusable(u state.Unusable) { l.debt.unusableCounts(u) }
 
 // applyOwed gives the engine what is owed each time something is, until the link ends: on the

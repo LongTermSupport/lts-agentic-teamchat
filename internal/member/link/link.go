@@ -163,6 +163,8 @@ type link struct {
 // Run is the link (LN1): link.lock (78 if another link holds it), the keeper's pidfd, the
 // launch and its adds, link.sock and ready, then every keeper message until end or the
 // keeper's death, which end the session's teams.
+//
+//startpath:out the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)
 func Run(ctx context.Context, cfg Config) term.ExitCode {
 	ll, err := lock.TakeLink(ctx, cfg.Clock, cfg.RunRoot, cfg.Layout.Run(cfg.Run))
 	if err != nil {
@@ -177,6 +179,8 @@ func Run(ctx context.Context, cfg Config) term.ExitCode {
 }
 
 // newLink is a link for cfg, not yet running.
+//
+//startpath:out no error to log, or the keeper's reader, whose error is the message dispatch handles
 func newLink(cfg Config) *link {
 	quit := make(chan struct{})
 	return &link{
@@ -194,6 +198,8 @@ var errLinkFailed = errors.New("link: the link failed")
 // link's cause, and the run loop ends the session's teams and exits non-zero. A seat that cannot
 // register, a record that cannot be kept or a message that cannot be told is never left to look
 // healthy (issue 112).
+//
+//startpath:out the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)
 func (l *link) fail(what string, err error) {
 	l.logf("link: %s: %v", what, err)
 	l.failOnce.Do(func() {
@@ -204,6 +210,8 @@ func (l *link) fail(what string, err error) {
 
 // exitCode is the link's exit: 0 for the end the keeper asked for or died into, the internal failure
 // once fail ended it.
+//
+//startpath:out the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)
 func (l *link) exitCode() term.ExitCode {
 	select {
 	case <-l.failed:
@@ -214,6 +222,8 @@ func (l *link) exitCode() term.ExitCode {
 }
 
 // refuse logs why the link cannot run and is 78.
+//
+//startpath:out the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)
 func refuse(log io.Writer, what string, err error) term.ExitCode {
 	if _, logErr := fmt.Fprintf(log, "link: %s: %v\n", what, err); logErr != nil {
 		return exits.ExitConfig
@@ -221,6 +231,7 @@ func refuse(log io.Writer, what string, err error) term.ExitCode {
 	return exits.ExitConfig
 }
 
+//startpath:out the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)
 func (l *link) run(parentCtx context.Context) term.ExitCode {
 	parent, err := l.cfg.Parent()
 	if err != nil {
@@ -282,6 +293,8 @@ func (l *link) run(parentCtx context.Context) term.ExitCode {
 }
 
 // read is the control socket's reader, until its end.
+//
+//startpath:out no error to log, or the keeper's reader, whose error is the message dispatch handles
 func (l *link) read() {
 	for {
 		m, fd, err := l.cfg.Control.Recv()
@@ -489,6 +502,8 @@ func (l *link) add(ctx context.Context, a *wire.Add, fd *os.File) error {
 // remove is LN8's link half: the engine's removal, removed to the keeper, then from memory
 // within leaveWait presence offline, the leave when the farewell is released, and left. Every
 // remove is answered: one the engine could not make goes with no user id and posts nothing.
+//
+//startpath:out the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)
 func (l *link) remove(ctx context.Context, rm *wire.Remove) {
 	l.noteFarewell(rm.Team, rm.Farewell)
 	removed, err := l.eng.Remove(ctx, rm.Team)
@@ -505,6 +520,8 @@ func (l *link) remove(ctx context.Context, rm *wire.Remove) {
 }
 
 // owed posts a leave still owed, by the keeper's txn, on a team made but never run.
+//
+//startpath:out the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)
 func (l *link) owed(ctx context.Context, o *wire.Owed) {
 	l.bg.Go(func() {
 		t, err := l.cfg.NewTeam(engine.TeamConfig{
@@ -523,6 +540,8 @@ func (l *link) owed(ctx context.Context, o *wire.Owed) {
 }
 
 // leave is presence offline and, when post, the leave notice, within leaveWait; then left.
+//
+//startpath:out the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)
 func (l *link) leave(ctx context.Context, t paths.TeamID, n team.Notices, post bool, txn string) {
 	bound, cancel := context.WithCancel(ctx)
 	stop := l.cfg.Clock.AfterFunc(leaveWait, cancel)
@@ -538,6 +557,8 @@ func (l *link) leave(ctx context.Context, t paths.TeamID, n team.Notices, post b
 }
 
 // finish ends the session's teams (EN1) and sets them offline, within endWait.
+//
+//startpath:out the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)
 func (l *link) finish(ctx context.Context, how string) {
 	bound, cancel := context.WithCancel(ctx)
 	stop := l.cfg.Clock.AfterFunc(endWait, cancel)
@@ -559,6 +580,8 @@ func (l *link) finish(ctx context.Context, how string) {
 }
 
 // teardown stops serving, shuts the engine and its teams, and waits for the link's goroutines.
+//
+//startpath:out the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)
 func (l *link) teardown(ctx context.Context, cancel context.CancelFunc, engDone <-chan error) {
 	if l.srv != nil {
 		l.logErr("close link.sock", l.srv.close())
@@ -572,6 +595,8 @@ func (l *link) teardown(ctx context.Context, cancel context.CancelFunc, engDone 
 
 // stopReading ends the reader on every path out of run: quit, then the control socket, whose
 // close ends a Recv, and the wait for it.
+//
+//startpath:out the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)
 func (l *link) stopReading() {
 	l.closeQuit()
 	if err := l.cfg.Control.Close(); err != nil {
@@ -580,6 +605,7 @@ func (l *link) stopReading() {
 	l.reader.Wait()
 }
 
+//startpath:out the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)
 func (l *link) closeFile(f *os.File) {
 	if f != nil {
 		l.logErr("close a descriptor", f.Close())
@@ -587,6 +613,8 @@ func (l *link) closeFile(f *os.File) {
 }
 
 // send is one message to the keeper; a failure is logged (the keeper's end shows as EOF).
+//
+//startpath:out the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)
 func (l *link) send(m wire.Msg) {
 	l.sendMu.Lock()
 	defer l.sendMu.Unlock()
@@ -595,16 +623,20 @@ func (l *link) send(m wire.Msg) {
 	}
 }
 
+//startpath:out no error to log, or the keeper's reader, whose error is the message dispatch handles
 func (l *link) tellClaude(p state.Process) {
 	l.send(wire.Msg{Kind: wire.KindClaude, Claude: &p})
 }
 
+//startpath:out no error to log, or the keeper's reader, whose error is the message dispatch handles
 func (l *link) tellStarted() {
 	l.firstOnce.Do(func() { close(l.first) })
 	l.send(wire.Msg{Kind: wire.KindStarted, Started: &wire.Started{}})
 }
 
 // heldToken is the inbox socket token the keeper gave, in memory only.
+//
+//startpath:out no error to log, or the keeper's reader, whose error is the message dispatch handles
 func (l *link) heldToken() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -613,6 +645,8 @@ func (l *link) heldToken() string {
 
 // onState is the engine's report of a team, on its state goroutine: kept, the latest per team,
 // for reportStates, so the goroutine never waits on the socket.
+//
+//startpath:out no error to log, or the keeper's reader, whose error is the message dispatch handles
 func (l *link) onState(s wire.State) {
 	l.stateMu.Lock()
 	l.states[s.Team] = s
@@ -649,6 +683,8 @@ func (l *link) reportStates() {
 
 // onUnusable is the engine's counts, on its state goroutine: the render count kept for
 // recordRender, so the goroutine never waits on a file.
+//
+//startpath:out no error to log, or the keeper's reader, whose error is the message dispatch handles
 func (l *link) onUnusable(u state.Unusable) {
 	l.renderMu.Lock()
 	l.render, l.renderDirty = u.Render, true
@@ -691,6 +727,8 @@ func (l *link) writeRender() {
 }
 
 // runtime is the keeper's and the link's resident cost, for status (B40).
+//
+//startpath:out no error to log, or the keeper's reader, whose error is the message dispatch handles
 func (l *link) runtime() (records.Runtime, error) {
 	self, err := l.cfg.Proc.Cost(os.Getpid())
 	keeper, keeperErr := l.cfg.Proc.Cost(l.parent.PID())
@@ -712,6 +750,8 @@ func (l *link) runtime() (records.Runtime, error) {
 }
 
 // wrapErr is err naming what failed, nil for no error.
+//
+//startpath:out no error to log, or the keeper's reader, whose error is the message dispatch handles
 func wrapErr(what string, err error) error {
 	if err == nil {
 		return nil
@@ -719,12 +759,14 @@ func wrapErr(what string, err error) error {
 	return fmt.Errorf("%s: %w", what, err)
 }
 
+//startpath:out the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)
 func (l *link) logErr(what string, err error) {
 	if err != nil {
 		l.logf("link: %s: %v", what, err)
 	}
 }
 
+//startpath:out the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)
 func (l *link) logf(format string, args ...any) {
 	l.logMu.Lock()
 	defer l.logMu.Unlock()

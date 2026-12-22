@@ -51,6 +51,7 @@ type hookReply struct {
 	err error
 }
 
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func isHookOp(op string) bool {
 	return op == wire.OpHookSessionStart || op == wire.OpHookPrompt || op == wire.OpHookStop || op == wire.OpHookSessionEnd || op == wire.OpHookPreToolUse
 }
@@ -141,6 +142,7 @@ func (l *link) liaisonMark(v engine.HookView) (marked, liaison bool, err error) 
 	return has, liaison, nil
 }
 
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func answered(a hooktext.Answer) hookReply { return hookReply{line: a.Line, answered: true} }
 
 // serveHook is a hook op (HK1-HK3, n3e-D18): the args decoded strictly, the keeper's pid
@@ -181,6 +183,8 @@ func (l *link) countUnusable(op, why string, n int64) error {
 
 // hookEvent is Claude Code's name for a hook op's event; "" for any other op, which
 // session.json's check refuses, so an op this does not know is never recorded as another.
+//
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func hookEvent(op string) string {
 	switch op {
 	case wire.OpHookSessionStart:
@@ -197,6 +201,8 @@ func hookEvent(op string) string {
 
 // told names a fact by whether a hook told it, never by its value: the log holds no token and no
 // socket path.
+//
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func told(name, value string) string {
 	if value == "" {
 		return name + " not told"
@@ -204,6 +210,7 @@ func told(name, value string) string {
 	return name + " told"
 }
 
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func strOrEmpty(s *string) string {
 	if s == nil {
 		return ""
@@ -211,6 +218,7 @@ func strOrEmpty(s *string) string {
 	return *s
 }
 
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func factsOf(op string, a wire.HookArgs, peer int) Facts {
 	return Facts{Op: op, Peer: peer, SessionID: strOrEmpty(a.SessionID), Source: strOrEmpty(a.Source), Transcript: strOrEmpty(a.TranscriptPath), Socket: strOrEmpty(a.Socket)}
 }
@@ -268,6 +276,8 @@ func (l *link) tellSession(a wire.HookArgs, usable, idle bool) engine.SessionFac
 
 // takeToken keeps a hook's inbox token and gives it to the keeper when it is new, so a
 // restarted link has it before any hook (B 2.4.2).
+//
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func (l *link) takeToken(token string) {
 	l.mu.Lock()
 	known := l.token == token
@@ -354,6 +364,8 @@ func (l *link) workLines(v engine.HookView) []string {
 }
 
 // deref is s's text, "" for none.
+//
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func deref(s *string) string {
 	if s == nil {
 		return ""
@@ -362,6 +374,8 @@ func deref(s *string) string {
 }
 
 // frameTeams are the frame's team blocks of v.
+//
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func frameTeams(v engine.HookView) []hooktext.FrameTeam {
 	teams := make([]hooktext.FrameTeam, 0, len(v.Teams))
 	for _, t := range v.Teams {
@@ -487,6 +501,8 @@ func (l *link) stop(v engine.HookView, stopFalse bool) (hooktext.Answer, error) 
 // stopDecision is Stop's blocks (B 2.8, n3e-D12) and the guard that records them: once per
 // distinct set of pending items the socket will not push, once per 10 minutes for a failed
 // team (never a down one), once per 10 minutes for a wait session with no wait running.
+//
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func stopDecision(v engine.HookView, g state.StopGuard, nowMS int64) ([]string, state.StopGuard) {
 	var reasons []string
 	next := g
@@ -507,6 +523,8 @@ func stopDecision(v engine.HookView, g state.StopGuard, nowMS int64) ([]string, 
 
 // due is whether a repeat last made at last (nil for never) is due again at now; a wall clock
 // stepped back makes it due.
+//
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func due(last *int64, nowMS int64) bool {
 	return last == nil || nowMS-*last >= repeatEvery.Milliseconds() || nowMS < *last
 }
@@ -517,6 +535,7 @@ type notPushed struct {
 	missing int64
 }
 
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func totals(v engine.HookView) notPushed {
 	var n notPushed
 	for _, t := range v.Teams {
@@ -534,6 +553,8 @@ func totals(v engine.HookView) notPushed {
 
 // pendingLine is the line for the items the socket will not push, "" for none: the stall's,
 // the counts when delivery is not live, else B 2.7.4's for the items held as missing.
+//
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func pendingLine(v engine.HookView) string {
 	n := totals(v)
 	switch {
@@ -549,6 +570,8 @@ func pendingLine(v engine.HookView) string {
 
 // failureLines are the failed teams' lines and, withDown, the down teams' (OF1: shown, never a
 // Stop block).
+//
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func failureLines(v engine.HookView, withDown bool) []string {
 	var lines []string
 	for _, t := range v.Teams {
@@ -563,6 +586,8 @@ func failureLines(v engine.HookView, withDown bool) []string {
 }
 
 // digestOf is the digest of the not-pushed pending set, "" when it is empty.
+//
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func digestOf(v engine.HookView) string {
 	var ids []string
 	for _, t := range v.Teams {
@@ -580,6 +605,8 @@ func digestOf(v engine.HookView) string {
 
 // refusals are the refused desired file's and refused adds' lines (n3e-D13): every one with
 // all (SessionStart), else only those not yet told this link's life.
+//
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func (l *link) refusals(v engine.HookView, all bool) []string {
 	var lines []string
 	h := &l.hooks
@@ -605,6 +632,8 @@ func (l *link) refusals(v engine.HookView, all bool) []string {
 
 // sessionEnd is HK3: a clear or resume is {} and nothing else; any other reason is recorded,
 // with the facts, in one session.json write; no network.
+//
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func (l *link) sessionEnd(a wire.HookArgs, usable bool, peer int) hooktext.Answer {
 	if !usable || a.Reason == nil || *a.Reason == state.SourceClear || *a.Reason == state.SourceResume {
 		return hooktext.Empty()
@@ -618,6 +647,8 @@ func (l *link) sessionEnd(a wire.HookArgs, usable bool, peer int) hooktext.Answe
 }
 
 // endReason is session.json's end_reason for Claude Code's SessionEnd reason.
+//
+//startpath:out a pure function of a hook's view or text, or the hook that ends the session, with no error to log
 func endReason(r string) string {
 	switch r {
 	case "logout":

@@ -152,6 +152,8 @@ func (l *link) owedSignalLines() []string {
 }
 
 // taken tells the keeper this link is done with the signal id.
+//
+//startpath:out the keeper's word that a signal is taken, a message sent with nothing to log
 func (l *link) taken(id string) {
 	l.send(wire.Msg{Kind: wire.KindTaken, Taken: &wire.Taken{ID: id}})
 }

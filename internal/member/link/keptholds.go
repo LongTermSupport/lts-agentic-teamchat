@@ -1,5 +1,7 @@
 package link
 
+//startpath:out-file the holds table and holds.json: hold is the surfacing of a failure, told once for each distinct hold, and a record that cannot be read or written is itself shown as a hold
+
 import (
 	"crypto/sha256"
 	"encoding/hex"

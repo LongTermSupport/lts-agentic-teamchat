@@ -5,6 +5,7 @@ import (
 	"go/token"
 	"go/types"
 	"slices"
+	"strings"
 
 	"golang.org/x/tools/go/analysis"
 )
@@ -12,139 +13,128 @@ import (
 // linkPkg is the package of the link, whose keeper dispatch and hooks are the member's start path.
 const linkPkg = "internal/member/link"
 
-// startPathFunctions are the functions an error of the member's start path surfaces in: the
-// non-ending functions of link.go, hooks.go, membership.go, opsignal.go and owed.go, and the engine's
-// add of a team. Every other function of those files is in startPathOutOfScope with its reason, and
-// a test fails for one that is in neither.
-var startPathFunctions = startPath(
-	linkPkg, "link.go: the link's start, its keeper dispatch and its recordings: a failure here leaves the seat looking healthy",
-	"link.awaitLaunch", "link.awaitAdds", "link.dispatch", "link.add", "link.build", "link.writeRender", "link.recordRender", "link.reportStates",
-).and(
-	linkPkg, "owed.go: what the link owes the engine, the session's registration among it",
-	"link.applyOwed", "link.giveAndRefresh", "link.giveOwed",
-).and(
-	linkPkg, "hooks.go: the hooks' answers, the first of which registers the session: a failure here is a seat that cannot receive",
-	"link.preToolUse", "link.serveHook", "link.countUnusable", "link.answerHook", "link.tellSession", "link.sessionStart",
-	"link.bareFrame", "link.prompt", "link.uncounted", "link.handover", "link.stop", "link.workLines", "link.floorLines",
-	"link.judgeCall", "link.liaisonMark",
-).and(
-	linkPkg, "membership.go: the membership notice, told from the frame on",
-	"link.announceTeams", "link.announce", "link.holdNotice", "link.owedMembership", "link.recordTold", "link.tellFrame",
-).and(
-	linkPkg, "opsignal.go: the operator's signal, told in the delivery loop's turn",
-	"link.queueSignal", "link.drainSignals", "link.notice", "link.noticeOf", "link.holdSignalErr", "link.signal", "link.owedSignalLines",
-).and(
-	teamchatEnginePkg, "teams.go: the engine's add of a team: a seat whose team could not start must show it",
-	"Engine.Add", "Engine.load", "Engine.readBundle", "Engine.start",
+// startPathPackages are the packages of the member's start path: the link, whose keeper dispatch and
+// hooks start a seat, and the engine, whose add of a team is where a team's start fails. The detector
+// judges every function of their non-test files, except one the code itself declares out with a
+// marker (see markersOf).
+var startPathPackages = []string{linkPkg, teamchatEnginePkg}
+
+// startPathFunctions is startPathPackages as the rows the rules' scope declaration reads: one row a
+// package, fn "*" for every function of it.
+var startPathFunctions = startPathRows(startPathPackages)
+
+func startPathRows(pkgs []string) []allowance {
+	rows := make([]allowance, 0, len(pkgs))
+	for _, pkg := range pkgs {
+		rows = append(rows, allowance{pkg: pkg, fn: "*", reason: "every function of the package is judged, unless its code declares it out with //startpath:out"})
+	}
+	return rows
+}
+
+// The two markers that declare code out of the start path, each with a reason, each a line of its own:
+//
+//	//startpath:out <reason>       in a function's doc comment: that function is out
+//	//startpath:out-file <reason>  in a comment before the file's first declaration: the file is out
+//
+// What is out is where an error has nowhere left to go: the link's end, the engine's shutdown, what
+// answers a request or returns its error to a caller. The reason says which; the diff that adds a
+// marker is where it is reviewed, and a count of the markers is pinned by a test.
+const startMarkerPrefix = "//startpath:"
+
+const (
+	startOutKind     = "out"
+	startOutFileKind = "out-file"
 )
 
-// startPathFile is the files of one package that make up the start path, whose every function is
-// in startPathFunctions or in startPathOutOfScope.
-type startPathFile struct {
-	pkg    string
-	names  []string
+// startMarker is one //startpath: line: where it stands, the line itself and the reason after its kind.
+type startMarker struct {
+	pos    token.Pos
+	text   string
 	reason string
 }
 
-// startPathOutOfScopeFiles are the files of the start-path packages that are deliberately outside
-// the detector, each with why. A test fails for a file of those packages that is in neither table.
-var startPathOutOfScopeFiles = []startPathFile{
-	{
-		pkg:    linkPkg,
-		names:  []string{"holds.go", "keptholds.go"},
-		reason: "the holds table and its one log, and holds.json, the record of holds kept across a restart: hold is the surfacing of a failure, which is told once for each distinct hold, and a record that cannot be read or written is itself shown as a hold (never logged and passed over), the rest being in memory",
-	},
-	{
-		pkg:    linkPkg,
-		names:  []string{"facts.go", "server.go", "proc.go", "parent.go", "stamp.go", "main.go"},
-		reason: "after the start: a hook's peer chain and its request server, the /proc reading, the keeper's pidfd, the log stamp and the command's wiring, which answer a request or return an error to their caller",
-	},
-	{
-		pkg: teamchatEnginePkg,
-		names: []string{
-			"batch.go", "coalesce.go", "deliver.go", "deliverloop.go", "digest.go", "dropped.go", "engine.go", "failrecord.go", "firstcontact.go",
-			"forgeholdfact.go", "hookview.go", "markup.go", "outbox.go", "owe.go", "permalink.go", "points.go", "points_armed.go", "points_inert.go",
-			"proof.go", "questionsend.go", "questionsverbs.go", "questionswrite.go", "receipts.go", "receiptwarn.go", "recv.go",
-			"refusal.go", "relay.go", "render.go", "reply.go", "report.go", "restart.go", "roster.go", "send.go", "sender.go",
-			"sentstatus.go", "serve.go", "status.go", "statuspace.go", "storewrite.go", "timeout.go",
-		},
-		reason: "the engine's work once a team is held (delivery, sends, status, questions, reports, the state goroutine): not the add of a team, whose errors are returned to the verb that asked",
-	},
+// startMarkers are the markers of one file: its file marker if any, its function markers by function,
+// and the lines that start //startpath: and are malformed or stand where nothing reads them.
+type startMarkers struct {
+	file  *startMarker
+	funcs map[*ast.FuncDecl]startMarker
+	stray []startMarker
 }
 
-// startPathFiles are the files the scope is read from.
-var startPathFiles = []startPathFile{
-	{pkg: linkPkg, names: []string{"link.go", "hooks.go", "membership.go", "opsignal.go", "owed.go"}},
-	{pkg: teamchatEnginePkg, names: []string{"teams.go"}},
-}
-
-// startPathOutOfScope are the functions of those files that are deliberately outside the detector,
-// each with why.
-var startPathOutOfScope = startPath(
-	linkPkg, "link.go: the link's end, or a function whose failure has nowhere further to reach (its end, its own log, an exit code)",
-	"Run", "link.run", "link.finish", "link.teardown", "link.stopReading", "link.closeFile", "link.send", "link.leave", "link.remove", "link.owed",
-	"link.fail", "link.exitCode", "refuse", "link.logErr", "link.logf",
-).and(
-	linkPkg, "link.go: a function with no error to log, or the keeper's reader, whose error is the message dispatch handles",
-	"newLink", "link.read", "link.tellClaude", "link.tellStarted", "link.heldToken", "link.onState", "link.onUnusable", "link.runtime", "wrapErr",
-).and(
-	linkPkg, "hooks.go: a pure function of a hook's view or text, or the hook that ends the session, with no error to log",
-	"isHookOp", "answered", "hookEvent", "factsOf", "link.takeToken", "deref", "frameTeams", "stopDecision", "due", "totals", "pendingLine",
-	"failureLines", "digestOf", "link.refusals", "link.sessionEnd", "endReason", "told", "strOrEmpty",
-).and(
-	linkPkg, "membership.go: the held teams' diff and its memory, pure or in memory, with no error to log",
-	"link.onTeams", "link.noteFarewell", "link.setGeneration", "membership.snapshot", "link.changeNow", "framedCurrent", "newTold", "keepTold",
-	"diffMembership", "tellTeam", "coordinatingFacts", "markDemoted", "diffGone", "newNonce",
-).and(
-	linkPkg, "opsignal.go: the keeper's word that a signal is taken, a message sent with nothing to log",
-	"link.taken",
-).and(
-	linkPkg, "owed.go: the debt's own bookkeeping, in memory, with no error to log",
-	"owed.session", "owed.taken", "owed.pending", "owed.restore", "cmpOr", "owed.unusableCounts", "owed.poke", "owed.take", "link.oweSession",
-	"link.oweUnusable",
-).and(
-	teamchatEnginePkg, "teams.go: a team's removal and the engine's shutdown, where an error has nothing left to reach, or a pure view of a held team",
-	"held.shown", "held.pokeSender", "restoreHanded", "Engine.teamEnded", "Engine.Remove", "Engine.stop", "Engine.stopAndFlush", "Engine.drop", "droppedErr",
-	"Engine.Shutdown", "Engine.EndTeams",
-)
-
-// startPathTable builds the table of startPathFunctions.
-type startPathTable []allowance
-
-// startPath is the table of the functions of pkg, each for reason.
-func startPath(pkg, reason string, fns ...string) startPathTable {
-	var t startPathTable
-	for _, fn := range fns {
-		t = append(t, allowance{pkg: pkg, fn: fn, reason: reason})
+// parseStartMarker is the kind and marker of c when c is a //startpath: line.
+func parseStartMarker(c *ast.Comment) (string, startMarker, bool) {
+	rest, ok := strings.CutPrefix(c.Text, startMarkerPrefix)
+	if !ok {
+		return "", startMarker{}, false
 	}
-	return t
+	kind, reason := rest, ""
+	if i := strings.IndexByte(rest, ' '); i >= 0 {
+		kind, reason = rest[:i], strings.TrimSpace(rest[i+1:])
+	}
+	return kind, startMarker{pos: c.Pos(), text: c.Text, reason: reason}, true
 }
 
-// and is t with the functions of pkg, each for reason.
-func (t startPathTable) and(pkg, reason string, fns ...string) startPathTable {
-	return append(t, startPath(pkg, reason, fns...)...)
+// markersOf reads the markers of f. A function marker counts in the doc comment of a function; a file
+// marker counts in a comment that is no function's doc and ends before the file's first declaration;
+// every other //startpath: line is stray, never a silent no-op.
+func markersOf(f *ast.File) startMarkers {
+	m := startMarkers{funcs: map[*ast.FuncDecl]startMarker{}}
+	docOf := map[*ast.CommentGroup]*ast.FuncDecl{}
+	for _, decl := range f.Decls {
+		if fd, ok := decl.(*ast.FuncDecl); ok && fd.Doc != nil {
+			docOf[fd.Doc] = fd
+		}
+	}
+	firstDecl := f.End()
+	if len(f.Decls) > 0 {
+		firstDecl = f.Decls[0].Pos()
+	}
+	for _, group := range f.Comments {
+		fd, isDoc := docOf[group]
+		for _, c := range group.List {
+			kind, marker, ok := parseStartMarker(c)
+			if !ok {
+				continue
+			}
+			switch {
+			case kind == startOutKind && isDoc && m.funcs[fd].text == "":
+				m.funcs[fd] = marker
+			case kind == startOutFileKind && !isDoc && c.Pos() < firstDecl && m.file == nil:
+				m.file = &marker
+			default:
+				m.stray = append(m.stray, marker)
+			}
+		}
+	}
+	return m
 }
 
 // StartErrorOnlyLogged flags an error of the start path that is logged and nothing more.
-var StartErrorOnlyLogged = newStartErrorOnlyLogged(startPathFunctions)
+var StartErrorOnlyLogged = newStartErrorOnlyLogged(startPathPackages)
 
-func newStartErrorOnlyLogged(fns []allowance) *analysis.Analyzer {
+func newStartErrorOnlyLogged(pkgs []string) *analysis.Analyzer {
 	return &analysis.Analyzer{
 		Name: "project_start_error_only_logged",
-		Doc: `project_start_error_only_logged flags, in the start-path functions named in the
-startPathFunctions table of the rules package, an error that is only logged: a log call (logf,
-logErr, fmt.Fprint* to a log writer, the log package) that is given an error and stands in a block
-which does nothing else with it. Anything that acts on the error clears it: returning it, keeping or
-joining it, counting it, setting state or an atomic flag that owes it, or calling on it.
+		Doc: `project_start_error_only_logged flags, in every function of the start-path packages
+(startPathPackages of the rules package) that is not declared out of the start path, an error that is
+only logged: a log call (logf, logErr, fmt.Fprint* to a log writer, the log package) that is given an
+error and stands in a block which does nothing else with it. Anything that acts on the error clears
+it: returning it, keeping or joining it, counting it, setting state or an atomic flag that owes it, or
+calling on it.
 
 A start-up step whose failure is logged and passed over leaves the member in a state that looks
 healthy: a seat whose session or team was never registered shows online and receives nothing
 (issue 112). The failure must be retried, returned, owed or surfaced in the seat's status.
 
+A function where an error has nowhere left to go (the link's end, the engine's shutdown) is declared
+out by a line //startpath:out <reason> in its doc comment, a file by //startpath:out-file <reason>
+before its first declaration; a marker without a reason, or one that stands where it is not read, is
+itself reported.
+
 How to fix: return the error, retry it with a bound, or record it where status and the
 coordinator's notice read it; a log line may stay beside that, never instead of it.`,
 		Run: perPass(func(pass *analysis.Pass) {
-			runStartErrorOnlyLogged(pass, fns)
+			runStartErrorOnlyLogged(pass, pkgs)
 		}),
 		ResultType: noResultType,
 	}
@@ -152,14 +142,27 @@ coordinator's notice read it; a log line may stay beside that, never instead of 
 
 const startErrorMessage = "an error of the start path is only logged (project_start_error_only_logged): retry it, return it, owe it or surface it"
 
-func runStartErrorOnlyLogged(pass *analysis.Pass, fns []allowance) {
+func runStartErrorOnlyLogged(pass *analysis.Pass, pkgs []string) {
+	if !ownedByAny(pass.Pkg.Path(), pkgs) {
+		return
+	}
 	for _, f := range pass.Files {
 		if isTestFile(pass, f) {
 			continue
 		}
+		m := markersOf(f)
+		for _, s := range m.stray {
+			pass.Reportf(s.pos, "the marker %q is malformed or stands where it is not read (project_start_error_only_logged): //startpath:out <reason> in a function's doc comment, //startpath:out-file <reason> before the first declaration", s.text)
+		}
+		if m.file != nil {
+			if m.file.reason != "" {
+				continue
+			}
+			pass.Reportf(m.file.pos, "the //startpath:out-file marker has no reason (project_start_error_only_logged)")
+		}
 		for _, decl := range f.Decls {
-			fn := funcName(decl)
-			if fn == "" || !allowedIn(pass, fn, fns) {
+			fd, ok := decl.(*ast.FuncDecl)
+			if !ok || declaredOut(pass, m, fd) {
 				continue
 			}
 			ast.Inspect(decl, func(n ast.Node) bool {
@@ -170,6 +173,20 @@ func runStartErrorOnlyLogged(pass *analysis.Pass, fns []allowance) {
 			})
 		}
 	}
+}
+
+// declaredOut is whether fd is declared out of the start path by a marker with a reason; a marker
+// without one is reported and fd is judged all the same.
+func declaredOut(pass *analysis.Pass, m startMarkers, fd *ast.FuncDecl) bool {
+	marker := m.funcs[fd]
+	if marker.text == "" {
+		return false
+	}
+	if marker.reason == "" {
+		pass.Reportf(fd.Name.Pos(), "%s: the //startpath:out marker has no reason (project_start_error_only_logged)", funcName(fd))
+		return false
+	}
+	return true
 }
 
 // statementList is the statements n holds directly, nil when n holds none.

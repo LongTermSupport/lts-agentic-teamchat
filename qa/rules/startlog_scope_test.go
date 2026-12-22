@@ -1,9 +1,10 @@
 package rules
 
 import (
-	"go/ast"
+	"bytes"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,58 +12,16 @@ import (
 	"testing"
 )
 
-// declared is every function of the start-path files, as the tables name it, by package.
-func declared(t *testing.T) map[allowance]bool {
-	t.Helper()
-	out := map[allowance]bool{}
-	for _, sf := range startPathFiles {
-		for _, name := range sf.names {
-			path := filepath.Join("..", "..", filepath.FromSlash(sf.pkg), name)
-			f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
-			if err != nil {
-				t.Fatalf("a start-path file does not parse (renamed or moved?): %v", err)
-			}
-			for _, decl := range f.Decls {
-				if _, isFunc := decl.(*ast.FuncDecl); isFunc {
-					out[allowance{pkg: sf.pkg, fn: funcName(decl)}] = true
-				}
-			}
-		}
-	}
-	return out
-}
+// markerCounts is what the markers of a start-path package number: its functions declared out of the
+// start path and its files declared out. Widening the scope of what is out is a decision, and a count
+// that moves with no one having pinned it anew is the alarm.
+type markerCounts struct{ funcs, files int }
 
-// The detector's scope is a table of function names; a function added to, or renamed in, the
-// files of the start path would fall outside it unseen. Each function of those files is in the
-// scope or declared out of it with its reason, never both, and a table entry that names no
-// function is stale.
-func TestEveryFunctionOfTheStartPathFilesIsInOrOutOfScope(t *testing.T) {
-	in, out := map[allowance]bool{}, map[allowance]bool{}
-	for _, a := range startPathFunctions {
-		in[allowance{pkg: a.pkg, fn: a.fn}] = true
-	}
-	for _, a := range startPathOutOfScope {
-		if a.reason == "" {
-			t.Errorf("out of scope without a reason: %+v", a)
-		}
-		out[allowance{pkg: a.pkg, fn: a.fn}] = true
-	}
-	all := declared(t)
-	for a := range all {
-		switch {
-		case in[a] && out[a]:
-			t.Errorf("%s %s is both in the scope and out of it", a.pkg, a.fn)
-		case !in[a] && !out[a]:
-			t.Errorf("%s %s is in a start-path file and neither in startPathFunctions nor in startPathOutOfScope", a.pkg, a.fn)
-		}
-	}
-	for _, table := range []map[allowance]bool{in, out} {
-		for a := range table {
-			if !all[a] {
-				t.Errorf("%s %s is in a scope table and in no start-path file", a.pkg, a.fn)
-			}
-		}
-	}
+// pinnedMarkers are the markers each start-path package holds. A marker added or removed is a change
+// to this table, reviewed with its reason beside it.
+var pinnedMarkers = map[string]markerCounts{
+	linkPkg:           {funcs: 67, files: 8},
+	teamchatEnginePkg: {funcs: 11, files: 40},
 }
 
 // goFilesOf is the non-test .go files of the package at pkg, by name.
@@ -82,90 +41,180 @@ func goFilesOf(t *testing.T, pkg string) []string {
 	return out
 }
 
-// unscopedFiles is every non-test .go file of the start-path packages that is neither a file of
-// the scope (startPathFiles) nor declared out of it with a reason (startPathOutOfScopeFiles).
-func unscopedFiles(t *testing.T, files []startPathFile, outFiles []startPathFile) []string {
+// parseMarkers is the markers of the Go source src.
+func parseMarkers(t *testing.T, src string) startMarkers {
 	t.Helper()
-	var bad []string
-	for _, pkg := range packagesOf(files, outFiles) {
+	f, err := parser.ParseFile(token.NewFileSet(), "src.go", src, parser.ParseComments)
+	if err != nil {
+		t.Fatalf("the source does not parse: %v", err)
+	}
+	return markersOf(f)
+}
+
+// startPathFileMarkers is the markers of each non-test file of pkg, by file name.
+func startPathFileMarkers(t *testing.T, pkg string) map[string]startMarkers {
+	t.Helper()
+	out := map[string]startMarkers{}
+	for _, name := range goFilesOf(t, pkg) {
+		path := filepath.Join("..", "..", filepath.FromSlash(pkg), name)
+		f, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ParseComments)
+		if err != nil {
+			t.Fatalf("a start-path file does not parse: %v", err)
+		}
+		out[name] = markersOf(f)
+	}
+	return out
+}
+
+// Every function of the start-path packages is judged unless the code declares it out. A marker
+// that is malformed, has no reason, stands where it is not read, or is redundant (a function
+// marker in a file already declared out) is an error, never a silent widening of what is out.
+func TestEveryStartPathMarkerIsWellFormed(t *testing.T) {
+	for pkg := range pinnedMarkers {
+		for name, m := range startPathFileMarkers(t, pkg) {
+			id := pkg + "/" + name
+			if m.file != nil && m.file.reason == "" {
+				t.Errorf("%s: //startpath:out-file has no reason", id)
+			}
+			for fd, fm := range m.funcs {
+				if fm.reason == "" {
+					t.Errorf("%s: //startpath:out on %s has no reason", id, fd.Name.Name)
+				}
+				if m.file != nil {
+					t.Errorf("%s: //startpath:out on %s is redundant, the file is out", id, fd.Name.Name)
+				}
+			}
+			for _, s := range m.stray {
+				t.Errorf("%s: %q is malformed or stands where it is not read (a function's doc comment for //startpath:out, before the first declaration for //startpath:out-file)", id, s.text)
+			}
+		}
+	}
+}
+
+// A marker is read only in the non-test files of the start-path packages: anywhere else it would
+// declare nothing out and look as if it did.
+func TestStartPathMarkersAreOnlyInTheStartPathPackages(t *testing.T) {
+	onPath := map[string]bool{}
+	for pkg := range pinnedMarkers {
 		for _, name := range goFilesOf(t, pkg) {
-			if !namedIn(files, pkg, name) && !namedIn(outFiles, pkg, name) {
-				bad = append(bad, pkg+"/"+name)
+			onPath[filepath.ToSlash(filepath.Join(pkg, name))] = true
+		}
+	}
+	seen := 0
+	err := filepath.WalkDir(moduleRoot, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		rel, relErr := filepath.Rel(moduleRoot, p)
+		if relErr != nil {
+			return relErr
+		}
+		rel = filepath.ToSlash(rel)
+		if d.IsDir() {
+			if rel != "." && (strings.HasPrefix(d.Name(), ".") || d.Name() == "testdata" || rel == "qa" || rel == "untracked") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(rel, ".go") {
+			return nil
+		}
+		src, readErr := os.ReadFile(p)
+		if readErr != nil {
+			return readErr
+		}
+		if bytes.Contains(src, []byte("//startpath:")) {
+			seen++
+			if !onPath[rel] {
+				t.Errorf("%s holds a //startpath: marker and is no non-test file of a start-path package", rel)
 			}
 		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("the module cannot be walked: %v", err)
 	}
-	return bad
+	if seen == 0 {
+		t.Fatal("no file with a //startpath: marker was found")
+	}
 }
 
-// packagesOf is the packages the tables name, once each.
-func packagesOf(tables ...[]startPathFile) []string {
-	var pkgs []string
-	for _, table := range tables {
-		for _, sf := range table {
-			if !slices.Contains(pkgs, sf.pkg) {
-				pkgs = append(pkgs, sf.pkg)
+// What is out of the start path is a count, pinned: a marker added or removed changes it, and the
+// change is made here, in the same diff as the marker and its reason.
+func TestStartPathMarkerCountsArePinned(t *testing.T) {
+	for pkg, want := range pinnedMarkers {
+		var got markerCounts
+		for _, m := range startPathFileMarkers(t, pkg) {
+			got.funcs += len(m.funcs)
+			if m.file != nil {
+				got.files++
 			}
 		}
-	}
-	return pkgs
-}
-
-func namedIn(table []startPathFile, pkg, name string) bool {
-	for _, sf := range table {
-		if sf.pkg == pkg && slices.Contains(sf.names, name) {
-			return true
-		}
-	}
-	return false
-}
-
-// A file added to a package of the start path is outside the scope unseen unless something
-// notices: every non-test .go file of those packages is a file of the scope or declared out of it
-// with its reason, and a file the tables name that does not exist is stale.
-func TestEveryFileOfTheStartPathPackagesIsInOrOutOfScope(t *testing.T) {
-	for _, id := range unscopedFiles(t, startPathFiles, startPathOutOfScopeFiles) {
-		t.Errorf("%s is in a start-path package and neither in startPathFiles nor in startPathOutOfScopeFiles", id)
-	}
-	for _, sf := range startPathOutOfScopeFiles {
-		if sf.reason == "" {
-			t.Errorf("%s is out of scope without a reason", sf.pkg)
-		}
-	}
-	for _, table := range [][]startPathFile{startPathFiles, startPathOutOfScopeFiles} {
-		for _, sf := range table {
-			on := goFilesOf(t, sf.pkg)
-			for _, name := range sf.names {
-				if !slices.Contains(on, name) {
-					t.Errorf("%s/%s is named in a scope table and is no file", sf.pkg, name)
-				}
-			}
+		if got != want {
+			t.Errorf("%s holds %d function markers and %d file markers, pinned at %d and %d", pkg, got.funcs, got.files, want.funcs, want.files)
 		}
 	}
 }
 
-// The detector itself: a file in a start-path package that no table names is found.
-func TestAnUnlistedFileIsFound(t *testing.T) {
-	listed := []startPathFile{{pkg: linkPkg, names: []string{"link.go"}}}
-	if bad := unscopedFiles(t, listed, nil); !slices.Contains(bad, linkPkg+"/hooks.go") || slices.Contains(bad, linkPkg+"/link.go") {
-		t.Fatalf("unscoped files = %v", bad)
+// The reading of a marker: a function's doc comment line, with its reason, and a file's line before
+// its first declaration; anything else that starts //startpath: is stray.
+func TestMarkersAreRead(t *testing.T) {
+	m := parseMarkers(t, `package p
+
+//startpath:out-file nothing left to reach
+
+// held is out.
+//
+//startpath:out the end, with an error nowhere to go
+func held() {}
+
+//startpath:out
+func bare() {}
+
+//startpath:out-file after a declaration
+func misplaced() {}
+
+// in a body, not a doc comment.
+func body() {
+	//startpath:out in a body
+}
+
+//startpath:outt a kind that is no kind
+func unknown() {}
+
+//startpath:out-file in a function's doc comment
+func filemark() {}
+`)
+	if m.file == nil || m.file.reason != "nothing left to reach" {
+		t.Errorf("file marker = %+v", m.file)
+	}
+	reasons := map[string]string{}
+	for fd, fm := range m.funcs {
+		reasons[fd.Name.Name] = fm.reason
+	}
+	if len(reasons) != 2 || reasons["held"] != "the end, with an error nowhere to go" || reasons["bare"] != "" {
+		t.Errorf("function markers = %v", reasons)
+	}
+	var stray []string
+	for _, s := range m.stray {
+		stray = append(stray, s.text)
+	}
+	for _, want := range []string{
+		"//startpath:out-file after a declaration",
+		"//startpath:out in a body",
+		"//startpath:outt a kind that is no kind",
+		"//startpath:out-file in a function's doc comment",
+	} {
+		if !slices.Contains(stray, want) {
+			t.Errorf("stray markers = %q, want %q among them", stray, want)
+		}
 	}
 }
 
-// The files the scope is read from are named once, across both tables.
-func TestTheStartPathFilesAreNamedOnce(t *testing.T) {
-	var seen []string
-	for _, table := range [][]startPathFile{startPathFiles, startPathOutOfScopeFiles} {
-		for _, sf := range table {
-			for _, name := range sf.names {
-				id := sf.pkg + "/" + name
-				if slices.Contains(seen, id) {
-					t.Errorf("%s is named twice", id)
-				}
-				seen = append(seen, id)
-			}
-		}
-	}
-	if len(declared(t)) == 0 {
-		t.Fatal("no function was read from the start-path files")
+// A function with no marker is judged: the code declares nothing out for it.
+func TestAFunctionWithNoMarkerIsJudged(t *testing.T) {
+	m := parseMarkers(t, "package p\n\n// plain.\nfunc plain() {}\n")
+	if m.file != nil || len(m.funcs) != 0 || len(m.stray) != 0 {
+		t.Errorf("markers = %+v, want none", m)
 	}
 }
