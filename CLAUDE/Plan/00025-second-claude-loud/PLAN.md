@@ -86,12 +86,12 @@ one step, are separate (the first is the launcher's).
 
 ### Phase 2: what a person sees
 
-- [ ] ⬜ **Task 2.1**: `status.json` gains `second_claude` (pid, count, at_ms, and whether the first
+- [x] ✅ **Task 2.1**: `status.json` gains `second_claude` (pid, count, at_ms, and whether the first
   Claude Code is still alive, from its pid and start ticks in `session.json`; omitted when none);
   the engine carries it into `buildStatus`; `teamchat status` text and `--json` show it, and say
   "first Claude gone: start a new run" when it is not alive, so the record never claims a dead
   conversation receives deliveries; tests first.
-- [ ] ⬜ **Task 2.2**: the status line draws a refused second Claude in the run's segment, beside
+- [x] ✅ **Task 2.2**: the status line draws a refused second Claude in the run's segment, beside
   the existing `(down)`, `(stalled)` flags of `internal/member/statusline/segment.go`, and draws it
   the same whichever process runs the line.
 - [ ] ⬜ **Task 2.3**: the delivery to the first conversation carries one line while the record is

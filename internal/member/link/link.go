@@ -349,7 +349,7 @@ func (l *link) build(launch wire.Launch) term.ExitCode {
 	l.session, err = newSession(sessionDeps{
 		runRoot: l.cfg.RunRoot, stateRoot: l.cfg.StateRoot, layout: l.cfg.Layout, run: l.cfg.Run,
 		proc: l.cfg.Proc, clock: l.cfg.Clock, inbox: l.cfg.Inbox, claudeDir: claudeDir,
-		cwd: launch.Cwd, onClaude: l.tellClaude, onStarted: l.tellStarted, log: l.cfg.Log,
+		cwd: launch.Cwd, onClaude: l.tellClaude, onStarted: l.tellStarted, onRefused: l.oweSecondClaude, log: l.cfg.Log,
 	})
 	if err != nil {
 		return refuse(l.cfg.Log, "read session.json", err)
@@ -365,6 +365,7 @@ func (l *link) build(launch wire.Launch) term.ExitCode {
 		OnState: l.onState, Runtime: l.runtime, Forge: l.cfg.Forge,
 		Inbox: dialer, Unusable: l.session.Unusable(), OnUnusable: l.onUnusable,
 		OnTeams: l.onTeams, SeatHolds: l.seatHolds, SessionTaken: l.debt.taken,
+		SecondClaude: l.session.Refused(), FirstClaudeGone: l.session.ClaudeGone,
 	})
 	l.setGeneration(launch.Generation)
 	if err != nil {

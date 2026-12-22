@@ -77,6 +77,13 @@ type Config struct {
 	// SessionTaken is told the number of the session's facts the engine took, on the state
 	// goroutine, before the status that shows them taken; it must not block. Nil allowed.
 	SessionTaken func(seq int64)
+	// SecondClaude is the second Claude Code session.json holds as refused, shown from the first
+	// status (issue 183); nil for none. SetSecondClaude replaces it.
+	SecondClaude *state.RefusedClaude
+	// FirstClaudeGone is whether the run's own Claude Code has ended, asked each time status is
+	// built while a refusal is shown, on the state goroutine, so it must not block. It is true
+	// only when the end is proven; nil, or one that cannot tell, says false.
+	FirstClaudeGone func() bool
 }
 
 // SeatHold is one thing holding a seat from being healthy, as status shows it: the cause, and
@@ -168,6 +175,8 @@ type Engine struct {
 	sess     sessionFacts
 	stall    stall
 	unusable state.Unusable
+	// second is the second Claude Code the link refused, nil for none (issue 183).
+	second *state.RefusedClaude
 	// statusPace paces status.json's writes (SL1).
 	statusPace statusPacer
 
@@ -212,7 +221,7 @@ func New(cfg Config) (*Engine, error) {
 		cfg: cfg, ops: make(chan func()), done: make(chan struct{}),
 		teams: map[paths.TeamID]*held{}, refused: map[paths.TeamID]paths.RunID{}, addFailed: map[paths.TeamID]struct{}{},
 		desired: state.DesiredApplied, acks: map[string]bool{}, recvRows: map[string]map[paths.TeamID][]state.SentKey{}, recvForge: map[string]map[paths.TeamID][]string{}, sent: map[paths.TeamID]wire.State{},
-		kick: make(chan struct{}, 1), members: make(chan memberReq), hit: hitPoint, unusable: cfg.Unusable,
+		kick: make(chan struct{}, 1), members: make(chan memberReq), hit: hitPoint, unusable: cfg.Unusable, second: cfg.SecondClaude,
 		coalescing: coalesce,
 	}
 	e.ends = cfg.NewEnds(EndsConfig{Engine: e, Run: cfg.Run, Clock: cfg.Clock, Log: cfg.Log})

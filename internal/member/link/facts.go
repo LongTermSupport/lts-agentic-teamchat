@@ -64,6 +64,9 @@ type sessionDeps struct {
 	cwd       string
 	onClaude  func(state.Process)
 	onStarted func()
+	// onRefused is told each refusal written to session.json, for the engine to show; it must not
+	// block. Nil allowed.
+	onRefused func(state.RefusedClaude)
 	log       io.Writer
 }
 
@@ -289,6 +292,8 @@ func (s *Session) refuseSecond(second state.Process) error {
 		next.Refused = &state.RefusedClaude{PID: second.PID, StartTicks: second.StartTicks, AtMS: s.d.clock.WallMS(), Count: s.refusals}
 		if err := s.writeLocked(next); err != nil {
 			failed = append(failed, fmt.Errorf("link: record the refused second Claude Code in session.json: %w", err))
+		} else if s.d.onRefused != nil {
+			s.d.onRefused(*next.Refused)
 		}
 	}
 	if first {
@@ -298,6 +303,35 @@ func (s *Session) refuseSecond(second state.Process) error {
 		}
 	}
 	return errors.Join(append([]error{refusal}, failed...)...)
+}
+
+// Refused is the second Claude Code session.json holds as refused, nil for none.
+func (s *Session) Refused() *state.RefusedClaude {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.file.Refused == nil {
+		return nil
+	}
+	r := *s.file.Refused
+	return &r
+}
+
+// ClaudeGone is whether the run's own Claude Code has ended: its pid is not in the process table,
+// or is there with another start time. False for a session with none, and for a process table
+// that fails to answer for another reason than the process being absent: gone is said only when
+// it is proven.
+func (s *Session) ClaudeGone() bool {
+	s.mu.Lock()
+	claude := s.claude
+	s.mu.Unlock()
+	if claude == nil {
+		return false
+	}
+	ticks, err := s.d.proc.StartTicks(claude.PID)
+	if err != nil {
+		return errors.Is(err, fs.ErrNotExist)
+	}
+	return ticks != claude.StartTicks
 }
 
 // isPowerOfTen is whether n is 10, 100, 1000 and on.

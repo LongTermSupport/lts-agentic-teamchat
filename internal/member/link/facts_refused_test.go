@@ -116,6 +116,52 @@ func lastWritten(n int64) int64 {
 	return last
 }
 
+// The engine is owed each refusal that is written to session.json, and a new link starts with the
+// record the file holds.
+func TestTheEngineIsOwedWhatIsWritten(t *testing.T) {
+	w := newFactsWorld(t)
+	w.started(t)
+	if w.s.Refused() != nil {
+		t.Fatalf("a session that refused nothing holds %+v", w.s.Refused())
+	}
+	second := w.secondClaude(t, 201, 2000)
+	for range 12 {
+		refusedWith(t, w.s.AcceptFacts(second), exits.CodeClaude, "one Claude Code per run")
+	}
+	counts := []int64{}
+	for _, r := range w.owedRefusals {
+		counts = append(counts, r.Count)
+	}
+	if len(counts) != 2 || counts[0] != 1 || counts[1] != 10 || w.owedRefusals[1].PID != 201 {
+		t.Fatalf("the engine is owed counts %v (%+v), want 1 then 10", counts, w.owedRefusals)
+	}
+	if r := w.open(t).Refused(); r == nil || r.PID != 201 || r.Count != 10 {
+		t.Fatalf("a new link starts with %+v, want pid 201 count 10", r)
+	}
+}
+
+// The first Claude Code is gone when it is no longer the process it was: not in the process
+// table, or its pid there with another start time. One that cannot be told is not called gone,
+// and a session with no first Claude Code has none to be gone.
+func TestTheFirstClaudeIsGoneWhenItIsNoLongerThatProcess(t *testing.T) {
+	w := newFactsWorld(t)
+	if w.s.ClaudeGone() {
+		t.Fatal("a session with no Claude Code yet has a first one gone")
+	}
+	w.started(t)
+	if w.s.ClaudeGone() {
+		t.Fatal("a Claude Code in the process table is gone")
+	}
+	w.proc.add(pidClaude, pidSession, 7777)
+	if !w.s.ClaudeGone() {
+		t.Fatal("a pid reused with another start time is the first Claude Code")
+	}
+	w.proc.drop(pidClaude)
+	if !w.s.ClaudeGone() {
+		t.Fatal("a Claude Code that is not in the process table is called alive")
+	}
+}
+
 // The first Claude Code's own facts are never taken for a refusal.
 func TestTheFirstClaudeIsNotRecordedAsRefused(t *testing.T) {
 	w := newFactsWorld(t)

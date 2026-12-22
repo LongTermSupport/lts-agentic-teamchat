@@ -113,6 +113,14 @@ func (p *fakeProc) Cost(pid int) (Cost, error) {
 	return Cost{RSSKiB: int64(pid), StartTicks: p.ticks[pid]}, nil
 }
 
+// drop ends pid: it is no longer in the table.
+func (p *fakeProc) drop(pid int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.parents, pid)
+	delete(p.ticks, pid)
+}
+
 func (p *fakeProc) add(pid, parent int, ticks int64) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

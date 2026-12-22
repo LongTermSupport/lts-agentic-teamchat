@@ -73,6 +73,9 @@ func segment(getenv func(string) string, clk clock.Clock, recorded string) strin
 		}
 		ws.note(text)
 	}
+	if ok && st.SecondClaude != nil {
+		ws.note(secondNote(*st.SecondClaude))
+	}
 	if facts.verdict != "" {
 		ws.note(facts.verdict)
 	}
@@ -83,6 +86,18 @@ func segment(getenv func(string) string, clk clock.Clock, recorded string) strin
 		return ""
 	}
 	return wrapped(ws, columns(getenv("COLUMNS")))
+}
+
+// secondNote is the note for a refused second Claude Code (issue 183): while the run's own Claude
+// Code lives, that only its conversation receives deliveries; once it has ended, that a new run is
+// what takes deliveries again.
+func secondNote(s state.StatusSecondClaude) string {
+	pid := strconv.Itoa(s.PID)
+	if s.FirstGone {
+		return "teamchat second Claude Code refused (pid " + pid + ") and the first has ended: start a new run"
+	}
+	return "teamchat second Claude Code refused (pid " + pid + ", " + strconv.FormatInt(s.Count, 10) +
+		" times): only the first conversation receives deliveries"
 }
 
 // words are the segment's words in order.

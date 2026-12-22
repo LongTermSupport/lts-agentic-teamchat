@@ -277,6 +277,25 @@ func (e *Engine) SetUnusable(ctx context.Context, u state.Unusable) error {
 	})
 }
 
+// SetSecondClaude takes the second Claude Code the link last refused (issue 183), which the link
+// records in session.json, for status.json and status; each telling replaces the last.
+func (e *Engine) SetSecondClaude(ctx context.Context, r state.RefusedClaude) error {
+	return e.do(ctx, func() {
+		e.second = &r
+		e.publish()
+	})
+}
+
+// secondShown is the refused second Claude Code as status shows it, nil for none, with whether
+// the run's own Claude Code is gone asked now.
+func (e *Engine) secondShown() *state.StatusSecondClaude {
+	if e.second == nil {
+		return nil
+	}
+	gone := e.cfg.FirstClaudeGone != nil && e.cfg.FirstClaudeGone()
+	return &state.StatusSecondClaude{PID: e.second.PID, AtMS: e.second.AtMS, Count: e.second.Count, FirstGone: gone}
+}
+
 // runningWait counts a wait request until the func it returns is called.
 func (e *Engine) runningWait() func() {
 	e.waits.Add(1)
