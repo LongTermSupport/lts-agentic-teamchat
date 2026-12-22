@@ -84,6 +84,8 @@ type Config struct {
 	NewEnds func(engine.EndsConfig) team.Ends
 	// Forge is the link's one forge checker, shared by its sends and every team (n3d-D20).
 	Forge team.Forge
+	// Hooks, when set, is told each hook accepted and each refused, by kind.
+	Hooks HookObserver
 
 	// started, when set, is told the link once it is ready (tests).
 	started func(*link)
