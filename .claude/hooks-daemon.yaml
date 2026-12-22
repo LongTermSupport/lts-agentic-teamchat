@@ -1250,7 +1250,7 @@ branches:
     cap: 25   # temporary until the v3.80.2 cleanup, then 10 (the owner's standing approval to raise limits for the clean-up)
     mode: block
   reject:
-    refuse_after: 1000   # permanent, the owner's order of 22 Dec: the removal rate must never get in the way of branch hygiene (window_days stays at its default)
+    refuse_after: 1000   # the owner's order of 22 Dec, confirmed in Q173 as "for now" while the limit is discussed with the daemon's maintainers: the removal rate must not get in the way of branch hygiene (window_days stays at its default)
   sweep:
     behind_threshold: 50
   cleanup_after_merge:
