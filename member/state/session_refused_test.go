@@ -9,17 +9,17 @@ import (
 // (pid 4242, start 99), refused three times, the last at a time.
 const sampleRefused = `"refused_claude":{"pid":5151,"start_ticks":120,"at_ms":1700000000000,"count":3}`
 
-// withRefused is doc with refused_claude set: unusable is the last key written, so the new one
-// follows it.
-func withRefused(t *testing.T, doc, refused string) string {
+// withRefused is doc with sampleRefused set as refused_claude: unusable is the last key written,
+// so the new one follows it.
+func withRefused(t *testing.T, doc string) string {
 	t.Helper()
-	return edit(t, doc, `"hook_last":null}`, `"hook_last":null},`+refused)
+	return edit(t, doc, `"hook_last":null}`, `"hook_last":null},`+sampleRefused)
 }
 
 // A session that refused a second Claude Code says which process, when, and how many times; one
 // that never did does not carry the key at all, so a file written before it reads as it was.
 func TestSessionRefusedClaude(t *testing.T) {
-	refused := withRefused(t, sessionStarted, sampleRefused)
+	refused := withRefused(t, sessionStarted)
 	accepts(t, DecodeSession, refused, sessionStarted)
 	s, err := DecodeSession([]byte(refused))
 	check(t, err)
@@ -42,7 +42,7 @@ func TestSessionRefusedClaude(t *testing.T) {
 // What a refusal's record must be: a process that is not the run's own, a time, and a count of
 // one or more that fits the file's number range.
 func TestSessionRefusedClaudeIsHeldToWhatARefusalIs(t *testing.T) {
-	refused := withRefused(t, sessionStarted, sampleRefused)
+	refused := withRefused(t, sessionStarted)
 	// The same pid with another start time is another process (a reused pid), and is allowed.
 	accepts(t, DecodeSession, edit(t, refused, `"pid":5151,"start_ticks":120`, `"pid":4242,"start_ticks":100`))
 	accepts(t, DecodeSession, edit(t, refused, `"count":3`, `"count":9007199254740991`))
@@ -60,13 +60,13 @@ func TestSessionRefusedClaudeIsHeldToWhatARefusalIs(t *testing.T) {
 		{`"at_ms":1700000000000,`, ``, CodeSchema},
 	})
 	// Nothing is refused before a Claude Code was accepted: a session not started has none.
-	refusesAll(t, sessionFile, withRefused(t, sessionFresh, sampleRefused), DecodeSession, []refusal{
+	refusesAll(t, sessionFile, withRefused(t, sessionFresh), DecodeSession, []refusal{
 		{`"count":3`, `"count":3`, CodeSchema},
 	})
 }
 
 func TestSessionRefusedClaudeRoundTrips(t *testing.T) {
-	s, err := DecodeSession([]byte(withRefused(t, sessionStarted, sampleRefused)))
+	s, err := DecodeSession([]byte(withRefused(t, sessionStarted)))
 	check(t, err)
 	roundTrips(t, s, MaxSession, DecodeSession)
 }

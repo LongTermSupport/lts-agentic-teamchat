@@ -20,8 +20,10 @@ func (w *factsWorld) secondClaude(t *testing.T, claude int, ticks int64) Facts {
 	w.proc.add(claude+2, claude+1, ticks+2)
 	sock, err := paths.InboxSocket(w.inbox, claude)
 	check(t, err)
-	return Facts{Op: wire.OpHookPrompt, Peer: claude + 2, SessionID: sessA, Socket: sock,
-		Transcript: w.cfgDir + "/projects/-work-my-repo-x/" + sessA + ".jsonl"}
+	return Facts{
+		Op: wire.OpHookPrompt, Peer: claude + 2, SessionID: sessA, Socket: sock,
+		Transcript: w.cfgDir + "/projects/-work-my-repo-x/" + sessA + ".jsonl",
+	}
 }
 
 // started is a world whose first Claude Code has been accepted.
