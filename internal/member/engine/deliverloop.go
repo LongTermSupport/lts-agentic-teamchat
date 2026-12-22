@@ -510,6 +510,9 @@ func (e *Engine) await(j *job, d dial, size int64) (bool, bool) {
 		e.floorRaised(j.id, floor)
 	}
 	e.countRender(h, failed)
+	if len(ids) > 0 {
+		e.alarmDelivered(d.built.Delivery.Nonce)
+	}
 	return true, len(ids) > 0
 }
 

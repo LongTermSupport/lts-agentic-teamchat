@@ -201,3 +201,12 @@ func isSettleCall(e ast.Expr) bool {
 	recv, ok := sel.X.(*ast.Ident)
 	return ok && recv.Name == "l"
 }
+
+// The engine's liveness alarm is told every hook beside the config's observer.
+func TestEngineHearsHooks(t *testing.T) {
+	obs := &fakeObserver{}
+	w := newObservedHookWorld(t, obs)
+	if got := len(w.ln.observers()); got != 2 {
+		t.Fatalf("%d observers with a config observer and an engine, want 2", got)
+	}
+}

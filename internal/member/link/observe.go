@@ -73,10 +73,23 @@ func kindOf(err error) string {
 	return KindOther
 }
 
-// refused tells the observer of one refused hook; no observer is a no-op.
-func (l *link) refused(kind string) {
+// observers are who is told each hook's outcome: the config's observer, and the engine's, whose
+// liveness alarm counts them. The engine is absent only before the launch made it.
+func (l *link) observers() []HookObserver {
+	var out []HookObserver
 	if l.cfg.Hooks != nil {
-		l.cfg.Hooks.HookRefused(kind)
+		out = append(out, l.cfg.Hooks)
+	}
+	if l.eng != nil {
+		out = append(out, l.eng.HookObserver())
+	}
+	return out
+}
+
+// refused tells the observers of one refused hook.
+func (l *link) refused(kind string) {
+	for _, o := range l.observers() {
+		o.HookRefused(kind)
 	}
 }
 
@@ -88,8 +101,10 @@ func (l *link) settle(usable bool, err error) error {
 		l.refused(KindUnusable)
 	case err != nil:
 		l.refused(kindOf(err))
-	case l.cfg.Hooks != nil:
-		l.cfg.Hooks.HookAccepted()
+	default:
+		for _, o := range l.observers() {
+			o.HookAccepted()
+		}
 	}
 	return err
 }

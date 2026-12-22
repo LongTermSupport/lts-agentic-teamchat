@@ -141,6 +141,7 @@ func (e *Engine) publish() {
 	e.offerStatus(e.buildStatus())
 	e.tellTeams()
 	e.proofChanged()
+	e.armAlarm()
 }
 
 // buildStatus is status.json's content as it is now, its written_ms left for the write, and
@@ -307,6 +308,8 @@ type teamView struct {
 	answers   map[string][]answerNote
 	sending   []state.Sending
 	unsent    int64
+	// alarm is the liveness alarm's state as problems (alarm.go).
+	alarm []records.TeamProblem
 	// deliveries and deliveredItems are the team's turn counters (Plan 00008 D5).
 	deliveries, deliveredItems int64
 	// presence is each roster agent's presence as the homeserver answered status (A 6.6).
@@ -424,6 +427,7 @@ func (e *Engine) snapshot(only *paths.TeamID) ([]teamView, []paths.TeamID) {
 			id: id, tm: h.team, userID: h.userID, handle: h.handle(), mainRoom: h.anchors.MainRoom, health: h.shown(),
 			counts: h.counts, pending: h.pending(), awaiting: h.awaiting(), pings: pings, answers: answers, unsent: h.unsent,
 			seenTwice: h.seenTwice, deliveries: h.deliveries, deliveredItems: h.deliveredItems,
+			alarm: e.alarmProblems(),
 		}
 		if h.store != nil {
 			v.sending = slices.Clone(h.store.Outbox.Sending)
@@ -512,7 +516,7 @@ func teamProblems(v teamView) []records.TeamProblem {
 			Fix:  "log gh in as this seat's user (gh auth login --hostname github.com); this clears when the next forge check succeeds",
 		})
 	}
-	return out
+	return append(out, v.alarm...)
 }
 
 // bundleCause is the reason seat.json did not read, as the problem's text says it, "" for none.

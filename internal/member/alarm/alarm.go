@@ -12,7 +12,10 @@
 // it.
 package alarm
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // The reasons a Report carries.
 const (
@@ -189,4 +192,14 @@ func (t *Tracker) NextDue() (time.Duration, bool) {
 		return 0, false
 	}
 	return t.base() + t.silence, true
+}
+
+// Forget drops delivery id from what is owed because the engine no longer watches for its proof.
+// It is not a sign of life; an unknown id changes nothing.
+func (t *Tracker) Forget(id string) {
+	if _, ok := t.delivered[id]; !ok {
+		return
+	}
+	delete(t.delivered, id)
+	t.order = slices.DeleteFunc(t.order, func(v string) bool { return v == id })
 }

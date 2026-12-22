@@ -440,6 +440,10 @@ func (fakeEnds) End(context.Context, team.End, []team.EndTeam) []error { return 
 
 func (fakeEnds) Leave(context.Context, paths.TeamID, team.Notices, string) error { return nil }
 
+func (fakeEnds) Silent(context.Context, paths.TeamID, team.Notices, team.SilentNotice) error {
+	return nil
+}
+
 // recorder is a request's record writer.
 type recorder struct {
 	recs     []records.Record
