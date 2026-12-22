@@ -36,6 +36,7 @@ func TestTheFastPathOfAStringAgreesWithTheGeneralOne(t *testing.T) {
 		`""`, `"a"`, `"plain ascii, with spaces and 123"`, `"é"`, `"日本語"`, `"a\u00e9b"`, `"\ud83d\ude00"`,
 		`"tab\there"`, `"quote\"inside"`, `"back\\slash"`, `"x` + "\x01" + `y"`, `"bad` + "\xff" + `utf8"`,
 		`"lone\ud83d"`, `"lone\ude00"`, `"unterminated`, `"esc\`, `"\q"`, `"\u12"`, `"mixed é and \n escape"`,
+		"\"x\x7fy\"",
 	} {
 		got, gotErr := Parse([]byte(doc))
 		want, wantErr := parseGeneral([]byte(doc))
