@@ -382,3 +382,23 @@ func TestSilenceUsesLaterOfLifeAndOwed(t *testing.T) {
 		t.Fatalf("report = %+v ok=%v", r, ok)
 	}
 }
+
+// Forget drops an owed delivery the engine stopped watching, without a sign of life: the episode
+// neither restarts nor clears, and nothing left owed means nothing to report.
+func TestForgetDropsAnOwedDeliveryWithoutASignOfLife(t *testing.T) {
+	f := newFixture(0)
+	f.tr.Delivered("a")
+	f.tr.Delivered("b")
+	f.advance(10 * time.Minute)
+	f.tr.Forget("a")
+	f.advance(5 * time.Minute)
+	r, ok := f.tr.Take(true)
+	if !ok || r.Unproven != 1 || r.OldestID != "b" || r.SilentFor != silence {
+		t.Fatalf("report = %+v ok=%v", r, ok)
+	}
+	f.tr.Forget("b")
+	f.tr.Forget("nope")
+	if _, due := f.tr.NextDue(); due {
+		t.Fatal("nothing owed, yet a due time")
+	}
+}
