@@ -94,9 +94,15 @@ one step, are separate (the first is the launcher's).
 - [x] ✅ **Task 2.2**: the status line draws a refused second Claude in the run's segment, beside
   the existing `(down)`, `(stalled)` flags of `internal/member/statusline/segment.go`, and draws it
   the same whichever process runs the line.
-- [ ] ⬜ **Task 2.3**: the delivery to the first conversation carries one line while the record is
-  set, naming the refused pid, and "first Claude gone: start a new run" when the first is gone; a
-  test pins both lines and that nothing is added when there is no record.
+- [ ] ⬜ **Task 2.3** (deferred, not built; the coordinator decides): the delivery to the first
+  conversation carries one line while the record is set, naming the refused pid, and "first Claude
+  gone: start a new run" when the first is gone; a test pins both lines and that nothing is added
+  when there is no record. Reading the code shows it is not a small change: a new facts line is a
+  new kind in the delivery grammar (`proto/delivery.go`, A 13.1) and in the SessionStart frame text
+  that lists the kinds, a public contract other readers of the envelope rely on, and the kit skills
+  that describe the lines sit under a size budget that is the owner's. The refusal already reaches
+  the person through `teamchat status`, `status.json` and the status line, and a gone first Claude
+  Code receives no delivery to carry the line. The release does not wait for it.
 
 ### Phase 3: review, land, release
 
