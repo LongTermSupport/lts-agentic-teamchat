@@ -25,6 +25,10 @@ var (
 	// has the team's seat directory already (n2c-D12): another pool seat cannot be taken into it
 	// either, so seat choice does not answer it by trying the next seat.
 	ErrHeld = errors.New("seat: the seat is held")
+	// ErrLedgerCarry is a released work ledger the take cannot trust (issue 178): the newest
+	// released work.json of the session and team is not a regular file, is over its cap, or does
+	// not decode. The take stops before held/ is made, naming the released directory.
+	ErrLedgerCarry = errors.New("seat: the released work ledger cannot be carried")
 	// ErrReturn is a parked or lost handle: `member return` places it again.
 	ErrReturn = errors.New("seat: the handle needs member return")
 	// ErrRetired is a retired handle; its pool directory goes to quarantine.
@@ -93,6 +97,10 @@ func (s *Store) Take(ctx context.Context, a *Alloc, t Take) (Taken, error) {
 	if err = s.refuseSessionSeat(seat); err != nil {
 		return Taken{}, err
 	}
+	ledger, err := s.releasedLedger(t.Session, t.Seat.Team)
+	if err != nil {
+		return Taken{}, err
+	}
 	claim, err := NewClaim()
 	if err != nil {
 		return Taken{}, err
@@ -104,7 +112,7 @@ func (s *Store) Take(ctx context.Context, a *Alloc, t Take) (Taken, error) {
 	if err != nil {
 		return Taken{}, err
 	}
-	if err := s.copyToSession(s.store.Session(t.Session), seat, token, heldBundle); err != nil {
+	if err := s.copyToSession(s.store.Session(t.Session), seat, token, heldBundle, ledger); err != nil {
 		return Taken{}, err
 	}
 	return Taken{Claim: claim, Dir: seat.Dir()}, nil
@@ -416,8 +424,8 @@ func (s *Store) poolSecret(pool paths.PoolSeat) (Secret, error) {
 
 // copyToSession is steps 5 to 7: sessions/<session>/ made 0700 when missing, the seat's
 // directory made fresh, opened and checked, then token and seat.json written through the fd
-// that was checked.
-func (s *Store) copyToSession(session string, seat paths.Seat, token Secret, heldBundle []byte) error {
+// that was checked, and the ledger a release saved (issue 178), when there is one, the same way.
+func (s *Store) copyToSession(session string, seat paths.Seat, token Secret, heldBundle, ledger []byte) error {
 	if err := s.root.mkdirAll(session); err != nil {
 		return err
 	}
@@ -434,6 +442,9 @@ func (s *Store) copyToSession(session string, seat paths.Seat, token Secret, hel
 	}
 	if err == nil {
 		err = d.create(seat.Bundle(), heldBundle)
+	}
+	if err == nil && ledger != nil {
+		err = d.create(seat.Work(), ledger)
 	}
 	return errors.Join(err, d.close())
 }
