@@ -154,52 +154,61 @@ func TestATakeWithNothingReleasedLeavesTheLedgerAbsent(t *testing.T) {
 // ledger is the one judged: an older good one is not a fallback, which would hand the session an
 // out-of-date record as the latest.
 func TestATakeWithALedgerItCannotTrustStartsEmptyAndSaysSo(t *testing.T) {
-	for name, plant := range map[string]func(w *world, dir string){
-		"not json": func(w *world, dir string) { writeFile(w.t, dir+"/work.json", "{not json") },
-		"oversize": func(w *world, dir string) {
-			writeFile(w.t, dir+"/work.json", strings.Repeat("x", memberstate.MaxWork+1))
-		},
-		"a link": func(w *world, dir string) {
-			writeFile(w.t, w.home+"/elsewhere/ledger", ledgerGood)
-			if err := os.Remove(dir + "/work.json"); err != nil {
-				w.t.Fatal(err)
-			}
-			if err := os.Symlink(w.home+"/elsewhere/ledger", dir+"/work.json"); err != nil {
-				w.t.Fatal(err)
-			}
-		},
-		"a directory": func(w *world, dir string) {
-			if err := os.Remove(dir + "/work.json"); err != nil {
-				w.t.Fatal(err)
-			}
-			if err := os.MkdirAll(dir+"/work.json", 0o700); err != nil {
-				w.t.Fatal(err)
-			}
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			w := newWorld(t)
-			w.seed()
-			w.plantLedger("s1", ledgerGood, ledgerEpoch)
-			bad := w.plantLedger("s1", ledgerGood, ledgerEpoch.Add(time.Hour))
-			plant(w, bad)
-			taken, err := w.tryTake("s1", StateActive)
-			if err != nil {
-				t.Fatalf("a take over %s stopped the seat starting: %v", name, err)
-			}
-			if !strings.Contains(taken.LedgerNotice, bad) || !strings.Contains(taken.LedgerNotice, "work.json") {
-				t.Errorf("the notice %q does not name the released ledger %s", taken.LedgerNotice, bad)
-			}
-			if exists(t, taken.Dir+"/work.json") {
-				t.Error("a ledger was written for a take that could not trust the released one")
-			}
-			if !exists(t, taken.Dir+"/token") {
-				t.Error("the seat directory was not made")
-			}
-			if !exists(t, bad+"/work.json") {
-				t.Error("the released file was moved or removed: the owner can no longer recover it")
-			}
-		})
+	for name, plant := range badLedgers {
+		t.Run(name, func(t *testing.T) { checkBadLedgerStartsEmpty(t, plant) })
+	}
+}
+
+// badLedgers are the ways a released work.json is not a ledger the take can trust, each made in
+// place of the good ledger of the released directory dir.
+var badLedgers = map[string]func(w *world, dir string){
+	"not json": func(w *world, dir string) { writeFile(w.t, dir+"/work.json", "{not json") },
+	"oversize": func(w *world, dir string) {
+		writeFile(w.t, dir+"/work.json", strings.Repeat("x", memberstate.MaxWork+1))
+	},
+	"a link": func(w *world, dir string) {
+		writeFile(w.t, w.home+"/elsewhere/ledger", ledgerGood)
+		if err := os.Remove(dir + "/work.json"); err != nil {
+			w.t.Fatal(err)
+		}
+		if err := os.Symlink(w.home+"/elsewhere/ledger", dir+"/work.json"); err != nil {
+			w.t.Fatal(err)
+		}
+	},
+	"a directory": func(w *world, dir string) {
+		if err := os.Remove(dir + "/work.json"); err != nil {
+			w.t.Fatal(err)
+		}
+		if err := os.MkdirAll(dir+"/work.json", 0o700); err != nil {
+			w.t.Fatal(err)
+		}
+	},
+}
+
+// checkBadLedgerStartsEmpty plants a bad ledger as the newest of two released ones and holds the
+// take to starting with no ledger, a notice naming the bad one, and the file left in place.
+func checkBadLedgerStartsEmpty(t *testing.T, plant func(w *world, dir string)) {
+	t.Helper()
+	w := newWorld(t)
+	w.seed()
+	w.plantLedger("s1", ledgerGood, ledgerEpoch)
+	bad := w.plantLedger("s1", ledgerGood, ledgerEpoch.Add(time.Hour))
+	plant(w, bad)
+	taken, err := w.tryTake("s1", StateActive)
+	if err != nil {
+		t.Fatalf("the take stopped the seat starting: %v", err)
+	}
+	if !strings.Contains(taken.LedgerNotice, bad) || !strings.Contains(taken.LedgerNotice, "work.json") {
+		t.Errorf("the notice %q does not name the released ledger %s", taken.LedgerNotice, bad)
+	}
+	if exists(t, taken.Dir+"/work.json") {
+		t.Error("a ledger was written for a take that could not trust the released one")
+	}
+	if !exists(t, taken.Dir+"/token") {
+		t.Error("the seat directory was not made")
+	}
+	if !exists(t, bad+"/work.json") {
+		t.Error("the released file was moved or removed: the owner can no longer recover it")
 	}
 }
 
