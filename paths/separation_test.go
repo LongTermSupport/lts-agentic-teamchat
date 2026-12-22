@@ -451,6 +451,7 @@ func poolDerived(t *testing.T, team TeamID) map[string]string {
 		"Store.PoolClaim":         store.PoolClaim(key, team, seat, claim).Dir(),
 		"Store.SessionSeat":       store.SessionSeat(session, team).Dir(),
 		"Store.ReleasedSession":   store.ReleasedSession(session, team, claim).Dir(),
+		"Store.ReleasedSessions":  store.ReleasedSessions(session),
 		"Store.ReleasedPool":      store.ReleasedPool(key, team, seat, claim),
 		"Layout.SeatClaim":        home.SeatClaim(team, claim).Dir(),
 		"GuestTokenCopy":          GuestTokenCopy(team, seat),
