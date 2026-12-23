@@ -78,3 +78,51 @@ dropping it at N; the previous release's decode of a T post is recorded as the 4
 
 Wire proposal (this) approved; then the reader (N) with the index and the refusals; then the
 verbs (N+1) after the pin floor; then the migration and the coordinator text.
+
+## 8. Revision 1.2: the reviewer's findings T1 to T6
+
+**T1, a human's post in a T thread.** A human who replies in a tracker thread must be seen
+without the tracker waiting. A computed, read-only mark: the tracker listing and the digest line
+show `T<n>: a human posted after the last agent post`, derived at read time from the posts the
+index already holds, cleared by the next agent post in that thread or by its close. It is not a
+field of the tracker record and no count includes it. Test: with the mark showing,
+`questions --waiting` and `bump --waiting` still skip the thread and the listing shows the mark.
+
+**T2, `ask-human --from T<n>`.** The question is posted first, the link in the T thread second:
+a failure between them leaves a real question and a missing back-link, the safe side, and the
+verb prints the exact `track post T<n>` line that finishes the link by hand. A rerun does not
+open a second question: `--from T<n>` is refused by name while a question opened from that T is
+still open. `--from` on a closed T is refused by name ("the tracker is closed; reopen it with
+`track reopen`"), which adds `track reopen T<n>` to the verbs.
+
+**T3, option A or B, decided now from the code.** The index feeds from a questions-room post
+only through `Judge.questionIndex` (`proto/verdict.go`): an agent's post carrying one of the
+question keys, an agent's retitle, or the admin's question. A `T<n>` post uses a new content key,
+so at the previous release `hasAnyKey` is false and the post is not fed to the index at all; what
+the judge then does with an agent's post of an unknown key is UNVERIFIED (I read only the
+exception), and the build records it. A human's reply to a T post is a human post attached to no
+question, so the previous release lists it as `unattached` (rule 5: the last 14 days, at most 64,
+oldest dropped), which could push real unattached posts out. So A cannot refuse the fold, and
+its cost is bounded: noise in the unattached list at members that have not yet taken the reader.
+**Decision: A stays**, with the order that removes the cost: the reader at N, `track open` only at
+N+1 after the pin floor, so no tracker exists while any member is below N. B stays the fallback if
+the previous release's judge refuses an unknown agent key.
+
+**T4, caps and bytes.** The tracker records go under their own store key, `trackers`, never inside
+`questions`, so the questions bound (`MaxQuestionsStateBytes`, 1,125,888 bytes for 192 questions,
+1,024 human posts, 256 agent posts, 64 unattached) is untouched and does not double. The tracker
+caps are lower than the question caps: 32 open and 64 closed, with a byte bound for the key worked
+out at the build from one tracker record's worst case, in the document before the build is
+approved. At the cap `track open` is refused by name ("close a tracker first") and nothing is
+evicted silently; the index's own fold, which must stay deterministic across seats, evicts only
+the oldest *closed* tracker past 64, as the question fold does.
+
+**T5, the migration verb.** It runs from a question to a T thread and so never contradicts "no
+verb from T to a question": it only closes a question with a note and posts a new T thread, it
+never reads or writes the question's `Why`, and only the coordinator runs it.
+
+**T6, tests added.** The cap refusals (open and closed); a hand-typed `T999` post (the series
+numbers as the question series does: a number beyond the next allowed is not counted, and a
+tracker is never numbered from a post's own claim); the human-post mark of T1; the QX7 redaction
+of a T number (its slot behaves as a question's: closed, no text); and the previous release's
+decode of the new store record with the `trackers` key present, recorded at the build.
