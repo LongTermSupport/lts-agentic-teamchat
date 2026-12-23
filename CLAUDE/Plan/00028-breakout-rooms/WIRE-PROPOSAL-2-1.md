@@ -225,3 +225,30 @@ alias and name the breakout needs, that is a separate change with its own review
 
 **A5, visibility.** The health view shows the number of `creating` entries older than one tick,
 so a stuck request is seen, not silent.
+
+## 14. The approval of the build and its three notes (N1 to N3), written before any handler
+
+The build of unit B is approved, behind two gates that stand: the pin-floor record exists, and
+the acting-side document is reviewed before any handler code. N1 to N3 amend section 13 and
+override its text where they differ.
+
+**N1, a watermark.** The ledger file keeps a high-water mark: the id of the last meta-room event
+the reader has dealt with. The reader reads only events after it and advances it once an event
+is dealt with, accepted, refused or skipped, so a refused request is read once, never again at
+the next tick. A refusal is told to the requester once, as one post in the meta room by the admin
+that names the request's event id and the reason; at N-1 that post is a bare fault nobody reads,
+so the requester also finds the refusal in the health view's counts, and the post is the admin's
+only answer.
+
+**N2, refusals do not fill the ledger.** An entry is a request the admin accepted for work. A
+request refused by role (a worker's, A1), by the admission check (R1) or by a full ledger gets no
+entry: the watermark alone stops its repeat, and one line in the admin's log names it. Section 13's
+"recorded as refused" is withdrawn, and so is its reason field of 160 code points in the ledger
+entry; the reason is in the meta-room post and the log. A worker can therefore not use refusals to
+fill the 128 entries.
+
+**N3, the cap frees.** Open, `creating`, closed share the 128; with the watermark in place a
+closed entry no longer needs keeping to stop a re-create, so past the cap the oldest closed
+entries are evicted, never an `open` or `creating` one. A request that finds the cap full of
+open and `creating` entries only is refused (once, by N1). A test pins the eviction: 129 requests
+with the first closed leave 128 entries, none of them the first, and the watermark past all.
