@@ -507,6 +507,9 @@ func readValues(t *Team, f fields, address string) error {
 	if err := checkModels(*t, f); err != nil {
 		return err
 	}
+	if err := checkReceiptSenders(t.Humans, t.ReceiptSenders, f); err != nil {
+		return err
+	}
 	if t.State != StatePresent {
 		return nil
 	}
