@@ -23,7 +23,33 @@ type IndexedTracker struct {
 	From        string `json:"from"`
 	OpenedMs    int64  `json:"opened_ms"`
 	LastAgentMs int64  `json:"last_agent_ms"`
-	Closed      bool   `json:"closed"`
+	// LastHumanMs is the origin time of the newest human post in the thread, 0 for none: a
+	// stamp, so the listing can show that a human posted after the last agent post.
+	LastHumanMs int64 `json:"last_human_ms"`
+	Closed      bool  `json:"closed"`
+}
+
+// HumanPosted is the read-only mark of Plan 00029 T1: the tracker is open and a human posted in
+// it after the last agent post. It is derived from the two stamps, is no field, and no count of
+// questions waiting, no bump and no digest figure reads it.
+func (t IndexedTracker) HumanPosted() bool { return !t.Closed && t.LastHumanMs > t.LastAgentMs }
+
+// trackerHumanPost stamps a human's post in a tracker's thread, true when the post is one. A
+// human's plain post in the thread (the thread relation to the opening post, or a reply to it)
+// is the only human act a tracker reads; the typed key is an agent's.
+func (x *QuestionIndex) trackerHumanPost(ev Event, h Human) bool {
+	root := h.ThreadRoot
+	if root == "" {
+		root = h.ReplyTo
+	}
+	n, ok := x.trackers.roots[root]
+	if !ok {
+		return false
+	}
+	if t := x.trackers.byNumber[n]; t != nil {
+		t.LastHumanMs = max(t.LastHumanMs, ev.OriginTs)
+	}
+	return true
 }
 
 // trackerSeries is the index's second series: the trackers by number, the highest number counted
@@ -85,11 +111,9 @@ func (x *QuestionIndex) trackerPost(v Verdict) foldResult {
 	if !ok || c.Relation.Root != t.EventID {
 		return notCounted
 	}
-	if _, seen := x.folded(v.Event.ID); seen {
-		return repeated
-	}
-	x.agents.add(AgentPost{ID: v.Event.ID, Q: c.Tracker.N})
-	t.LastAgentMs = v.Event.OriginTs
+	// Folding the same post again sets the same stamp and the same state, so a replay changes
+	// nothing; and the post is not kept in the agent-post list, which names question numbers.
+	t.LastAgentMs = max(t.LastAgentMs, v.Event.OriginTs)
 	switch {
 	case c.Tracker.Close && !t.Closed:
 		t.Closed = true

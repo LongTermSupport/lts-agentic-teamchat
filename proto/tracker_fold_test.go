@@ -157,6 +157,36 @@ func TestNoQuestionThreadPostReachesATrackerAndNoTrackerPostReachesAQuestion(t *
 	}
 }
 
+// A human's reply in a tracker thread is plain text with the thread relation: it stamps the
+// tracker, shows the read-only mark until the next agent post, and neither attaches to a
+// question, lists unattached nor makes anything wait (reviewer F2, owner T1).
+func TestAHumansReplyInATrackerThreadShowsTheMarkWithoutWaiting(t *testing.T) {
+	r := newQuestionRoom(t, 0)
+	r.post(qid('t'), coordID, 9000, trackerOpen(1, "Watch the release"))
+	if attached := r.post(qid('h'), aliceID, 8000, humanPost("Is this still running?", threadRel(qid('t')))); attached != 0 {
+		t.Fatalf("a human's tracker reply attached to Q%d", attached)
+	}
+	tr := r.tracker(1)
+	if tr.LastHumanMs != testNow-8000 || !tr.HumanPosted() {
+		t.Fatalf("after the human reply: %+v, mark %v", tr, tr.HumanPosted())
+	}
+	if got := r.index.Unattached(); len(got) != 0 {
+		t.Errorf("the reply was listed unattached: %+v", got)
+	}
+	if r.index.Open() != 0 || len(r.index.Reminders(testNow+1_000_000_000)) != 0 {
+		t.Error("a human's reply in a tracker counted as a question or owed a reminder")
+	}
+	r.post(qid('a'), coordID, 7000, trackerThreadPost(1, qid('t'), ""))
+	if tr := r.tracker(1); tr.HumanPosted() {
+		t.Errorf("the next agent post did not clear the mark: %+v", tr)
+	}
+	r.post(qid('i'), aliceID, 6000, humanPost("And now?", threadRel(qid('t'))))
+	r.post(qid('c'), coordID, 5000, trackerThreadPost(1, qid('t'), `,"close":true`))
+	if tr := r.tracker(1); tr.HumanPosted() {
+		t.Errorf("a closed tracker shows the mark: %+v", tr)
+	}
+}
+
 func TestASecondOpeningOfAUsedNumberIsNotCounted(t *testing.T) {
 	r := newQuestionRoom(t, 0)
 	r.post(qid('a'), coordID, 9000, trackerOpen(1, "First"))

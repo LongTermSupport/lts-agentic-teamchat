@@ -411,6 +411,11 @@ func (x *QuestionIndex) Attach(ev Event, h Human) (IndexedQuestion, bool) {
 	if n, seen := x.folded(ev.ID); seen {
 		return x.attached(n)
 	}
+	if h.Revises == "" && x.trackerHumanPost(ev, h) {
+		// A human's post in a tracker's thread belongs to the tracker: it is no question's post
+		// and is not listed unattached.
+		return IndexedQuestion{}, false
+	}
 	n := x.attachment(h)
 	q := x.questions[n]
 	entry := PostEntry{ID: ev.ID, Q: n}
