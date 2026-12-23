@@ -14,7 +14,7 @@ import (
 
 // pruneKits is the pruning of a kit root, over the running processes of this host; tests replace it.
 var pruneKits = func(root string, apply bool) (kit.Plan, error) {
-	return kit.Prune(root, apply, func() ([]kit.Use, error) { return kit.ScanUses(os.DirFS("/proc"), root) })
+	return kit.Prune(root, apply, func() ([]kit.Use, error) { return kit.ScanUsesAtEverySpelling(os.DirFS("/proc"), root) })
 }
 
 // runKitPrune is `kit prune [--root DIR] [--apply]` (Plan 00027, issue 192): every kit of the host's
