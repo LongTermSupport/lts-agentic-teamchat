@@ -181,3 +181,47 @@ exists, the acting side is new architecture (a reader in the tick, or the reques
 admin verb the coordinator's host runs) and the document says which before the build, with its
 own review. Section 2's table row "The admin: reads the three" is therefore a claim to confirm,
 not a given.
+
+## 13. The reviewer's R1, R2 and A1 to A5 on the C3 reads
+
+**R1, the audit at admission.** Before it creates anything, the reader checks, for each request,
+that the source event exists, is in the questions room by the room's own fold, and that its sender
+is a human by the verified roster, never by anything the request says. A request that fails is
+refused by name and recorded as `refused` with the reason. The after-the-fact test over the ledger
+(every `open` entry's source id is a human's post) stays as the second line.
+
+**R2, the ledger's number, to be pinned at build.** The entry cap is 128 entries (open, closed and
+refused together), a refused request's reason at most 160 code points, nothing evicted: a request
+past the cap is refused by name (`ledger full`) and not recorded. One worst-case entry (request
+event id, requester id, source event id, room id, alias, state, time, reason of 160 code points of
+the codec's longest character) goes through the codec in a test, which pins the measured size and
+the bound 128 x entry + 1,024; the number is measured then, as Plan 00029's was (973 bytes against
+an estimate), not estimated here. The file is written as a temporary file in the same directory
+then a rename, under one lock held by the tick and by any verb that reads or writes the ledger.
+
+**A1, who may request.** Only the coordinator's request is acted on, decided by the roster's role
+at the admin; a worker's request is refused by name and recorded as refused.
+
+**A2, exactly once.** At each tick the reader first resolves the ledger's `creating` entries (find
+the room by the alias derived from the request id; mark it `open`, or retry the create), and only
+then reads new requests; the alias is the idempotence key. The homeserver's answer to a second
+create of an alias is UNVERIFIED and is tested against the real server in the build (an
+integration test), because the crash-window argument rests on it. The room engine already
+follows this order for the team's own rooms: `internal/rooms/rooms.go` `place` records an intent
+(`Recorder.Intent`), creates, then records the id (`Recorder.Record`), and adopts a room it can
+find first (`adoptable`); the breakout reader reuses that shape.
+
+**A3, bounds.** Requests handled per tick, rooms created per tick and per requester are bounded,
+the per-requester bound derived from the stored entry times (C2), so a flood in the meta room
+cannot make the admin create rooms faster than the bound. The numbers are set in the build and
+pinned by a test.
+
+**A4, the identity and its power.** The reader acts as the admin identity of `internal/rooms`,
+whose client interface (`Client`) already has `CreateRoom`, `PutState`, `Invite` and `Kick`: it
+creates the team's rooms today, so the create call is no new power. The reader is read-only
+except for that one create call (and the invites the room needs, which the build lists) and the
+ledger; it holds no other power. If the build finds the admin cannot create a room with the
+alias and name the breakout needs, that is a separate change with its own review.
+
+**A5, visibility.** The health view shows the number of `creating` entries older than one tick,
+so a stuck request is seen, not silent.
