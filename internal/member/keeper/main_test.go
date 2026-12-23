@@ -3,6 +3,7 @@ package keeper
 import (
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -23,7 +24,7 @@ func runMain(h *reexec.Helper) int {
 		return 2
 	}
 	e := cli.Env{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, Digest: digest, Getenv: os.Getenv}
-	return int(Main(e, cli.Invocation{Launch: &l, Args: h.Args}))
+	return int(Main(e, cli.Invocation{Launch: &l}))
 }
 
 // Main refuses a launch with no runtime directory, or one whose kit cannot be resolved, with
@@ -46,6 +47,39 @@ func TestMainRefuses(t *testing.T) {
 				t.Fatalf("exit %d, stderr %s", res.ExitCode, res.Stderr)
 			}
 		})
+	}
+}
+
+// A launch line parsed as the binary parses it and built as Main builds it keeps every word of the
+// line for the re-exec into another kit: the re-exec runs `run --kit K` plus these words, and a
+// kit given no `--` refuses it as a usage error (issue 191).
+func TestProductionKeepsTheWordsOfTheLaunchLine(t *testing.T) {
+	words := []string{"--plain", "--kind", "ccy", "--", "sleep", "1"}
+	inv, err := cli.Parse(append([]string{"run"}, words...))
+	mustDo(t, err)
+	e := cli.Env{Getenv: func(string) string { return "" }, Digest: digest}
+	cfg, err := production(e, inv)
+	mustDo(t, err)
+	if !slices.Equal(cfg.Args, words) {
+		t.Fatalf("re-exec words %q, want %q", cfg.Args, words)
+	}
+}
+
+// The class of issue 191: a value read from a field its parser never sets for this verb. Invocation
+// carries no positional arguments for run (Parse returns at ParseLaunch), so the keeper reads the
+// launch's own Words, and never inv.Args. The scan proves it sees inv by finding inv.Launch.
+func TestKeeperNeverReadsRunsEmptyInvocationArgs(t *testing.T) {
+	sawInv := false
+	for name, f := range sources(t) {
+		for _, sel := range selected(f, "inv") {
+			sawInv = sawInv || sel == "Launch"
+			if sel == "Args" {
+				t.Errorf("%s reads inv.Args, which Parse never sets for run: use Launch.Words", name)
+			}
+		}
+	}
+	if !sawInv {
+		t.Fatal("the scan found no inv.Launch, so it proves nothing")
 	}
 }
 

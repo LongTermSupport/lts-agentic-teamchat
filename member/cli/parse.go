@@ -127,6 +127,14 @@ func findVerb(args []string) (Verb, []string, error) {
 	return Verb{}, nil, usage(msgUnknownVerb, exits.Name(args[0]))
 }
 
+// argAfter is the argument after args[i], and whether there is one.
+func argAfter(args []string, i int) (string, bool) {
+	if i < 0 || i >= len(args)-1 {
+		return "", false
+	}
+	return args[i+1], true
+}
+
 // parseFlags reads a verb's flags and positionals: `--flag value` or `--flag` only, each given
 // once unless it repeats, each value checked; then every required flag and every group.
 func parseFlags(verb string, flags []Flag, args []string) (parsed, error) {
@@ -146,11 +154,12 @@ func parseFlags(verb string, flags []Flag, args []string) (parsed, error) {
 		}
 		val := ""
 		if f.Value != "" {
-			if i+1 == len(args) || strings.HasPrefix(args[i+1], "--") {
+			next, ok := argAfter(args, i)
+			if !ok || strings.HasPrefix(next, "--") {
 				return parsed{}, usage(msgFlagNoValue, exits.Name(f.Name))
 			}
 			i++
-			val = args[i]
+			val = next
 			if f.check != nil && !f.check.ok(val) {
 				return parsed{}, usage(f.check.msg, exits.Name(f.Name))
 			}
