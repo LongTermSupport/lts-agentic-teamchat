@@ -250,9 +250,26 @@ withdrawn):
    binary that cannot decode the key is left to read a store N+1 wrote.
 3. The plan records in its Decisions: never roll back below N once N+1 has written the key. The
    repair for a refused store is stated in `docs/coordinator-failover.md`: run N or later against
-   it (the key is then read), or, with the team's pending pings accepted as lost, restore the
-   store from the last copy the keeper holds without the key; the strict decoder is never
+   it (the key is then read), or, with the team's pending pings accepted as lost, remove the
+   team's store (note N1 below: no copy of it is kept); the strict decoder is never
    loosened and the file is not edited by hand.
+
+Reviewer notes N1 and N2, on the two points above:
+
+- N1, the repair text. No copy of a member's store is kept anywhere in this repository: the
+  team backup (`internal/backup/take.go`, `readSources`) holds five files (the declaration, the
+  server config, the roster, the rooms file and the token, with the team's CA), none of them a
+  seat's `store.json`, and the keeper deletes a store when a seat is removed
+  (`internal/member/keeper/seats.go`, `deleteStore`). So "restore from the last copy the keeper
+  holds" is not supported by the code and `docs/coordinator-failover.md` must not say it. What
+  the code supports is: run N or later against the store, or remove the team's store
+  (`StoreWriter.Remove`, which the engine's drop of a team and the keeper's seat removal use),
+  accepting that its pending pings, awaiting items and queued sends are lost (the engine logs
+  their counts when it drops a team). The repair text is read that way until a store copy exists.
+- N2, who checks that N is the floor. Nothing checks it today, so it is a unit to build before
+  N+1, not a promise: a drift test in the pin chain, of the kind the ccy release drift test is,
+  that refuses the N+1 tag while any pin (the member binaries, the keeper's pin, the image's kit)
+  is below N. Release N+1 is not tagged until that test exists and is green.
 
 The `V` of the store is not raised: that would refuse the same file by version rather than by
 key, with the same effect and without the expand step.
@@ -451,6 +468,8 @@ The reviewer is asked to approve, line by line: the field name `coordinator` and
 several-addressee conditions (4.2); both new fixtures (4.4); and the follower hold in place of
 the reader's, with the wider audience of the questions room (2). Section 3 (2.2) is not asked of
 the reviewer: it is the owner's decision, held.
+
+Acceptance needed before 2.1 is built: a following standby reads every human post in the questions room (an access change): coordinator's or owner's word, not yet given.
 
 ## 6. Not decided here
 
