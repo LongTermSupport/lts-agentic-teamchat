@@ -10,7 +10,12 @@ import (
 // 3.1): the fact that ends the items, before the window record of a window read. A read of any
 // other room is given as it is.
 func (t *Team) withSummary(q team.HistoryQuery, out []records.Record) []records.Record {
-	if q.Room != proto.PurposeReports || q.Shape {
+	switch q.Room {
+	case proto.PurposeReports:
+		if q.Shape {
+			return out
+		}
+	default:
 		return out
 	}
 	text := t.summaryText(reportFacts(out))

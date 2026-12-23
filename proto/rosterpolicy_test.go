@@ -32,11 +32,11 @@ func TestRosterDecodesTheNewRolesAndPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeRoster: %v", err)
 	}
-	want := map[int]string{3: RoleReviewer, 4: RoleCollaborator, 5: RoleDeployer, 6: RoleSuspended}
+	want := map[string]string{"3": RoleReviewer, "4": RoleCollaborator, "5": RoleDeployer, "6": RoleSuspended}
 	for n, role := range want {
-		id := UserID("myrepo."+string(rune('0'+n))+"+desk.lxc", testServer)
+		id := UserID("myrepo."+n+"+desk.lxc", testServer)
 		if got := r.Members[id].Role; got != role {
-			t.Errorf("member %d role = %q, want %q", n, got, role)
+			t.Errorf("member %s role = %q, want %q", n, got, role)
 		}
 	}
 	p := r.Policy
