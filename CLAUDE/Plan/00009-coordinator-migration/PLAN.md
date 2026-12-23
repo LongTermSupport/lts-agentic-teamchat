@@ -69,8 +69,11 @@ migration starts from a team whose seats are told of a change.
 
 ### Phase 2: the handover
 
-- [ ] ⬜ **Task 2.1**: a briefing verb for the outgoing coordinator that writes the open work into one message to
-  the incoming one, test first.
+- [x] ✅ **Task 2.1**: a briefing verb for the outgoing coordinator that writes the open work into one message to
+  the incoming one, test first. Built as `teamchat brief --to N` (`internal/member/brief`): goals on stdin, the
+  work ledger (`work list`) and the open questions (`questions`), sent as one `say`; nothing is sent unless every
+  part was read, over 4096 bytes is refused whole. Remains: the briefing does not name the work "in flight" beyond
+  the ledger and the goals text, and the coordinator skill's use of it is Task 2.4.
 - [ ] ⬜ **Task 2.2**: the two-step switch of OQ2 on top of Plan 00002's roster change, with a crash at each step
   leaving one coordinator.
 - [ ] ⬜ **Task 2.3**: the old coordinator's notice and duty after the switch.

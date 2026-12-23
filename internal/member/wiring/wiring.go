@@ -8,6 +8,7 @@ import (
 	"errors"
 	"sync"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/brief"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/ends"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/engine"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/hook"
@@ -43,6 +44,7 @@ func Verbs() map[string]cli.RunFunc {
 		"reach":             client.Reach,
 		"tls":               tlsverb.Main,
 		"work":              work.Main,
+		"brief":             brief.Main,
 	}
 	for _, name := range clientVerbs {
 		v[name] = client.Main(name)
