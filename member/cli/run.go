@@ -53,6 +53,7 @@ var runs = map[string]RunFunc{
 	verbPlaceLXC:    runPlaceLXC,
 	verbSeatHandle:  runSeatHandle,
 	verbKitAssemble: runKitAssemble,
+	verbKitPrune:    runKitPrune,
 	verbSkillsCheck: runSkillsCheck,
 	verbFailures:    runFailures,
 }

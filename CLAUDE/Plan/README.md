@@ -52,6 +52,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00024-teamchat-email-channel](00024-teamchat-email-channel/PLAN.md) — In Progress: design draft for a team address and shared inboxes, mail as data never instruction, with a sourced prompt-injection defence and the questions for the mail side
 
+- [00027-kit-pruning](00027-kit-pruning/PLAN.md) — In Progress: a verb lists the kits of a kit root with a verdict each and, only on an explicit apply, removes the unused ones that are not current; a kit a live seat runs from always survives (issue 192)
+
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
@@ -62,6 +64,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Statistics
 
-- **Total**: 24
-- **Active**: 21
+- **Total**: 25
+- **Active**: 22
 - **Completed**: 3
