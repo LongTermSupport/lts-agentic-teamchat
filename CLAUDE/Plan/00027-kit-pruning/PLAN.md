@@ -1,6 +1,6 @@
 # Plan 00027: kit pruning
 
-**Status**: Not Started
+**Status**: In Progress
 **Created**: 2026-12-23
 **Owner**: dev
 **Priority**: Medium
@@ -38,24 +38,24 @@ owner's decision; this plan builds the by-hand verb.
 
 ### Phase 1: ground truth
 
-- [ ] ⬜ **Task 1.1**: Read, with file and line, every place a running seat or process holds a
+- [x] ✅ **Task 1.1**: Read, with file and line, every place a running seat or process holds a
   kit: the kit environment variable (`paths.EnvKit`), the command lines of the link, keeper,
   hooks and status line, the link's own record files (only `keeper.json` is read so far), the
   launch lock a seat takes, and which kit roots exist (`paths.HostKitRoot`, the ccy kit directory,
   the per-seat LXC roots). Journal what each can prove about "this kit is in use".
-- [ ] ⬜ **Task 1.2**: Decide, from 1.1, which root the verb prunes, as which user, and how it
+- [x] ✅ **Task 1.2**: Decide, from 1.1, which root the verb prunes, as which user, and how it
   scans processes (reading `/proc/<pid>/environ` and `cmdline` needs the seat's own uid or root).
   Anything the owner must decide (a root-owned delete on a host, a schedule) goes to the owner as
   a question, not into code.
 
 ### Phase 2: the verb, test first
 
-- [ ] ⬜ **Task 2.1**: The kit list and verdicts as a pure function over a fake root and a fake
+- [x] ✅ **Task 2.1**: The kit list and verdicts as a pure function over a fake root and a fake
   process table: current, in use, unused, and "could not tell" as an error. Red first.
-- [ ] ⬜ **Task 2.2**: The removal: only unused and not `current`, one at a time, the launch lock
+- [x] ✅ **Task 2.2**: The removal: only unused and not `current`, one at a time, the launch lock
   held, the verdict re-taken under it; tests that a live seat's kit, `current`, and a kit named by
   a running link's command line survive, and that a launch during the removal keeps its kit.
-- [ ] ⬜ **Task 2.3**: The verb in the CLI (list by default, `--apply` to remove), its help, exit
+- [x] ✅ **Task 2.3**: The verb in the CLI (list by default, `--apply` to remove), its help, exit
   codes and diagnostics to stderr; coverage at the floor.
 
 ### Phase 3: release
@@ -71,4 +71,10 @@ owner's decision; this plan builds the by-hand verb.
 
 ## Delivery & Milestones
 
-- Issue 192 filed; plan created; nothing built yet.
+- Issue 192 filed; plan created. Phase 1 decided by the coordinator (one lock file in the kit root
+  taken by place and prune; process scan over `/proc`; never remove `current`, a kit a process
+  names, or the one step back; a by-hand root verb, list by default, `--apply` to remove, never
+  scheduled). Phase 2 built on `ci/kit-prune-192`: `kit.Judge`, `kit.ScanUses`, `kit.LockRoot`,
+  `Place` under the lock, `kit.Prune`, and the `kit prune` verb; local gate green on `66c9bcc3`.
+  Every test file there was seen compile-red first, none seen red on behaviour. Phase 3 waits on
+  the independent review of the root-run code and the coordinator's word.
