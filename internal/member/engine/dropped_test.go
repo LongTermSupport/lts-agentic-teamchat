@@ -172,6 +172,22 @@ func TestRedeliverOfAHeldPeerKeepsItsSlot(t *testing.T) {
 	}
 }
 
+// A slot already past is not kept, as the room's sync keeps a slot only when it is later than now.
+func TestRedeliverOfAPeerWithAPastSlotKeepsNoSlot(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops, f := w.droppedTeam(proto.ReasonRate)
+	v := peerVerdict(ops, 3)
+	v.NotBefore = w.clk.WallMS() - 1_000
+	f.setVerdict(evID(3), v)
+	id := evID(3)
+	if a := w.dropped(wire.DroppedArgs{Redeliver: &id}); a.d.Error != nil {
+		t.Fatalf("redeliver = %v", a.d.Error)
+	}
+	if s := w.store(ops); len(s.Pending) != 1 || s.Pending[0].NotBefore != 0 {
+		t.Errorf("pending %+v, want no slot for a slot already past", s.Pending)
+	}
+}
+
 // An item a fresh fetch still refuses stays dropped: the refusal names the verdict's reason.
 func TestRedeliverOfAnItemStillRefusedIsRefused(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)

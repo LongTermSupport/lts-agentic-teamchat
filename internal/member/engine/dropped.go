@@ -135,7 +135,7 @@ func (e *Engine) redeliver(ctx context.Context, flag *paths.TeamID, id string, o
 			p.RelayedBy, p.Q = local, r.Q
 		}
 	}
-	if kind != records.KindHuman {
+	if kind != records.KindHuman && v.NotBefore > e.cfg.Clock.WallMS() {
 		p.NotBefore = v.NotBefore
 	}
 	if done := e.addRedelivered(ctx, t, p, v); done.Error != nil {
