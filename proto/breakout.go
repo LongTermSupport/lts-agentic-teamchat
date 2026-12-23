@@ -1,0 +1,42 @@
+package proto
+
+import (
+	"errors"
+	"slices"
+)
+
+// PurposeBreakout is the purpose of a breakout room (Plan 00028): one subject, opened by the
+// team's coordinator, with the people it names. It is no purpose of the team's own rooms, so it is
+// in neither HumanPurposes nor AgentPurposes and Purposes never lists it: the team's four rooms
+// stay what they were.
+const PurposeBreakout = "breakout"
+
+// BreakoutSpec is a breakout room as the rooms engine must make it: its members are the team's
+// open coordinator and invitees, and only those. Every invitee is named by the team's own
+// records (CheckAdHocInvitees against own alone: a seat of another team is out of this slice).
+// The spec never grants a role: a declared human among the members is at a human's level and
+// everyone else at none, the room's join rule is invite, and inviting, kicking and every state
+// change stay the admin's. id empty means create the room; mainID is the team's main room it is
+// linked to. The headline is a description's form (ValidDescription).
+func BreakoutSpec(server string, own Roster, id, mainID, headline string, invitees []string) (RoomSpec, error) {
+	if !ValidDescription(headline) {
+		return RoomSpec{}, errors.New("teamchat breakout room: the headline is not 1 to 120 characters, trimmed, free of control characters")
+	}
+	coordinator, open := own.Coordinator()
+	if !open {
+		return RoomSpec{}, errors.New("teamchat breakout room: the team has no open coordinator to lead it")
+	}
+	if _, err := CheckAdHocInvitees(server, own, nil, invitees); err != nil {
+		return RoomSpec{}, err
+	}
+	members := sortedUnion([]string{coordinator}, invitees)
+	humans := slices.DeleteFunc(slices.Clone(members), func(m string) bool { return !slices.Contains(own.Humans, m) })
+	join := Obj(M("join_rule", Str("invite")))
+	power := powerLevels(humans, humanMainLevel, agentMainLevel, closedLevel, agentMainLevel)
+	return RoomSpec{
+		Purpose: PurposeBreakout, RoomID: id, RoomVersion: RoomVersion,
+		State:   append(commonState(own.Name+" · "+headline, headline, join, power), link(own.Team, PurposeBreakout, mainID)),
+		Members: members,
+		Invite:  members,
+	}, nil
+}
