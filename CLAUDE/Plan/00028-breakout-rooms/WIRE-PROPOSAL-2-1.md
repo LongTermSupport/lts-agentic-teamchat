@@ -102,3 +102,33 @@ the human against the roster's humans, and the relay gives no power beyond the c
 (b) What a member at N-1 does with an unknown event type in the meta room is recorded at the
 build, with the decode. (c) The skill gets one line naming `teamchat breakout`, with its byte
 cost and the trim shown at the build.
+
+## 12. Conditions of the approval (C1 to C3), and what the precedent's code shows
+
+**The precedent, read.** `restart` is a typed content kind in `proto` (`proto/restart.go`: a
+request struct, a strict `decodeRestartObject` that allows only its own keys, `JudgeRestart` for
+the role check, `Composer.Restart` giving an `Outgoing` for the meta room). The member verb
+(`internal/member/engine/restart.go`) addresses the seat from the verified roster, composes with
+`JudgeRestart` on send and again on a queued send at its post, and refuses with a named reason
+(`ReasonRole`, `ReasonTarget`). The breakout verbs follow that shape on the member side. What I
+have not read is the reader of a restart request on the acting side: this repository holds no
+admin file that serves it, so which process acts on it, and what it does with a replay, is
+UNVERIFIED and the build reads it before the admin handlers are written.
+
+**C1, the creation window.** The ledger entry (request event id, state `creating`) is written
+before the create call, and the room is findable from the request id: the create names a
+room alias derived from the request id, which a second create refuses, so a replay of a
+`creating` entry looks the alias up and adopts the room or finishes its creation, never makes
+another. Test: a crash between the create and the recording of the room id, then a replay, ends
+with one room. Whether the homeserver's alias refusal is atomic enough is UNVERIFIED and proven
+against the real server at build, as the other room tests were.
+
+**C2, the rate bound survives a restart.** It is computed from the `time` of the stored entries
+(opens by that requester in the last 10 minutes), never from memory, so a restart cannot reset
+it. Section 9 stands with that reading.
+
+**C3, still to write into this document before the build is approved:** the stored list's file
+name and decode, the pin-floor record of the drift check, what a member at N-1 does with an
+unknown event type in the meta room, the skill line's bytes, and in the build review how a
+human's request is audited by its source event id. None is read yet; the next step of unit B is
+reading the admin's records and the member decode of the meta room, and amending this section.
