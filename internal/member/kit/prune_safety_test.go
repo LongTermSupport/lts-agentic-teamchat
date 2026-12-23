@@ -290,3 +290,53 @@ func TestLockRootRefusesALockFileSomeoneElseOwns(t *testing.T) {
 		t.Fatalf("a lock file of another owner: %v, want an error saying it is not ours", err)
 	}
 }
+
+// A leftover removing directory is held to the mount-point rule as a kit is: one on another device
+// than the root (or with such a directory inside) is refused and left whole.
+func TestPruneRefusesALeftoverOnAnotherDeviceThanTheRoot(t *testing.T) {
+	root := pruneRoot(t, "c", "a", "b", "c")
+	left := aside(root, dg("e"))
+	if err := os.MkdirAll(filepath.Join(left, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	was := deviceOf
+	t.Cleanup(func() { deviceOf = was })
+	deviceOf = func(path string) (uint64, error) {
+		if filepath.Base(path) == "sub" {
+			return 2, nil
+		}
+		return 1, nil
+	}
+	plan, err := Prune(root, true, noUses)
+	if err == nil || !strings.Contains(err.Error(), left) {
+		t.Fatalf("err %v, want one naming %s", err, left)
+	}
+	if len(plan.Cleaned) != 0 || len(plan.Removed) != 0 {
+		t.Fatalf("plan %+v, want nothing cleaned or removed", plan)
+	}
+	if _, err := os.Stat(filepath.Join(left, "sub")); err != nil {
+		t.Fatalf("the leftover was touched: %v", err)
+	}
+}
+
+// A leftover that cannot be removed stops the apply, and the error names its path and says what to do.
+func TestPruneUndeletableLeftoverSaysWhatToDo(t *testing.T) {
+	root := pruneRoot(t, "c", "a", "b", "c")
+	left := aside(root, dg("e"))
+	if err := os.Mkdir(left, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	boom := errors.New("device busy")
+	was := removeKit
+	t.Cleanup(func() { removeKit = was })
+	removeKit = func(string) error { return boom }
+	_, err := Prune(root, true, noUses)
+	if !errors.Is(err, boom) {
+		t.Fatalf("err %v, want the removal's failure", err)
+	}
+	for _, want := range []string{left, "remove it by hand", "run the prune again"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q lacks %q", err, want)
+		}
+	}
+}

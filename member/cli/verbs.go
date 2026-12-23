@@ -426,7 +426,7 @@ var table = []Verb{
 	{
 		Name:  verbKitPrune,
 		Flags: []Flag{{Name: "root", Value: valueDir, check: checkDir}, {Name: "apply"}},
-		Does:  "lists the kits of the host's kit root with a verdict each (current, in use by named processes, the one step back kept to roll back to, or removable); with --apply it removes only the removable ones, under the root's lock; run by hand as root, never scheduled",
+		Does:  "lists the kits of the host's kit root with a verdict each (current, in use by named processes, the one step back kept to roll back to, or removable); with --apply it removes only the removable ones, under the root's lock; run by hand as root, never scheduled; processes in other mount namespaces are counted on stderr but not judged",
 	},
 	{
 		Name: verbSkillsCheck,
