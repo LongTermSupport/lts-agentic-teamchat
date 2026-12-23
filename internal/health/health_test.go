@@ -275,6 +275,10 @@ type world struct {
 	boot     *boot
 	// guard, when set, is the failover step's guard; the default admits every team.
 	guard func(paths.TeamID) error
+	// diags are the causes the tick gave its diagnostic sink, in order.
+	diags []diagEntry
+	// diagErr is what the sink's write answers: nil unless a test makes the output fail.
+	diagErr error
 	// recordSwitch is the tick's record of the host's failover switch; nil gives the tick none.
 	recordSwitch func() error
 	// mirror, when set, is the roster mirror's seam (Plan 00024).
@@ -335,6 +339,13 @@ func lockRecord(run string, failed bool) []byte {
 	return []byte(`{"v":1,"run":"` + run + `","started_ms":1}`)
 }
 
+// diagEntry is one cause the tick gave its diagnostic sink.
+type diagEntry struct {
+	team paths.TeamID
+	what string
+	err  error
+}
+
 func (w *world) tick(t *testing.T) *Tick {
 	t.Helper()
 	var timers matrix.Timers = w.timers
@@ -358,6 +369,10 @@ func (w *world) tick(t *testing.T) *Tick {
 		cfg.Failover, cfg.Boot, cfg.Period = w.failover, w.boot.read, time.Minute
 		cfg.FailoverPath = func(team paths.TeamID) string { return filepath.Join(w.dir, team.String(), "failover.json") }
 		cfg.FailoverGuard = func(paths.TeamID) error { return nil }
+		cfg.Diag = func(team paths.TeamID, what string, err error) error {
+			w.diags = append(w.diags, diagEntry{team: team, what: what, err: err})
+			return w.diagErr
+		}
 		if w.guard != nil {
 			cfg.FailoverGuard = w.guard
 		}

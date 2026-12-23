@@ -62,6 +62,8 @@ func TestAssembleBuildsTheKit(t *testing.T) {
 		"plugin/teamchat/.claude-plugin/plugin.json":  0o644,
 		"plugin/teamchat/hooks":                       fs.ModeDir | 0o755,
 		"plugin/teamchat/hooks/hooks.json":            0o644,
+		"plugin/teamchat/output-styles":               fs.ModeDir | 0o755,
+		"plugin/teamchat/output-styles/seat.md":       0o644,
 		"plugin/teamchat/skills":                      fs.ModeDir | 0o755,
 		"plugin/teamchat/skills/teamchat":             fs.ModeDir | 0o755,
 		"plugin/teamchat/skills/teamchat/SKILL.md":    0o644,

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -519,6 +520,97 @@ func TestAGuardThatRefusesMakesNoSwitch(t *testing.T) {
 			}
 			w.keptAsPrimed(t, "behind a guard")
 		})
+	}
+}
+
+// Issue 175 (A and B of the Task 4.1 repeat review): a problem names its cause as a fixed class and
+// never carries an error's own text, so the cause goes to the tick's diagnostic sink, by name, and
+// the problem says where to look. The guard's problem says both of its causes: a record is held, or
+// the guard could not tell.
+
+// diagFor is the cause the tick gave its sink for the failover problem what, and whether it gave one.
+func (w *world) diagFor(what string) (bool, error) {
+	for _, d := range w.diags {
+		if d.what == what {
+			return true, d.err
+		}
+	}
+	return false, nil
+}
+
+func TestAFailedSwitchSaysItsCauseOnTheDiagnosticSink(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	w.presence(t, "offline")
+	cause := errors.New("the child could not write the roster")
+	sw.err = cause
+	for range failover.AbsentAfter {
+		w.tick1(t, b)
+	}
+	said, got := w.diagFor("the coordinator switch could not be made")
+	if !said || !errors.Is(got, cause) {
+		t.Fatalf("the sink got %v (said %v), want the cause %v", got, said, cause)
+	}
+	for _, p := range w.record(t, "alpha").Problems {
+		if p.What == "the coordinator switch could not be made" && strings.Contains(p.Fix, "health tick's log") {
+			t.Fatalf("the problem points at a log nothing writes: %q", p.Fix)
+		}
+	}
+}
+
+func TestACorruptRunsFileSaysItsCauseOnTheDiagnosticSink(t *testing.T) {
+	w, _, b := standbyWorld(t)
+	w.presence(t, "offline")
+	if err := os.WriteFile(w.failoverFile(), []byte(`{"v":9}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.tick1(t, b)
+	if said, got := w.diagFor("the failover record cannot be read"); !said || got == nil {
+		t.Fatalf("the sink got %v (said %v), want the decode error", got, said)
+	}
+}
+
+func TestAGuardSaysItsCauseAndItsProblemNamesBothCauses(t *testing.T) {
+	w, sw, b := standbyWorld(t)
+	cause := errors.New("cannot tell whether a carry is under way")
+	w.guard = func(paths.TeamID) error { return cause }
+	w.presence(t, "offline")
+	w.tick1(t, b)
+	const held = "the coordinator switch is held while a restore, a carry or a drill import is recorded, or the guard could not tell whether one is"
+	said, got := w.diagFor(held)
+	if !said || !errors.Is(got, cause) || len(sw.got) != 0 {
+		t.Fatalf("the sink got %v (said %v), decisions %+v; problems %v", got, said, sw.got, whats(w.record(t, "alpha").Problems))
+	}
+	if !hasProblem(w.record(t, "alpha"), held) {
+		t.Fatalf("problems %v, want %q", whats(w.record(t, "alpha").Problems), held)
+	}
+}
+
+// A sink that cannot be written to is a problem of its own, never a cause lost without a word.
+func TestADiagnosticOutputThatCannotBeWrittenIsAProblem(t *testing.T) {
+	w, _, b := standbyWorld(t)
+	w.presence(t, "offline")
+	w.guard = func(paths.TeamID) error { return errors.New("cannot tell") }
+	w.diagErr = errors.New("write /dev/stderr: broken pipe")
+	w.tick1(t, b)
+	const lost = "the tick's diagnostic output cannot be written, so the cause of a failover step is lost"
+	if !hasProblem(w.record(t, "alpha"), lost) {
+		t.Fatalf("problems %v, want %q", whats(w.record(t, "alpha").Problems), lost)
+	}
+}
+
+// A seam given without the sink the causes go to is refused: a failed step with nowhere to say why
+// is the false pointer this replaces.
+func TestADiagnosticSinkIsGivenWithTheSeam(t *testing.T) {
+	cfg := Config{
+		Failover: &switcher{}, Boot: (&boot{}).read, Period: time.Minute,
+		FailoverPath: func(paths.TeamID) string { return "" }, FailoverGuard: func(paths.TeamID) error { return nil },
+	}
+	if _, err := cfg.failoverConfigured(); err == nil {
+		t.Fatal("a seam with no diagnostic sink was accepted")
+	}
+	cfg.Diag = func(paths.TeamID, string, error) error { return nil }
+	if on, err := cfg.failoverConfigured(); err != nil || !on {
+		t.Fatalf("a seam with its sink: on %v, err %v", on, err)
 	}
 }
 

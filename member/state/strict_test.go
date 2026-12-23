@@ -44,6 +44,48 @@ func TestDecodeStrict(t *testing.T) {
 	}
 }
 
+// Issue 173: a file the package wrote is the bytes marshal gives, and re-encoding what was decoded
+// from it gives the same bytes, so the decode need not parse them a second time to know it. The same
+// document with a space in front is read the long way, and costs more.
+func TestAFileInTheCanonicalFormIsNotParsedAgainToBeChecked(t *testing.T) {
+	n := int64(7)
+	canonical, err := marshal(sample{V: 1, Names: []string{"alpha", "beta", "gamma", "delta"}, Opt: &n})
+	if err != nil {
+		t.Fatal(err)
+	}
+	spaced := append([]byte(" "), canonical...)
+	allocs := func(data []byte) float64 {
+		t.Helper()
+		return testing.AllocsPerRun(50, func() {
+			var s sample
+			if err := decodeStrict("sample", data, 256, &s, func(c *rules) { s.check(c) }); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	if short, long := allocs(canonical), allocs(spaced); short >= long {
+		t.Fatalf("the canonical form allocates %v times, the spaced form %v: the canonical form must skip the second parse", short, long)
+	}
+}
+
+func TestADocumentNotInTheCanonicalFormIsStillComparedByValue(t *testing.T) {
+	for _, bad := range []string{
+		` {"v":1,"names":null}`,
+		`{"names":["a"],"v":1,"opt":null}`,
+		`{"v":1,"names":["a"],"Opt":3}`,
+	} {
+		var s sample
+		if err := decodeStrict("sample", []byte(bad), 256, &s, func(c *rules) { s.check(c) }); !errors.Is(err, ErrInvalid) {
+			t.Errorf("decodeStrict(%q) = %v, want ErrInvalid", bad, err)
+		}
+	}
+	var s sample
+	spelt := ` { "names" : ["a"] , "v" : 1 } `
+	if err := decodeStrict("sample", []byte(spelt), 256, &s, func(c *rules) { s.check(c) }); err != nil {
+		t.Fatalf("a document spelt another way that means the same value is read: %v", err)
+	}
+}
+
 func TestRulesKeepTheFirst(t *testing.T) {
 	c := &rules{}
 	c.need(true, "one")

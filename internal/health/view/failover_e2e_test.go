@@ -175,6 +175,7 @@ func newRig(t *testing.T) *rig {
 		Failover:      r.sw, Boot: func() (string, int64, error) { return "boot-a", r.ms, nil }, Period: time.Minute,
 		FailoverPath:  func(team paths.TeamID) string { return filepath.Join(dir, "status", team.String(), "failover.json") },
 		FailoverGuard: func(paths.TeamID) error { return nil },
+		Diag:          func(paths.TeamID, string, error) error { return nil },
 	})
 	if err != nil {
 		t.Fatal(err)

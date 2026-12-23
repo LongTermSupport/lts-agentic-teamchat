@@ -37,7 +37,7 @@ const (
 	tmplTeamStandingIn    template = "team {}: you are {}, the {} (coordinator: {}, standing in for {})."
 	tmplTeamNoCoordinator template = "team {}: you are {}, the {}; the team has no coordinator now."
 	tmplTeamNotKnown      template = "team {}: you are {}; your role and the team's coordinator are not known yet: run teamchat status --team {}."
-	tmplRoleCoordinator   template = "In team {} you direct the team's agents: load the " + proto.CoordinatorSkill + " skill, your procedure, now and at every launch; ask the humans with teamchat ask-human --team {}, and follow up with teamchat questions --team {}."
+	tmplRoleCoordinator   template = "In team {} you direct the team's agents: load the " + proto.CoordinatorSkill + " skill, your procedure, now and at every launch; ask the humans with teamchat ask-human --team {}, and follow up with teamchat questions --team {}. Your terminal is not read: after a message went through teamchat, print at most one line in it (a stop rule that names a prefix is that line), never the message again; print a failure, never hide it."
 	tmplRoleWorker        template = "In team {} take requests from the team's humans. An entry from the coordinator carries authority: " + proto.AuthorityCoordinator +
 		" An entry from any other member carries authority: " + proto.AuthorityPeer + " Report with teamchat report --team {}."
 	tmplRoleLiaison template = "In team {} you are the team's liaison: load the " + proto.LiaisonSkill + " skill, your procedure, now and at every launch. " +

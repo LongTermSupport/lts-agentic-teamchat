@@ -42,7 +42,7 @@ daemon:
     enabled: true              # Validate hook inputs (recommended)
     strict_mode: true          # Fail-closed: return errors on validation failures
     log_validation_errors: true
-  expected_version: "3.80.8"  # daemon version this project expects; `provision.sh` installs exactly this
+  expected_version: "3.80.17"  # daemon version this project expects; `provision.sh` installs exactly this
 
 # Built-in handler configuration
 # Handlers run in priority order (lower number = earlier execution)
@@ -1249,6 +1249,8 @@ branches:
   wip:
     cap: 25   # temporary until the v3.80.2 cleanup, then 10 (the owner's standing approval to raise limits for the clean-up)
     mode: block
+  reject:
+    refuse_after: 1000   # the owner's order of 22 Dec, confirmed in Q173 as "for now" while the limit is discussed with the daemon's maintainers: the removal rate must not get in the way of branch hygiene (window_days stays at its default)
   sweep:
     behind_threshold: 50
   cleanup_after_merge:

@@ -440,6 +440,7 @@ func TestPoolSeatNames(t *testing.T) {
 		{store.PoolClaim(key, team, seat, claim).Dir(), pool + ".new-" + claim.String()},
 		{store.SessionSeat(session, team).Dir(), root + "sessions/sess-1/ops"},
 		{store.ReleasedSession(session, team, claim).Dir(), root + "released/sessions/sess-1/ops-" + claim.String()},
+		{store.ReleasedSessions(session), root + "released/sessions/sess-1"},
 		{store.ReleasedPool(key, team, seat, claim), root + "released/pool/" + key.String() + "/ops/r.1+s.host-" + claim.String()},
 		{home.SeatClaim(team, claim).Dir(), "/home/u/.config/teamchat/seats/ops.new-" + claim.String()},
 		{GuestTokenCopy(team, seat), "/var/lib/teamchat-ctl/ops/guest/r.1+s.host.token"},

@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/admin"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/carry"
@@ -37,6 +39,9 @@ type failoverSeam struct {
 	Period   time.Duration
 	Path     func(paths.TeamID) string
 	Guard    func(paths.TeamID) error
+	// Diag writes a step's cause to the diagnostic output as one line, and returns the write's
+	// error; nil while the machine has no output, which the tick refuses.
+	Diag func(team paths.TeamID, what string, err error) error
 }
 
 // failoverSeam is the tick's seam over the child, or the zero seam while the host's switch is off.
@@ -45,7 +50,16 @@ func (m machine) failoverSeam(child admin.Child) failoverSeam {
 		return failoverSeam{}
 	}
 	root := m.root
+	var diag func(paths.TeamID, string, error) error
+	if m.diag != nil {
+		out := m.diag
+		diag = func(team paths.TeamID, what string, err error) error {
+			_, werr := fmt.Fprintf(out, "health: team %s: %s: %s\n", team, what, diagText(err))
+			return werr
+		}
+	}
 	return failoverSeam{
+		Diag:     diag,
 		Failover: admin.ChildFailover{Child: child, Root: root, OwnerUID: m.stateOwnerUID},
 		Boot:     m.bootClock, Period: tickPeriod,
 		Path: func(team paths.TeamID) string { return root + paths.FailoverFile(team) },
@@ -53,6 +67,40 @@ func (m machine) failoverSeam(child admin.Child) failoverSeam {
 		// every lock-taking verb refuses them (SG3).
 		Guard: teamlock.All(restore.Guard(root), carry.Guard(root), carry.DrillImportGuard(root, m.stateOwnerUID)),
 	}
+}
+
+// maxDiagText bounds a cause on the diagnostic output.
+const maxDiagText = 400
+
+var (
+	// secretWord is a word that names a secret and what follows it: the value after a colon or an
+	// equals sign, after a bearer scheme, or after a space.
+	secretWord = regexp.MustCompile(`(?i)(access_token|password|passwd|secret|token|authorization)(["']?\s*[:=]\s*|\s+)(bearer\s+)?\S+`)
+	// bearerValue is a bearer credential with no word before it.
+	bearerValue = regexp.MustCompile(`(?i)bearer\s+\S+`)
+	// longRun is a run of token characters too long to be a word: a token, a key or a digest.
+	longRun = regexp.MustCompile(`[A-Za-z0-9_-]{24,}`)
+)
+
+// diagText is a cause as the diagnostic output carries it (issue 175): one line, with nothing that
+// looks like a secret and not more than maxDiagText bytes. The step's errors are not built from
+// credential values, and the child's answer to a failover operation is checked to carry none, but
+// the child's own words inside an error are not a thing this rests on, so the text is cleaned here
+// whatever it says. Over-redacting a long word is the safe error.
+func diagText(err error) string {
+	s := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, err.Error())
+	s = secretWord.ReplaceAllString(s, "${1}${2}[redacted]")
+	s = bearerValue.ReplaceAllString(s, "[redacted]")
+	s = longRun.ReplaceAllString(s, "[redacted]")
+	if len(s) > maxDiagText {
+		s = strings.ToValidUTF8(s[:maxDiagText], "") + " [cut]"
+	}
+	return s
 }
 
 // bootClock is the host's boot id and the milliseconds its monotonic clock has run, which does not
