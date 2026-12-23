@@ -50,7 +50,8 @@ word.
 
 ### Phase 1: the wire proposal
 
-- [ ] ⬜ **Task 1.1**: A wire proposal for the T thread, reviewed by go-qa.8 before any build.
+- [ ] ⬜ **Task 1.1**: A wire proposal for the T thread
+  ([WIRE-PROPOSAL-1-1.md](WIRE-PROPOSAL-1-1.md)), reviewed by go-qa.8 before any build.
   Acceptance: it names every format it changes (the thread's post form, the index's second
   series and how a decode at the old release treats it, the link posts in both directions, the
   store record if any), the expand then contract order behind the pin floor, the verbs and
