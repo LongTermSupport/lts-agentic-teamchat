@@ -117,7 +117,9 @@ that copies more than it should. Its hazard is exposure of a live token to every
 room and the logs. The detectors below exist, and are seen red on a planted leak, before the
 feature is written.
 
-- [ ] ⬜ **Task 1.1**: Ground truth, no code. Pin from the tree: how a verb is added (the verb
+- [x] ✅ **Task 1.1** (journal 2026-12-23, finding 1b3d69; the owner decision on the machine column,
+  D7, is open: a site is an owner label, not a machine, so the column stays dropped until decided):
+  Ground truth, no code. Pin from the tree: how a verb is added (the verb
   table and its rules in `proto`), how roster and presence give a seat's team and machine, what
   `proto`'s existing secret shapes cover (and what a token value looks like to them), how a
   coordinator posts a request and collects answers, and what log sites a new verb would touch.

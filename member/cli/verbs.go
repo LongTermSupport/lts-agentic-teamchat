@@ -178,6 +178,7 @@ const (
 	verbReport    = "report"
 	verbQuestions = "questions"
 	verbDropped   = "dropped"
+	verbBrief     = "brief"
 	// verbPermalink is not `link`, which names the link process the keeper starts.
 	verbPermalink = "permalink"
 )
@@ -372,6 +373,11 @@ var table = []Verb{
 		Does:  "the items addressed to this member that it dropped (kept a week), each with its sender, reason and whether its bounce was posted; --since S the last S seconds; --redeliver ID fetches one again and, if it passes the trust checks (sender, schema, provenance; never stale, rate or budget), delivers it",
 	},
 	workVerb,
+	{
+		Name: verbBrief, Team: TeamOne, Agent: true,
+		Flags: []Flag{{Name: flagTo, Value: "N", Required: true}},
+		Does:  "the outgoing coordinator's hand-over (Plan 00009): one say to the incoming seat holding the goals read from stdin, this seat's open work rows and the open questions; nothing is sent unless every part was read, and a briefing over 4096 bytes is refused whole",
+	},
 	failuresVerb,
 	{Name: verbVersion, Agent: true, Does: "the binary's source digest (image-source-digest: the ccy image's source, so the host's and the image's builds of one teamchat source print one digest) and the record version it prints"},
 	{
