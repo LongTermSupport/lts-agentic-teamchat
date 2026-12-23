@@ -11,6 +11,29 @@ import (
 // stay what they were.
 const PurposeBreakout = "breakout"
 
+// Origin is the room an item came from: a purpose of the team's own rooms, or PurposeBreakout with
+// the id of that breakout room.
+type Origin struct{ Purpose, Room string }
+
+// AnsweringIn is o as the answer to an item of origin: an item of a breakout room is answered in
+// that room, by its id, and an item of any other room is answered where o already goes. An origin
+// that is no room of the team's, a breakout origin that names no room, or a team room's origin
+// that names one, is refused, so no reply goes to a room it does not answer.
+func (o Outgoing) AnsweringIn(origin Origin) (Outgoing, error) {
+	switch {
+	case origin.Purpose == PurposeBreakout && origin.Room == "":
+		return Outgoing{}, errors.New("teamchat breakout room: the item came from a breakout room that is not named")
+	case origin.Purpose == PurposeBreakout:
+		o.Purpose, o.Room = PurposeBreakout, origin.Room
+		return o, nil
+	case !slices.Contains(Purposes(), origin.Purpose):
+		return Outgoing{}, errors.New("teamchat breakout room: the item came from no room of the team's")
+	case origin.Room != "":
+		return Outgoing{}, errors.New("teamchat breakout room: a room of the team's own has no breakout room id")
+	}
+	return o, nil
+}
+
 // BreakoutSpec is a breakout room as the rooms engine must make it: its members are the team's
 // open coordinator and invitees, and only those. Every invitee is named by the team's own
 // records (CheckAdHocInvitees against own alone: a seat of another team is out of this slice).

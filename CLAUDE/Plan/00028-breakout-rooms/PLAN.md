@@ -62,6 +62,9 @@ Each unit is test first: the test file is seen to fail before the code that pass
 
 - [ ] ⬜ **Task 3.1**: A delivery names its room and a seat answers in the room it was addressed
   in. Acceptance: with two rooms and one seat, each reply lands in the room it answers.
+  Composing half done (`Outgoing.Room`, `AnsweringIn`). Open: the delivery's `room:` line and the
+  store's record of an item's room change the envelope and the store, so they need a wire
+  proposal approved by go-qa-ci before they are built, as Plans 00002 and 00004 had.
 
 ### Phase 4: coordinator in the loop (unit D)
 
