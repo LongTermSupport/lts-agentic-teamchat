@@ -126,3 +126,40 @@ numbers as the question series does: a number beyond the next allowed is not cou
 tracker is never numbered from a post's own claim); the human-post mark of T1; the QX7 redaction
 of a T number (its slot behaves as a question's: closed, no text); and the previous release's
 decode of the new store record with the `trackers` key present, recorded at the build.
+
+## 9. Conditions of the approval of 1.2 (C1 to C4)
+
+**C1, the mark needs two stored stamps.** The mark of T1 cannot be derived from posts the index
+does not keep for trackers, so each tracker record holds two stored values, `last_human_ms` and
+`last_agent_ms` (the origin times of the newest human post and newest agent post in the thread, 0
+for none). The mark shows when `last_human_ms > last_agent_ms` and the tracker is open. The
+invariant is that nothing stored says "waiting": there is no waiting field, and the stamps feed
+no count. Both stamps are in the byte bound below.
+
+**C2, the fold at the cap.** Every seat folds the room in the same stream order, so the rule is a
+function of that order alone: an open of a tracker is counted only while fewer than 32 trackers
+are open and only with the next number (a number already used, or beyond the next, is not
+counted, as a question's is not). The 33rd open in stream order is therefore not counted by any
+seat, alike. The posting seat is told locally: after it posts, `track open` reads the folded index
+and, if its post was not counted, says so by name ("not counted: the cap of 32 open trackers was
+reached first") and exits non-zero; the post stays in the room as an ignored event, as an
+uncounted question does. Two seats opening at the same moment therefore agree on which one counts.
+
+**C3, the byte bound, stated.** The `trackers` key holds at most 96 records (32 open, 64 closed).
+One record's worst case, as the strict codec writes it: `n` up to 7 bytes, `id` and `latest` up
+to 255 bytes each, `headline` up to 120 code points at 6 bytes each (720), `hash` 64, `from` up to
+128, the two stamps 19 digits each, `closed` and the keys and punctuation about 120: about 1,590
+bytes, rounded to 1,600. The bound is `MaxTrackersStateBytes = 96 × 1,600 + 1,024` (the key's
+own wrapper) = 154,624 bytes, against the 1,125,888 of `questions`. A test builds the worst-case
+record, encodes it and pins that its size is at most 1,600, so a field added later fails the test
+before it exceeds the bound. The arithmetic is mine and is shown so the reviewer can check it; the
+test is what holds it.
+
+**C4, how the floor is enforced.** `track open` refuses by name below the floor: it reads the pin
+floor the drift check establishes (the record Plan 00002's check names; until that record exists
+the verb refuses unconditionally, so the floor is a refusal and not only an order of releases). A
+member left behind below N after the floor was met would see a human's reply to a T post in the
+unattached list; that noise is the accepted cost of a member left behind, and no tracker is
+opened before the floor. The UNVERIFIED read of the previous release's judge stays in the plan;
+option B stays the fallback only until the reader N ships, after which the index change is paid
+for.
