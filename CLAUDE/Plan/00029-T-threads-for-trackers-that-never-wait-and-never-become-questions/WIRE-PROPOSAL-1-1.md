@@ -176,3 +176,41 @@ both. No field names a human, a wait or a reason, so the exclusion by constructi
 every kind. The decoder refuses the other combinations by name. This adds the two booleans to
 the object of the key and no other key; the reader (N) takes all kinds and the verbs (N+1) write
 them.
+
+## 11. The reviewer's findings on the fold (F1 to F3, N1) and the three checks
+
+**F1, the root.** The decoder cannot see the root, so the fold does: a tracker thread post whose
+`n` is not the number of the opening post its relation names, whose root is a question or no
+tracker opening, is not counted; a `teamchat.thread` post (the key that carries `wait`) rooted at
+a tracker opening is not counted and never attached to a tracker; a second opening of a used
+number is not counted. Each is a test in `proto/tracker_fold_test.go`. A tracker post is also kept
+out of the agent-post list, which names question numbers, so a human's reply to it cannot attach
+to a question of the same number.
+
+**F2, humans.** A human's reply in a T thread is plain text with the thread relation (or a reply
+to the opening post) and no typed key; it stamps `last_human_ms`, belongs to no question and is
+not listed unattached. A human cannot close or reopen a tracker: those are booleans of the key,
+which only an agent's post carries.
+
+**F3, golden bytes.** The four forms (opening, plain thread post, close, reopen) and the rejected
+combinations get frozen fixtures in the place the other keys keep theirs, before the reader is
+released; the inline strings of the decoder tests are not the freeze.
+
+**N1, `"close":false`.** The question thread's key accepts `"close":false` too (its own tests
+write it), so a plain post has two encodings there; the tracker key keeps the same for consistency
+and the writer (N+1) omits the false.
+
+**Check C3, the worst character.** The bound's headline term assumed 6 bytes per code point, which
+is the escape of a code point in the basic plane. If the codec writes an astral code point as two
+`\uXXXX` escapes it is 12 bytes, so the worst case is 120 x 12 = 1,440 for the headline, a record
+of about 2,310, rounded to 2,400, and `MaxTrackersStateBytes` = 96 x 2,400 + 1,024 = 231,424
+bytes. The test encodes a record whose headline is 120 astral code points through the codec and
+pins the size; if the codec writes them as raw UTF-8 (4 bytes each) the pin and the bound come
+down and this paragraph is corrected to the measured number.
+
+**Check C2, the race.** `track open` waits for its own post's event to appear in the fold, with a
+timeout, before it says counted or not counted; on the timeout it reports "unknown: the post was
+sent and its place in the index is not yet known", never "counted".
+
+**Check C4.** The pin-floor record is the one Plan 00002's drift check names; until it exists the
+refusal is unconditional, as section 9 says.
