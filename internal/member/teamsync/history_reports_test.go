@@ -23,14 +23,30 @@ func (w *world) liaisonInReports() *Team {
 	return w.newTeam()
 }
 
+// reportItems is the items of a liaison's read of the latest reports, its trailing summary left
+// out (the summary has its own tests).
+func reportItems(t *testing.T, tm *Team, limit int) []records.History {
+	t.Helper()
+	got, err := tm.History(t.Context(), team.HistoryQuery{Room: proto.PurposeReports, Limit: limit})
+	check(t, err)
+	var hs []records.History
+	for _, r := range besideSummary(got) {
+		h, ok := r.(records.History)
+		if !ok {
+			t.Fatalf("a %s record in a read of the latest reports", r.Kind())
+		}
+		hs = append(hs, h)
+	}
+	return hs
+}
+
 func TestTheLiaisonReadsTheReportsRoomAsFacts(t *testing.T) {
 	w := newWorld(t)
 	w.reportEvent(peer, "first headline\nthe body")
 	w.clk.StepWall(minuteMS)
 	w.reportEvent(peer, "second headline")
 	tm := w.liaisonInReports()
-	hs, err := latest(t.Context(), tm, proto.PurposeReports, 10)
-	check(t, err)
+	hs := reportItems(t, tm, 10)
 	if len(hs) != 2 {
 		t.Fatalf("%d items read, want the two reports", len(hs))
 	}
@@ -53,7 +69,7 @@ func TestTheLiaisonReadsTheReportsRoomByWindow(t *testing.T) {
 	tm := w.liaisonInReports()
 	got, err := tm.History(t.Context(), team.HistoryQuery{Room: proto.PurposeReports, Limit: 100, SinceMS: since, UntilMS: w.clk.WallMS()})
 	check(t, err)
-	if len(got) != 2 {
+	if got = besideSummary(got); len(got) != 2 {
 		t.Fatalf("%d records, want the new report and the window", len(got))
 	}
 	h, ok := got[0].(records.History)
@@ -96,8 +112,7 @@ func TestAReportFromAMemberSinceRemovedIsLeftOut(t *testing.T) {
 	if _, err := w.client(me).Join(t.Context(), w.ids.Reports); err != nil {
 		t.Fatalf("the liaison joins the reports room: %v", err)
 	}
-	hs, err := latest(t.Context(), w.newTeam(), proto.PurposeReports, 10)
-	check(t, err)
+	hs := reportItems(t, w.newTeam(), 10)
 	if len(hs) != 1 {
 		t.Fatalf("%d items read, want only the coordinator's report", len(hs))
 	}
