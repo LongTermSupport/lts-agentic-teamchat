@@ -44,11 +44,11 @@ func droppedOf(a answer) []records.Dropped {
 	return out
 }
 
-// peerVerdict is a PEER n from repo.2 to repo.1 that a fresh fetch delivers.
-func peerVerdict(ops paths.TeamID, n int) proto.Verdict {
+// peerVerdict is the PEER bounced as event 3, from repo.2 to repo.1, that a fresh fetch delivers.
+func peerVerdict(ops paths.TeamID) proto.Verdict {
 	return proto.Verdict{
 		Outcome: proto.Deliver, Kind: proto.KindPeer, Class: proto.SenderWorker,
-		Event:   proto.Event{ID: evID(n), Sender: agent(ops, 2), OriginTs: 100},
+		Event:   proto.Event{ID: evID(3), Sender: agent(ops, 2), OriginTs: 100},
 		Content: proto.Content{Text: proto.Text{To: []string{agent(ops, 1)}, Text: "again"}},
 	}
 }
@@ -95,7 +95,7 @@ func TestDroppedSinceListsOnlyTheLaterDrops(t *testing.T) {
 func TestRedeliverAddsTheItemToPending(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
 	ops, f := w.droppedTeam(proto.ReasonRate)
-	f.setVerdict(evID(3), peerVerdict(ops, 3))
+	f.setVerdict(evID(3), peerVerdict(ops))
 	id := evID(3)
 	a := w.dropped(wire.DroppedArgs{Redeliver: &id})
 	if a.d.Error != nil {
@@ -160,7 +160,7 @@ func TestRedeliverOfAHeldPeerKeepsItsSlot(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
 	ops, f := w.droppedTeam(proto.ReasonRate)
 	slot := w.clk.WallMS() + 60_000
-	v := peerVerdict(ops, 3)
+	v := peerVerdict(ops)
 	v.NotBefore = slot
 	f.setVerdict(evID(3), v)
 	id := evID(3)
@@ -176,7 +176,7 @@ func TestRedeliverOfAHeldPeerKeepsItsSlot(t *testing.T) {
 func TestRedeliverOfAPeerWithAPastSlotKeepsNoSlot(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
 	ops, f := w.droppedTeam(proto.ReasonRate)
-	v := peerVerdict(ops, 3)
+	v := peerVerdict(ops)
 	v.NotBefore = w.clk.WallMS() - 1_000
 	f.setVerdict(evID(3), v)
 	id := evID(3)
@@ -192,7 +192,7 @@ func TestRedeliverOfAPeerWithAPastSlotKeepsNoSlot(t *testing.T) {
 func TestRedeliverOfAnItemStillRefusedIsRefused(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
 	ops, f := w.droppedTeam(proto.ReasonSender)
-	v := peerVerdict(ops, 3)
+	v := peerVerdict(ops)
 	v.Outcome, v.Reason = proto.Drop, proto.ReasonSender
 	f.setVerdict(evID(3), v)
 	id := evID(3)

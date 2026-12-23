@@ -123,13 +123,23 @@ func (e *Engine) redeliver(ctx context.Context, flag *paths.TeamID, id string, o
 		}
 		return doneOf(exits.New(exits.CodeUntrusted, &t, msgDroppedRefused, exits.Name(id), exits.Words(reason)))
 	}
-	p := state.Pending{ID: id, Room: d.Room, Item: kind, SentMS: d.SentMS, From: d.From, Late: v.Late}
+	p := e.redeliveredItem(t, d, kind, v)
+	if done := e.addRedelivered(ctx, t, p, v); done.Error != nil {
+		return done
+	}
+	n := namer{server: paths.ServerName(t)}
+	return writeRecords(out, records.Pending{Team: t, ID: id, From: n.from(p.From), Item: kind, SentMS: p.SentMS})
+}
+
+// redeliveredItem is the pending item of drop d redelivered as kind from the fresh verdict v. It
+// keeps what the room's sync keeps with an item it takes (teamsync's take): a relayed answer's
+// account, which keeps it out of a demotion's drop, and an agent item's slot when it is later than
+// now. A HUMAN item has no slot, which the store refuses.
+func (e *Engine) redeliveredItem(t paths.TeamID, d state.Dropped, kind string, v proto.Verdict) state.Pending {
+	p := state.Pending{ID: d.ID, Room: d.Room, Item: kind, SentMS: d.SentMS, From: d.From, Late: v.Late}
 	if kind == records.KindPing {
 		p.Verb = new(v.Content.Ping.Verb)
 	}
-	// What the room's sync keeps with an item it takes (teamsync's take): a relayed answer's
-	// account, which keeps it out of a demotion's drop, and an agent item's slot. A HUMAN item has
-	// no slot, which the store refuses.
 	if r := v.Relayed; r != nil {
 		if local, onServer := proto.Localpart(r.By, paths.ServerName(t)); onServer {
 			p.RelayedBy, p.Q = local, r.Q
@@ -138,11 +148,7 @@ func (e *Engine) redeliver(ctx context.Context, flag *paths.TeamID, id string, o
 	if kind != records.KindHuman && v.NotBefore > e.cfg.Clock.WallMS() {
 		p.NotBefore = v.NotBefore
 	}
-	if done := e.addRedelivered(ctx, t, p, v); done.Error != nil {
-		return done
-	}
-	n := namer{server: paths.ServerName(t)}
-	return writeRecords(out, records.Pending{Team: t, ID: id, From: n.from(p.From), Item: kind, SentMS: p.SentMS})
+	return p
 }
 
 // itemKinds are the item kinds a dropped item can be redelivered as: those owed a bounce.
