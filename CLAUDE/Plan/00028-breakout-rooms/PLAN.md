@@ -47,10 +47,12 @@ Each unit is test first: the test file is seen to fail before the code that pass
 
 ### Phase 1: room kind and spec (unit A)
 
-- [x] ✅ **Task 1.1**: A breakout room kind whose members come from a stored list; the admin
+- [ ] ⬜ **Task 1.1**: A breakout room kind whose members come from a stored list; the admin
   creates it on a request. Acceptance: the spec lists the coordinator and the invitees; an unknown
   invitee is refused using the issue 125 check (`CheckAdHocInvitees`); the spec never grants a
-  role.
+  role. Done: the spec (`BreakoutSpec`, tested). Open: the admin creating the room on a request,
+  which needs the request path of unit B. A human in the room holds the main room's level, which
+  is option (c) of the power-level risk below, provisional until the owner chooses.
 
 ### Phase 2: open, invite, close (unit B)
 

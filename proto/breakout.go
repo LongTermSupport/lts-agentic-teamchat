@@ -18,18 +18,28 @@ type Origin struct{ Purpose, Room string }
 // AnsweringIn is o as the answer to an item of origin: an item of a breakout room is answered in
 // that room, by its id, and an item of any other room is answered where o already goes. An origin
 // that is no room of the team's, a breakout origin that names no room, or a team room's origin
-// that names one, is refused, so no reply goes to a room it does not answer.
+// that names one, is refused, so no reply goes to a room it does not answer. An Outgoing that
+// already names a breakout room stays in it: it is answered to that room again, and to no other,
+// and an answer to a team room's item is refused for it.
+//
+// The origin is the caller's: it is built from the store's record of the item, never from the
+// event's own content, since nothing here can tell a room id from any other string.
 func (o Outgoing) AnsweringIn(origin Origin) (Outgoing, error) {
 	switch {
 	case origin.Purpose == PurposeBreakout && origin.Room == "":
 		return Outgoing{}, errors.New("teamchat breakout room: the item came from a breakout room that is not named")
 	case origin.Purpose == PurposeBreakout:
+		if o.Room != "" && o.Room != origin.Room {
+			return Outgoing{}, errors.New("teamchat breakout room: the reply is already in another breakout room")
+		}
 		o.Purpose, o.Room = PurposeBreakout, origin.Room
 		return o, nil
 	case !slices.Contains(Purposes(), origin.Purpose):
 		return Outgoing{}, errors.New("teamchat breakout room: the item came from no room of the team's")
 	case origin.Room != "":
 		return Outgoing{}, errors.New("teamchat breakout room: a room of the team's own has no breakout room id")
+	case o.Room != "":
+		return Outgoing{}, errors.New("teamchat breakout room: the reply is in a breakout room, not the team's")
 	}
 	return o, nil
 }

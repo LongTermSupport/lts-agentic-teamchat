@@ -35,6 +35,22 @@ func TestAReplyToATeamRoomKeepsItsPurposeAndNamesNoBreakoutRoom(t *testing.T) {
 	}
 }
 
+// An Outgoing that already names a breakout room is answered to that room alone: a second answer,
+// or one to a team room, never moves it to another room (review finding F1).
+func TestAnOutgoingAlreadyInARoomIsNeverMovedToAnother(t *testing.T) {
+	first := replyIn(t, Origin{Purpose: PurposeBreakout, Room: "!first:" + testServer})
+	if _, err := first.AnsweringIn(Origin{Purpose: PurposeBreakout, Room: "!second:" + testServer}); err == nil {
+		t.Error("a reply in the first room was moved to the second")
+	}
+	if _, err := first.AnsweringIn(Origin{Purpose: PurposeMain}); err == nil {
+		t.Error("a reply in a breakout room was answered to main and left in the breakout room")
+	}
+	same, err := first.AnsweringIn(Origin{Purpose: PurposeBreakout, Room: "!first:" + testServer})
+	if err != nil || same.Room != "!first:"+testServer {
+		t.Errorf("the same room again: %+v, %v", same.Room, err)
+	}
+}
+
 func TestABreakoutOriginWithNoRoomIsRefused(t *testing.T) {
 	out := mustSend(t)(composer(t, coordID).Text(Text{To: []string{aliceID}, Text: "On it."}, otherEvent, "to alice"))
 	if _, err := out.AnsweringIn(Origin{Purpose: PurposeBreakout}); err == nil {
