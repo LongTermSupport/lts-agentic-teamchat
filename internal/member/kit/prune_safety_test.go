@@ -52,15 +52,15 @@ func TestPruneRefusesARootThatIsNotAbsoluteAndCleansTheOneItTakes(t *testing.T) 
 }
 
 func TestScanUsesAtEverySpellingFindsUsesUnderTheLinkAndTheResolvedPath(t *testing.T) {
-	real := t.TempDir()
+	resolved := t.TempDir()
 	link := filepath.Join(t.TempDir(), "kit")
-	if err := os.Symlink(real, link); err != nil {
+	if err := os.Symlink(resolved, link); err != nil {
 		t.Fatal(err)
 	}
 	p := proc(map[string][2][]byte{
-		"30": {nul("A=1"), nul(filepath.Join(real, dg("c"), "bin", "x"), filepath.Join(link, dg("c"), "bin", "y"))},
+		"30": {nul("A=1"), nul(filepath.Join(resolved, dg("c"), "bin", "x"), filepath.Join(link, dg("c"), "bin", "y"))},
 		"20": {nul("TEAMCHAT_KIT=" + filepath.Join(link, dg("b"))), nul("sleep")},
-		"10": {nul("A=1"), nul(filepath.Join(real, dg("a"), "bin", "x"))},
+		"10": {nul("A=1"), nul(filepath.Join(resolved, dg("a"), "bin", "x"))},
 		"40": {nul("A=1"), nul("/elsewhere/" + dg("d"))},
 	})
 	got, err := ScanUsesAtEverySpelling(p, link+"/")
@@ -71,7 +71,7 @@ func TestScanUsesAtEverySpellingFindsUsesUnderTheLinkAndTheResolvedPath(t *testi
 	if !slices.Equal(got, want) {
 		t.Fatalf("uses %v, want %v", got, want)
 	}
-	again, err := ScanUsesAtEverySpelling(p, real)
+	again, err := ScanUsesAtEverySpelling(p, resolved)
 	if err != nil || !slices.Equal(again, []Use{{10, dg("a")}, {30, dg("c")}}) {
 		t.Fatalf("the resolved root alone: %v, %v", again, err)
 	}
@@ -181,35 +181,40 @@ func TestPruneRefusesAKitOnAnotherDeviceThanTheRoot(t *testing.T) {
 		{"the kit directory", dg("a")},
 		{"a directory inside the kit", "sub"},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			root := pruneRoot(t, "c", "a", "b", "c")
-			if err := os.Mkdir(filepath.Join(root, dg("a"), "sub"), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			// the new entry made the kit's mtime new; it is the oldest kit again.
-			old := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
-			if err := os.Chtimes(filepath.Join(root, dg("a")), old, old); err != nil {
-				t.Fatal(err)
-			}
-			was := deviceOf
-			t.Cleanup(func() { deviceOf = was })
-			deviceOf = func(path string) (uint64, error) {
-				if filepath.Base(path) == tc.where {
-					return 2, nil
-				}
-				return 1, nil
-			}
-			plan, err := Prune(root, true, noUses)
-			if err == nil || !strings.Contains(err.Error(), dg("a")) {
-				t.Fatalf("err %v, want one naming the kit a", err)
-			}
-			if len(plan.Removed) != 0 {
-				t.Fatalf("removed %v", plan.Removed)
-			}
-			if _, err := os.Stat(filepath.Join(root, dg("a"), "f")); err != nil {
-				t.Fatalf("the kit was touched: %v", err)
-			}
-		})
+		t.Run(tc.name, func(t *testing.T) { refusesAKitOnAnotherDevice(t, tc.where) })
+	}
+}
+
+// refusesAKitOnAnotherDevice makes the path named where (by its last element) look like another
+// device and expects an apply to refuse the oldest kit and touch nothing.
+func refusesAKitOnAnotherDevice(t *testing.T, where string) {
+	t.Helper()
+	root := pruneRoot(t, "c", "a", "b", "c")
+	if err := os.Mkdir(filepath.Join(root, dg("a"), "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// the new entry made the kit's mtime new; it is the oldest kit again.
+	old := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(filepath.Join(root, dg("a")), old, old); err != nil {
+		t.Fatal(err)
+	}
+	was := deviceOf
+	t.Cleanup(func() { deviceOf = was })
+	deviceOf = func(path string) (uint64, error) {
+		if filepath.Base(path) == where {
+			return 2, nil
+		}
+		return 1, nil
+	}
+	plan, err := Prune(root, true, noUses)
+	if err == nil || !strings.Contains(err.Error(), dg("a")) {
+		t.Fatalf("err %v, want one naming the kit a", err)
+	}
+	if len(plan.Removed) != 0 {
+		t.Fatalf("removed %v", plan.Removed)
+	}
+	if _, err := os.Stat(filepath.Join(root, dg("a"), "f")); err != nil {
+		t.Fatalf("the kit was touched: %v", err)
 	}
 }
 
