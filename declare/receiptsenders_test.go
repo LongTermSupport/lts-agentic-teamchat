@@ -46,6 +46,28 @@ func TestReceiptSendersRoundTripThroughTheTeamFile(t *testing.T) {
 	}
 }
 
+// A receipt sender is never a declared human: the roster refuses it too, but only once the human
+// is enrolled, so the declaration refuses it at once and a human's own account is never, even for
+// a window, the authority for a seat.
+func TestAReceiptSenderThatIsADeclaredHumanIsRefusedAtOnce(t *testing.T) {
+	_, err := decodeTeam0(t, func(m map[string]any) {
+		m["humans"] = []any{"alice"}
+		m["receipt_senders"] = map[string]any{podman2: "alice"}
+	})
+	if err == nil {
+		t.Fatal("a declared human was accepted as a receipt sender")
+	}
+	if !strings.Contains(err.Error(), "receipt_senders") {
+		t.Errorf("the refusal %q does not name receipt_senders", err)
+	}
+	if _, err := decodeTeam0(t, func(m map[string]any) {
+		m["humans"] = []any{"alice"}
+		m["receipt_senders"] = map[string]any{podman2: "desk-receipts"}
+	}); err != nil {
+		t.Errorf("a sender that is no human was refused: %v", err)
+	}
+}
+
 func TestReceiptSendersRefuseWhatIsNoLocalpartOrNoHandle(t *testing.T) {
 	for name, sender := range map[string]string{
 		"empty":         "",
