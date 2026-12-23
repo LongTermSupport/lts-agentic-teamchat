@@ -47,4 +47,58 @@ a strict-decode fixture per event.
 Unit B before the 3.1 delivery build, as its proposal says. The pin floor is not needed for the
 verbs themselves, since they write no new key into the store; the room's `breakout` link purpose
 is the part that waits for N to be every pin's floor (section 9 of the 3.1 proposal), so `open`
-refuses until the roster says so.
+refuses until the roster says so (section 10).
+
+## 6. The stored list (finding B1)
+
+A new frozen surface, added to the table of section 2: the admin's record of each open breakout
+room. Proposed: it lives admin side, in the admin's own state beside its other records, never in
+the roster; one entry per room holding the room id, the opener, the invitee list, the state
+(open or closed), the request event id that opened it and the time; only the admin writes it. A
+member never reads it: a member learns of a room from the delivery. Its format is strict-decoded
+like every admin record, and a key added later follows expand then contract behind the pin floor.
+The file name and its decode are UNVERIFIED: the build reads how the admin's records are kept and
+names them here before approval of the build.
+
+## 7. Replay (finding B2)
+
+The admin keeps a ledger of the request event ids it has handled, in the same record as section
+6, and acts on an id once. `open` is idempotent by its request event id: the same id gives the
+same room, never a second, and a restart that re-reads the meta room history finds the id in the
+ledger and does nothing. The room is recorded before the invitations are sent, so a crash between
+the two is finished by the replay, not repeated.
+
+## 8. What close does (finding B3)
+
+Close, in this order: the entry is marked closed (so nothing further is invited), the members are
+removed from the room, the room is left. A closed-room tombstone is not used here. Items still
+pending in members' stores for that room stay answerable for one bounded period or are refused by
+name: proposed, refused by name with "the room is closed", so a reply to a closed room's item
+fails fast and says why, rather than posting into a room nobody reads. The store's `breakout` key
+is not removed by close: it is what lets the refusal name the room. The stores' handling of an
+item of a closed room is part of the 3.1 build's surface table and is added there when that
+build is written.
+
+## 9. Limits (finding B4)
+
+The admin refuses an `open` past a cap of open breakout rooms per team (proposed 8, a constant in
+the admin, named `breakout.max_open`) and past a rate bound of 4 opens in 10 minutes per
+requester, each by name in the refusal. The headline is checked with `ValidDescription`, as
+`BreakoutSpec` does. The numbers are a first choice for the reviewer to adjust; the cap is not a
+configuration key, so no new frozen key is added.
+
+## 10. The roster field (finding B5)
+
+`open` refuses until the roster says every pin is at N. Proposed: no new roster key. The refusal
+reads the pin floor the drift check (Plan 00002) already establishes, which is a record outside
+the roster; until that check exists, `open` refuses unconditionally. Which existing record carries
+the floor is UNVERIFIED here; the build names it. If none can, the roster gains a key and this
+document is amended with a table line before approval.
+
+## 11. Notes taken (not blocking)
+
+(a) A human's request carries the declared human's id and the source event id; the admin checks
+the human against the roster's humans, and the relay gives no power beyond the coordinator's own.
+(b) What a member at N-1 does with an unknown event type in the meta room is recorded at the
+build, with the decode. (c) The skill gets one line naming `teamchat breakout`, with its byte
+cost and the trim shown at the build.
