@@ -132,3 +132,15 @@ name and decode, the pin-floor record of the drift check, what a member at N-1 d
 unknown event type in the meta room, the skill line's bytes, and in the build review how a
 human's request is audited by its source event id. None is read yet; the next step of unit B is
 reading the admin's records and the member decode of the meta room, and amending this section.
+
+**A finding that changes the shape, read after the approval.** The `restart` precedent is
+acted on by the host half (a read-only sync identity), which is outside this repository: Plan
+00013 lists it as not part of the teamchat work. So the acting side of a request is not a
+precedent this repository holds. The admin here is a set of verbs (`internal/admin`), with a
+periodic health tick wired in `internal/admin/wire/wire.go`; room creation lives in
+`internal/rooms`. Whether the admin, or its tick, can read the meta room for a request and
+create a room from it is UNVERIFIED: I found no room-reading loop in `internal/admin`. If none
+exists, the acting side is new architecture (a reader in the tick, or the request carried by an
+admin verb the coordinator's host runs) and the document says which before the build, with its
+own review. Section 2's table row "The admin: reads the three" is therefore a claim to confirm,
+not a given.
