@@ -258,3 +258,19 @@ func TestScanUsesTakesTheDigestPrefixOfTheText(t *testing.T) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }
+
+// A doubled or dot segment between the root and the digest is the same path to the kernel, so it
+// names the kit; a ".." segment is not skipped through.
+func TestScanUsesSkipsDoubledAndDotSegments(t *testing.T) {
+	p := proc(map[string][2][]byte{
+		"10": {nul("x"), nul(scanRoot + "//" + k1 + "/x")},
+		"11": {nul("x"), nul(scanRoot + "/./" + k2)},
+		"12": {nul("x"), nul(scanRoot + "/.//" + k3)},
+		"13": {nul("x"), nul(scanRoot + "/../" + k7)},
+	})
+	got := scan(t, p)
+	want := []Use{{10, k1}, {11, k2}, {12, k3}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}

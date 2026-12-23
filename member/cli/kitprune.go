@@ -32,10 +32,6 @@ func runKitPrune(e Env, inv Invocation) term.ExitCode {
 		root = r
 	}
 	_, apply := inv.Flag("apply")
-	plan, err := pruneKits(root, apply)
-	if err != nil {
-		return exits.Write(e.Stderr, err)
-	}
 	other, err := countOtherNamespaces()
 	if err != nil {
 		return exits.Write(e.Stderr, fmt.Errorf("counting the processes in other mount namespaces: %w", err))
@@ -44,6 +40,10 @@ func runKitPrune(e Env, inv Invocation) term.ExitCode {
 		if _, err := fmt.Fprintf(e.Stderr, "%d process(es) in other mount namespaces were not judged\n", other); err != nil {
 			return exits.Write(e.Stderr, err)
 		}
+	}
+	plan, err := pruneKits(root, apply)
+	if err != nil {
+		return exits.Write(e.Stderr, err)
 	}
 	var b strings.Builder
 	for _, v := range plan.Verdicts {

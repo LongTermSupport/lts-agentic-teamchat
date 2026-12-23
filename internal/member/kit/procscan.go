@@ -145,10 +145,24 @@ func kitsIn(root, data string, kits map[string]bool) {
 		if !found {
 			return
 		}
-		if k, ok := kitElement(rest); ok {
+		if k, ok := kitElement(skipSameDirSegments(rest)); ok {
 			kits[k] = true
 		}
 		data = rest
+	}
+}
+
+// skipSameDirSegments drops the leading '/' and "./" segments of rest, which are the same
+// directory to the kernel: root//digest and root/./digest name root/digest. A ".." is not skipped.
+func skipSameDirSegments(rest string) string {
+	for {
+		if r, ok := strings.CutPrefix(rest, "/"); ok {
+			rest = r
+		} else if r, ok := strings.CutPrefix(rest, "./"); ok {
+			rest = r
+		} else {
+			return rest
+		}
 	}
 }
 

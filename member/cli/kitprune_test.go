@@ -156,6 +156,39 @@ func TestKitPruneSaysHowManyProcessesWereNotJudged(t *testing.T) {
 	}
 }
 
+// The count is made, and its warning said, before anything is pruned; a count that fails stops the
+// verb before the prune runs.
+func TestKitPruneCountsBeforePruning(t *testing.T) {
+	var order []string
+	fakePruning(t, prunePlan, nil)
+	prune := pruneKits
+	pruneKits = func(root string, apply bool) (kit.Plan, error) {
+		order = append(order, "prune")
+		return prune(root, apply)
+	}
+	countOtherNamespaces = func() (int, error) {
+		order = append(order, "count")
+		return 0, nil
+	}
+	var w world
+	if code := w.run(digest, "kit", "prune", "--apply"); code != term.ExitOK {
+		t.Fatalf("exit %d: %s", code, w.err.String())
+	}
+	if strings.Join(order, ",") != "count,prune" {
+		t.Fatalf("order %v, want count then prune", order)
+	}
+
+	got := fakePruning(t, prunePlan, nil)
+	fakeOtherNamespaces(t, 0, errors.New("no ns link"))
+	var w2 world
+	if code := w2.run(digest, "kit", "prune", "--apply"); code == term.ExitOK {
+		t.Fatal("exited OK")
+	}
+	if got.calls != 0 {
+		t.Fatal("the prune ran after the count failed")
+	}
+}
+
 // A count that could not be made is a failure, never a pass.
 func TestKitPruneFailsWhenTheNamespacesCannotBeCounted(t *testing.T) {
 	fakePruning(t, prunePlan, nil)
