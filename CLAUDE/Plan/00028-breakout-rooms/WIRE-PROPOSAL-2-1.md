@@ -133,6 +133,43 @@ unknown event type in the meta room, the skill line's bytes, and in the build re
 human's request is audited by its source event id. None is read yet; the next step of unit B is
 reading the admin's records and the member decode of the meta room, and amending this section.
 
+**C3, read (what the code shows, and what it does not).**
+
+- *The stored list's file name and decode.* There is none to reuse: `internal/admin`,
+  `internal/rooms` and `internal/health` write no list of their own (the one JSON file the
+  health code names is the migration's `state.json`, `internal/health/files.go`), and the
+  member's store is a seat's own, so the ledger is new. It is proposed as a file of the admin's
+  state directory, `breakouts.json`, decoded as `proto/questions_state.go` decodes its key:
+  a size cap, `proto.Parse`'s strict JSON, an object decoded with no unknown key, an exact
+  round trip, then a `Check` of its grammar (one entry per request event id, the states
+  `creating`, `open`, `closed`, a refused request kept with its reason), with an `Encode` that
+  is refused unless it decodes back. Its byte bound is derived from its entry cap and pinned by
+  a test of one worst-case entry through the codec, as Plan 00029's `trackers` key is.
+- *The pin-floor record of the drift check.* Plan 00002 names the check (it waits on fd.4's
+  v0.1.72 pin); no record file exists in this repository yet. Until it does, a `breakout` verb
+  refuses unconditionally below the floor, as section 9 of Plan 00029's proposal does.
+- *A member at N-1 and an unknown meta-room key.* `Judge.meta` (`proto/verdict.go`) gives every
+  event in the meta room the outcome `Fault`; only a restart, a kit announcement and a
+  coordinator's or worker's receipt are decoded further. A request key it does not know is, from
+  a coordinator or worker with no receipt key, returned as that bare `Fault` with no content
+  and no drop. No member syncs the meta room (its readers are the health view's announcement
+  read, `internal/health/view/announce.go`, and the receipt reader), so an N-1 member neither
+  acts on nor loses anything; a reader at N-1 sees a fault it does not decode. The same
+  outcome holds for a new key from any other sender (the `!receipt` case).
+- *The skill line's bytes.* `plugin/.../SKILL.md` and `internal/member/kit/skill.txt` are 8,700
+  bytes each against `maxSkill` 8,704, four bytes of room; a line for the breakout verbs is paid
+  for by a trim shown in bytes in the build commit, never by raising the budget (the owner's).
+- *Auditing a human's request by its source event id.* A request carries the event id of the
+  human's message that asked for it; the ledger entry stores it; the review checks that every
+  `open` entry's source id is a human's post in the questions room by the room's own fold, and
+  that no entry exists without one. This is a test in the build, not a reading.
+
+**The acting side, read.** I searched `internal/admin` (a verb set and a health tick) and
+`internal/health` and found no loop that reads the meta room for a request and creates a room
+from it. The health view reads the meta room for announcements, read-only. So the acting side
+is new architecture, as the finding below says; the build document names where it lives (a
+reader in the admin's tick) and gets its own review before any handler is written.
+
 **A finding that changes the shape, read after the approval.** The `restart` precedent is
 acted on by the host half (a read-only sync identity), which is outside this repository: Plan
 00013 lists it as not part of the teamchat work. So the acting side of a request is not a
