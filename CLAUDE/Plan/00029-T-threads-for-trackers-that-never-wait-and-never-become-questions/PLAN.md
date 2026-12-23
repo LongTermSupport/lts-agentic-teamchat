@@ -62,6 +62,14 @@ word.
 - [ ] ⬜ **Task 2.1**: The T series in the index and the open, post and close verbs.
   Acceptance: a T thread opens with its own number, takes posts, closes; `--waiting`, `bump --waiting` and the digest never list it, with a test for each; no verb turns a T thread into
   a question (refused by name).
+  Build order of the reader (N), each step test first and seen red, from the read of
+  `proto/content.go`, `proto/verdict.go` (`questionIndex`), `proto/questions_fold.go` and
+  `proto/forms.go`: (a) the content key and its strict decode, with frozen fixtures, and the
+  `T<n>` body form beside `QuestionForm`; (b) the judge's rule 03 admitting the key from an
+  agent only; (c) the tracker series in the index fold, its caps and the stream-order rule at
+  the cap; (d) the `trackers` store key, its codec and the byte pin; (e) the refusal of a `T<n>`
+  by `thread`, `bump`, `reopen`, `retitle` and `ask-human --re`; (f) the listing and digest mark.
+  The verbs (N+1) come after the pin floor.
 - [ ] ⬜ **Task 2.2**: A question that arises from a T thread. Acceptance: one verb opens the
   new question thread with a link to the T thread and posts the reverse link in the T thread;
   neither link is a waiting mark on the T thread.

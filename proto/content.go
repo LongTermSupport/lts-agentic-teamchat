@@ -21,7 +21,7 @@ const (
 	KeyReceipt  = "teamchat.receipt"
 )
 
-var typedKeys = []string{KeyPing, KeyText, KeyNotice, KeyReport, KeyQuestion, KeyThread, KeyCarried, KeyReceipt, KeyRestart, KeyRestartReceipt, KeyKitAnnounce, KeyTokens}
+var typedKeys = []string{KeyPing, KeyText, KeyNotice, KeyReport, KeyQuestion, KeyThread, KeyTracker, KeyCarried, KeyReceipt, KeyRestart, KeyRestartReceipt, KeyKitAnnounce, KeyTokens}
 
 // The typed keys a room takes from its senders (A 7.1): an agent's in main, the admin's in main
 // (A 7.6 rule 06), and the side rooms'. The reports room, a human one, takes reports alone; the
@@ -247,9 +247,11 @@ type Content struct {
 	Notice   Notice
 	Question Question
 	Thread   Thread
-	Carried  Carried
-	Receipt  Receipt
-	Restart  RestartRequest
+	// Tracker is a T thread's post (Plan 00029).
+	Tracker Tracker
+	Carried Carried
+	Receipt Receipt
+	Restart RestartRequest
 	// RestartReceipt is the host's answer to a restart request.
 	RestartReceipt RestartReceipt
 	// Tokens is a seat's answer to the coordinator's tokens ping (Plan 00017).
@@ -334,6 +336,7 @@ var objectDecoders = map[string]func(c *Content, obj Value) string{
 	KeyReport:   func(*Content, Value) string { return "" },
 	KeyQuestion: decodeQuestionObject,
 	KeyThread:   decodeThreadObject,
+	KeyTracker:  decodeTrackerObject,
 	KeyCarried:  decodeCarriedObject,
 	KeyReceipt:  decodeReceiptObject,
 
