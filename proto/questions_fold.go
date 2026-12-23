@@ -119,6 +119,7 @@ func (x *QuestionIndex) Copy() *QuestionIndex {
 		c.questions[n] = &cq
 	}
 	maps.Copy(c.roots, x.roots)
+	c.trackers = x.trackers.clone()
 	for _, p := range x.prov {
 		c.prov = append(c.prov, p.clone())
 	}
@@ -156,6 +157,8 @@ func (x *QuestionIndex) Feed(v Verdict) bool {
 		return x.retitle(v)
 	case v.Content.Key == KeyQuestion:
 		r = x.count(v)
+	case v.Content.Key == KeyTracker:
+		r = x.trackerPost(v)
 	default:
 		r = x.threadPost(v)
 	}
@@ -254,6 +257,11 @@ func (x *QuestionIndex) trim(closed bool, limit int) {
 // waiting once none is left unanswered, and may close it. A reply with no `n` (to an unattached
 // human post) marks that post replied to, and a post rooted elsewhere changes nothing.
 func (x *QuestionIndex) threadPost(v Verdict) foldResult {
+	if _, tracker := x.trackers.roots[v.Content.Relation.Root]; tracker {
+		// The question thread key carries `wait`: a post of it in a T thread is never counted, so
+		// no wire path but the tracker's own makes a tracker wait or close.
+		return notCounted
+	}
 	t := v.Content.Thread
 	if t.N == 0 {
 		return x.plainReply(v.Content.Relation)

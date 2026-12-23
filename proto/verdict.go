@@ -359,7 +359,7 @@ func decodeEvent(raw Value) (Event, bool) {
 // agent's retitle edit (A 10.4), or a question from the admin, feeds the index once it
 // decodes, and is judged no further.
 func (j Judge) questionIndex(v Verdict) (Verdict, bool) {
-	keys := QuestionKeys
+	keys := QuestionRoomKeys
 	class := ClassifyUserID(v.Event.Sender, j.Server)
 	if j.Roster.Sender(v.Event.Sender, j.Server) == SenderLiaison || liaisonMarked(v.Event.Content) {
 		// The liaison's post is information only (Plan 00004 D4): it feeds no index, so it answers,

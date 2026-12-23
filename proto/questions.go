@@ -132,6 +132,8 @@ type QuestionIndex struct {
 	unattached []UnattachedPost
 	prov       []provisional
 	dropped    []Dropped
+	// trackers is the T series (Plan 00029): its own numbers, caps and records.
+	trackers trackerSeries
 }
 
 // NewQuestionIndex is an empty index counting from the roster's `question_floor`.
@@ -140,6 +142,7 @@ func NewQuestionIndex(server string, floor int64) *QuestionIndex {
 		server: server, highest: floor,
 		questions: map[int64]*IndexedQuestion{}, roots: map[string]int64{},
 		posts: newRing[PostEntry](MaxAttachments), agents: newRing[AgentPost](MaxAgentPosts),
+		trackers: newTrackerSeries(),
 	}
 }
 
