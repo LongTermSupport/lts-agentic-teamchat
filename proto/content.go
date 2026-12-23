@@ -466,6 +466,9 @@ func relationAllowed(c Content) bool {
 		return c.Relation.Kind == RelThread && !t.Close && !t.Wait && !t.Reopen && t.Link == ""
 	case KeyTokens:
 		return c.Relation.IsAnswer()
+	case KeyTracker:
+		// An opening post has no relation; a post in the thread has the thread form.
+		return c.Relation.Kind == RelNone || c.Relation.Kind == RelThread
 	}
 	return c.Relation.Kind == RelNone
 }

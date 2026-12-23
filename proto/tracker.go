@@ -14,8 +14,13 @@ const KeyTracker = "teamchat.tracker"
 // beside QuestionKeys, and no other room takes the key.
 var TrackerKeys = []string{KeyTracker}
 
-// Tracker is `teamchat.tracker`: the number of the T thread the post opens or is in.
-type Tracker struct{ N int64 }
+// Tracker is `teamchat.tracker`: the number of the T thread the post opens or is in, and, on a
+// post in the thread, whether it closes or reopens the thread (never both). No field names a
+// human, a wait or a reason.
+type Tracker struct {
+	N             int64
+	Close, Reopen bool
+}
 
 // TrackerName is a T thread's name in a body and in speech: T followed by its number.
 func TrackerName(n int) string { return "T" + strconv.Itoa(n) }
@@ -35,11 +40,20 @@ func TrackerForm(n int64, body string) (string, error) {
 
 func decodeTrackerObject(c *Content, obj Value) string {
 	f := readFields(obj, ReasonSchema)
-	t := Tracker{N: f.integer("n", true, 0, ReasonSchema)}
+	t := Tracker{
+		N:      f.integer("n", true, 0, ReasonSchema),
+		Close:  f.boolean("close", false, ReasonSchema),
+		Reopen: f.boolean("reopen", false, ReasonSchema),
+	}
+	threaded := c.Relation.Kind == RelThread
 	switch {
-	case f.rule != "" || !onlyKeys(obj, "v", "n", "kit"):
+	case f.rule != "" || !onlyKeys(obj, "v", "n", "kit", "close", "reopen"):
 		return ReasonSchema
-	case t.N < 1 || t.N > MaxQuestionN || !strings.HasPrefix(c.Body, TrackerName(int(t.N))+" "):
+	case t.N < 1 || t.N > MaxQuestionN || t.Close && t.Reopen:
+		return ReasonSchema
+	case !threaded && (t.Close || t.Reopen || !strings.HasPrefix(c.Body, TrackerName(int(t.N))+" ")):
+		return ReasonSchema
+	case threaded && c.Body == "":
 		return ReasonSchema
 	case len(c.Body) > MaxQuestionBody:
 		return ReasonSize

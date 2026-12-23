@@ -59,6 +59,42 @@ func TestTheTrackerContentKeyDecodesStrictly(t *testing.T) {
 	}
 }
 
+// trackerThread is a tracker post in the thread of its opening post, as a question's thread posts
+// are, with extra holding what goes inside the object after n.
+func trackerThread(extra string) string {
+	return `{"body":"an update","m.relates_to":{"rel_type":"m.thread","event_id":"` + pingEvent +
+		`","is_falling_back":true,"m.in_reply_to":{"event_id":"` + replyEvent + `"}},"teamchat.tracker":{"v":1,"n":3` + extra + `}}`
+}
+
+func TestATrackerThreadPostCarriesItsNumberAndMayCloseOrReopen(t *testing.T) {
+	plain := mustDecode(t, TrackerKeys, trackerThread(""))
+	if plain.Relation.Kind != RelThread || plain.Tracker.N != 3 || plain.Tracker.Close || plain.Tracker.Reopen {
+		t.Fatalf("a plain post decoded as %+v", plain.Tracker)
+	}
+	if c := mustDecode(t, TrackerKeys, trackerThread(`,"close":true`)); !c.Tracker.Close || c.Tracker.Reopen {
+		t.Errorf("a closing post decoded as %+v", c.Tracker)
+	}
+	if c := mustDecode(t, TrackerKeys, trackerThread(`,"reopen":true`)); !c.Tracker.Reopen || c.Tracker.Close {
+		t.Errorf("a reopening post decoded as %+v", c.Tracker)
+	}
+}
+
+func TestTrackerPostKindsAreRefusedInTheWrongCombination(t *testing.T) {
+	for name, json := range map[string]string{
+		"close and reopen together": trackerThread(`,"close":true,"reopen":true`),
+		"a close that is no bool":   trackerThread(`,"close":"yes"`),
+		"a thread post with a wait": trackerThread(`,"wait":true`),
+		"a close on an opening":     `{"body":"T3 Watch","teamchat.tracker":{"v":1,"n":3,"close":true}}`,
+		"a reopen on an opening":    `{"body":"T3 Watch","teamchat.tracker":{"v":1,"n":3,"reopen":true}}`,
+		"an empty thread body":      strings.Replace(trackerThread(""), `"an update"`, `""`, 1),
+		"a reply instead of thread": `{"body":"x","m.relates_to":{"m.in_reply_to":{"event_id":"` + replyEvent + `"}},"teamchat.tracker":{"v":1,"n":3}}`,
+	} {
+		if _, reason := decode(t, TrackerKeys, json); reason == "" {
+			t.Errorf("%s decoded", name)
+		}
+	}
+}
+
 func TestTheTrackerKeyIsReadOnlyWhereTheTrackerKeysAre(t *testing.T) {
 	const tracker = `{"body":"T3 Watch","teamchat.tracker":{"v":1,"n":3}}`
 	for name, keys := range map[string][]string{"question keys": QuestionKeys, "main keys": MainKeys, "report keys": ReportKeys} {
