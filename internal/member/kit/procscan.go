@@ -30,26 +30,9 @@ func ScanUses(proc fs.FS, root string) ([]Use, error) {
 		if convErr != nil || pid < 0 {
 			continue
 		}
-		kits := map[string]bool{}
-		gone := false
-		for _, file := range []string{"environ", "cmdline"} {
-			data, readErr := readCapped(proc, e.Name()+"/"+file)
-			if errors.Is(readErr, fs.ErrNotExist) {
-				gone = true
-				break
-			}
-			if readErr != nil {
-				return nil, readErr
-			}
-			for _, word := range bytes.Split(data, []byte{0}) {
-				w := string(word)
-				if file == "environ" {
-					w = w[strings.IndexByte(w, '=')+1:]
-				}
-				if k, ok := kitNamed(root, w); ok {
-					kits[k] = true
-				}
-			}
+		kits, gone, scanErr := kitsOfProcess(proc, e.Name(), root)
+		if scanErr != nil {
+			return nil, scanErr
 		}
 		if gone {
 			continue
@@ -62,6 +45,31 @@ func ScanUses(proc fs.FS, root string) ([]Use, error) {
 		return cmp.Or(cmp.Compare(a.PID, b.PID), cmp.Compare(a.Kit, b.Kit))
 	})
 	return uses, nil
+}
+
+// kitsOfProcess is the kits of root that process pid's environment and command line name; gone
+// when the process exited while it was read.
+func kitsOfProcess(proc fs.FS, pid, root string) (kits map[string]bool, gone bool, err error) {
+	kits = map[string]bool{}
+	for _, file := range []string{"environ", "cmdline"} {
+		data, readErr := readCapped(proc, pid+"/"+file)
+		if errors.Is(readErr, fs.ErrNotExist) {
+			return nil, true, nil
+		}
+		if readErr != nil {
+			return nil, false, readErr
+		}
+		for _, word := range bytes.Split(data, []byte{0}) {
+			w := string(word)
+			if file == "environ" {
+				w = w[strings.IndexByte(w, '=')+1:]
+			}
+			if k, ok := kitNamed(root, w); ok {
+				kits[k] = true
+			}
+		}
+	}
+	return kits, false, nil
 }
 
 // readCapped reads a file of the proc tree, and errors, naming it, when it is longer than the cap.

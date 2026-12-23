@@ -49,7 +49,7 @@ func TestScanUsesEnvironAndCmdline(t *testing.T) {
 	p := proc(map[string][2][]byte{
 		"10": {nul("HOME=/root", "TEAMCHAT_KIT="+scanRoot+"/d1"), nul("sh")},
 		"11": {nul("HOME=/root"), nul("run", scanRoot+"/d2/bin/teamchat", "-x")},
-		"12": {nul("A="+scanRoot+"/d3"), nul("--kit="+scanRoot+"/d3")},
+		"12": {nul("A=" + scanRoot + "/d3"), nul("--kit=" + scanRoot + "/d3")},
 	})
 	got := scan(t, p)
 	want := []Use{{10, "d1"}, {11, "d2"}, {12, "d3"}}
@@ -63,7 +63,7 @@ func TestScanUsesEnvironAndCmdline(t *testing.T) {
 func TestScanUsesIgnoresNonKits(t *testing.T) {
 	p := proc(map[string][2][]byte{
 		"10": {nul("A=" + scanRoot + "x"), nul("x")},
-		"11": {nul("A=" + scanRoot + "/current"), nul(scanRoot+"/current/bin/x")},
+		"11": {nul("A=" + scanRoot + "/current"), nul(scanRoot + "/current/bin/x")},
 		"12": {nul("A=" + scanRoot + "/d2.assembling/f"), nul(scanRoot)},
 		"13": {nul("A=" + scanRoot + "/"), nul(scanRoot + "x/d1")},
 		"14": {nul("A=/other/kit/d1"), nul("x")},

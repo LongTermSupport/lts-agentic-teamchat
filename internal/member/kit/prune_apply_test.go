@@ -15,7 +15,7 @@ import (
 func pruneRoot(t *testing.T, cur string, kits ...string) string {
 	t.Helper()
 	root := t.TempDir()
-	base := time.Now().Add(-time.Hour)
+	base := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
 	for i, k := range kits {
 		dir := filepath.Join(root, k)
 		if err := os.Mkdir(dir, 0o755); err != nil {
