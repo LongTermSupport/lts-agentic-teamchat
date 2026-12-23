@@ -54,6 +54,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00027-kit-pruning](00027-kit-pruning/PLAN.md) — In Progress: a verb lists the kits of a kit root with a verdict each and, only on an explicit apply, removes the unused ones that are not current; a kit a live seat runs from always survives (issue 192)
 
+- [00028-breakout-rooms](00028-breakout-rooms/PLAN.md) — Not Started: a topic room for a human, the coordinator and chosen seats, opened, invited and closed by verb, permanent or temporary (issue 195)
+
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
@@ -64,6 +66,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Statistics
 
-- **Total**: 25
-- **Active**: 22
+- **Total**: 26
+- **Active**: 23
 - **Completed**: 3
