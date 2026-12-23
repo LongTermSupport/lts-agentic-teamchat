@@ -18,6 +18,23 @@ func TestATrackerHasItsOwnName(t *testing.T) {
 	}
 }
 
+// A T name is no question name: every verb that takes a question (thread, bump, reopen, retitle,
+// close, ask-human --re) checks its argument with ValidQuestion, so none of them can name a
+// tracker, and a question number can never name one either way (Plan 00029, step e).
+func TestNoQuestionVerbArgumentNamesATracker(t *testing.T) {
+	for _, name := range []string{"T1", "t1", "T999", TrackerName(7)} {
+		if ValidQuestion(name) {
+			t.Errorf("%q is accepted as a question name", name)
+		}
+		if _, ok := ParseQuestion(name); ok {
+			t.Errorf("%q parses as a question", name)
+		}
+	}
+	if questionNumber("T3 Watch the release") != 0 {
+		t.Error("a T body took a question's number by the prefix rule")
+	}
+}
+
 func TestATrackerBodyNeedsItsOwnPrefixAndAHeadline(t *testing.T) {
 	headline, err := TrackerForm(3, "T3 Watch the release\nMore.")
 	if err != nil || headline != "Watch the release" {
