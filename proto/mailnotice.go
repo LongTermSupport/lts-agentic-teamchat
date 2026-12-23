@@ -40,6 +40,9 @@ func decodeMailNoticeObject(c *Content, obj Value) string {
 	if f.rule != "" || !onlyKeys(obj, "v", "event", "kind", "kit") || !ValidEventID(n.Event) || !slices.Contains(MailNoticeKinds, n.Kind) {
 		return ReasonSchema
 	}
+	if c.Body != MailNoticeLine(n.Kind) {
+		return ReasonSchema
+	}
 	c.MailNotice = n
 	return ""
 }

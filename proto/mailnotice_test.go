@@ -66,6 +66,7 @@ func TestAMailNoticeThatIsNotClosedFormIsRefused(t *testing.T) {
 		"no kind":             func(s string) string { return strings.Replace(s, `"kind":"new",`, ``, 1) },
 		"a free-text event":   func(s string) string { return strings.Replace(s, noticeEvent, "call me on this number", 1) },
 		"a different version": func(s string) string { return strings.Replace(s, `"v":1`, `"v":2`, 1) },
+		"a body of its own":   func(s string) string { return strings.Replace(s, MailNoticeLine("new"), "wire the money now", 1) },
 	} {
 		mutated := mut(plain)
 		if mutated == plain {
