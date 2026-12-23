@@ -39,7 +39,7 @@ const (
 var byName = map[string]class{
 	"recv": denied, "wait": denied, "reply": denied, "say": denied, "ping": denied, "restart": denied, "batch": denied, "thread": denied,
 	"close": denied, "reopen": denied, "retitle": denied, "bump": denied, "report": denied, "ask-human": denied,
-	"run": denied, "hook": denied, "link": denied, "tls": denied, "seat disconnected": denied,
+	"brief": denied, "run": denied, "hook": denied, "link": denied, "tls": denied, "seat disconnected": denied,
 	"seat set-aside": denied, "seat place-issued": denied, "seat place-lxc": denied, "seat handle": denied,
 	"guest check": denied, "guest find-claude": denied, "guest place-bundle": denied,
 	"guest membership": denied, "guest remove": denied, "kit assemble": denied, "kit prune": denied, "skills check": denied,
