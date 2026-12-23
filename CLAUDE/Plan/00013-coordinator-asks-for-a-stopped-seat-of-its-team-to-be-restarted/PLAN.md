@@ -128,9 +128,11 @@ them, and one change on the LXC start path.
   (accepted: nothing a request or the roster carries can reach it); and a parked coordinator
   passes the member-side judge, since the host's `JudgeRestart` is the one check for it, so it
   holds only once the host half lands.
-- [ ] ⬜ **Task 4.3**: Nothing writes `receipt_sender` into a team record yet, so no receipt counts:
-  the declaration and record side of Decision D5 (the admin and `declare` side, with a frozen
-  fixture), built with the host half.
+- [x] ✅ **Task 4.3**: The declaration and record side of Decision D5: the team key
+  `receipt_senders` (member handle to an account localpart; `declare/receiptsenders.go`, carried in
+  `team.json`, written only when declared) and `apply.DeriveRoster` writing the roster member's
+  `receipt_sender` from it. Purely additive: no existing fixture changed; the roster fixture
+  `proto/testdata/roster-receipt-sender.json` already froze the member field.
 
 ## Success Criteria
 
