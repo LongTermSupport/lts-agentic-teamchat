@@ -332,3 +332,8 @@ parked with the feature, to be done when the bus wiring is built:
 ## Delivery & Milestones
 
 - Not started.
+
+## Owner decisions
+
+- **D7, the machine column:** a site (the `site` part of a seat handle) is an owner label and not a machine, so it cannot fill a column named machine. Options: (a) keep the column, named `site`, from the handle, claiming no machine; (b) drop the column; (c) add a machine fact to the roster (a wire change). Recommended: (a).
+- **Token name on the bus and Task 4.3:** held for the owner, see Dependencies and blockers.

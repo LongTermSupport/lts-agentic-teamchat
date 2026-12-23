@@ -89,3 +89,7 @@ migration starts from a team whose seats are told of a change.
 ## Delivery & Milestones
 
 - Not started. Phase 1 stands alone and fixes issue 3, so it can ship first.
+
+## Owner decisions
+
+- **Task 1.4, closing issue 3:** decide when issue 3 closes. Options: (a) after Task 1.4 shows that a promoted seat and a seat demoted to worker are both told, and on the owner's word; (b) now, on Phase 1 as built. Recommended: (a).

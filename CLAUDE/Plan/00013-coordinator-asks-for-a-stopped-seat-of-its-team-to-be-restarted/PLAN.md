@@ -143,3 +143,7 @@ them, and one change on the LXC start path.
 ## Delivery & Milestones
 
 - Issue 113 and the host administrators' agreement to build the host half (on the issue).
+
+## Owner decisions
+
+- **Task 4.3, the `receipt_sender` writer:** the writer unit is the admin and `declare` side that writes the optional member field `receipt_sender` into a team record (frozen fixture), the one thing that makes a receipt count (Task 2.3); it needs no owner decision to start, because D5 is settled by the host administrators' answer on issue 113, so it waits only on the host half. Decision for the owner: when to build it. Options: (a) now, ahead of the host half, so the host administrators have a field to name; (b) with the host half. Recommended: (a).
