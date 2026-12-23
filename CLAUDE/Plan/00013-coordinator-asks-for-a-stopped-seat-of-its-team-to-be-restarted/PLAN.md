@@ -128,9 +128,11 @@ them, and one change on the LXC start path.
   (accepted: nothing a request or the roster carries can reach it); and a parked coordinator
   passes the member-side judge, since the host's `JudgeRestart` is the one check for it, so it
   holds only once the host half lands.
-- [ ] ⬜ **Task 4.3**: Nothing writes `receipt_sender` into a team record yet, so no receipt counts:
-  the declaration and record side of Decision D5 (the admin and `declare` side, with a frozen
-  fixture), built with the host half.
+- [x] ✅ **Task 4.3**: The declaration and record side of Decision D5: the team key
+  `receipt_senders` (member handle to an account localpart; `declare/receiptsenders.go`, carried in
+  `team.json`, written only when declared) and `apply.DeriveRoster` writing the roster member's
+  `receipt_sender` from it. Purely additive: no existing fixture changed; the roster fixture
+  `proto/testdata/roster-receipt-sender.json` already froze the member field.
 
 ## Success Criteria
 
@@ -143,3 +145,7 @@ them, and one change on the LXC start path.
 ## Delivery & Milestones
 
 - Issue 113 and the host administrators' agreement to build the host half (on the issue).
+
+## Owner decisions
+
+- **Task 4.3, the `receipt_sender` writer:** the writer unit is the admin and `declare` side that writes the optional member field `receipt_sender` into a team record (frozen fixture), the one thing that makes a receipt count (Task 2.3); it needs no owner decision to start, because D5 is settled by the host administrators' answer on issue 113, so it waits only on the host half. Decision for the owner: when to build it. Options: (a) now, ahead of the host half, so the host administrators have a field to name; (b) with the host half. Recommended: (a).

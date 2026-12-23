@@ -30,9 +30,9 @@ func mustSeat(t *testing.T, s string) paths.SeatName {
 // B 2.2.1's verbs, every one, and no other.
 var bVerbs = []string{
 	"recv", "wait", "inbox", "reply", "batch", "say", "ping", "restart", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "questions",
-	"history", "verify", "permalink", "mail-notice", "media", "status", "dropped", "work", "failures", "version", "help",
+	"history", "verify", "permalink", "mail-notice", "media", "status", "dropped", "work", "brief", "failures", "version", "help",
 	"run", "link", "hook", "status-line", "whoami", "reach", "tls", "seat disconnected", "seat set-aside", "seat place-issued",
-	"seat place-lxc", "seat handle", "kit assemble", "skills check", "guest check", "guest find-claude", "guest place-bundle", "guest membership", "guest remove",
+	"seat place-lxc", "seat handle", "kit assemble", "kit prune", "skills check", "guest check", "guest find-claude", "guest place-bundle", "guest membership", "guest remove",
 }
 
 func TestTheTableIsBsVerbs(t *testing.T) {
@@ -77,7 +77,7 @@ func TestOutsideAreTheHooksN3csVerbsAndTheSends(t *testing.T) {
 		"hook", "status-line", "whoami",
 		"run", "link", "recv", "wait", "inbox", "status", "verify", "history", "seat disconnected", "reach",
 		"tls", "reply", "batch", "say", "ping", "restart", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "questions", "dropped",
-		"permalink", "work", "media", "mail-notice",
+		"permalink", "work", "media", "brief", "mail-notice",
 	}
 	if got := Outside(); !slices.Equal(got, want) {
 		t.Fatalf("Outside() = %q", got)
@@ -127,7 +127,7 @@ func TestTeamUses(t *testing.T) {
 		case TeamNone:
 		}
 	}
-	if !slices.Equal(one, []string{"reply", "batch", "say", "ping", "restart", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "verify", "permalink", "media", "work"}) {
+	if !slices.Equal(one, []string{"reply", "batch", "say", "ping", "restart", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "verify", "permalink", "media", "work", "brief"}) {
 		t.Errorf("single-team verbs %q", one)
 	}
 	if !slices.Equal(multi, []string{"recv", "wait", "inbox", "questions", "history", "status", "dropped"}) {
@@ -156,6 +156,7 @@ func TestUsageSpellsBsForms(t *testing.T) {
 		"work":              "teamchat work add|update|done|list [W<n>...] [--what TEXT] [--owner SEAT] [--waits-on TEXT] [--next-check TIME] [--link URL...] [--status S] [--team T]",
 		"version":           "teamchat version",
 		"help":              "teamchat help [<verb>|exit-codes]",
+		"brief":             "teamchat brief --to N [--team T]",
 		"run":               "teamchat run --claude|--plain --kind ccy|lxc|host|other [--key K] [--desired DIR] [--seat T/S...] [--state DIR] [--resume-recorded] [--kit DIR] [--extra-settings FILE] [--role coordinator|worker|deployer] [--floor MODEL] [--floor-effort EFFORT] -- CMD",
 		"seat set-aside":    "teamchat seat set-aside --team T [--state DIR]",
 		"seat place-issued": "teamchat seat place-issued --checkout DIR",

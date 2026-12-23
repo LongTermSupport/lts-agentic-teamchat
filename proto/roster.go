@@ -60,6 +60,7 @@ type Roster struct {
 	Limits        Limits
 	Failover      Failover
 	Comms         Comms
+	Policy        Policy
 }
 
 // Comms is the roster's optional `comms` key (Plan 00024): the two accounts of a team's comms
@@ -216,6 +217,9 @@ func DecodeRoster(v Value, server, team, mainRoom string) (Roster, error) {
 	}
 	if f.has("comms") {
 		r.Comms = decodeComms(f)
+	}
+	if f.has("policy") {
+		r.Policy = decodePolicy(f)
 	}
 	if f.rule != "" {
 		return Roster{}, &RosterError{Rule: f.rule}
@@ -393,6 +397,7 @@ func (r Roster) Validate(server, team, mainRoom string) error {
 		{r.validMembers(server), "members"},
 		{r.validNicknames(), "nickname"},
 		{r.validFailover(), "failover"},
+		{r.validPolicy(), rulePolicy},
 		{validSideRooms(r.Rooms, mainRoom), "rooms"},
 		{r.validComms(), "comms"},
 	}
@@ -527,6 +532,9 @@ func (r Roster) Encode() Value {
 	}
 	if r.Comms.set() {
 		out = append(out, M("comms", r.Comms.Encode()))
+	}
+	if !r.Policy.IsZero() {
+		out = append(out, M("policy", r.Policy.Encode()))
 	}
 	return Obj(out...)
 }
@@ -709,7 +717,7 @@ func (r Roster) validMembers(server string) bool {
 			liaisons += liveCount(m)
 		case RoleProbe:
 			probes++
-		case RoleWorker:
+		case RoleWorker, RoleReviewer, RoleCollaborator, RoleDeployer, RoleSuspended:
 		default:
 			return false
 		}
