@@ -163,3 +163,16 @@ unattached list; that noise is the accepted cost of a member left behind, and no
 opened before the floor. The UNVERIFIED read of the previous release's judge stays in the plan;
 option B stays the fallback only until the reader N ships, after which the index change is paid
 for.
+
+## 10. The post kinds of the key (a gap found at the build, for the reviewer)
+
+Sections 1 to 9 name the verbs `open`, `post`, `close` and `reopen` but not how each is encoded.
+Proposed, kept to what the question thread already does: the object of `teamchat.tracker` is
+`{"v":1,"n":N}` for the opening post, whose body starts `T<n> ` with a headline and whose
+relation is none; a later post in the thread has the same key with `n`, a relation of the thread
+form to the opening post (as a question's thread posts have), and a body of its own; `close` and
+`reopen` are optional booleans of the object, each valid only on a thread-related post and never
+both. No field names a human, a wait or a reason, so the exclusion by construction holds for
+every kind. The decoder refuses the other combinations by name. This adds the two booleans to
+the object of the key and no other key; the reader (N) takes all kinds and the verbs (N+1) write
+them.
