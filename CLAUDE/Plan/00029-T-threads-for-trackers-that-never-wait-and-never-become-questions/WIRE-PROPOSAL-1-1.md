@@ -200,13 +200,12 @@ released; the inline strings of the decoder tests are not the freeze.
 write it), so a plain post has two encodings there; the tracker key keeps the same for consistency
 and the writer (N+1) omits the false.
 
-**Check C3, the worst character.** The bound's headline term assumed 6 bytes per code point, which
-is the escape of a code point in the basic plane. If the codec writes an astral code point as two
-`\uXXXX` escapes it is 12 bytes, so the worst case is 120 x 12 = 1,440 for the headline, a record
-of about 2,310, rounded to 2,400, and `MaxTrackersStateBytes` = 96 x 2,400 + 1,024 = 231,424
-bytes. The test encodes a record whose headline is 120 astral code points through the codec and
-pins the size; if the codec writes them as raw UTF-8 (4 bytes each) the pin and the bound come
-down and this paragraph is corrected to the measured number.
+**Check C3, the worst character (measured).** The codec is Go's `encoding/json`, which writes a
+non-ASCII code point raw (an astral one is 4 bytes) and escapes only `<`, `>`, `&` and U+2028/9
+as `\uXXXX` (6 bytes). The test encodes a worst record (every number at 2^53, a 120 code point
+headline of each of `<`, `&`, U+2028, an astral character, an accented one and plain ASCII, the
+longest user id) and measures 973 bytes at most. `MaxTrackerRecordBytes` is 1,024 and
+`MaxTrackersStateBytes` = 96 x 1,024 + 1,024 = 99,328 bytes; the test pins both.
 
 **Check C2, the race.** `track open` waits for its own post's event to appear in the fold, with a
 timeout, before it says counted or not counted; on the timeout it reports "unknown: the post was
