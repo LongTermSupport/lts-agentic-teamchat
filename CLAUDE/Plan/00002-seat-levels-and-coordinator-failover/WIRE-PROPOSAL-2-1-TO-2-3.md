@@ -16,11 +16,11 @@ envelope writer is `proto/envelope.go` (`Entry.Lines`, `kindLines`), fed by
 
 ## 1. Summary of what changes on a wire or in a frozen format
 
-| Task | Store (strict decode)                                           | Delivery envelope                                                  | Room events                                                                            | Existing frozen fixture changed                 |
-| ---- | --------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| 2.1  | none                                                            | none                                                               | none                                                                                   | none                                            |
-| 2.2  | none                                                            | none                                                               | a retitle edit by a seat other than the question's sender is now honoured by the index | none                                            |
-| 2.3  | `Ping.coordinator` and `SendingPing.coordinator`, both optional | one new TIMEOUT line, `coordinator-now:`, only when it can be said | none                                                                                   | none: the new line exists only in a new fixture |
+| Task | Store (strict decode)                                           | Delivery envelope                                                  | Room events                                                                       | Existing frozen fixture changed                    |
+| ---- | --------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------- | -------------------------------------------------- |
+| 2.1  | none                                                            | none                                                               | none                                                                              | none                                               |
+| 2.2  | none (HELD, section 3)                                          | none                                                               | HELD: a retitle edit by a seat other than the question's sender would be honoured | none                                               |
+| 2.3  | `Ping.coordinator` and `SendingPing.coordinator`, both optional | one new TIMEOUT line, `coordinator-now:`, only when it can be said | none                                                                              | none: the new line exists only in two new fixtures |
 
 The design rule that keeps every existing fixture byte-identical: the new field and the new line
 are each written only when their claim holds, and are absent otherwise. A ping to a seat that never
@@ -36,6 +36,19 @@ and the liaison a read-only hold that never writes the index; every other seat h
 standby therefore has no index when it is promoted, and Task 1.7's `resumeUnanswered` has to build
 one from the room's head.
 
+Who is joined to the questions room today, read from the code: a member joins it only through
+`qread`/`qenter`, which run only for a seat whose `wantedRoom` names a room, so the non-parked
+coordinator and the non-parked liaison. No other seat's link joins it. Whether the homeserver
+side already invites or admits a standby (the admin tool's room setup) was not read for this
+document and is not determinable from the member code; it is a check the build starts with, on a
+real server, because a follower that cannot join holds nothing.
+
+Consequence to state, not hide: a standby that follows reads every question and every human answer
+in the room while it follows, which today only the coordinator and the liaison do. That widens who
+sees the human's posts to the declared standbys. It is the same disclosure the liaison already has,
+and a standby is a seat the team named to take the human surface over, but it is a change of
+audience and the reviewer is asked to approve it (section 5).
+
 Proposal: a third hold, the follower. A seat that is a declared standby (it is in
 `Roster.Failover.Standbys`, and `Roster.DeclaresStandby()` holds) and is not the coordinator
 folds the questions room into its own index and keeps that index in its store (the existing
@@ -43,14 +56,18 @@ questions keys, `checkQuestionsRoom`, unchanged), but never posts. The index is 
 coordinator keeps, so a promotion finds it current and the resume only has to cover the gap since
 the last sync.
 
-- `heldRoom` gains `follower bool`. `wantedRoom(r, self)` returns it for a non-coordinator,
-  non-liaison seat named in `r.Failover.Standbys` while `r.DeclaresStandby()`.
+- `heldRoom` carries one role value, not two booleans: `role` is one of `roleNone`,
+  `roleCoordinator`, `roleReader` (the liaison), `roleFollower`, with `room` set for all but none.
+  `qstate.reader` is replaced by the same value. Every consumer is a `switch` over the role that
+  names all four cases (the repository's exhaustive-switch rule, so a fifth role fails the build at
+  every site); no site tests a bool. `wantedRoom(r, self)` returns `roleFollower` for a
+  non-coordinator, non-liaison seat named in `r.Failover.Standbys` while `r.DeclaresStandby()`.
 - `setQRole` treats follower to coordinator as a promotion that keeps the held index (no drop, no
   rebuild; `resume` stays set so Task 1.7's replay still runs for the gap) and coordinator to
   follower as a demotion that keeps the index (the hand-back; today `qdemote` drops it).
 - `qstart` stops dropping the store for a follower (`dropOwed` is for a seat that holds none or
   only reads).
-- Every site that reads `qstate.reader` (`questions.go` lines near 198, 239, 435, 580 to 590, 694,
+- Every site that reads `qstate.reader`, each becoming a four-case switch (`questions.go` lines near 198, 239, 435, 580 to 590, 694,
   724, 743, 759, 769, and `questions_compose.go` near 83) is audited: a follower is like the
   reader in that it never composes (the verbs stay refused for it), and like the coordinator in
   that its index is folded and written.
@@ -68,9 +85,11 @@ Tests, first, each seen red:
 4. `TestADemotedFollowerKeepsItsIndex`: the hand-back leaves the standby's index in place and its
    verbs refused.
 5. `TestAFollowerCannotCompose`: `questions_compose.go`'s role refusal fires for a follower.
-6. Existing Task 1.7 and 4.2 tests pass unchanged.
+6. `TestAFollowerReadsTheWholeRoomWhileFollowing`: a standby's fold includes a human post and an
+   answer, so the audience change above is pinned, not incidental.
+7. Existing Task 1.7 and 4.2 tests pass unchanged.
 
-Acceptance: tests 1 to 6 green; no `proto/testdata` or `member/state` frozen sample differs
+Acceptance: tests 1 to 7 green; no `proto/testdata` or `member/state` frozen sample differs
 (`git diff --stat` on those paths is empty); coverage at or above the floor.
 
 Files and functions: `internal/member/teamsync/questions.go` (`wantedRoom`, `heldRoom`,
@@ -84,7 +103,22 @@ standby; (b) a follower that falls behind a long sync gap holds a stale index: t
 `reader` audit would let a follower post: test 5 and the roster-role refusal in the composer are
 two independent stops.
 
-## 3. Task 2.2: the acting coordinator may retitle any open question
+## 3. Task 2.2: the acting coordinator may retitle any open question (HELD: an owner decision)
+
+**Status of this section: HELD as drafted.** It is not tied to 2.1 or 2.3 and nothing in them
+depends on it. It is not built, and no code or fixture of it is started, until the owner decides
+that the capability is wanted at all, with the display gap below in view. The text below is the
+proposal as drafted, kept so the decision is made on something concrete; the reviewer's findings
+on it (W5, W6) are folded in.
+
+The alternative to price, not proposed: no cross-sender edit. The stand-in posts a visible
+companion post in the question's thread naming the new headline, and the index folds the companion
+post as the headline (a new, small event shape the index accepts only from the acting coordinator).
+A human sees the companion in any client, so there is no display gap, at the cost of a thread
+post per retitle and one new wire shape. Before any build of either form, a check against a real
+homeserver and Element shows what a human actually sees: the proposal's claim about `m.replace`
+below is from the client's documented behaviour, not observed here. The owner decides between the
+cross-sender edit, the companion post and neither.
 
 Today only the question's own sender may retitle it, in three places: `Composer.Retitle`
 (`proto/send.go`) refuses unless `r.Original.Sender == c.Self && q.From == c.Self`;
@@ -96,12 +130,20 @@ after a hand-back the primary cannot retitle the stand-in's.
 Proposal: the edit event keeps its form (a quiet `m.replace` of the root, `DecodeRetitle`
 unchanged) and the sender rule becomes: the sender of the root, or a seat the judge classed as the
 team's coordinator (`Verdict.Class == SenderCoordinator`, already computed by the judge from the
-verified roster, `proto/verdict.go`).
+verified roster, `proto/verdict.go`). One rule, chosen on purpose: the acting coordinator only,
+the seat the roster names as coordinator when the edit is judged. A seat that is only named in
+`Failover.Primary` or `Failover.Standbys` while another seat leads (the primary away, or a standby
+while the primary leads) may not retitle another's question. The skills and
+`docs/coordinator-failover.md` say so in those words.
 
 - `QuestionIndex.retitle`: `q.From != v.Event.Sender` becomes `q.From != v.Event.Sender && v.Class != SenderCoordinator`. The `n`, `asked_by`, `re`, `why` and `Question:` hash checks stay,
   so the edit can change the headline and nothing else.
-- `Composer.Retitle`: drop the two `Self` conditions; keep `class != SenderCoordinator` and
-  `q.EventID == r.Original.ID`. The refusal text for a non-coordinator is unchanged.
+- `Composer.Retitle`: the `r.Original.Sender == c.Self` condition is replaced, not dropped, by
+  `r.Original.Sender == q.From`: the original the caller supplies must be sent by the question's
+  recorded sender, so a mismatched `Original` (another seat's post, or a reply) is refused. Keep
+  `q.EventID == r.Original.ID`, and keep `class != SenderCoordinator`. The refusal text for a
+  non-coordinator is unchanged; a mismatched original is refused with the existing "not the
+  question's root" wording.
 - `retitlePost`: drop the `q.From != st.self` case; `msgQOtherSeat` stays for the closing verbs,
   which are not widened here (closing another seat's question still retitles only an own root; a
   later task if wanted).
@@ -117,16 +159,17 @@ Decision point for the reviewer, the one real risk of 2.2: a Matrix client such 
 applies an `m.replace` only from the root's own sender, so a human reading the room in such a
 client keeps seeing the old title on a cross-sender edit while every teamchat seat sees the new
 one. The alternative (a new event type that every client would show as a separate post) is a
-larger wire change and is not proposed. If the reviewer finds the display gap not acceptable,
-2.2 is held and the plan records it, not widened silently.
+larger wire change and is not proposed here; the companion post above is its cheaper form. The
+section is held (see the top), so the display gap is the owner's to weigh.
 
-A second risk, replay: `Class` is judged on the roster at the time of judging. An index rebuilt
-from history while the roster names a different coordinator drops a stand-in's earlier cross-sender
-retitle, so a headline can revert on a rebuild. Proposed fix, inside this task: the judge also
-classes as retitle-capable a sender named in `Roster.Failover.Primary` or `Failover.Standbys`;
-`Verdict` gains `Leader bool`, set by the judge, and `retitle` reads `v.Leader` instead of the
-class. A seat that never was a declared coordinator-capable seat cannot retitle another's
-question. Tests 5 and 6 below fix the behaviour.
+A second risk, replay, accepted as a cost of the one rule above: `Class` is judged on the roster
+at the time of judging. An index rebuilt from history after a hand-back drops the stand-in's
+earlier cross-sender retitle, because the stand-in is no longer the coordinator when the rebuild
+judges it, so that headline reverts to the asker's on a rebuild. The earlier draft's `Verdict.Leader`
+(any seat in `Failover.Primary` or `Standbys`) is withdrawn: it would let a standby retitle while
+the primary leads, which is the rule chosen against. Test 5 pins the reversion so it is a known
+behaviour and not a surprise; if the owner finds it unacceptable the rule is revisited, not
+widened silently.
 
 Tests, first, each seen red:
 
@@ -137,21 +180,26 @@ Tests, first, each seen red:
 3. `TestRetitleByTheOwnSenderStillWorks`: unchanged behaviour.
 4. `TestCrossSenderRetitleCannotChangeAnythingButTheHeadline`: a changed `why`, `re`, `asked_by` or
    hash is refused as today.
-5. `TestRetitleSurvivesARebuildAfterHandBack`: stand-in retitles, roster hands back, the index is
-   rebuilt from the room, the stand-in's headline holds.
-6. `TestRetitleByAnUndeclaredFormerCoordinatorIsRefusedOnRebuild`.
+5. `TestRetitleByAStandInRevertsOnARebuildAfterHandBack`: stand-in retitles, roster hands back,
+   the index is rebuilt from the room, the headline is the asker's again (the accepted cost).
+6. `TestRetitleByADeclaredStandbyWhileThePrimaryLeadsIsRefused`: the row for W6, a seat in
+   `Failover.Standbys` with the primary as coordinator; no change, in the fold and in the composer.
 7. `TestComposeRetitleOfAnotherSeatsQuestion` (`proto`, composer): composes for a coordinator,
-   refuses a worker; the old "was asked by another seat" refusal test is rewritten for the worker.
+   refuses a worker, and refuses an `Original` whose sender is not `q.From` (a mismatched
+   original, including one with the right id and another sender); the old "was asked by another
+   seat" refusal test is rewritten for the worker.
 8. `TestRetitleVerbOnAnotherSeatsQuestion` (`engine`): the verb posts the edit and reports
    `retitled`.
 9. An older-index fixture: the index that folds the same edit with only the old rule keeps the old
    headline, no error.
 
-Acceptance: tests 1 to 9 green; the existing `proto/testdata` fixtures byte-identical; the
-questions skills (both coordinator copies) say a coordinator may retitle any open question.
+Acceptance (only once the owner has decided): tests 1 to 9 green; the existing `proto/testdata`
+fixtures byte-identical; the questions skills (both coordinator copies) and
+`docs/coordinator-failover.md` say the acting coordinator, and only the acting coordinator, may
+retitle any open question.
 
 Files: `proto/send.go` (`Composer.Retitle`), `proto/questions_fold.go` (`retitle`),
-`proto/verdict.go` and the judge that sets `Class` (`Verdict.Leader`), `proto/content.go` (comment
+`proto/content.go` (comment
 of `Retitles` and `DecodeRetitle`: "its question" becomes "a question"),
 `internal/member/engine/questionsverbs.go` (`retitlePost`), `internal/member/kit/coordinator.txt`
 and `plugin/plugin/teamchat/skills/coordinator/SKILL.md` (kept identical, under the 32 KiB cap).
@@ -160,7 +208,9 @@ and `plugin/plugin/teamchat/skills/coordinator/SKILL.md` (kept identical, under 
 
 ### 4.1 The store field
 
-`state.Ping` (`member/state/store.go`) records `to` and not what each addressee was. Add one
+`state.Ping` (`member/state/store.go`) records `to` and not what each addressee was. In release N
+the field is decoded and checked and never written; in release N+1 it is written as the table says
+(the expand and contract plan is below). Add one
 optional key to it, and the same key to the in-flight record so a restart before the post is
 answered does not lose it:
 
@@ -172,36 +222,68 @@ answered does not lose it:
 `state.Ping` it adds. `Ping.check` and `SendingPing.check` gain the one rule above. It is a
 user id, not a role word, so no role vocabulary is stored and a coordinator that is renamed or
 re-declared is still compared by identity. A ping to several addressees records at most the one
-that was the coordinator; the others are unchanged.
+that was the coordinator; the others are unchanged. The key holds the recorded coordinator only
+when that coordinator is one of `to`; with several addressees (the ping goes to each in `to`) it
+names at most one of them, and the TIMEOUT line (4.2) is written only for the entry of that one.
 
 Decode of old stores: a store file written before the field has no key and decodes to `""`:
 tested with the existing frozen sample, which stays byte-identical. Encode omits it when empty,
 so a store with no such ping round-trips unchanged.
 
-Downgrade, said plainly: a store with the key, read by an older binary, is refused by that
-binary's strict decoder (unknown key). The store's `V` is not raised, because that would refuse
-the same file at the new binary's older siblings by version rather than by key, with the same
-effect; the plan accepts the refusal as the strict decode's behaviour and states it in
-`docs/coordinator-failover.md`. The key appears only for a ping sent to a coordinator, so it is
-common, not rare: this is a one-way upgrade. If the reviewer wants a downgrade path, the
-alternative is a sibling file for the claim, which is more code and not proposed.
+What a refusal does, read from the code. `decodeStrict` (`member/state/strict.go`) uses
+`DisallowUnknownFields`, so a binary that does not know `coordinator` refuses the whole store
+file with an `InvalidError` of code `schema`. The engine does not then fail to start: `load`
+(`internal/member/engine/teams.go`) sets the team `refused`, its health `Stopped = "store"`, and
+logs "the store is refused". That team gets no goroutine, receives nothing and sends nothing (the
+send path answers `CodeStore`), and the other teams of the same engine run. So a rolled-back
+binary runs without the team whose store holds the key, loudly in status and the log, and it never
+rewrites the store. The strict decoder is not loosened to avoid this.
+
+Expand, then contract, so that no rollback meets a key it cannot read (a one-way upgrade is
+withdrawn):
+
+1. Release N decodes `coordinator` (the field, its rule, the refusal tests) and never writes it:
+   the queue-time write is not in N. A store written by N has no such key, so every older and
+   newer binary reads it.
+2. Release N+1 writes it. N+1 ships only after N is the floor of every pin and every kit that
+   can run against these stores (the member binaries, the keeper's pin, the image's kit), so no
+   binary that cannot decode the key is left to read a store N+1 wrote.
+3. The plan records in its Decisions: never roll back below N once N+1 has written the key. The
+   repair for a refused store is stated in `docs/coordinator-failover.md`: run N or later against
+   it (the key is then read), or, with the team's pending pings accepted as lost, restore the
+   store from the last copy the keeper holds without the key; the strict decoder is never
+   loosened and the file is not edited by hand.
+
+The `V` of the store is not raised: that would refuse the same file by version rather than by
+key, with the same effect and without the expand step.
 
 ### 4.2 The envelope line
 
 One new line in a TIMEOUT entry of a ping (never in a question reminder), after `silent:` and
-before `authority:`; `kindLines` writes it, `Entry` gains `CoordinatorNow string`, the localpart of
-the current coordinator.
+before `authority:`; `kindLines` writes it, `Entry` gains `CoordinatorNow string`, the handle (the
+`<repo>.<n>+<seat>.<place>` form the other lines show, not its localpart) of the current
+coordinator.
 
-Format: `coordinator-now: <localpart> (<sentence>)`
+Format, exact, a statement of fact and not an instruction, the handle written once:
+`coordinator-now: the seat you pinged led this team when you sent it; the coordinator now is <handle>`
 
-Sentence, exact: `the seat you pinged led this team when you sent it and no longer does; send the ping to the coordinator now`
+What to do about it is left to the authority line, unchanged, which already says "send it again,
+ask someone else, or go on".
 
 Conditions, all required, else the line is absent and the entry is today's:
 
-1. the ping's `coordinator` key is set and equals the silent addressee's user id;
+1. the ping's `coordinator` key is set and equals the silent addressee's user id (so, for a ping
+   to several addressees where two are silent, the line is written only on the entry of the one
+   whose id equals the recorded `coordinator`; each silent addressee has its own TIMEOUT entry,
+   keyed by event and silent seat, so `silent:` holds that entry's one seat, and the other silent
+   addressee's entry has no line);
 2. the team's held roster is verified current and names a coordinator
    (`proto.ClaimCoordinator(current, name) == CoordinatorNamed`);
-3. that coordinator is not the silent addressee.
+3. that coordinator is not the silent addressee;
+4. that coordinator is not the entry's own recipient, the seat this session is. A standby
+   promoted after pinging the primary would otherwise be told "the coordinator now is" itself.
+   In that case nothing is written: no line, the entry is today's, and the model reads the
+   unchanged TIMEOUT. No different sentence is written for the case.
 
 A roster not verified current says nothing (no line), and a verified roster naming no coordinator
 says nothing (no line): no "no coordinator" wording is written, so the rule in
@@ -210,7 +292,8 @@ case as that rule needs. The sentence names no role word beyond "coordinator" an
 state.
 
 Slot grammar (`Entry.Lines`): a new slot `coordinator` checks `Kind == KindTimeout`, not a
-reminder, `validHandle(CoordinatorNow)`, and `CoordinatorNow != Silent`. A violation is a
+reminder, `validHandle(CoordinatorNow)`, `CoordinatorNow != Silent` and `CoordinatorNow` is not
+the entry's own recipient handle. A violation is a
 `SlotError{Slot: "coordinator"}`, the way `silent` is.
 
 The authority line is unchanged: its "send it again, ask someone else, or go on" already covers
@@ -221,7 +304,7 @@ the action.
 - `deliver.Timeout` (`internal/member/deliver/deliver.go`) gains `Coordinator string`, set by the
   engine, and `entry` copies it to `Entry.CoordinatorNow`.
 - `timeoutOf` (`internal/member/engine/deliver.go`) takes the held team's current coordinator and
-  sets `Timeout.Coordinator` only when conditions 1 to 3 hold; it is the one place they are
+  sets `Timeout.Coordinator` only when conditions 1 to 4 hold; it is the one place they are
   decided, through `ClaimCoordinator(teamRole.Current, coordinator)`, fed from `held.health`
   (`teamRole` in `internal/member/engine/hookview.go`).
 - `owedTimeouts` (`internal/member/engine/timeout.go`) is not changed: the line is decided when
@@ -236,6 +319,9 @@ Every existing fixture is byte-identical. New fixtures sit beside them.
 `proto/testdata/envelope/timeout.txt` (before and after, unchanged):
 
 ```
+teamchat delivery 3f9c2a71: 1 message on myteam (0 from humans, 0 from agents, 0 pings, 0 notices, 1 timeouts): myrepo.2+desk.podman (TIMEOUT)
+== 3f9c2a71 TIMEOUT, 1 entry: your own pings and questions not answered in time ==
+<<teamchat 3f9c2a71 1/1>>
 kind: TIMEOUT (a ping you sent was not answered in time)
 team: myteam
 to: this session, as myrepo.3+desk.lxc
@@ -244,9 +330,16 @@ verb: review
 ref: commit:example-org/myrepo@0123456789abcdef0123456789abcdef01234567
 silent: myrepo.2+desk.podman
 authority: none. A fact about your own ping: send it again, ask someone else, or go on.
+<<end teamchat 3f9c2a71 1/1>>
 ```
 
 `proto/testdata/envelope/timeout-reminder.txt`: unchanged (a reminder never has the line).
+
+There are two TIMEOUT fixture families, not one, and they differ: the framed proto fixture above
+(`id: $ppp...`, `verb: review`, a commit `ref:`) and
+`internal/member/deliver/testdata/timeout.txt` (`id: $ttt...`, `verb: ack`, `ref: -`), which the
+deliver tests build through the real builder. Both stay byte-identical, and each gets its own new
+file beside it, because a single shared file cannot match both texts.
 
 New `proto/testdata/envelope/timeout-coordinator.txt`, the first fixture of its kind, to be
 generated by `corpus_test.go` entry `timeout-coordinator` from `timeoutEntry()` with
@@ -263,14 +356,20 @@ id: $ppppppppppppppppppppppppppppppppppppppppppp
 verb: review
 ref: commit:example-org/myrepo@0123456789abcdef0123456789abcdef01234567
 silent: myrepo.2+desk.podman
-coordinator-now: myrepo.4+desk.podman (the seat you pinged led this team when you sent it and no longer does; send the ping to the coordinator now)
+coordinator-now: the seat you pinged led this team when you sent it; the coordinator now is myrepo.4+desk.podman
 authority: none. A fact about your own ping: send it again, ask someone else, or go on.
 <<end teamchat 3f9c2a71 1/1>>
 ```
 
+New `internal/member/deliver/testdata/timeout-coordinator.txt`, beside `timeout.txt`, the same
+text with that fixture's own fields (`id: $ttt...`, `verb: ack`, `ref: -`) and the same
+`coordinator-now:` line before `authority:`; `deliver_test.go`'s pinned map gains the key
+`timeout-coordinator`, which pins it through the real builder. The fixture additions are therefore
+two, and the commit that adds each states the review's approval of its line (the reviewer is
+asked about both, section 5).
+
 The first line's size and the delivery caps (`MaxEntryBytes` 9 KiB) are untouched: the line is
-under 200 bytes. `internal/member/deliver/deliver_test.go`'s pinned map gains the key
-`timeout-coordinator`, which pins the same text through the real builder.
+under 200 bytes.
 
 `proto/testdata/envelope/frame.txt` states no TIMEOUT line grammar and is unchanged.
 Both copies of the teamchat skill (`plugin/plugin/teamchat/skills/teamchat/SKILL.md`, which has the
@@ -278,7 +377,8 @@ line "TIMEOUT: a fact about your own ping or question") gain one clause naming `
 
 `member/state` frozen sample (`store_test.go`'s literal): unchanged; a second sample carrying
 `"coordinator":"@myrepo.2+desk.podman:..."` is added beside it as an accepting case, and a third
-with `coordinator` not in `to` as a refusing case.
+with `coordinator` not in `to` as a refusing case (store samples, not envelope fixtures; their
+approval is stated in the commit of the expand release, 4.1).
 
 ### 4.5 A delivery to an old reader
 
@@ -295,22 +395,37 @@ sent to another member.
 1. `member/state`: `TestAnOldPingDecodesWithNoCoordinator` (existing sample, field `""`, re-encodes
    byte-identical); `TestAPingRecordsItsCoordinator` round trip; refusals: `coordinator` not in
    `to`, not a user of the team's server, set on a `SendingPing` with a different target list.
-2. `engine`: `TestAPingToTheVerifiedCoordinatorRecordsIt`; `TestAPingToAWorkerRecordsNothing`;
+   Release N (expand): `TestReleaseNDecodesCoordinatorAndNeverWritesIt`: N's decoder accepts a
+   store carrying the key, and N's encoder omits it, so a store N rewrites has no `coordinator`
+   (the sample with the key decodes, re-encodes without it). Release N+1 adds the write and the
+   test that the key is written.
+2. `engine`: `TestAPingToTheVerifiedCoordinatorRecordsIt` (N+1 only; in N the same ping records
+   nothing); `TestAPingToAWorkerRecordsNothing`;
    `TestAPingWhenTheRosterIsNotVerifiedRecordsNothing`; `TestAPingSurvivesARestartWithItsCoordinator`
    (the in-flight record).
 3. `proto`: `TestATimeoutEntryNamesTheCoordinatorNow` (fixture `timeout-coordinator`);
    `TestTimeoutRefusesACoordinatorNowThatIsTheSilentOne`, a reminder with it, a non-TIMEOUT with it,
-   an invalid handle; each a named `SlotError{Slot: "coordinator"}`.
+   an invalid handle, a `CoordinatorNow` equal to the entry's own recipient handle; each a named
+   `SlotError{Slot: "coordinator"}`.
 4. `engine` and `deliver`: `TestATimeoutToAFormerCoordinatorNamesTheNewOne`; no line when the
    current coordinator is the same seat, when the roster is not verified current, when there is no
-   coordinator, for a ping with no recorded coordinator, for a reminder.
+   coordinator, for a ping with no recorded coordinator, for a reminder; the promoted-standby
+   case, `TestATimeoutToTheFormerCoordinatorWritesNoLineToItsNewCoordinator` (the recipient pinged
+   the primary, is now the coordinator itself: no line, the entry is today's); and the several
+   addressees case, `TestATimeoutOfTwoSilentAddresseesNamesTheCoordinatorOnlyOnTheRecordedOne`
+   (a ping to two seats, both silent, the recorded coordinator is one: two entries, the line on
+   that entry only).
 5. `qa/rules`: the analyzer `coordinatorabsence` testdata gains the new switch as a passing case;
    the build is run through the project gate to see it green.
 6. All existing fixtures and the frozen store sample pass unchanged.
 
 Acceptance: 1 to 6 green; `git diff --stat` shows the existing `proto/testdata/envelope/*.txt` and
 the store sample untouched, only additions; the go-qa gate green; the review's approval is stated
-in the commit message of each of the three fixture additions.
+in the commit message of each of the two envelope fixture additions
+(`proto/testdata/envelope/timeout-coordinator.txt` and
+`internal/member/deliver/testdata/timeout-coordinator.txt`), each with its own approval line;
+`internal/member/deliver/testdata/timeout.txt` is byte-identical; the release plan below holds
+(N decodes and never writes; N+1 ships only after N is every floor).
 
 Files and functions: `member/state/store.go` (`Ping`, `SendingPing`, `Ping.check`,
 `SendingPing.check`), `internal/member/engine/send.go` (where `SendingPing` is built, near line
@@ -319,18 +434,23 @@ Files and functions: `member/state/store.go` (`Ping`, `SendingPing`, `Ping.check
 `internal/member/deliver/deliver.go` (`Timeout`, `entry`), `proto/envelope.go` (`Entry`,
 `kindLines`), `proto/membership.go` (`ClaimCoordinator`, called only),
 `proto/corpus_test.go` and `proto/envelope_test.go` (fixture entry), `proto/testdata/envelope/`
-(one new file), `member/state/store_test.go`, `docs/coordinator-failover.md`.
+(one new file), `internal/member/deliver/deliver_test.go` and
+`internal/member/deliver/testdata/` (one new file), `member/state/store_test.go`,
+`docs/coordinator-failover.md`.
 
 ## 5. Order and what the reviewer is asked
 
-Order: 2.3's store field and line first (the only change of a frozen format), then 2.1, then 2.2,
-each on its own commit, each test first. 2.1 and 2.3 are independent of 2.2.
+Order: 2.3's store decode (release N, expand) and its line first, the write (release N+1,
+contract) only after N is the floor of every pin and kit, then 2.1; each on its own commit, each
+test first. 2.2 is held and is not in the order until the owner decides. 2.1 and 2.3 do not
+depend on it.
 
 The reviewer is asked to approve, line by line: the field name `coordinator` and its decode rule
-(section 4.1); the line name `coordinator-now:` and its exact sentence (4.2); the one-way
-upgrade of the store (4.1, "Downgrade"); the cross-sender `m.replace` and its display gap in
-Matrix clients (3, "Decision point"); the proposed `Verdict.Leader` for rebuild stability (3);
-and the follower hold in place of the reader's (2).
+(section 4.1); the expand and contract release plan and the "never roll back below N" record
+(4.1); the line name `coordinator-now:` and its exact sentence, with the recipient and
+several-addressee conditions (4.2); both new fixtures (4.4); and the follower hold in place of
+the reader's, with the wider audience of the questions room (2). Section 3 (2.2) is not asked of
+the reviewer: it is the owner's decision, held.
 
 ## 6. Not decided here
 
