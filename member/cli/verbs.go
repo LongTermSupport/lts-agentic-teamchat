@@ -201,6 +201,7 @@ const (
 	verbPlaceLXC    = "seat place-lxc"
 	verbSeatHandle  = "seat handle"
 	verbKitAssemble = "kit assemble"
+	verbKitPrune    = "kit prune"
 	verbSkillsCheck = "skills check"
 )
 
@@ -421,6 +422,11 @@ var table = []Verb{
 		Name:  verbKitAssemble,
 		Flags: []Flag{{Name: "into", Value: valueDir, Required: true, check: checkDir}},
 		Does:  "assembles this build's host kit (program, plugin, hooks, skill, settings) into its own empty digest directory; run by the install play",
+	},
+	{
+		Name:  verbKitPrune,
+		Flags: []Flag{{Name: "root", Value: valueDir, check: checkDir}, {Name: "apply"}},
+		Does:  "lists the kits of the host's kit root with a verdict each (current, in use by named processes, the one step back kept to roll back to, or removable); with --apply it removes only the removable ones, under the root's lock; run by hand as root, never scheduled",
 	},
 	{
 		Name: verbSkillsCheck,
