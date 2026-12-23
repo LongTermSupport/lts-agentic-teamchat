@@ -10,14 +10,19 @@ import (
 	"time"
 )
 
-// pruneRoot makes a kit root holding the named kits, the first one's age the oldest, each a
-// minute newer than the one before, with current naming cur; and returns the root.
+// dg is the digest-shaped name of the kit a test calls by one hex character: the only directories
+// a kit root's pruning treats as kits are named like a digest.
+func dg(c string) string { return strings.Repeat(c, 16) }
+
+// pruneRoot makes a kit root holding the kits named by their hex character (see dg), the first
+// one's age the oldest, each a minute newer than the one before, with current naming cur; and
+// returns the root.
 func pruneRoot(t *testing.T, cur string, kits ...string) string {
 	t.Helper()
 	root := t.TempDir()
 	base := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
 	for i, k := range kits {
-		dir := filepath.Join(root, k)
+		dir := filepath.Join(root, dg(k))
 		if err := os.Mkdir(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -30,7 +35,7 @@ func pruneRoot(t *testing.T, cur string, kits ...string) string {
 		}
 	}
 	if cur != "" {
-		if err := os.Symlink(cur, filepath.Join(root, "current")); err != nil {
+		if err := os.Symlink(dg(cur), filepath.Join(root, "current")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -141,23 +146,23 @@ func TestPruneApplyRemovesExactlyTheRemovable(t *testing.T) {
 	// oldest to newest: a b c d e; current c, d is previous, b is in use, a and e are removable.
 	root := pruneRoot(t, "c", "a", "b", "c", "d", "e")
 	// e is newest, so e is previous; d is removable.
-	scan := func() ([]Use, error) { return []Use{{PID: 7, Kit: "b"}}, nil }
+	scan := func() ([]Use, error) { return []Use{{PID: 7, Kit: dg("b")}}, nil }
 	plan, err := Prune(root, true, scan)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"a", "d"}; !slices.Equal(plan.Removed, want) {
+	if want := []string{dg("a"), dg("d")}; !slices.Equal(plan.Removed, want) {
 		t.Fatalf("removed %v, want %v", plan.Removed, want)
 	}
 	if len(plan.Verdicts) != 5 {
 		t.Fatalf("verdicts %v", plan.Verdicts)
 	}
-	for _, kept := range []string{"b", "c", "e", "current"} {
+	for _, kept := range []string{dg("b"), dg("c"), dg("e"), "current"} {
 		if _, err := os.Lstat(filepath.Join(root, kept)); err != nil {
 			t.Fatalf("%s: %v", kept, err)
 		}
 	}
-	for _, gone := range []string{"a", "d"} {
+	for _, gone := range []string{dg("a"), dg("d")} {
 		if _, err := os.Lstat(filepath.Join(root, gone)); err == nil {
 			t.Fatalf("%s is still there", gone)
 		}
@@ -198,7 +203,7 @@ func TestPruneWithADanglingCurrentErrorsAndRemovesNothing(t *testing.T) {
 	if _, err := Prune(root, true, noUses); !errors.Is(err, ErrUnjudgeable) {
 		t.Fatalf("err %v, want ErrUnjudgeable", err)
 	}
-	for _, k := range []string{"a", "b", "c"} {
+	for _, k := range []string{dg("a"), dg("b"), dg("c")} {
 		if _, err := os.Stat(filepath.Join(root, k)); err != nil {
 			t.Fatal(err)
 		}
@@ -207,11 +212,11 @@ func TestPruneWithADanglingCurrentErrorsAndRemovesNothing(t *testing.T) {
 
 func TestPruneReadsAnAbsoluteCurrent(t *testing.T) {
 	root := pruneRoot(t, "", "a", "b", "c")
-	if err := os.Symlink(filepath.Join(root, "c"), filepath.Join(root, "current")); err != nil {
+	if err := os.Symlink(filepath.Join(root, dg("c")), filepath.Join(root, "current")); err != nil {
 		t.Fatal(err)
 	}
 	plan, err := Prune(root, true, noUses)
-	if err != nil || !slices.Equal(plan.Removed, []string{"a"}) {
+	if err != nil || !slices.Equal(plan.Removed, []string{dg("a")}) {
 		t.Fatalf("plan %+v, %v; want a removed", plan, err)
 	}
 }
@@ -241,7 +246,7 @@ func TestPruneNeverTreatsStagingLockLinksOrDotNamesAsKits(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := os.Symlink("a", filepath.Join(root, "alias")); err != nil {
+	if err := os.Symlink(dg("a"), filepath.Join(root, "alias")); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "plain"), []byte("x"), 0o644); err != nil {
@@ -254,10 +259,10 @@ func TestPruneNeverTreatsStagingLockLinksOrDotNamesAsKits(t *testing.T) {
 	if len(plan.Verdicts) != 3 {
 		t.Fatalf("verdicts %v, want the three kits only", plan.Verdicts)
 	}
-	if !slices.Equal(plan.Removed, []string{"a"}) {
+	if !slices.Equal(plan.Removed, []string{dg("a")}) {
 		t.Fatalf("removed %v, want a", plan.Removed)
 	}
-	for _, kept := range []string{"x.assembling", ".hidden", "alias", "plain", lockName, "current", "b", "c"} {
+	for _, kept := range []string{"x.assembling", ".hidden", "alias", "plain", lockName, "current", dg("b"), dg("c")} {
 		if _, err := os.Lstat(filepath.Join(root, kept)); err != nil {
 			t.Fatalf("%s: %v", kept, err)
 		}
@@ -270,7 +275,7 @@ func TestPruneApplyWithOnlyCurrentRemovesNothing(t *testing.T) {
 	if err != nil || len(plan.Removed) != 0 {
 		t.Fatalf("plan %+v, %v", plan, err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "a")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, dg("a"))); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -279,7 +284,7 @@ func TestPruneAUseNamingAKitNotInTheRootChangesNothing(t *testing.T) {
 	root := pruneRoot(t, "c", "a", "b", "c")
 	scan := func() ([]Use, error) { return []Use{{PID: 1, Kit: "ghost"}}, nil }
 	plan, err := Prune(root, true, scan)
-	if err != nil || !slices.Equal(plan.Removed, []string{"a"}) {
+	if err != nil || !slices.Equal(plan.Removed, []string{dg("a")}) {
 		t.Fatalf("plan %+v, %v; want only a removed", plan, err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "ghost")); err == nil {
@@ -294,19 +299,19 @@ func TestPruneCatchesCurrentMovedAfterTheVerdict(t *testing.T) {
 		if err := os.Remove(filepath.Join(root, "current")); err != nil {
 			t.Error(err)
 		}
-		if err := os.Symlink("a", filepath.Join(root, "current")); err != nil {
+		if err := os.Symlink(dg("a"), filepath.Join(root, "current")); err != nil {
 			t.Error(err)
 		}
 		return nil, nil
 	}
 	plan, err := Prune(root, true, scan)
-	if err == nil || !strings.Contains(err.Error(), "a") {
+	if err == nil || !strings.Contains(err.Error(), dg("a")) {
 		t.Fatalf("err %v, want one naming the kit a", err)
 	}
 	if len(plan.Removed) != 0 {
 		t.Fatalf("removed %v after current moved", plan.Removed)
 	}
-	for _, k := range []string{"a", "b", "c"} {
+	for _, k := range []string{dg("a"), dg("b"), dg("c")} {
 		if _, err := os.Stat(filepath.Join(root, k)); err != nil {
 			t.Fatalf("%s: %v", k, err)
 		}
@@ -315,27 +320,27 @@ func TestPruneCatchesCurrentMovedAfterTheVerdict(t *testing.T) {
 
 func TestPruneStopsAtTheFirstRemovalFailure(t *testing.T) {
 	root := pruneRoot(t, "d", "a", "b", "c", "d", "e")
-	// removable: a, b (c is previous? newest other is e). Make a unremovable: a non-empty
-	// directory inside a read-only directory.
-	if err := os.Chmod(filepath.Join(root, "a"), 0o500); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := os.Chmod(filepath.Join(root, "a"), 0o755); err != nil {
-			t.Error(err)
-		}
-	})
+	// removable: a, b, c. Make a unremovable: a read-only directory that holds a file.
 	if os.Geteuid() == 0 {
 		t.Skip("root removes read-only directories")
 	}
+	aside := filepath.Join(root, "."+dg("a")+".removing")
+	if err := os.Chmod(filepath.Join(root, dg("a")), 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(aside, 0o755); err != nil {
+			t.Error(err)
+		}
+	})
 	plan, err := Prune(root, true, noUses)
-	if err == nil || !strings.Contains(err.Error(), "a") {
+	if err == nil || !strings.Contains(err.Error(), dg("a")) {
 		t.Fatalf("err %v, want one naming a", err)
 	}
 	if len(plan.Removed) != 0 || len(plan.Verdicts) != 5 {
 		t.Fatalf("plan %+v", plan)
 	}
-	if _, err := os.Stat(filepath.Join(root, "b")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, dg("b"))); err != nil {
 		t.Fatalf("b was removed after a failed: %v", err)
 	}
 }

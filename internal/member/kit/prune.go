@@ -9,7 +9,9 @@ import (
 )
 
 // Entry is one kit directory of a kit root: its digest name and when it was last modified, which
-// orders the kits for "the one step back".
+// orders the kits for "the one step back". Mod is the kit directory's own mtime, which only
+// entries added or removed directly inside it change: it is not a reliable time the kit was
+// placed, and the ordering by it is only as good as that.
 type Entry struct {
 	Name string
 	Mod  time.Time
@@ -62,7 +64,8 @@ type Verdict struct {
 // an error and removes nothing.
 var ErrUnjudgeable = errors.New("the kit root cannot be judged")
 
-// Judge is the verdict of every kit of a root, in name order. current is the kit the root's
+// Judge is the verdict of every kit of a root, in name order. "The most recently modified" below is
+// by Entry.Mod, the kit directory's own mtime, which is not a reliable placement time. current is the kit the root's
 // current link names. A kit stays if it is current, if a running process names it (listing the
 // pids), or if it is the most recently modified of the others (ties by name, so the choice is the
 // same on every run); every other kit is Removable. A current that names no listed kit, or none at

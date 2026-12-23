@@ -94,6 +94,21 @@ func TestKitPruneFailureIsAFailure(t *testing.T) {
 	}
 }
 
+// A root that is not clean (a trailing slash, a doubled separator) is refused as a usage error
+// before anything is looked at, so a kit's path never spells differently from the processes'.
+func TestKitPruneRefusesAnUncleanRoot(t *testing.T) {
+	got := fakePruning(t, prunePlan, nil)
+	for _, root := range []string{"/other//kit", "/other/kit/", "/other/../kit"} {
+		var w world
+		if code := w.run(digest, "kit", "prune", "--root", root); code == term.ExitOK {
+			t.Fatalf("the root %q was accepted", root)
+		}
+	}
+	if got.calls != 0 {
+		t.Fatal("the pruning ran for a refused root")
+	}
+}
+
 // The verb is for the host's root only: a root that is not an absolute clean directory is refused
 // as a usage error before anything is looked at.
 func TestKitPruneRefusesARelativeRoot(t *testing.T) {
