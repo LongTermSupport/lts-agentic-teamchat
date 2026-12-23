@@ -9,13 +9,14 @@ units. Each says who builds it, what it is given, and how anyone can tell it is 
 
 The adapter's `proxy.Runner` has one method, `Run(ctx, Job) (RawResult, error)`. `Job` carries the
 sanitised mail text, an inbox id and a job id; `RawResult` is bytes. A real runner starts the
-untrusted-data proxy of [ADAPTER-CONTRACT.md](ADAPTER-CONTRACT.md) (the section "The reader is an
-untrusted-data proxy") and returns what it answered.
+untrusted-data proxy and returns what it answered. [ADAPTER-CONTRACT.md](ADAPTER-CONTRACT.md) gives
+the proxy as a fresh-context Claude Code job with no tools, no network, no credential and an empty
+throwaway directory; the rest below is from the section "The reader is an untrusted-data proxy" of
+[INJECTION-DEFENCE.md](INJECTION-DEFENCE.md).
 
-- **Inputs:** the `Job` above; the contract's description of the proxy: a fresh-context Claude
-  Code session, one per item, with no tools, no network, no credential and an empty throwaway
-  directory; auto-memory, any Write tool and the persisted transcript off; its own hooks-daemon
-  configuration; instructed by the coordinator's text, not by the mail.
+- **Inputs:** the `Job` above; the description of the proxy: one job per item, so no injected text
+  survives into the next; auto-memory, any Write tool and the persisted transcript off; its own
+  hooks-daemon configuration; instructed by the coordinator's text, not by the mail.
 - **Output:** the proxy's single JSON answer as bytes. The adapter parses it with `proxy.Parse`
   (8 KiB at most, unknown and duplicate keys refused, closed enumerations); the runner never
   repairs, trims or defaults it.
@@ -56,7 +57,7 @@ seat's reading rule and the `comms` declaration, shipped switched off.
 Task 1.4: the sender's allow-list check, the adapter's own approval check (`teamchat verify` run as
 an enrolled account), the scrub, and the contract's outbound test list, shipped switched off.
 
-- **Inputs:** Unit B's credentials, Unit C's accounts, the contract's "Outbound rules" and "Tests
+- **Inputs:** Unit B's credentials, Unit C's accounts, the contract's "Outbound rules (email)" and "Tests
   the adapter's outbound path needs".
 - **Acceptance:** every test in that list passes; a request from anyone but the roster's current
   coordinator in mail-out is ignored; a human's message there is an approval candidate only.
