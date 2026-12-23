@@ -12,6 +12,12 @@ import (
 
 const scanRoot = "/var/lib/teamchat/kit"
 
+// The kits the scan tests name: digest-shaped, as a kit's directory is.
+var (
+	k1, k2, k3, k7, k8, k9 = dg("1"), dg("2"), dg("3"), dg("7"), dg("8"), dg("9")
+	ka, kb, kc, kf, kq     = dg("a"), dg("b"), dg("c"), dg("f"), dg("e")
+)
+
 // failFS fails the open of chosen files with the chosen error, after the directory listing named them.
 type failFS struct {
 	fs.FS
@@ -59,12 +65,12 @@ func scan(t *testing.T, p fs.FS) []Use {
 // A process names a kit by an environment value or by a command-line word, at the kit or below it.
 func TestScanUsesEnvironAndCmdline(t *testing.T) {
 	p := proc(map[string][2][]byte{
-		"10": {nul("HOME=/root", "TEAMCHAT_KIT="+scanRoot+"/d1"), nul("sh")},
-		"11": {nul("HOME=/root"), nul("run", scanRoot+"/d2/bin/teamchat", "-x")},
-		"12": {nul("A=" + scanRoot + "/d3"), nul("--kit=" + scanRoot + "/d3")},
+		"10": {nul("HOME=/root", "TEAMCHAT_KIT="+scanRoot+"/"+k1+""), nul("sh")},
+		"11": {nul("HOME=/root"), nul("run", scanRoot+"/"+k2+"/bin/teamchat", "-x")},
+		"12": {nul("A=" + scanRoot + "/" + k3 + ""), nul("--kit=" + scanRoot + "/" + k3 + "")},
 	})
 	got := scan(t, p)
-	want := []Use{{10, "d1"}, {11, "d2"}, {12, "d3"}}
+	want := []Use{{10, k1}, {11, k2}, {12, k3}}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
@@ -76,7 +82,7 @@ func TestScanUsesIgnoresNonKits(t *testing.T) {
 	p := proc(map[string][2][]byte{
 		"10": {nul("A=" + scanRoot + "x"), nul("x")},
 		"11": {nul("A=" + scanRoot + "/current"), nul(scanRoot + "/current/bin/x")},
-		"12": {nul("A=" + scanRoot + "/d2.assembling/f"), nul(scanRoot)},
+		"12": {nul("A=" + scanRoot + "/" + k2 + ".assembling/f"), nul(scanRoot)},
 		"13": {nul("A=" + scanRoot + "/"), nul(scanRoot + "x/d1")},
 		"14": {nul("A=/other/kit/d1"), nul("x")},
 	})
@@ -88,15 +94,15 @@ func TestScanUsesIgnoresNonKits(t *testing.T) {
 // Several words of one process naming one kit give one Use; the result is ordered by pid then kit.
 func TestScanUsesOrderAndDedupe(t *testing.T) {
 	p := proc(map[string][2][]byte{
-		"100": {nul("A=" + scanRoot + "/b"), nul(scanRoot + "/b/x")},
-		"9":   {nul("A=" + scanRoot + "/z"), nul(scanRoot + "/a/x")},
-		"20":  {nul("A=" + scanRoot + "/c"), nul("x")},
+		"100": {nul("A=" + scanRoot + "/" + kb), nul(scanRoot + "/" + kb + "/x")},
+		"9":   {nul("A=" + scanRoot + "/" + kf), nul(scanRoot + "/" + ka + "/x")},
+		"20":  {nul("A=" + scanRoot + "/" + kc), nul("x")},
 	})
-	p["abc/environ"] = &fstest.MapFile{Data: nul("A=" + scanRoot + "/q")}
+	p["abc/environ"] = &fstest.MapFile{Data: nul("A=" + scanRoot + "/" + kq)}
 	p["self"] = &fstest.MapFile{Mode: fs.ModeDir}
 	p["version"] = &fstest.MapFile{Data: []byte("Linux")}
 	got := scan(t, p)
-	want := []Use{{9, "a"}, {9, "z"}, {20, "c"}, {100, "b"}}
+	want := []Use{{9, ka}, {9, kf}, {20, kc}, {100, kb}}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
@@ -114,15 +120,15 @@ func TestScanUsesKernelThread(t *testing.T) {
 // A process that exited between the listing and the read is gone: its absence is the answer.
 func TestScanUsesVanishedProcessSkipped(t *testing.T) {
 	p := proc(map[string][2][]byte{
-		"10": {nul("A=" + scanRoot + "/d1"), nul("x")},
-		"11": {nul("A=" + scanRoot + "/d2"), nul("x")},
+		"10": {nul("A=" + scanRoot + "/" + k1 + ""), nul("x")},
+		"11": {nul("A=" + scanRoot + "/" + k2 + ""), nul("x")},
 	})
 	for _, file := range []string{"11/environ", "11/cmdline"} {
 		got, err := ScanUses(failFS{p, map[string]error{file: fs.ErrNotExist}}, scanRoot)
 		if err != nil {
 			t.Fatalf("%s: %v", file, err)
 		}
-		if want := []Use{{10, "d1"}}; !slices.Equal(got, want) {
+		if want := []Use{{10, k1}}; !slices.Equal(got, want) {
 			t.Fatalf("%s: got %+v, want %+v", file, got, want)
 		}
 	}
@@ -131,7 +137,7 @@ func TestScanUsesVanishedProcessSkipped(t *testing.T) {
 // A read that could not look is a failure naming the pid and file, never "nothing uses it".
 func TestScanUsesReadErrorFails(t *testing.T) {
 	p := proc(map[string][2][]byte{
-		"10": {nul("A=" + scanRoot + "/d1"), nul("x")},
+		"10": {nul("A=" + scanRoot + "/" + k1 + ""), nul("x")},
 		"11": {nul("x"), nul("x")},
 	})
 	for _, file := range []string{"11/environ", "11/cmdline"} {
@@ -172,11 +178,11 @@ func link(p fstest.MapFS, name, target string) {
 // The kit's root may occur anywhere in a word or a list value, not only at its start.
 func TestScanUsesRootInsideWord(t *testing.T) {
 	p := proc(map[string][2][]byte{
-		"10": {nul("PATH=/usr/bin:" + scanRoot + "/d2/bin:/bin"), nul("claude", "--plugin-dir="+scanRoot+"/d1/plugin")},
+		"10": {nul("PATH=/usr/bin:" + scanRoot + "/" + k2 + "/bin:/bin"), nul("claude", "--plugin-dir="+scanRoot+"/"+k1+"/plugin")},
 		"11": {nul("A=" + scanRoot + "x/d9:" + scanRoot + "/b=c:" + scanRoot + "/ws pace"), nul("x")},
 	})
 	got := scan(t, p)
-	want := []Use{{10, "d1"}, {10, "d2"}}
+	want := []Use{{10, k1}, {10, k2}}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
@@ -185,15 +191,15 @@ func TestScanUsesRootInsideWord(t *testing.T) {
 // A kit held only by the working directory, the executable or an open file is in use.
 func TestScanUsesLinks(t *testing.T) {
 	p := proc(map[string][2][]byte{"10": {nul("x"), nul("x")}, "11": {nul("x"), nul("x")}})
-	link(p, "10/cwd", scanRoot+"/d1/work")
-	link(p, "10/exe", scanRoot+"/d2/bin/teamchat (deleted)")
-	link(p, "10/fd/3", scanRoot+"/d3/log")
+	link(p, "10/cwd", scanRoot+"/"+k1+"/work")
+	link(p, "10/exe", scanRoot+"/"+k2+"/bin/teamchat (deleted)")
+	link(p, "10/fd/3", scanRoot+"/"+k3+"/log")
 	link(p, "10/fd/4", "/tmp/other")
 	link(p, "10/fd/5", scanRoot+"x/d8")
 	link(p, "10/fd/6", "socket:["+scanRoot+"/d7]")
 	link(p, "11/cwd", scanRoot+"/current/x")
 	got := scan(t, p)
-	want := []Use{{10, "d1"}, {10, "d2"}, {10, "d3"}}
+	want := []Use{{10, k1}, {10, k2}, {10, k3}}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
 	}
@@ -202,14 +208,14 @@ func TestScanUsesLinks(t *testing.T) {
 // A link that is gone (a kernel thread's exe, an fd that closed) or a process whose fd directory is
 // gone contributes nothing; a link that could not be read fails the scan naming it.
 func TestScanUsesLinkErrors(t *testing.T) {
-	p := proc(map[string][2][]byte{"10": {nul("A=" + scanRoot + "/d1"), nul("x")}})
+	p := proc(map[string][2][]byte{"10": {nul("A=" + scanRoot + "/" + k1 + ""), nul("x")}})
 	link(p, "10/cwd", "/")
 	link(p, "10/exe", "/bin/x")
 	link(p, "10/fd/3", "/dev/null")
 	for _, name := range []string{"10/cwd", "10/exe", "10/fd/3", "10/fd"} {
 		for _, gone := range []error{fs.ErrNotExist, &fs.PathError{Op: "readlink", Path: name, Err: syscall.ESRCH}} {
 			got, err := ScanUses(failFS{p, map[string]error{name: gone}}, scanRoot)
-			if err != nil || !slices.Equal(got, []Use{{10, "d1"}}) {
+			if err != nil || !slices.Equal(got, []Use{{10, k1}}) {
 				t.Fatalf("%s gone: got %+v, %v", name, got, err)
 			}
 		}
@@ -223,14 +229,32 @@ func TestScanUsesLinkErrors(t *testing.T) {
 // ESRCH from environ or cmdline means the process is gone, as ErrNotExist does.
 func TestScanUsesESRCHSkipped(t *testing.T) {
 	p := proc(map[string][2][]byte{
-		"10": {nul("A=" + scanRoot + "/d1"), nul("x")},
-		"11": {nul("A=" + scanRoot + "/d2"), nul("x")},
+		"10": {nul("A=" + scanRoot + "/" + k1 + ""), nul("x")},
+		"11": {nul("A=" + scanRoot + "/" + k2 + ""), nul("x")},
 	})
 	for _, file := range []string{"11/environ", "11/cmdline"} {
 		esrch := &fs.PathError{Op: "open", Path: file, Err: syscall.ESRCH}
 		got, err := ScanUses(failFS{p, map[string]error{file: esrch}}, scanRoot)
-		if err != nil || !slices.Equal(got, []Use{{10, "d1"}}) {
+		if err != nil || !slices.Equal(got, []Use{{10, k1}}) {
 			t.Fatalf("%s: got %+v, %v", file, got, err)
 		}
+	}
+}
+
+// A kit named at the end of a shell string, in quoted or JSON text, or before any other character
+// that is not a digest character, is still named: the digest-shaped prefix is the kit.
+func TestScanUsesTakesTheDigestPrefixOfTheText(t *testing.T) {
+	p := proc(map[string][2][]byte{
+		"10": {nul("x"), nul("sh", "-c", "cd "+scanRoot+"/"+k1+" && run")},
+		"11": {nul("x"), nul(`{"kit":"` + scanRoot + "/" + k2 + `"}`)},
+		"12": {nul("A=" + scanRoot + "/" + k3 + "=x"), nul("x")},
+		"13": {nul("x"), nul("echo '" + scanRoot + "/" + k7 + "';")},
+		"14": {nul("x"), nul(scanRoot + "/" + k8 + ".assembling")},
+		"15": {nul("x"), nul(scanRoot + "/" + k9[:15])},
+	})
+	got := scan(t, p)
+	want := []Use{{10, k1}, {11, k2}, {12, k3}, {13, k7}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }

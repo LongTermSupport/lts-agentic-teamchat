@@ -78,3 +78,4 @@ owner's decision; this plan builds the by-hand verb.
   `Place` under the lock, `kit.Prune`, and the `kit prune` verb; local gate green on `66c9bcc3`.
   Every test file there was seen compile-red first, none seen red on behaviour. Phase 3 waits on
   the independent review of the root-run code and the coordinator's word.
+- Known residual: a hand rollback that points current at a removable kit after the second look and during removal finds a path that dangles, not a half-removed kit (the kit was renamed away first).

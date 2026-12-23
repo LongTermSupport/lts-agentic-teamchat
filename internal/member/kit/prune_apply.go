@@ -147,12 +147,24 @@ func finishLeftovers(root string) ([]string, error) {
 		if !isLeftover(e.Name()) || !e.Type().IsDir() {
 			continue
 		}
-		if err := removeKit(filepath.Join(root, e.Name())); err != nil {
-			return cleaned, fmt.Errorf("finishing the removal of the leftover %s: %w", e.Name(), err)
+		if err := finishLeftover(root, filepath.Join(root, e.Name())); err != nil {
+			return cleaned, err
 		}
 		cleaned = append(cleaned, e.Name())
 	}
 	return cleaned, nil
+}
+
+// finishLeftover removes one leftover directory, after the same mount-point check a kit gets. A
+// failure names the directory and what to do with it.
+func finishLeftover(root, dir string) error {
+	if err := sameDevice(root, dir); err != nil {
+		return fmt.Errorf("not removing the leftover %s: %w; remove it by hand, then run the prune again", dir, err)
+	}
+	if err := removeKit(dir); err != nil {
+		return fmt.Errorf("finishing the removal of the leftover %s: %w; remove it by hand, then run the prune again", dir, err)
+	}
+	return nil
 }
 
 // removeOne removes the kit: it looks at current, checks the kit is all on the root's device,

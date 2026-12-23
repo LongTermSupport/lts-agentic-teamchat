@@ -20,6 +20,7 @@ type prunedKits struct {
 func fakePruning(t *testing.T, plan kit.Plan, fail error) *prunedKits {
 	t.Helper()
 	got := &prunedKits{}
+	fakeOtherNamespaces(t, 0, nil)
 	was := pruneKits
 	t.Cleanup(func() { pruneKits = was })
 	pruneKits = func(root string, apply bool) (kit.Plan, error) {
@@ -119,5 +120,51 @@ func TestKitPruneRefusesARelativeRoot(t *testing.T) {
 	}
 	if got.calls != 0 {
 		t.Fatal("the pruning ran for a refused root")
+	}
+}
+
+// fakeOtherNamespaces replaces the count of processes in other mount namespaces.
+func fakeOtherNamespaces(t *testing.T, n int, fail error) {
+	t.Helper()
+	was := countOtherNamespaces
+	t.Cleanup(func() { countOtherNamespaces = was })
+	countOtherNamespaces = func() (int, error) { return n, fail }
+}
+
+// The processes in other mount namespaces are counted and said on stderr on a dry run and on an
+// apply alike; the exit status and stdout are unchanged by it, and with none nothing is said.
+func TestKitPruneSaysHowManyProcessesWereNotJudged(t *testing.T) {
+	for _, args := range [][]string{{"kit", "prune"}, {"kit", "prune", "--apply"}} {
+		fakePruning(t, prunePlan, nil)
+		fakeOtherNamespaces(t, 3, nil)
+		var w world
+		if code := w.run(digest, args...); code != term.ExitOK {
+			t.Fatalf("%v: exit %d: %s", args, code, w.err.String())
+		}
+		if want := "3 process(es) in other mount namespaces were not judged\n"; !strings.Contains(w.err.String(), want) {
+			t.Errorf("%v: stderr %q lacks %q", args, w.err.String(), want)
+		}
+		if strings.Contains(w.out.String(), "not judged") {
+			t.Errorf("%v: stdout %q carries the diagnostic", args, w.out.String())
+		}
+	}
+	fakePruning(t, prunePlan, nil)
+	fakeOtherNamespaces(t, 0, nil)
+	var w world
+	if code := w.run(digest, "kit", "prune"); code != term.ExitOK || strings.Contains(w.err.String(), "not judged") {
+		t.Errorf("none other: exit %d, stderr %q", code, w.err.String())
+	}
+}
+
+// A count that could not be made is a failure, never a pass.
+func TestKitPruneFailsWhenTheNamespacesCannotBeCounted(t *testing.T) {
+	fakePruning(t, prunePlan, nil)
+	fakeOtherNamespaces(t, 0, errors.New("no ns link"))
+	var w world
+	if code := w.run(digest, "kit", "prune"); code == term.ExitOK {
+		t.Fatal("exited OK")
+	}
+	if !strings.Contains(w.err.String(), "no ns link") {
+		t.Errorf("stderr %q", w.err.String())
 	}
 }

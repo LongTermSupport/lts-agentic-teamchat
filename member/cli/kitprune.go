@@ -17,6 +17,10 @@ var pruneKits = func(root string, apply bool) (kit.Plan, error) {
 	return kit.Prune(root, apply, func() ([]kit.Use, error) { return kit.ScanUsesAtEverySpelling(os.DirFS("/proc"), root) })
 }
 
+// countOtherNamespaces is how many running processes are in a mount namespace other than this
+// process's own, which the prune cannot judge; tests replace it.
+var countOtherNamespaces = func() (int, error) { return kit.CountOtherMountNamespaces(os.DirFS("/proc")) }
+
 // runKitPrune is `kit prune [--root DIR] [--apply]` (Plan 00027, issue 192): every kit of the host's
 // kit root with its verdict and why, one line each on stdout; only with --apply are the removable
 // ones removed, each then named on a line "removed". Run by hand as root, never scheduled. A
@@ -31,6 +35,15 @@ func runKitPrune(e Env, inv Invocation) term.ExitCode {
 	plan, err := pruneKits(root, apply)
 	if err != nil {
 		return exits.Write(e.Stderr, err)
+	}
+	other, err := countOtherNamespaces()
+	if err != nil {
+		return exits.Write(e.Stderr, fmt.Errorf("counting the processes in other mount namespaces: %w", err))
+	}
+	if other > 0 {
+		if _, err := fmt.Fprintf(e.Stderr, "%d process(es) in other mount namespaces were not judged\n", other); err != nil {
+			return exits.Write(e.Stderr, err)
+		}
 	}
 	var b strings.Builder
 	for _, v := range plan.Verdicts {

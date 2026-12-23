@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
 // procReadCap is the most of one /proc file ScanUses reads; a longer file is an error.
@@ -150,16 +152,26 @@ func kitsIn(root, data string, kits map[string]bool) {
 	}
 }
 
-// kitElement is the digest kit that begins rest, the text after root+"/": the element up to the next
-// '/', NUL or ':'. The current link, a kit being assembled and an element that is no plausible name
-// (empty, with '=' or white space) are not digest kits.
+// kitElement is the digest kit that begins rest, the text after root+"/": its leading run of digest
+// characters, whatever follows it (a '/', a quote, a space, "&&"), so a kit named at the end of a
+// shell string or of quoted text is still named. Text that does not begin with a digest names no
+// kit: the current link and a kit being assembled ("<digest>.assembling") are not digest kits.
 func kitElement(rest string) (string, bool) {
-	if i := strings.IndexAny(rest, "/\x00:"); i >= 0 {
-		rest = rest[:i]
+	n := 0
+	for n < len(rest) && n < maxDigestLen && isHexLower(rest[n]) {
+		n++
 	}
-	if rest == "" || rest == "current" || strings.HasSuffix(rest, ".assembling") ||
-		strings.ContainsAny(rest, "= \t\n\r") {
+	if _, err := paths.ParseDigest(rest[:n]); err != nil {
 		return "", false
 	}
-	return rest, true
+	if strings.HasPrefix(rest[n:], ".assembling") {
+		return "", false
+	}
+	return rest[:n], true
 }
+
+// maxDigestLen is the longest a digest is (SHA-256, in hex).
+const maxDigestLen = 64
+
+// isHexLower is whether c is a lowercase hex digit, the characters of a digest.
+func isHexLower(c byte) bool { return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' }
