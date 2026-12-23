@@ -1,0 +1,17 @@
+{
+  "msgtype": "m.notice",
+  "body": "an update",
+  "m.relates_to": {
+    "rel_type": "m.thread",
+    "event_id": "$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "is_falling_back": true,
+    "m.in_reply_to": {
+      "event_id": "$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  "teamchat.tracker": {
+    "v": 1,
+    "n": 1,
+    "reopen": true
+  }
+}

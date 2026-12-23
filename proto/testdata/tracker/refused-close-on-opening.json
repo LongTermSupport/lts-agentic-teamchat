@@ -1,0 +1,9 @@
+{
+  "msgtype": "m.text",
+  "body": "T1 Watch",
+  "teamchat.tracker": {
+    "v": 1,
+    "n": 1,
+    "close": true
+  }
+}
