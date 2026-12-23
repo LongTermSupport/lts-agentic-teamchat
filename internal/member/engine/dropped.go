@@ -127,6 +127,17 @@ func (e *Engine) redeliver(ctx context.Context, flag *paths.TeamID, id string, o
 	if kind == records.KindPing {
 		p.Verb = new(v.Content.Ping.Verb)
 	}
+	// What the room's sync keeps with an item it takes (teamsync's take): a relayed answer's
+	// account, which keeps it out of a demotion's drop, and an agent item's slot. A HUMAN item has
+	// no slot, which the store refuses.
+	if r := v.Relayed; r != nil {
+		if local, onServer := proto.Localpart(r.By, paths.ServerName(t)); onServer {
+			p.RelayedBy, p.Q = local, r.Q
+		}
+	}
+	if kind != records.KindHuman {
+		p.NotBefore = v.NotBefore
+	}
 	if done := e.addRedelivered(ctx, t, p, v); done.Error != nil {
 		return done
 	}

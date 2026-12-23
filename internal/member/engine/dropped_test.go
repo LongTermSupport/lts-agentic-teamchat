@@ -119,6 +119,59 @@ func TestRedeliverAddsTheItemToPending(t *testing.T) {
 	}
 }
 
+// A relayed human answer redelivered keeps its relay account (A 10.6): without it the item reads as
+// the questions room's own, and a coordinator demoted afterwards would drop it and lose the human's
+// answer (store.go, OfQuestionsSync).
+func TestRedeliverOfARelayedHumanAnswerKeepsItsRelayAccount(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	f := w.sending(ops)
+	id := evID(7)
+	w.persistBatch(team.Batch{Team: ops, Bounces: []team.Bounce{{ID: id, Room: proto.PurposeQuestions, From: agent(ops, 2), SentMS: 100, Reason: proto.ReasonRate}}})
+	f.setVerdict(id, proto.Verdict{
+		Outcome: proto.Deliver, Kind: proto.KindHuman, Class: proto.SenderHuman,
+		Event:   proto.Event{ID: id, Sender: agent(ops, 2), OriginTs: 100},
+		Human:   proto.Human{Body: "Yes, go ahead."},
+		Relayed: &proto.Relayed{By: agent(ops, 1), Q: 5},
+	})
+	if a := w.dropped(wire.DroppedArgs{Redeliver: &id}); a.d.Error != nil {
+		t.Fatalf("redeliver = %v", a.d.Error)
+	}
+	s := w.store(ops)
+	if len(s.Pending) != 1 {
+		t.Fatalf("pending %+v, want the one item", s.Pending)
+	}
+	p := s.Pending[0]
+	want, onServer := proto.Localpart(agent(ops, 1), paths.ServerName(ops))
+	if !onServer {
+		t.Fatalf("%s is no agent of the server", agent(ops, 1))
+	}
+	if p.RelayedBy != want || p.Q != 5 {
+		t.Errorf("relay account %q Q%d, want %q Q5", p.RelayedBy, p.Q, want)
+	}
+	if p.OfQuestionsSync() {
+		t.Error("a relayed answer reads as the questions room's own item, which a demotion drops")
+	}
+}
+
+// A held agent item redelivered keeps the slot the fresh verdict gives it, as a delivery through
+// the room's sync does; a HUMAN item has no slot (the store refuses one).
+func TestRedeliverOfAHeldPeerKeepsItsSlot(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops, f := w.droppedTeam(proto.ReasonRate)
+	slot := w.clk.WallMS() + 60_000
+	v := peerVerdict(ops, 3)
+	v.NotBefore = slot
+	f.setVerdict(evID(3), v)
+	id := evID(3)
+	if a := w.dropped(wire.DroppedArgs{Redeliver: &id}); a.d.Error != nil {
+		t.Fatalf("redeliver = %v", a.d.Error)
+	}
+	if s := w.store(ops); len(s.Pending) != 1 || s.Pending[0].NotBefore != slot {
+		t.Errorf("pending %+v, want the slot %d", s.Pending, slot)
+	}
+}
+
 // An item a fresh fetch still refuses stays dropped: the refusal names the verdict's reason.
 func TestRedeliverOfAnItemStillRefusedIsRefused(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
