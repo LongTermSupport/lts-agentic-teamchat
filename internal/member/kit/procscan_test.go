@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"testing/fstest"
 )
@@ -23,6 +24,17 @@ func (f failFS) Open(name string) (fs.File, error) {
 	}
 	return f.FS.Open(name)
 }
+
+// ReadLink fails the chosen links with the chosen error, and reads the rest from the tree beneath.
+func (f failFS) ReadLink(name string) (string, error) {
+	if err, ok := f.fail[name]; ok {
+		return "", err
+	}
+	return fs.ReadLink(f.FS, name)
+}
+
+// Lstat completes fs.ReadLinkFS, which fs.ReadLink needs both methods of.
+func (f failFS) Lstat(name string) (fs.FileInfo, error) { return fs.Lstat(f.FS, name) }
 
 func nul(parts ...string) []byte { return []byte(strings.Join(parts, "\x00") + "\x00") }
 
@@ -150,5 +162,75 @@ func TestScanUsesReadCap(t *testing.T) {
 	}
 	if got != nil {
 		t.Fatalf("got %+v with an error", got)
+	}
+}
+
+func link(p fstest.MapFS, name, target string) {
+	p[name] = &fstest.MapFile{Mode: fs.ModeSymlink, Data: []byte(target)}
+}
+
+// The kit's root may occur anywhere in a word or a list value, not only at its start.
+func TestScanUsesRootInsideWord(t *testing.T) {
+	p := proc(map[string][2][]byte{
+		"10": {nul("PATH=/usr/bin:" + scanRoot + "/d2/bin:/bin"), nul("claude", "--plugin-dir="+scanRoot+"/d1/plugin")},
+		"11": {nul("A=" + scanRoot + "x/d9:" + scanRoot + "/b=c:" + scanRoot + "/ws pace"), nul("x")},
+	})
+	got := scan(t, p)
+	want := []Use{{10, "d1"}, {10, "d2"}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}
+
+// A kit held only by the working directory, the executable or an open file is in use.
+func TestScanUsesLinks(t *testing.T) {
+	p := proc(map[string][2][]byte{"10": {nul("x"), nul("x")}, "11": {nul("x"), nul("x")}})
+	link(p, "10/cwd", scanRoot+"/d1/work")
+	link(p, "10/exe", scanRoot+"/d2/bin/teamchat (deleted)")
+	link(p, "10/fd/3", scanRoot+"/d3/log")
+	link(p, "10/fd/4", "/tmp/other")
+	link(p, "10/fd/5", scanRoot+"x/d8")
+	link(p, "10/fd/6", "socket:["+scanRoot+"/d7]")
+	link(p, "11/cwd", scanRoot+"/current/x")
+	got := scan(t, p)
+	want := []Use{{10, "d1"}, {10, "d2"}, {10, "d3"}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}
+
+// A link that is gone (a kernel thread's exe, an fd that closed) or a process whose fd directory is
+// gone contributes nothing; a link that could not be read fails the scan naming it.
+func TestScanUsesLinkErrors(t *testing.T) {
+	p := proc(map[string][2][]byte{"10": {nul("A=" + scanRoot + "/d1"), nul("x")}})
+	link(p, "10/cwd", "/")
+	link(p, "10/exe", "/bin/x")
+	link(p, "10/fd/3", "/dev/null")
+	for _, name := range []string{"10/cwd", "10/exe", "10/fd/3", "10/fd"} {
+		for _, gone := range []error{fs.ErrNotExist, &fs.PathError{Op: "readlink", Path: name, Err: syscall.ESRCH}} {
+			got, err := ScanUses(failFS{p, map[string]error{name: gone}}, scanRoot)
+			if err != nil || !slices.Equal(got, []Use{{10, "d1"}}) {
+				t.Fatalf("%s gone: got %+v, %v", name, got, err)
+			}
+		}
+		got, err := ScanUses(failFS{p, map[string]error{name: fs.ErrPermission}}, scanRoot)
+		if !errors.Is(err, fs.ErrPermission) || !strings.Contains(err.Error(), name) || got != nil {
+			t.Fatalf("%s denied: got %+v, %v", name, got, err)
+		}
+	}
+}
+
+// ESRCH from environ or cmdline means the process is gone, as ErrNotExist does.
+func TestScanUsesESRCHSkipped(t *testing.T) {
+	p := proc(map[string][2][]byte{
+		"10": {nul("A=" + scanRoot + "/d1"), nul("x")},
+		"11": {nul("A=" + scanRoot + "/d2"), nul("x")},
+	})
+	for _, file := range []string{"11/environ", "11/cmdline"} {
+		esrch := &fs.PathError{Op: "open", Path: file, Err: syscall.ESRCH}
+		got, err := ScanUses(failFS{p, map[string]error{file: esrch}}, scanRoot)
+		if err != nil || !slices.Equal(got, []Use{{10, "d1"}}) {
+			t.Fatalf("%s: got %+v, %v", file, got, err)
+		}
 	}
 }

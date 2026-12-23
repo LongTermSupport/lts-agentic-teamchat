@@ -1,7 +1,6 @@
 package kit
 
 import (
-	"bytes"
 	"cmp"
 	"errors"
 	"fmt"
@@ -10,13 +9,15 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 // procReadCap is the most of one /proc file ScanUses reads; a longer file is an error.
 const procReadCap = 1 << 20
 
 // ScanUses finds the running processes that name a kit of the kit root: a process whose environment
-// value or command-line word is a kit's directory or a path below it. proc is a /proc tree. A process
+// value, command-line word, working directory, executable or open file is a kit's directory or a
+// path below it, wherever in the word the kit root sits. proc is a /proc tree. A process
 // that exits while it is read is skipped, since its absence is the answer; any other failure to look
 // fails the whole scan, because a scan that could not look must not read as "nothing uses it".
 func ScanUses(proc fs.FS, root string) ([]Use, error) {
@@ -53,23 +54,64 @@ func kitsOfProcess(proc fs.FS, pid, root string) (kits map[string]bool, gone boo
 	kits = map[string]bool{}
 	for _, file := range []string{"environ", "cmdline"} {
 		data, readErr := readCapped(proc, pid+"/"+file)
-		if errors.Is(readErr, fs.ErrNotExist) {
+		if isGone(readErr) {
 			return nil, true, nil
 		}
 		if readErr != nil {
 			return nil, false, readErr
 		}
-		for _, word := range bytes.Split(data, []byte{0}) {
-			w := string(word)
-			if file == "environ" {
-				w = w[strings.IndexByte(w, '=')+1:]
-			}
-			if k, ok := kitNamed(root, w); ok {
-				kits[k] = true
-			}
-		}
+		kitsIn(root, string(data), kits)
+	}
+	if linkErr := linkKits(proc, pid, root, kits); linkErr != nil {
+		return nil, false, linkErr
 	}
 	return kits, false, nil
+}
+
+// isGone reports an error that says the process or file is no longer there.
+func isGone(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ESRCH)
+}
+
+// linkKits adds the kits named by the process's cwd, exe and open files. A link that is gone
+// contributes nothing; one that cannot be read is an error.
+func linkKits(proc fs.FS, pid, root string, kits map[string]bool) error {
+	for _, name := range []string{"cwd", "exe"} {
+		if err := linkKit(proc, pid+"/"+name, root, kits); err != nil {
+			return err
+		}
+	}
+	dir := pid + "/fd"
+	fds, err := fs.ReadDir(proc, dir)
+	if isGone(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read %s: %w", dir, err)
+	}
+	for _, fd := range fds {
+		if err := linkKit(proc, dir+"/"+fd.Name(), root, kits); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// linkKit adds the kit that the symlink name points into, if any.
+func linkKit(proc fs.FS, name, root string, kits map[string]bool) error {
+	target, err := fs.ReadLink(proc, name)
+	if isGone(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read %s: %w", name, err)
+	}
+	if rest, ok := strings.CutPrefix(strings.TrimSuffix(target, " (deleted)"), root+"/"); ok {
+		if k, ok := kitElement(rest); ok {
+			kits[k] = true
+		}
+	}
+	return nil
 }
 
 // readCapped reads a file of the proc tree, and errors, naming it, when it is longer than the cap.
@@ -92,17 +134,31 @@ func readCapped(proc fs.FS, name string) ([]byte, error) {
 	return data, nil
 }
 
-// kitNamed is the digest kit a path names: the first element below root, when the path is that
-// directory or below it. The current link and a kit being assembled are not digest kits.
-func kitNamed(root, path string) (string, bool) {
-	rest, ok := strings.CutPrefix(path, root+"/")
-	if !ok {
-		return "", false
+// kitsIn adds every kit that data names: each place root+"/" occurs, however it is embedded in a
+// word or a list, names the element after it.
+func kitsIn(root, data string, kits map[string]bool) {
+	needle := root + "/"
+	for {
+		_, rest, found := strings.Cut(data, needle)
+		if !found {
+			return
+		}
+		if k, ok := kitElement(rest); ok {
+			kits[k] = true
+		}
+		data = rest
 	}
-	if i := strings.IndexByte(rest, '/'); i >= 0 {
+}
+
+// kitElement is the digest kit that begins rest, the text after root+"/": the element up to the next
+// '/', NUL or ':'. The current link, a kit being assembled and an element that is no plausible name
+// (empty, with '=' or white space) are not digest kits.
+func kitElement(rest string) (string, bool) {
+	if i := strings.IndexAny(rest, "/\x00:"); i >= 0 {
 		rest = rest[:i]
 	}
-	if rest == "" || rest == "current" || strings.HasSuffix(rest, ".assembling") {
+	if rest == "" || rest == "current" || strings.HasSuffix(rest, ".assembling") ||
+		strings.ContainsAny(rest, "= \t\n\r") {
 		return "", false
 	}
 	return rest, true
