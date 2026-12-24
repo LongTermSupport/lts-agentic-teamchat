@@ -166,6 +166,22 @@ func TestTheFirstClaudeIsGoneWhenItIsNoLongerThatProcess(t *testing.T) {
 	}
 }
 
+// The refusal stays in session.json when the run's own Claude Code's next fact is accepted: its
+// facts are written from the file as it is, the record and its count untouched.
+func TestAnAcceptedFactAfterARefusalKeepsTheRecord(t *testing.T) {
+	w := newFactsWorld(t)
+	w.started(t)
+	refusedWith(t, w.s.AcceptFacts(w.secondClaude(t, 201, 2000)), exits.CodeClaude, "one Claude Code per run")
+	before := w.refusedClaude(t)
+	if before == nil {
+		t.Fatal("the refusal was not recorded")
+	}
+	check(t, w.s.AcceptFacts(w.facts(wire.OpHookPrompt, sessA, state.SourceStartup)))
+	if after := w.refusedClaude(t); after == nil || *after != *before {
+		t.Fatalf("an accepted fact changed refused_claude from %+v to %+v", before, after)
+	}
+}
+
 // A process table that fails to answer, for another reason than the process being absent, does
 // not make the first Claude Code gone: gone is said only when it is proven.
 func TestAnUnreadableProcessTableDoesNotMakeTheFirstClaudeGone(t *testing.T) {

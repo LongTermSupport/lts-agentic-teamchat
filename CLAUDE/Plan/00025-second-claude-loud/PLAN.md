@@ -54,12 +54,13 @@ one step, are separate (the first is the launcher's).
     gets the new `second_claude`.
   - **How the engine learns it.** A refused hook returns before `tellSession`, and
     `SessionFacts` carries `Idle`, which `takeSession` always takes, so the refusal must not ride
-    on `SessionFacts`. It gets its own engine call, `NoteSecondClaude`, run on the state goroutine
+    on `SessionFacts`. It gets its own engine call, `SetSecondClaude`, run on the state goroutine
     like `SetSession`; the link repeats it from `session.json` when it starts, so a restarted link
     shows a record already made. The first Claude's liveness is a function the link gives the
     engine's configuration (pid and start ticks from `session.json`, checked with the link's own
     process reader), nil read as alive.
-  - **The delivery's line.** The facts lines after a delivery's entries (`answered:`, `held back:`, and the others) are rendered in `proto/delivery.go`; the refusal is one more such line,
+  - **The delivery's line (not built in the change that carries Tasks 1.1 to 2.1; a later task).**
+    The facts lines after a delivery's entries (`answered:`, `held back:`, and the others) are rendered in `proto/delivery.go`; the refusal is one more such line,
     `second claude:`, taken from the engine's trailing facts.
   - **Keeper.** The messages the link handles from the keeper are add, remove, owed, pid, claude
     and token; I found no link-to-keeper kind to carry a refusal, so no keeper line (the decision
@@ -135,6 +136,10 @@ The coordinator's engineering calls, and the review's:
   is written only while a second Claude Code is refused, the failure is visible, and the decoder is
   not loosened. The release notes carry this case: do not roll the installed binary back under a
   running seat that has a refused second Claude Code.
+- **An older binary refuses a `session.json` that holds `refused_claude`**, an unknown key to its
+  strict reader. Within one run the link is one binary, so it does no harm; the same rollback line
+  as for `status.json` applies: do not roll the installed binary back under a running seat that has
+  a refused second Claude Code.
 - **`Session.ClaudeGone` can wait out one `session.json` write** on a status build, because the
   session's mutex is held across the write. It changes no answer; it is a follow-up
   (issue 197), kept out of this change's gate.
