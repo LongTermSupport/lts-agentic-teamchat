@@ -109,6 +109,22 @@ func TestClearEndIsNoSign(t *testing.T) {
 	}
 }
 
+// A refused session end answers Claude Code {} and exit 0, as it always did, and the refusal is
+// logged by the server under the hook's op with the refusal's own text.
+func TestRefusedEndLogged(t *testing.T) {
+	w := newObservedHookWorld(t, &fakeObserver{})
+	w.proc.add(os.Getpid(), 9999, 2000)
+	end := w.args(wire.OpHookSessionEnd)
+	logout := "logout"
+	end.Reason = &logout
+	if answer := w.hookWith(wire.OpHookSessionEnd, end); answer != "{}" {
+		t.Fatalf("a refused session end answered %q, want {}", answer)
+	}
+	if got := w.log.String(); !strings.Contains(got, "link: "+wire.OpHookSessionEnd+": ") {
+		t.Fatalf("link.log lacks the refusal of the session end: %q", got)
+	}
+}
+
 func TestANilObserverIsANoOp(t *testing.T) {
 	w := newHookWorld(t)
 	w.hook(wire.OpHookSessionStart)
