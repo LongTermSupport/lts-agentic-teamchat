@@ -201,7 +201,7 @@ func idList(n int) string {
 
 func TestMemberNotice(t *testing.T) {
 	for _, event := range NoticeEvents {
-		if want := event == EventLeft || event == EventDisconnected || event == EventBack; MemberNotice(event) != want {
+		if want := event == EventLeft || event == EventDisconnected || event == EventBack || event == EventSilent; MemberNotice(event) != want {
 			t.Errorf("MemberNotice(%q) = %v", event, !want)
 		}
 	}
@@ -324,6 +324,101 @@ func TestDecodeHumanRefuses(t *testing.T) {
 	for name, tc := range cases {
 		if _, reason := DecodeHuman(mustParse(t, tc.json)); reason != tc.want {
 			t.Errorf("%s: reason %q, want %q", name, reason, tc.want)
+		}
+	}
+}
+
+func TestMemberNoticeTruthTable(t *testing.T) {
+	want := map[string]bool{
+		EventLeft: true, EventDisconnected: true, EventBack: true, EventSilent: true,
+		EventAdded: false, EventRemoved: false, EventParked: false, EventRole: false, EventMoved: false,
+	}
+	if len(want) != len(NoticeEvents) {
+		t.Fatalf("the table has %d events, NoticeEvents %d", len(want), len(NoticeEvents))
+	}
+	for _, event := range NoticeEvents {
+		if got, known := want[event]; !known || MemberNotice(event) != got {
+			t.Errorf("MemberNotice(%q) = %v, want %v (known %v)", event, MemberNotice(event), got, known)
+		}
+	}
+	if MemberNotice("unknown_event") {
+		t.Error("an unknown event is no member notice")
+	}
+}
+
+func silentContent(reason string) string {
+	r := ""
+	if reason != "" {
+		r = `,"reason":"` + reason + `"`
+	}
+	return `{"msgtype":"m.notice","body":"x","teamchat.notice":{"v":1,"event":"silent","subject":"` + workerID + `"` + r + `,"to":["` + coordID + `"]}}`
+}
+
+// silentDetailContent is a silent notice with the detail members given, as JSON members.
+func silentDetailContent(members string) string {
+	return strings.Replace(silentContent("unacknowledged"), `,"to":`, members+`,"to":`, 1)
+}
+
+func TestDecodeSilentDetail(t *testing.T) {
+	full := `,"oldest":"3f9c2a71","unproven":2,"silent_min":16,"grew_min":1,"hook_min":15,"tool_min":0`
+	c := mustDecode(t, []string{KeyNotice}, silentDetailContent(full))
+	want := &SilentDetail{Oldest: "3f9c2a71", Unproven: 2, SilentMin: 16, GrewMin: 1, HookMin: 15, ToolMin: 0}
+	if c.Notice.Silent == nil || *c.Notice.Silent != *want {
+		t.Fatalf("decoded detail %+v, want %+v", c.Notice.Silent, want)
+	}
+	c = mustDecode(t, []string{KeyNotice}, silentDetailContent(`,"unproven":0,"silent_min":15`))
+	want = &SilentDetail{Unproven: 0, SilentMin: 15, GrewMin: NotSeen, HookMin: NotSeen, ToolMin: NotSeen}
+	if c.Notice.Silent == nil || *c.Notice.Silent != *want {
+		t.Fatalf("decoded detail %+v, want %+v", c.Notice.Silent, want)
+	}
+	if c := mustDecode(t, []string{KeyNotice}, silentContent("unacknowledged")); c.Notice.Silent != nil {
+		t.Errorf("a notice with no detail decoded %+v", c.Notice.Silent)
+	}
+	for name, members := range map[string]string{
+		"oldest not an id":       `,"oldest":"NOT-AN-ID","unproven":1,"silent_min":15`,
+		"oldest too long":        `,"oldest":"3f9c2a713f9c2a71","unproven":1,"silent_min":15`,
+		"oldest not a string":    `,"oldest":7,"unproven":1,"silent_min":15`,
+		"oldest with none owed":  `,"oldest":"3f9c2a71","unproven":0,"silent_min":15`,
+		"owed with no oldest":    `,"unproven":3,"silent_min":15`,
+		"negative unproven":      `,"unproven":-1,"silent_min":15`,
+		"unproven past range":    `,"oldest":"3f9c2a71","unproven":1000000000,"silent_min":15`,
+		"silent past range":      `,"unproven":0,"silent_min":1000001`,
+		"negative age":           `,"unproven":0,"silent_min":15,"hook_min":-1`,
+		"age past range":         `,"unproven":0,"silent_min":15,"grew_min":1000001`,
+		"tool age not an int":    `,"unproven":0,"silent_min":15,"tool_min":"3"`,
+		"no silent age":          `,"unproven":0`,
+		"no unproven":            `,"silent_min":15`,
+		"detail on another kind": ``,
+	} {
+		content := silentDetailContent(members)
+		if name == "detail on another kind" {
+			content = strings.Replace(silentContent("exit"), `"silent"`, `"left"`, 1)
+			content = strings.Replace(content, `,"to":`, `,"unproven":0,"silent_min":15,"to":`, 1)
+		}
+		if _, reason := decode(t, []string{KeyNotice}, content); reason != ReasonSchema {
+			t.Errorf("%s: reason %q, want %q", name, reason, ReasonSchema)
+		}
+	}
+}
+
+func TestDecodeSilentNotice(t *testing.T) {
+	if !slices.Equal(SilentReasons, []string{"unacknowledged", "hooks-refused"}) {
+		t.Fatalf("SilentReasons = %v", SilentReasons)
+	}
+	for _, reason := range SilentReasons {
+		c := mustDecode(t, []string{KeyNotice}, silentContent(reason))
+		if c.Notice.Event != EventSilent || c.Notice.Subject != workerID || c.Notice.Reason != reason {
+			t.Errorf("%s: decoded %+v", reason, c.Notice)
+		}
+	}
+	for name, content := range map[string]string{
+		"no reason":      silentContent(""),
+		"left's reason":  silentContent("exit"),
+		"unknown reason": silentContent("bored"),
+		"unknown event":  strings.Replace(silentContent("unacknowledged"), `"silent"`, `"unknown_event"`, 1),
+	} {
+		if _, reason := decode(t, []string{KeyNotice}, content); reason != ReasonSchema {
+			t.Errorf("%s: reason %q, want %q", name, reason, ReasonSchema)
 		}
 	}
 }

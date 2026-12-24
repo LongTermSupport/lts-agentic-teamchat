@@ -519,6 +519,22 @@ type Ends interface {
 	End(ctx context.Context, how End, teams []EndTeam) []error
 	// Leave is LN8's left, released.
 	Leave(ctx context.Context, t paths.TeamID, n Notices, txn string) error
+	// Silent posts the liveness alarm's `silent` notice about this seat to the team's coordinator
+	// alone (the humans when the seat is the coordinator or the coordinator is parked or absent).
+	// One episode is one event: a second call with the same EpisodeMS posts nothing new.
+	Silent(ctx context.Context, t paths.TeamID, n Notices, s SilentNotice) error
+}
+
+// SilentNotice is one silent episode as the alarm tells it: Reason is one of proto.SilentReasons,
+// Text the notice's body after the member's handle (the ages and counts a reader needs), and
+// EpisodeMS the wall time the episode began, in milliseconds, which makes the notice's
+// transaction id.
+type SilentNotice struct {
+	Reason, Text string
+	EpisodeMS    int64
+	// Detail is the notice's structured detail: the oldest unproven delivery, the count and the
+	// ages the coordinator's delivery shows.
+	Detail *proto.SilentDetail
 }
 
 // End is how the session ended: How is one of wire's End kinds, or "keeper-died" (LN1).

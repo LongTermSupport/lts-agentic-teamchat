@@ -19,6 +19,7 @@ import (
 	"io"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
@@ -77,6 +78,9 @@ type Config struct {
 	// SessionTaken is told the number of the session's facts the engine took, on the state
 	// goroutine, before the status that shows them taken; it must not block. Nil allowed.
 	SessionTaken func(seq int64)
+	// SilentAfter is how long a seat with something owed may show no sign of life before its
+	// coordinator is told (the liveness alarm); 0 is silentAfter, 15 minutes.
+	SilentAfter time.Duration
 }
 
 // SeatHold is one thing holding a seat from being healthy, as status shows it: the cause, and
@@ -187,6 +191,11 @@ type Engine struct {
 	warnBusy bool
 	// coalescing is the window a delivery waits out (coalesce.go), set once by New.
 	coalescing window
+	// alarm is the liveness alarm's tracker and timer (alarm.go).
+	alarm alarmState
+	// hookQ is the hook observations queued for the state goroutine, hookWake its wake (alarm.go).
+	hookQ    hookQueue
+	hookWake chan struct{}
 }
 
 // New is an engine over cfg; its goroutine runs from Run.
@@ -213,7 +222,7 @@ func New(cfg Config) (*Engine, error) {
 		teams: map[paths.TeamID]*held{}, refused: map[paths.TeamID]paths.RunID{}, addFailed: map[paths.TeamID]struct{}{},
 		desired: state.DesiredApplied, acks: map[string]bool{}, recvRows: map[string]map[paths.TeamID][]state.SentKey{}, recvForge: map[string]map[paths.TeamID][]string{}, sent: map[paths.TeamID]wire.State{},
 		kick: make(chan struct{}, 1), members: make(chan memberReq), hit: hitPoint, unusable: cfg.Unusable,
-		coalescing: coalesce,
+		coalescing: coalesce, alarm: newAlarm(cfg), hookWake: make(chan struct{}, 1),
 	}
 	e.ends = cfg.NewEnds(EndsConfig{Engine: e, Run: cfg.Run, Clock: cfg.Clock, Log: cfg.Log})
 	return e, nil
@@ -228,6 +237,9 @@ func (e *Engine) Run(ctx context.Context) error {
 	var loop sync.WaitGroup
 	defer close(e.done)
 	defer loop.Wait()
+	e.alarm.ctx, e.alarm.wg = ctx, &loop
+	defer e.disarmAlarm()
+	defer e.stopRetries()
 	if e.delivers() {
 		loop.Go(func() { e.deliverLoop(ctx) })
 		e.startProof(ctx, &loop)
@@ -238,7 +250,10 @@ func (e *Engine) Run(ctx context.Context) error {
 	for {
 		select {
 		case op := <-e.ops:
+			e.drainHooks()
 			op()
+		case <-e.hookWake:
+			e.drainHooks()
 		case <-ctx.Done():
 			return nil
 		}

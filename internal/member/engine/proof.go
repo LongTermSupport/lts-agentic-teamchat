@@ -291,6 +291,7 @@ func (e *Engine) scanPath(path string, m *pathMark, nonces []string, now time.Du
 		}
 		if res.Reset || res.End.Offset > m.high {
 			m.grew, m.grewAt, m.high = true, now, max(m.high, res.End.Offset)
+			e.alarm.tr.TranscriptGrew()
 		}
 		m.mark = res.End
 		if res.End.Offset <= from {
@@ -375,6 +376,8 @@ type roundSettled struct {
 	proven, missing []state.Awaiting
 	late            []state.Missed
 	expired         int
+	// expiredNonces are the nonces of the expired missed entries.
+	expiredNonces []string
 }
 
 func (e *Engine) settling(h *held, found map[string]bool, caught bool, now time.Duration) roundSettled {
@@ -393,6 +396,7 @@ func (e *Engine) settling(h *held, found map[string]bool, caught bool, now time.
 			out.late = append(out.late, m)
 		case now >= expiresAt(m):
 			out.expired++
+			out.expiredNonces = append(out.expiredNonces, m.Nonce)
 		}
 	}
 	return out
@@ -441,6 +445,7 @@ func (e *Engine) settleProof(h *held, found map[string]bool, caught bool, now ti
 		return
 	}
 	e.provedNote(h, st, left, twice)
+	e.alarmSettled(st)
 	if moved {
 		e.floorRaised(h.id, floor)
 	}

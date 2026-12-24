@@ -62,6 +62,7 @@ func isHookOp(op string) bool {
 // holds no role to judge by. A call that names no tool, or that the guard cannot judge, is
 // refused for a liaison, never passed. The op records nothing.
 func (l *link) preToolUse(ctx context.Context, a wire.HookArgs) hookReply {
+	l.toolHook()
 	v, err := l.eng.HookView(ctx)
 	if err != nil {
 		return hookReply{err: fmt.Errorf("pre-tool-use: the engine's view: %w", err)}
@@ -149,12 +150,18 @@ func answered(a hooktext.Answer) hookReply { return hookReply{line: a.Line, answ
 func (l *link) serveHook(ctx context.Context, req wire.Request, peer int) hookReply {
 	a, err := wire.DecodeHookArgs(req.Op, req.Args)
 	if xe, ok := errors.AsType[*exits.Error](err); ok {
+		l.refused(KindSchema)
 		return hookReply{done: wire.Done{Exit: int(xe.Exit), Error: xe}, answered: true}
 	}
 	if err == nil && req.Op == wire.OpHookPreToolUse {
 		return l.preToolUse(ctx, a)
 	}
-	if err != nil || !l.session.AwaitPID(ctx) {
+	if err != nil {
+		l.refused(KindOther)
+		return hookReply{}
+	}
+	if !l.session.AwaitPID(ctx) {
+		l.refused(KindNoPID)
 		return hookReply{}
 	}
 	l.hooks.mu.Lock()
@@ -222,12 +229,13 @@ func factsOf(op string, a wire.HookArgs, peer int) Facts {
 // counts.
 func (l *link) answerHook(ctx context.Context, op string, a wire.HookArgs, usable bool, peer int) (hooktext.Answer, error) {
 	if op == wire.OpHookSessionEnd {
-		return l.sessionEnd(a, usable, peer), nil
+		ans, err := l.sessionEnd(a, usable, peer)
+		return ans, l.settle(usable, false, err)
 	}
 	if usable {
 		facts := factsOf(op, a, peer)
 		if err := l.session.AcceptFacts(facts); err != nil {
-			return hooktext.Empty(), fmt.Errorf("%s refused: %w", op, err)
+			return hooktext.Empty(), l.settle(usable, false, fmt.Errorf("%s refused: %w", op, err))
 		}
 		l.logf("link: hook %s (%s): facts accepted: %s, %s, %s", hookEvent(op), facts.Source,
 			told("socket", facts.Socket), told("transcript", facts.Transcript), told("token", strOrEmpty(a.Token)))
@@ -237,17 +245,20 @@ func (l *link) answerHook(ctx context.Context, op string, a wire.HookArgs, usabl
 		missed := fmt.Errorf("%s: the engine's view: %w; the session's facts are owed to the engine until it takes them, and the seat is shown down until it does", op, err)
 		if op == wire.OpHookSessionStart {
 			frame, told := l.bareFrame()
-			return frame, errors.Join(missed, told)
+			return frame, l.settle(usable, true, errors.Join(missed, told))
 		}
-		return hooktext.Empty(), missed
+		return hooktext.Empty(), l.settle(usable, true, missed)
 	}
+	var ans hooktext.Answer
 	switch op {
 	case wire.OpHookSessionStart:
-		return l.sessionStart(ctx, v)
+		ans, err = l.sessionStart(ctx, v)
 	case wire.OpHookPrompt:
-		return l.prompt(ctx, v)
+		ans, err = l.prompt(ctx, v)
+	default:
+		ans, err = l.stop(v, a.StopHookFalse)
 	}
-	return l.stop(v, a.StopHookFalse)
+	return ans, l.settle(usable, true, err)
 }
 
 // tellSession owes the engine the accepted socket and transcript, the token (told the keeper
@@ -605,16 +616,16 @@ func (l *link) refusals(v engine.HookView, all bool) []string {
 
 // sessionEnd is HK3: a clear or resume is {} and nothing else; any other reason is recorded,
 // with the facts, in one session.json write; no network.
-func (l *link) sessionEnd(a wire.HookArgs, usable bool, peer int) hooktext.Answer {
+func (l *link) sessionEnd(a wire.HookArgs, usable bool, peer int) (hooktext.Answer, error) {
 	if !usable || a.Reason == nil || *a.Reason == state.SourceClear || *a.Reason == state.SourceResume {
-		return hooktext.Empty()
+		return hooktext.Empty(), nil
 	}
 	reason := endReason(*a.Reason)
 	err := l.session.acceptWith(factsOf(wire.OpHookSessionEnd, a, peer), func(n *state.Session) { n.EndReason = &reason })
 	if err != nil {
-		l.logf("link: SessionEnd refused: %v", err)
+		return hooktext.Empty(), fmt.Errorf("SessionEnd refused: %w", err)
 	}
-	return hooktext.Empty()
+	return hooktext.Empty(), nil
 }
 
 // endReason is session.json's end_reason for Claude Code's SessionEnd reason.
