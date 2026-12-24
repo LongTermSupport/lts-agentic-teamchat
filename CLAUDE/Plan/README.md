@@ -62,6 +62,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00031-one-canonical-list-of-clearly-fake-placeholder-values](00031-one-canonical-list-of-clearly-fake-placeholder-values/PLAN.md) — Not Started: one list of clearly fake token, address and host shapes that the safety scans always allow and every fixture uses, with a QA check that holds fixtures to it (issue 199)
 
+- [00032-the-full-QA-gate-gives-one-result-in-every-checkout](00032-the-full-QA-gate-gives-one-result-in-every-checkout/PLAN.md) — Not Started: the full gate gives the same result from a checkout and a worktree of the same commit, the cause found and named, with a detector that compares the file lists (issue 200)
+
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
@@ -74,6 +76,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Statistics
 
-- **Total**: 30
-- **Active**: 26
+- **Total**: 31
+- **Active**: 27
 - **Completed**: 4
