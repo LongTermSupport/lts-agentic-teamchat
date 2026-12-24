@@ -282,7 +282,7 @@ func (e *Engine) askHuman(ctx context.Context, a wire.AskArgs, stdin *string, wh
 	if err != nil {
 		return doneOf(err)
 	}
-	if line, found := listInOneLine(text); found {
+	if line, found := ListInOneLine(text); found {
 		return doneOf(exits.New(exits.CodeBody, &st.id, msgAskListLine, exits.Count(int64(line))))
 	}
 	asked, err := askedBy(st, a.For)

@@ -44,8 +44,12 @@ func TestAListInOneLineIsFound(t *testing.T) {
 		{"numbered with a dot", "1. first 2. second", 1},
 		{"after a label", "Options: 1. keep it 2. drop it", 1},
 		{"semicolons", "ok\n" + long, 2},
+		{"capitals in parentheses", "(A) keep it (B) drop it", 1},
+		{"capitals with a paren", "A) first B) second", 1},
+		{"no space before the marker", "Options:(a) x,(b) y", 1},
+		{"a fence never closed does not hide the rest", "```\ncode\n(a) one (b) two", 3},
 	} {
-		if line, found := listInOneLine(c.text); !found || line != c.line {
+		if line, found := ListInOneLine(c.text); !found || line != c.line {
 			t.Errorf("%s: line %d found %v, want line %d", c.name, line, found, c.line)
 		}
 	}
@@ -64,7 +68,7 @@ func TestTheSameItemsOneToABlockAreNotAListInOneLine(t *testing.T) {
 		{"no list", "A plain question with no list at all."},
 		{"empty", ""},
 	} {
-		if line, found := listInOneLine(c.text); found {
+		if line, found := ListInOneLine(c.text); found {
 			t.Errorf("%s: line %d refused", c.name, line)
 		}
 	}
