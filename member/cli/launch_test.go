@@ -120,6 +120,21 @@ func TestTheDesignsLaunchLinesParse(t *testing.T) {
 	}
 }
 
+func TestLaunchKeepsItsWords(t *testing.T) {
+	words := []string{"--claude", "--kind", "host", "--state", "/s", "--", "/usr/bin/claude", "--model", "m"}
+	got, err := ParseLaunch(words)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got.Words, words) {
+		t.Fatalf("words %q, want %q", got.Words, words)
+	}
+	words[0] = "changed"
+	if got.Words[0] != "--claude" {
+		t.Fatal("Words alias the caller's slice")
+	}
+}
+
 func TestLaunchLinesRefused(t *testing.T) {
 	for name, line := range map[string]string{
 		"neither claude nor plain":       "--kind host -- claude",

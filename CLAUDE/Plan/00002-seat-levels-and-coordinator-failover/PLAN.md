@@ -113,7 +113,7 @@ Each task: test first, seen failing, then the code. No Go toolchain is needed to
 
 - [ ] ⬜ **Task 2.1**: The standby's link follows the questions room and keeps the index while standing by.
 - [ ] ⬜ **Task 2.2**: The acting coordinator may retitle any open question.
-- [ ] ⬜ **Task 2.3**: A timeout on a ping to a coordinator that has since changed names the new coordinator.
+- [ ] ⬜ **Task 2.3** (stage N, the store decode, built test first and seen red: `Ping` and `SendingPing` in `member/state/store.go` decode the optional `coordinator` key, which must be one of `to`, and `DecodeStore` forgets it so N never writes it, tests in `member/state/store_coordinator_test.go`; the wire proposal's 4.1 and 4.6 hold the rest: the write in N+1, the `coordinator-now:` line and its two fixtures are not built, and N+1 waits for a pin-chain drift test that refuses its tag while any pin is below N): A timeout on a ping to a coordinator that has since changed names the new coordinator.
 - [ ] ⬜ **Task 2.4**: A stuck primary: decide from Phase 1 in use whether a probe the coordinator's link must answer is worth building.
 
 ### Phase 3: levels

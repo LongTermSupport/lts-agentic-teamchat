@@ -61,10 +61,11 @@ and 2, apart from edit folding, Task 2.3):
 
 ### Phase 0: facts
 
-- [ ] ⬜ **Task 0.1**: prove on a real homeserver that a typing notification reaches a member's sync as an `m.typing`
+- [x] ✅ **Task 0.1**: prove on a real homeserver that a typing notification reaches a member's sync as an `m.typing`
   ephemeral event in the room's `ephemeral` section with the filter of D2, and that a stale flag ends on its timeout.
   Record the answer in this plan's journal. If the owner's client sends none, Phase 1 still ships: it holds nothing
-  extra.
+  extra. Answered 2026-12-23 on Tuwunel 1.9.4: it does reach the sync under the D2 filter, and the flag ends on
+  its timeout (the server raised a 1 s timeout to about 15 s); `TestTuwunelTypingReachesAMemberSyncUnderTheNarrowFilter`.
 - [ ] ⬜ **Task 0.2**: count turns per human message in a recorded log, as the baseline for Phase 4.
 
 ### Phase 1: typing extends the human hold (issue 42)

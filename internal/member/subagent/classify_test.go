@@ -46,6 +46,7 @@ func TestClassify(t *testing.T) {
 		{"work list reads", []string{"work"}, []string{"list"}, false, ""},
 		{"work add changes", []string{"work"}, []string{"add"}, true, "work"},
 		{"work done changes", []string{"work"}, []string{"done"}, true, "work"},
+		{"brief speaks", []string{"brief"}, []string{"--to", "seat-c"}, true, "brief"},
 		{"a two-word verb", []string{"seat", "handle"}, nil, true, "seat handle"},
 		{"kit assemble", []string{"kit", "assemble"}, nil, true, "kit assemble"},
 		{"skills check", []string{"skills", "check"}, nil, true, "skills check"},

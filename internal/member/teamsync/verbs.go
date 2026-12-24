@@ -375,7 +375,10 @@ func questionNamed(n int64, text string) team.InQuestion {
 // event.
 func (t *Team) History(ctx context.Context, q team.HistoryQuery) ([]records.Record, error) {
 	out, err := t.history(ctx, q)
-	return out, t.verbErr(err)
+	if err != nil {
+		return out, t.verbErr(err)
+	}
+	return t.withSummary(q, out), nil
 }
 
 func (t *Team) history(ctx context.Context, q team.HistoryQuery) ([]records.Record, error) {

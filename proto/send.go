@@ -14,6 +14,9 @@ import (
 // its flood budget.
 type Outgoing struct {
 	Purpose string
+	// Room is the id of the breakout room the event goes to, when Purpose is PurposeBreakout; ""
+	// for every room of the team's own.
+	Room    string
 	Content Value
 	Forge   *ForgeCheck
 	dupKey  string
