@@ -33,13 +33,12 @@ or excluding the 47 files, is a refused fix.
 
 ### Phase 1: find the cause
 
-- [ ] ⬜ **Task 1.1**: reproduce in a disposable copy of the main checkout (state included: ignored
-  files, the git configuration, the exclude files), never in the main checkout itself. Record
-  which differences between that copy and a fresh clone of the same commit are needed to produce
-  the 47 diffs, by removing them one at a time.
-- [ ] ⬜ **Task 1.2**: name the cause and its class, and the hazard of the class, in this plan. If
-  the cause is in the QA tool (how its fmt stage lists files), say so and open the unit upstream
-  with the reproduction; this repository then waits on a release of it.
+- [x] ✅ **Task 1.1**: reproduced in disposable clones with the stage alone (fifth finding): the 47
+  files appear only at v0.10.0 with ignored Go present. Still open inside it: the full diff of the
+  two file lists beyond `testdata` at v0.12.0.
+- [x] ✅ **Task 1.2**: cause named (the stage's file list depends on whether the checkout holds
+  ignored Go; the testdata rule is in v0.12.0). The cause is in the QA tool's stage and v0.12.0
+  carries its fix, so no upstream unit is needed beyond the full-list diff above.
 
 First finding, before Task 1.1: the stock `gofmt -l qa/rules/testdata` lists the same two files in
 the main checkout and in a linked worktree of the same commit, not 47. So the stage's 47 files do
@@ -75,6 +74,18 @@ released tags v0.10.0 and v0.11.0 and present at revision 56add1f04b69, which is
 So a pin bump needs a release first, and the kit repository, pinned at v0.11.0, has the same
 symptom for that reason.
 
+Shown by the stage itself (fifth finding), three disposable clones of one commit, the stage run
+alone (`go-qa run -no-fix -t fmt`):
+
+- v0.10.0, no ignored Go: the stage passes.
+- v0.10.0, one ignored copy of the fixtures: the stage fails and names 47 distinct fixture files
+  under `qa/rules/testdata/`, the issue's count.
+- v0.12.0, the same ignored copy: the stage passes.
+
+So the cause is named: at v0.10.0 the stage's file list depends on whether the checkout holds any
+ignored Go, and v0.12.0 (tagged, carrying the testdata rule) makes the two lists agree for this
+tree. The unchecked remainder is the full diff of the two lists beyond `testdata`, below.
+
 What stops it coming back is the file listing, not a pattern for one directory: the stage hands the
 formatter the same set in every checkout. The newer revision does it for `testdata` only; a git
 list and a whole-directory listing can still differ elsewhere (an untracked, unignored Go file is in
@@ -87,10 +98,13 @@ stage is that repository's.
 
 ### Phase 2: the detector, then the fix
 
-- [ ] ⬜ **Task 2.1**: a test that lists the files the fmt stage works on in a checkout and in a
-  linked worktree of the same commit and requires the same list; red on the defect first.
-- [ ] ⬜ **Task 2.2**: the fix of the named cause, with what stops it coming back stated in the plan:
-  the detector of Task 2.1 blocking in QA.
+- [ ] ⬜ **Task 2.1**: the detector. The stage is the QA tool's, so the detector that a checkout
+  and a worktree of one commit give the same file list belongs in that repository's tests; the
+  unit goes to its owner with the three runs above as the red proof. Here, the stage run alone in
+  a clone with ignored Go is the guard, named in the plan.
+- [ ] ⬜ **Task 2.2**: the fix: bump the pin in `qa/go.mod` and `qa/go.sum` to v0.12.0 and run
+  the full gate from a worktree and from a fresh clone, with ignored Go present in the clone. What
+  stops it coming back is the detector of Task 2.1 plus the pin.
 
 ### Phase 3: review and land
 
