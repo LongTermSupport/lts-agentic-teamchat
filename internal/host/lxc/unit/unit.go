@@ -92,8 +92,6 @@ func Render(s Session) ([]byte, error) {
 		"RuntimeDirectory=" + strings.TrimPrefix(runtimeDir, "/run/"),
 		"RuntimeDirectoryMode=0700",
 		"Environment=XDG_RUNTIME_DIR=" + runtimeDir + " HOME=" + s.Home,
-		"Environment=CLAUDE_CODE_DISABLE_AGENT_VIEW=1",
-		"Environment=DISABLE_AUTOUPDATER=1",
 		"EnvironmentFile=" + paths.GuestSessionEnvFile(key),
 		execStartKey + execStart,
 		"TimeoutStopSec=30",

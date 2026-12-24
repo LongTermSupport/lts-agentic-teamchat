@@ -406,7 +406,7 @@ func silentText(r alarm.Report) string {
 		parts = append(parts, fmt.Sprintf("%d deliveries unproven (oldest %s)", r.Unproven, r.OldestID))
 	}
 	if r.TranscriptGrewAgo < 0 {
-		parts = append(parts, "transcript growth not seen since the link started")
+		parts = append(parts, "no transcript growth recorded since the link started")
 	} else {
 		parts = append(parts, "transcript last grew "+minutes(r.TranscriptGrewAgo)+" ago")
 	}

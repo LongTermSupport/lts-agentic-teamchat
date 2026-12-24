@@ -366,7 +366,7 @@ func TestSilentTextWording(t *testing.T) {
 		t.Fatalf("text %q, want %q", full, want)
 	}
 	bare := silentText(alarm.Report{SilentFor: 20 * time.Minute, TranscriptGrewAgo: -1, LastHookAgo: -1, Refusals: map[string]int{}, Reason: alarm.ReasonHooksRefused})
-	want = "no sign of life for 20 min; no delivery unproven; transcript growth not seen since the link started; no hook accepted since the link started; no refused hooks"
+	want = "no sign of life for 20 min; no delivery unproven; no transcript growth recorded since the link started; no hook accepted since the link started; no refused hooks"
 	if bare != want {
 		t.Fatalf("text %q, want %q", bare, want)
 	}
