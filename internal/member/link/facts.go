@@ -296,7 +296,12 @@ func (s *Session) refuseSecond(second state.Process) error {
 		record := state.RefusedClaude{PID: second.PID, StartTicks: second.StartTicks, AtMS: s.d.clock.WallMS(), Count: s.refusals}
 		next := s.file
 		next.Refused = &record
-		if err := s.writeLocked(next); err != nil {
+		// session.json holds a refusal only on a session that has begun: the keeper may have told
+		// the run's Claude Code before any of its hooks was accepted, and then the file has none to
+		// attach it to. Not written is not recorded: the next refusal writes it.
+		if !s.file.Started() {
+			s.recorded = false
+		} else if err := s.writeLocked(next); err != nil {
 			failed = append(failed, fmt.Errorf("link: record the refused second Claude Code in session.json: %w", err))
 		} else {
 			s.recorded = true

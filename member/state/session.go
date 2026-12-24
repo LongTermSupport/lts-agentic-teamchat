@@ -45,7 +45,7 @@ type Session struct {
 const maxRefusedCount = 1<<53 - 1
 
 // RefusedClaude is a process the link refused as a second Claude Code, by its pid and start time
-// (so a reused pid is never taken for it), when it last was, and how many of its facts were
+// (so a reused pid is never taken for it), when this record was last written, and how many of its facts were
 // refused. The count is kept in memory between writes and written at the first refusal and each
 // power of ten, so it is a floor of the refusals, never a ceiling.
 type RefusedClaude struct {

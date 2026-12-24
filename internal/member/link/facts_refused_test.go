@@ -1,6 +1,7 @@
 package link
 
 import (
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -162,6 +163,41 @@ func TestTheFirstClaudeIsGoneWhenItIsNoLongerThatProcess(t *testing.T) {
 	w.proc.drop(pidClaude)
 	if !w.s.ClaudeGone() {
 		t.Fatal("a Claude Code that is not in the process table is called alive")
+	}
+}
+
+// A process table that fails to answer, for another reason than the process being absent, does
+// not make the first Claude Code gone: gone is said only when it is proven.
+func TestAnUnreadableProcessTableDoesNotMakeTheFirstClaudeGone(t *testing.T) {
+	w := newFactsWorld(t)
+	w.started(t)
+	w.proc.ticksErr = errors.New("the process table cannot be read")
+	if w.s.ClaudeGone() {
+		t.Fatal("a read error was taken for the first Claude Code being gone")
+	}
+}
+
+// The keeper tells the run's Claude Code before any of its hooks is accepted: a second Claude
+// Code refused then is still recorded in session.json, with no error but the refusal's.
+func TestASecondClaudeIsRecordedWhenTheKeeperToldTheFirstAndNoFactIsAccepted(t *testing.T) {
+	w := newFactsWorld(t)
+	w.s.SetSessionPID(state.Process{PID: pidSession, StartTicks: 1000})
+	w.s.SetClaude(state.Process{PID: pidClaude, StartTicks: 1001})
+	err := w.s.AcceptFacts(w.secondClaude(t, 201, 2000))
+	refusedWith(t, err, exits.CodeClaude, "one Claude Code per run")
+	if strings.Contains(err.Error(), "record the refused") {
+		t.Fatalf("the refusal could not be recorded: %v", err)
+	}
+	if len(w.owedRefusals) != 1 || w.owedRefusals[0].Count != 1 {
+		t.Fatalf("the engine was told %+v, want the refusal once, count 1", w.owedRefusals)
+	}
+	if r := w.s.Refused(); r != nil {
+		t.Fatalf("session.json holds %+v before the run's own Claude Code has a session", r)
+	}
+	check(t, w.s.AcceptFacts(w.facts(wire.OpHookSessionStart, sessA, state.SourceStartup)))
+	refusedWith(t, w.s.AcceptFacts(w.secondClaude(t, 201, 2000)), exits.CodeClaude, "one Claude Code per run")
+	if r := w.refusedClaude(t); r == nil || r.PID != 201 || r.Count != 2 {
+		t.Fatalf("refused_claude = %+v, want pid 201 count 2 once the session has begun", r)
 	}
 }
 

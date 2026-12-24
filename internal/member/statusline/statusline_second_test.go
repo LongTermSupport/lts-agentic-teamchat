@@ -36,7 +36,7 @@ func TestARefusedSecondClaudeIsARedNote(t *testing.T) {
 		{"none", nil, piece},
 		{
 			"first alive", &state.StatusSecondClaude{PID: 5151, AtMS: wall0, Count: 3},
-			piece + " " + redRow("teamchat second Claude Code refused (pid 5151, 3 times): only the first conversation receives deliveries"),
+			piece + " " + redRow("teamchat second Claude Code refused (pid 5151, at least 3 times): only the first conversation receives deliveries"),
 		},
 		{
 			"first gone", &state.StatusSecondClaude{PID: 5151, AtMS: wall0, Count: 3, FirstGone: true},

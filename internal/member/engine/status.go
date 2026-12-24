@@ -526,9 +526,10 @@ func teamProblems(v teamView) []records.TeamProblem {
 // step: only the run's first Claude Code conversation receives deliveries, and when that has
 // ended nothing in the run does, so only a new run mends it.
 func secondProblem(s state.StatusSecondClaude) records.TeamProblem {
-	times := strconv.FormatInt(s.Count, 10) + " times"
+	// The count is a floor: the link writes it at the first refusal and each power of ten.
+	times := "at least " + strconv.FormatInt(s.Count, 10) + " times"
 	if s.Count == 1 {
-		times = "once"
+		times = "at least once"
 	}
 	pid := "pid " + strconv.Itoa(s.PID)
 	if s.FirstGone {

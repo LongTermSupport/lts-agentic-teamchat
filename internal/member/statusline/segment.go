@@ -108,7 +108,7 @@ func secondNote(s state.StatusSecondClaude) string {
 	if s.FirstGone {
 		return "teamchat second Claude Code refused (pid " + pid + ") and the first has ended: start a new run"
 	}
-	return "teamchat second Claude Code refused (pid " + pid + ", " + strconv.FormatInt(s.Count, 10) +
+	return "teamchat second Claude Code refused (pid " + pid + ", at least " + strconv.FormatInt(s.Count, 10) +
 		" times): only the first conversation receives deliveries"
 }
 

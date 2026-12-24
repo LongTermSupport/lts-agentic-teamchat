@@ -70,7 +70,7 @@ func TestStatusNamesTheRefusedSecondClaudeAsAProblem(t *testing.T) {
 	check(t, w.e.SetSecondClaude(t.Context(), refusedSecond))
 	p := row().Problems
 	if len(p) != 1 || !strings.Contains(p[0].What, "second Claude Code") || !strings.Contains(p[0].What, "5151") ||
-		!strings.Contains(p[0].What, "3 times") || strings.Contains(p[0].What, "start a new run") || p[0].Fix == "" {
+		!strings.Contains(p[0].What, "at least 3 times") || strings.Contains(p[0].What, "start a new run") || p[0].Fix == "" {
 		t.Fatalf("problems with a refused second Claude Code: %+v", p)
 	}
 	gone = true
