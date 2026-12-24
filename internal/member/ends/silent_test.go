@@ -81,6 +81,20 @@ func TestSilentCoordinatorTellsTheHumans(t *testing.T) {
 	}
 }
 
+// A silent coordinator in a team with no humans has no one to tell: that is an error to be shown
+// and retried, never a notice posted to nobody.
+func TestSilentWithNoOneToTellIsAnError(t *testing.T) {
+	w := newWorld(t)
+	w.roster.Humans = nil
+	f := newEnds(t, nil)
+	if err := f.e.Silent(t.Context(), teamOf(t, teamID), w.notices(t, coord, true), silentNotice(proto.SilentReasons[1])); err == nil {
+		t.Fatal("Silent posted, or returned nil, with no one to tell")
+	}
+	if len(w.silentIn(t)) != 0 {
+		t.Fatal("a notice to nobody was posted")
+	}
+}
+
 // The body carries the notice's text after the member's handle.
 func TestSilentBodyCarriesTheText(t *testing.T) {
 	w := newWorld(t)

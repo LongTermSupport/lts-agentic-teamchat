@@ -148,6 +148,8 @@ func TestKindOfNamesEachRefusal(t *testing.T) {
 		{"transcript", transcript.s.AcceptFacts(transcriptFacts), KindTranscript},
 		{"source", source.s.AcceptFacts(source.facts(wire.OpHookSessionStart, sessA, "bogus")), KindSource},
 		{"session id", id.s.AcceptFacts(id.facts(wire.OpHookPrompt, sessB, "")), KindSessionID},
+		// Built, not driven: this pins kindOf's mapping of the facts-write refusal, not that the
+		// write path produces it.
 		{"facts write", errors.Join(refuseFacts(exits.CodeInternal, msgFacts), os.ErrClosed), KindFacts},
 		{"anything else", os.ErrClosed, KindOther},
 	} {
