@@ -59,7 +59,8 @@ order from the first (a then b, 1 then 2, either case), so a sentence that ends 
 ("PR 44. Next is PR 45.") or holds two abbreviations in parentheses ("(CI) and (PR)") passes. What can
 still be refused: prose that really runs 1 then 2 ("after step 1. Then step 2."), or a long line
 with two semicolons inside a code span; the refusal names the line, so the author rewords. A fence opened and never closed does not hide the rest of the
-question. The form's own skeleton is tested to pass the check.
+question. A list that starts at 2) or b) is not refused: the run must begin at 1 or a. The form's
+own skeleton is tested to pass the check.
 
 ### Phase 3: review and land
 
