@@ -59,11 +59,13 @@ data generated from the pinned gitleaks, in the QA tool's repository first).
 It is a test in `qa/rules`, so it runs in the gate's `rules-tests` stage, and in CI wherever that
 stage runs (a change to `qa/` and the nightly and `main` runs: the full suite).
 
-**An open point this plan will not paper over:** a Go-only pull request runs the gate's diff mode,
-and whether that mode runs `rules-tests` is not known to this plan. Task 3.1 starts by finding out,
-with a failing case: a fixture secret added in a package-only change. If diff mode does not run it,
-the check does not catch that change before the nightly run, and the plan then asks for either the
-stage to run in diff mode or B, which is a pass that runs in the analyzers stage.
+**Diff mode, found:** a Go-only pull request runs the gate's diff mode. `qa/go-qa.toml` declares the
+`rules-tests` stage with no `when = "full"` and says it runs "in every mode", and the QA tool's
+README lists only stages with `when = "full"` as never run in diff mode. So the check runs on a
+Go-only change. This is read from the configuration and the tool's documentation, not yet seen:
+Task 3.1 still starts with a failing case run in diff mode (a fixture secret added in a
+package-only change, `go-qa run --changed`) to confirm it, and if the stage does not run, the plan
+asks for the stage to run in diff mode or for B.
 
 ## 4. A missing or wrong gitleaks
 
