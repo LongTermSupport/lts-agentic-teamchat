@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 )
@@ -92,6 +93,38 @@ func TestEveryHookIsCountedByKind(t *testing.T) {
 	}
 }
 
+// A session end of reason clear or resume judges no facts, so it is no sign of life: it is told as
+// a hook that was neither accepted nor refused, as a pre-tool-use hook is.
+func TestClearEndIsNoSign(t *testing.T) {
+	for _, reason := range []string{state.SourceClear, state.SourceResume} {
+		obs := &fakeObserver{}
+		w := newObservedHookWorld(t, obs)
+		end := w.args(wire.OpHookSessionEnd)
+		end.Reason = &reason
+		w.hookWith(wire.OpHookSessionEnd, end)
+		acc, ref := obs.seen()
+		if acc != 0 || len(ref) != 0 || obs.toolHooks() != 1 {
+			t.Errorf("session end %q: accepted %d, refused %v, unjudged %d; want 0, none, 1", reason, acc, ref, obs.toolHooks())
+		}
+	}
+}
+
+// A refused session end answers Claude Code {} and exit 0, as it always did, and the refusal is
+// logged by the server under the hook's op with the refusal's own text.
+func TestRefusedEndLogged(t *testing.T) {
+	w := newObservedHookWorld(t, &fakeObserver{})
+	w.proc.add(os.Getpid(), 9999, 2000)
+	end := w.args(wire.OpHookSessionEnd)
+	logout := "logout"
+	end.Reason = &logout
+	if answer := w.hookWith(wire.OpHookSessionEnd, end); answer != "{}" {
+		t.Fatalf("a refused session end answered %q, want {}", answer)
+	}
+	if got := w.log.String(); !strings.Contains(got, "link: "+wire.OpHookSessionEnd+": ") {
+		t.Fatalf("link.log lacks the refusal of the session end: %q", got)
+	}
+}
+
 func TestANilObserverIsANoOp(t *testing.T) {
 	w := newHookWorld(t)
 	w.hook(wire.OpHookSessionStart)
@@ -131,6 +164,9 @@ func TestKindOfNamesEachRefusal(t *testing.T) {
 		{"transcript", transcript.s.AcceptFacts(transcriptFacts), KindTranscript},
 		{"source", source.s.AcceptFacts(source.facts(wire.OpHookSessionStart, sessA, "bogus")), KindSource},
 		{"session id", id.s.AcceptFacts(id.facts(wire.OpHookPrompt, sessB, "")), KindSessionID},
+		// Built, not driven: this pins kindOf's mapping of the facts-write refusal, not that the
+		// write path produces it.
+		{"facts write", errors.Join(refuseFacts(exits.CodeInternal, msgFacts), os.ErrClosed), KindFacts},
 		{"anything else", os.ErrClosed, KindOther},
 	} {
 		if c.err == nil {

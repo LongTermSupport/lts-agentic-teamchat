@@ -614,11 +614,24 @@ func (l *link) refusals(v engine.HookView, all bool) []string {
 	return lines
 }
 
+// errNoFactsJudged is a session end's note to settle that it judged no facts: it is told to the
+// observers as neither accepted nor refused, and answerHook's error is nil.
+var errNoFactsJudged = errors.New("the session end judged no facts")
+
+// endJudged is whether a session end's facts are judged: any reason but a clear or resume, which
+// are {} and nothing else, so they are no sign that the session's own Claude Code ran the hook.
+func endJudged(a wire.HookArgs) bool {
+	return a.Reason != nil && *a.Reason != state.SourceClear && *a.Reason != state.SourceResume
+}
+
 // sessionEnd is HK3: a clear or resume is {} and nothing else; any other reason is recorded,
 // with the facts, in one session.json write; no network.
 func (l *link) sessionEnd(a wire.HookArgs, usable bool, peer int) (hooktext.Answer, error) {
-	if !usable || a.Reason == nil || *a.Reason == state.SourceClear || *a.Reason == state.SourceResume {
+	if !usable {
 		return hooktext.Empty(), nil
+	}
+	if !endJudged(a) {
+		return hooktext.Empty(), errNoFactsJudged
 	}
 	reason := endReason(*a.Reason)
 	err := l.session.acceptWith(factsOf(wire.OpHookSessionEnd, a, peer), func(n *state.Session) { n.EndReason = &reason })

@@ -12,7 +12,8 @@ import (
 // its facts were taken, whether or not its answer then succeeded: accepted facts are the sign that
 // the session's own Claude Code ran it. It is refused when its payload was unusable, its facts
 // were judged and refused, or the link could not take them. A pre-tool-use hook skips the check
-// that judges the facts, so it is told as ToolHook, neither accepted nor refused.
+// that judges the facts, so it is told as ToolHook, neither accepted nor refused; so is a session
+// end of reason clear or resume, which judges none.
 type HookObserver interface {
 	HookAccepted()
 	HookRefused(kind string)
@@ -111,6 +112,9 @@ func (l *link) settle(usable, accepted bool, err error) error {
 	switch {
 	case !usable:
 		l.refused(KindUnusable)
+	case errors.Is(err, errNoFactsJudged):
+		l.toolHook()
+		return nil
 	case err != nil && !accepted:
 		l.refused(kindOf(err))
 	default:
