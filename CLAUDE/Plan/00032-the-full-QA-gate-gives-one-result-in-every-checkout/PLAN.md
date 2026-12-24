@@ -41,6 +41,11 @@ or excluding the 47 files, is a refused fix.
   the cause is in the QA tool (how its fmt stage lists files), say so and open the unit upstream
   with the reproduction; this repository then waits on a release of it.
 
+First finding, before Task 1.1: the stock `gofmt -l qa/rules/testdata` lists the same two files in
+the main checkout and in a linked worktree of the same commit, not 47. So the stage's 47 files do
+not come from stock `gofmt` over the tree; the difference lies in how the gate's own `fmt` stage
+picks its files or which formatter it runs. Task 1.1 reproduces with the stage's own command.
+
 ### Phase 2: the detector, then the fix
 
 - [ ] ⬜ **Task 2.1**: a test that lists the files the fmt stage works on in a checkout and in a
