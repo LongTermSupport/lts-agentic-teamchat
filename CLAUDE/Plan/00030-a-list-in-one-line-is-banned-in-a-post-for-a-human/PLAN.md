@@ -1,6 +1,6 @@
 # Plan 00030: a list in one line is banned in a post for a human
 
-**Status**: Not Started
+**Status**: In Progress
 **Created**: 2026-12-24
 **Owner**: dev
 **Priority**: High
@@ -36,21 +36,21 @@ hard rule and makes the check a question passes before it is sent refuse the sha
 
 ### Phase 1: the shape, named and tested
 
-- [ ] ⬜ **Task 1.1**: write down the shape as a detector's definition in the plan's own words: a
+- [x] ✅ **Task 1.1**: write down the shape as a detector's definition in the plan's own words: a
   line outside a code block that holds two or more enumerators in one line (`(a)`, `(b)`, or `1)`,
   `2)`, or `1.`, `2.`), or three or more clauses split by semicolons past a length. Test file first,
   with each form as a refused case and the same items one per block, a table, and a short sentence
   with one semicolon as accepted cases.
-- [ ] ⬜ **Task 1.2**: the check in the question form's code (`ask-human --check`), red first, then
+- [x] ✅ **Task 1.2**: the check in the question form's code (`ask-human --check`), red first, then
   green; its refusal names the line and the layout wanted. A tightening, so inside what an agent may
   do; the form's other checks are untouched.
 
 ### Phase 2: the skill and the docs
 
-- [ ] ⬜ **Task 2.1**: the rule in the coordinator skill's section 4 as a hard rule, with the banned
+- [x] ✅ **Task 2.1**: the rule in the coordinator skill's section 4 as a hard rule, with the banned
   shape and the layout. Measure the skill's size first: if the rule does not fit the budget, take
   bytes from the section's own text, never raise the budget.
-- [ ] ⬜ **Task 2.2**: the same rule where a post for a human is described elsewhere in the skill
+- [x] ✅ **Task 2.2**: the same rule where a post for a human is described elsewhere in the skill
   files, by a single sentence that points at section 4.
 
 ### Phase 3: review and land
