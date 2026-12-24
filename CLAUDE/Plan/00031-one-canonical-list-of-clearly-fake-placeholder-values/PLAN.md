@@ -112,7 +112,8 @@ is no longer the easy path.
 ### Phase 3: the check and the repositories
 
 - [ ] ⬜ **Task 3.1**: the QA check on fixtures, red on an unlisted secret-shaped literal, blocking in
-  the gate; each repository's current fixtures swept and moved to listed patterns.
+  the gate; each repository's current fixtures swept and moved to listed patterns. The design is
+  [DESIGN-3-1.md](DESIGN-3-1.md); no code until the independent reviewer has read it.
 - [ ] ⬜ **Task 3.2**: the documentation says where the list is and that a fixture starts there; the
   run-time assembly in the failover test is removed.
 
