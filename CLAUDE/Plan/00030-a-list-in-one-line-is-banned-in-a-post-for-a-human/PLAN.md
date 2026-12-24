@@ -1,6 +1,6 @@
 # Plan 00030: a list in one line is banned in a post for a human
 
-**Status**: Not Started
+**Status**: In Progress
 **Created**: 2026-12-24
 **Owner**: dev
 **Priority**: High
@@ -36,22 +36,31 @@ hard rule and makes the check a question passes before it is sent refuse the sha
 
 ### Phase 1: the shape, named and tested
 
-- [ ] ⬜ **Task 1.1**: write down the shape as a detector's definition in the plan's own words: a
+- [x] ✅ **Task 1.1**: write down the shape as a detector's definition in the plan's own words: a
   line outside a code block that holds two or more enumerators in one line (`(a)`, `(b)`, or `1)`,
   `2)`, or `1.`, `2.`), or three or more clauses split by semicolons past a length. Test file first,
   with each form as a refused case and the same items one per block, a table, and a short sentence
   with one semicolon as accepted cases.
-- [ ] ⬜ **Task 1.2**: the check in the question form's code (`ask-human --check`), red first, then
+- [x] ✅ **Task 1.2**: the check in the question form's code (`ask-human --check`), red first, then
   green; its refusal names the line and the layout wanted. A tightening, so inside what an agent may
   do; the form's other checks are untouched.
 
 ### Phase 2: the skill and the docs
 
-- [ ] ⬜ **Task 2.1**: the rule in the coordinator skill's section 4 as a hard rule, with the banned
+- [x] ✅ **Task 2.1**: the rule in the coordinator skill's section 4 as a hard rule, with the banned
   shape and the layout. Measure the skill's size first: if the rule does not fit the budget, take
   bytes from the section's own text, never raise the budget.
-- [ ] ⬜ **Task 2.2**: the same rule where a post for a human is described elsewhere in the skill
+- [x] ✅ **Task 2.2**: the same rule where a post for a human is described elsewhere in the skill
   files, by a single sentence that points at section 4.
+
+**Limits of the check, stated:** it covers `ask-human` only. A report to the human (the digest) has
+the one sentence in the skill and no detector. A line is a list only when its markers run in
+order from the first (a then b, 1 then 2, either case), so a sentence that ends on a number
+("PR 44. Next is PR 45.") or holds two abbreviations in parentheses ("(CI) and (PR)") passes. What can
+still be refused: prose that really runs 1 then 2 ("after step 1. Then step 2."), or a long line
+with two semicolons inside a code span; the refusal names the line, so the author rewords. A fence opened and never closed does not hide the rest of the
+question. A list that starts at 2) or b) is not refused: the run must begin at 1 or a. The form's
+own skeleton is tested to pass the check.
 
 ### Phase 3: review and land
 

@@ -38,6 +38,7 @@ const (
 	msgAskHandoffDirect   exits.Template = "--handoff and --direct are opposites; give one"
 	msgAskPresence        exits.Template = "team {}: the presence of its liaison {} could not be read, so whether to hand the question over is not known; retry"
 	msgQForm              exits.Template = "the question does not follow the form (a headline, then Context: and Question: and Why a human: sections, then Options: numbered 1. to 9.); teamchat ask-human --skeleton prints it"
+	msgAskListLine        exits.Template = "line {} of the question runs a list together in one line; a human reads it on a client that shows it as one wall of text, so lay the items out one to a line, each its own block, with a bold lead line"
 	msgQWhy               exits.Template = "the Why a human: section starts with one of decision, physical, credential, preference"
 	msgQDuplicate         exits.Template = "{} is open with the same question; post in its thread with teamchat thread"
 	msgQOpenLimit         exits.Template = "team {} has 64 questions open; close some first"
@@ -280,6 +281,9 @@ func (e *Engine) askHuman(ctx context.Context, a wire.AskArgs, stdin *string, wh
 	text, err := e.expandMarkup(ctx, st, *stdin)
 	if err != nil {
 		return doneOf(err)
+	}
+	if line, found := ListInOneLine(text); found {
+		return doneOf(exits.New(exits.CodeBody, &st.id, msgAskListLine, exits.Count(int64(line))))
 	}
 	asked, err := askedBy(st, a.For)
 	if err != nil {
