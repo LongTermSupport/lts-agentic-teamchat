@@ -53,6 +53,7 @@ var runs = map[string]RunFunc{
 	verbPlaceLXC:    runPlaceLXC,
 	verbSeatHandle:  runSeatHandle,
 	verbKitAssemble: runKitAssemble,
+	verbKitPrune:    runKitPrune,
 	verbSkillsCheck: runSkillsCheck,
 	verbFailures:    runFailures,
 }
@@ -62,7 +63,7 @@ var outside = []string{
 	verbHook, verbStatusLine, verbWhoami,
 	verbRun, "link", "recv", "wait", "inbox", "status", "verify", "history", "seat disconnected", "reach",
 	"tls", "reply", verbBatch, "say", "ping", "restart", verbReport, verbAsk, "thread", "close", "reopen", "retitle", "bump", verbQuestions, verbDropped,
-	verbPermalink, verbWork, "media",
+	verbPermalink, verbWork, "media", verbBrief,
 }
 
 // Outside is the verbs a binary must pass in Env.Verbs; a copy the caller may change.
