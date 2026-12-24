@@ -29,10 +29,9 @@ is no longer the easy path.
   `fakedomain.example` forms); a host likewise. A substring marker is refused: it would let a real
   secret with the marker added to it pass.
 - **One data file, one home.** The list is one file read by every scanner at the version that scanner
-  is pinned to, so no repository keeps a copy. The home is proposed to be the QA tool repository's
-  public-safety workflow (every repository already pins it and the secret scan and the denylist scan
-  both run from it), with the shared kit pointing to it in its documentation. The home is decided
-  with the owner of the shared kit before any build.
+  is pinned to, so no repository keeps a copy. The home is the QA tool repository's public-safety
+  workflow (every repository already pins it, and the secret scan and the denylist scan both run
+  from it), with the shared kit's test helpers reading the list at a pinned tag of it.
 - **Scanners consume it, they do not duplicate it.** The secret scan's configuration is generated from
   the file (an allowlist of full-match patterns on the scanner's rules); the denylist scan skips
   the listed address and host shapes. No fingerprint is ever recorded.
@@ -66,12 +65,12 @@ is no longer the easy path.
 
 - [ ] ⬜ **Task 1.1**: the home and the file's form, and the five points of the design review,
   each written down before anything is built:
-  - **The home.** The shared kit's owner recommends the kit: Go test helpers must read the list
-    (a fixture asks for "a fake token" and never types one), and a kit helper cannot import the
-    QA tool repository without a leaf depending on a tool; the kit is already pinned by the
-    repositories that write fixtures. The QA tool's owner agrees with the QA tool repository's
-    public-safety workflow, which both scans run from. Decided: the kit, for the shared kit's three
-    reasons. The file is one tab-separated data file (name, kind, an anchored whole-value pattern, one
+  - **The home.** The QA tool repository, next to the public-safety workflow that both scans run
+    from; the owner steered it there. The shared kit's owner had recommended the kit, so that Go test
+    helpers could read the list without a leaf depending on a tool; the owner's answer is that a
+    kit may depend on a dev tool for dev work, and that the kit's own QA is, and stays, coupled to
+    the QA tool. So the kit's helpers read the list from the QA tool at a pinned tag. Who builds
+    the file and its reader there is asked of the QA tool's owner. The file is one tab-separated data file (name, kind, an anchored whole-value pattern, one
     example), with one small reader (`Load`, `Match`, `Example`), and the scan configurations are
     generated from the same rows.
   - **R1, the list is not an exemption dump.** A guard test over the list itself: every row is
