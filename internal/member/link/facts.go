@@ -367,13 +367,13 @@ func (s *Session) chain(peer int) ([]int, error) {
 		if pid == s.sessionPID.PID {
 			ticks, err := s.d.proc.StartTicks(pid)
 			if err != nil || ticks != s.sessionPID.StartTicks {
-				return nil, refuseFacts(exits.CodeRuntime, msgChain)
+				return nil, s.refuseChain(chain)
 			}
 			return chain, nil
 		}
 		parent, err := s.d.proc.PPid(pid)
 		if step == maxChain || err != nil || parent <= 0 {
-			return nil, refuseFacts(exits.CodeRuntime, msgChain)
+			return nil, s.refuseChain(chain)
 		}
 		pid = parent
 		chain = append(chain, pid)
@@ -393,9 +393,17 @@ func (s *Session) socketProcess(path string, chain []int) (state.Process, error)
 	}
 	ticks, err := s.d.proc.StartTicks(pid)
 	if err != nil {
-		return state.Process{}, refuseFacts(exits.CodeRuntime, msgChain)
+		return state.Process{}, s.refuseChain(chain)
 	}
 	return state.Process{PID: pid, StartTicks: ticks}, nil
+}
+
+// refuseChain is msgChain, with the walk logged: the peer, every pid taken from it, and the pid
+// where the walk ended, so a hook refused for its ancestry says which ancestry it saw.
+func (s *Session) refuseChain(chain []int) error {
+	_, logErr := fmt.Fprintf(s.d.log, "link: the caller does not descend from the session's process: the walk from peer %d went through %v and ended at %d\n",
+		chain[0], chain, chain[len(chain)-1])
+	return errors.Join(refuseFacts(exits.CodeRuntime, msgChain), logErr)
 }
 
 // refuseSocket is msgSocket, with what the socket was compared with logged (issue 265): the

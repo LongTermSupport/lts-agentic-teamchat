@@ -187,6 +187,10 @@ func (e *fakeEnds) Leave(_ context.Context, t paths.TeamID, _ team.Notices, txn 
 	return nil
 }
 
+func (*fakeEnds) Silent(context.Context, paths.TeamID, team.Notices, team.SilentNotice) error {
+	return nil
+}
+
 func (e *fakeEnds) endCalls() []string {
 	e.mu.Lock()
 	defer e.mu.Unlock()

@@ -439,6 +439,8 @@ func noticeFields(e *proto.Entry, v proto.Verdict, from Namer) {
 	switch n.Event {
 	case proto.EventLeft:
 		e.Reason = n.Reason
+	case proto.EventSilent:
+		e.Reason, e.Detail = n.Reason, n.Silent
 	case proto.EventAdded, proto.EventRole:
 		e.Reason = n.Role
 	}

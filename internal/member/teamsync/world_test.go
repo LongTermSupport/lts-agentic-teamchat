@@ -685,6 +685,10 @@ func (*fakeEnds) End(context.Context, team.End, []team.EndTeam) []error { return
 
 func (*fakeEnds) Leave(context.Context, paths.TeamID, team.Notices, string) error { return nil }
 
+func (*fakeEnds) Silent(context.Context, paths.TeamID, team.Notices, team.SilentNotice) error {
+	return nil
+}
+
 func (f *fakeEnds) runs() ([]state.StoreRun, []state.StoreRun) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

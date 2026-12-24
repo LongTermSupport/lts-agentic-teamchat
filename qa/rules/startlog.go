@@ -56,13 +56,13 @@ var startPathOutOfScopeFiles = []startPathFile{
 	},
 	{
 		pkg:    linkPkg,
-		names:  []string{"facts.go", "server.go", "proc.go", "parent.go", "stamp.go", "main.go"},
-		reason: "after the start: a hook's peer chain and its request server, the /proc reading, the keeper's pidfd, the log stamp and the command's wiring, which answer a request or return an error to their caller",
+		names:  []string{"facts.go", "server.go", "proc.go", "parent.go", "stamp.go", "main.go", "observe.go"},
+		reason: "after the start: a hook's peer chain and its request server, the /proc reading, the keeper's pidfd, the log stamp, the command's wiring and the hook observer's counting of outcomes, which answer a request, count or return an error to their caller",
 	},
 	{
 		pkg: teamchatEnginePkg,
 		names: []string{
-			"batch.go", "coalesce.go", "deliver.go", "deliverloop.go", "digest.go", "dropped.go", "engine.go", "failrecord.go", "firstcontact.go",
+			"alarm.go", "batch.go", "coalesce.go", "deliver.go", "deliverloop.go", "digest.go", "dropped.go", "engine.go", "failrecord.go", "firstcontact.go",
 			"forgeholdfact.go", "hookview.go", "markup.go", "outbox.go", "owe.go", "permalink.go", "points.go", "points_armed.go", "points_inert.go",
 			"proof.go", "questionsend.go", "questionsverbs.go", "questionswrite.go", "receipts.go", "receiptwarn.go", "recv.go",
 			"refusal.go", "relay.go", "render.go", "reply.go", "report.go", "restart.go", "roster.go", "send.go", "sender.go",
@@ -90,7 +90,7 @@ var startPathOutOfScope = startPath(
 ).and(
 	linkPkg, "hooks.go: a pure function of a hook's view or text, or the hook that ends the session, with no error to log",
 	"isHookOp", "answered", "hookEvent", "factsOf", "link.takeToken", "deref", "frameTeams", "stopDecision", "due", "totals", "pendingLine",
-	"failureLines", "digestOf", "link.refusals", "link.sessionEnd", "endReason", "told", "strOrEmpty",
+	"failureLines", "digestOf", "link.refusals", "link.sessionEnd", "endReason", "told", "strOrEmpty", "endJudged",
 ).and(
 	linkPkg, "membership.go: the held teams' diff and its memory, pure or in memory, with no error to log",
 	"link.onTeams", "link.noteFarewell", "link.setGeneration", "membership.snapshot", "link.changeNow", "framedCurrent", "newTold", "keepTold",

@@ -72,6 +72,8 @@ type Entry struct {
 	Verb, Ref, Trust, Branch, Silent string
 	Event, Subject, Reason           string
 	Carried                          *EntryCarried
+	// Detail is a `silent` NOTICE's structured detail, nil for none.
+	Detail *SilentDetail
 	// Earlier are the notices from the same sender about the same subject folded into this one,
 	// the latest, oldest first (A 13.2's `earlier:` lines; Plan 00267 Task 7.3).
 	Earlier []EntryEarlier
@@ -155,6 +157,7 @@ var eventGlosses = map[string]string{
 	EventParked:       "the owner parked the member; it cannot read or post",
 	EventRole:         "the owner changed the member's role",
 	EventMoved:        "this team moved to teamchat; use only teamchat verbs",
+	EventSilent:       "the member reports its own session has gone silent",
 }
 
 // lines collects an entry's lines and the first slot that failed.
@@ -394,6 +397,7 @@ func (e Entry) kindLines(l *lines) {
 			l.add("subject: " + e.Subject)
 		}
 		e.reasonLine(l)
+		e.silentLines(l)
 	}
 	e.earlierLines(l)
 }
@@ -403,6 +407,8 @@ func reasons(event string) []string {
 	switch event {
 	case EventLeft:
 		return LeftReasons
+	case EventSilent:
+		return SilentReasons
 	case EventAdded, EventRole:
 		return []string{RoleCoordinator, RoleWorker, RoleLiaison}
 	}
@@ -416,6 +422,18 @@ func (e Entry) reasonLine(l *lines) {
 	}
 	l.check("reason", slices.Contains(rs, e.Reason))
 	l.add("reason: " + e.Reason)
+}
+
+// silentLines are a `silent` NOTICE's detail lines: the unproven deliveries and the ages. Only a
+// `silent` notice carries a detail.
+func (e Entry) silentLines(l *lines) {
+	if e.Detail == nil {
+		return
+	}
+	l.check("detail", e.Event == EventSilent && e.Detail.Valid())
+	if e.Event == EventSilent {
+		l.add(e.Detail.lines()...)
+	}
 }
 
 // earlierLines are a folded NOTICE's `earlier:` lines, oldest first: each an event with a gloss

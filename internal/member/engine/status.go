@@ -142,6 +142,7 @@ func (e *Engine) publish() {
 	e.offerStatus(e.buildStatus())
 	e.tellTeams()
 	e.proofChanged()
+	e.armAlarm()
 }
 
 // buildStatus is status.json's content as it is now, its written_ms left for the write, and
@@ -308,6 +309,8 @@ type teamView struct {
 	answers   map[string][]answerNote
 	sending   []state.Sending
 	unsent    int64
+	// alarm is the liveness alarm's state as problems (alarm.go).
+	alarm []records.TeamProblem
 	// deliveries and deliveredItems are the team's turn counters (Plan 00008 D5).
 	deliveries, deliveredItems int64
 	// presence is each roster agent's presence as the homeserver answered status (A 6.6).
@@ -428,6 +431,7 @@ func (e *Engine) snapshot(only *paths.TeamID) ([]teamView, []paths.TeamID) {
 			counts: h.counts, pending: h.pending(), awaiting: h.awaiting(), pings: pings, answers: answers, unsent: h.unsent,
 			seenTwice: h.seenTwice, deliveries: h.deliveries, deliveredItems: h.deliveredItems,
 			second: e.secondShown(),
+			alarm:  e.alarmProblems(),
 		}
 		if h.store != nil {
 			v.sending = slices.Clone(h.store.Outbox.Sending)
@@ -519,7 +523,7 @@ func teamProblems(v teamView) []records.TeamProblem {
 	if v.second != nil {
 		out = append(out, secondProblem(*v.second))
 	}
-	return out
+	return append(out, v.alarm...)
 }
 
 // secondProblem is the refusal of a second Claude Code (issue 183) as a problem with its next

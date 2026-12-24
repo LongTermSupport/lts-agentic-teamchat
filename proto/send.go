@@ -187,7 +187,7 @@ func (c Composer) Text(t Text, replyTo, display string) (Outgoing, error) {
 	return Outgoing{Purpose: PurposeMain, Content: content, dupKey: key, dedupe: true}, nil
 }
 
-// Notice composes a lifecycle notice (A 7.4): a member's own `left`, `disconnected` or `back`,
+// Notice composes a lifecycle notice (A 7.4): a member's own `left`, `disconnected`, `back` or `silent`,
 // or the admin's `added`, `removed`, `parked`, `role` and `moved`, never about the probe. A
 // notice is exempt from the duplicate window.
 func (c Composer) Notice(n Notice, display string) (Outgoing, error) {
@@ -200,6 +200,9 @@ func (c Composer) Notice(n Notice, display string) (Outgoing, error) {
 	}
 	if n.Role != "" {
 		obj = append(obj, M("role", Str(n.Role)))
+	}
+	if n.Silent != nil {
+		obj = append(obj, n.Silent.members()...)
 	}
 	obj = append(obj, M("to", strArray(sortedStrs(n.To))))
 	content := agentContent(MsgNotice, display, n.To, Relation{}, KeyNotice, kitted(obj))

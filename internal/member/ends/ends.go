@@ -12,11 +12,13 @@ package ends
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"sync"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
@@ -313,6 +315,12 @@ func (e *ends) logf(format string, args ...any) {
 // post sends the member's own lifecycle notice event by txn and records it as an own send;
 // false, with no error, for a probe seat, which posts nothing.
 func post(ctx context.Context, n team.Notices, event, reason, txn string) (bool, error) {
+	return postTo(ctx, n, event, reason, txn, glosses[event], nil, notice.Addressees)
+}
+
+// postTo is post with the body text after the handle, a `silent` notice's detail (nil for none) and
+// the addressing function given.
+func postTo(ctx context.Context, n team.Notices, event, reason, txn, text string, detail *proto.SilentDetail, addressees func(proto.Roster, string) []string) (bool, error) {
 	a := n.Anchors()
 	handle, ok := proto.Localpart(a.Self, a.Server)
 	if !ok {
@@ -329,9 +337,9 @@ func post(ctx context.Context, n team.Notices, event, reason, txn string) (bool,
 	if roster.Members[a.Self].Role == proto.RoleProbe {
 		return false, nil
 	}
-	to := notice.Addressees(roster, a.Self)
+	to := addressees(roster, a.Self)
 	out, err := proto.Composer{Server: a.Server, Self: a.Self, Token: n.Token(), Roster: roster}.Notice(
-		proto.Notice{Event: event, Subject: a.Self, Reason: reason, To: to}, handle+": "+glosses[event])
+		proto.Notice{Event: event, Subject: a.Self, Reason: reason, To: to, Silent: detail}, handle+": "+text)
 	if err != nil {
 		return false, err
 	}
@@ -341,6 +349,28 @@ func post(ctx context.Context, n team.Notices, event, reason, txn string) (bool,
 	}
 	n.RecordOwnSend(id, proto.Related{Sender: a.Self, RoomID: a.MainRoom, AddressedToRosterAgent: slices.ContainsFunc(to, roster.HumanReader)})
 	return true, nil
+}
+
+// silentTxn is one episode's transaction id: a hash of the seat's handle and the episode's start,
+// as a transaction id may hold neither a handle's `+` nor more than 64 characters.
+func silentTxn(handle string, episodeMS int64) string {
+	sum := sha256.Sum256([]byte(handle + "\x00" + strconv.FormatInt(episodeMS, 10)))
+	return "tc-silent-" + hex.EncodeToString(sum[:16])
+}
+
+// Silent is the liveness alarm's notice, in the team's turn so no lifecycle step of the run comes
+// between; its transaction id is the seat's handle and the episode's start, so one episode is one
+// event however often it is sent.
+func (e *ends) Silent(ctx context.Context, t paths.TeamID, n team.Notices, s team.SilentNotice) error {
+	handle, ok := proto.Localpart(n.Anchors().Self, n.Anchors().Server)
+	if !ok {
+		return errNotOurs
+	}
+	txn := silentTxn(handle, s.EpisodeMS)
+	return e.turn(ctx, t, func() error {
+		_, err := postTo(ctx, n, proto.EventSilent, s.Reason, txn, s.Text, s.Detail, notice.CoordinatorAddressees)
+		return err
+	})
 }
 
 var errNotOurs = errors.New("ends: the seat's user is not of the team's server")
