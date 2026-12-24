@@ -28,9 +28,9 @@ func TestAskHumanRefusesAListInOneLine(t *testing.T) {
 	}
 }
 
-// A post for a human holds no list run together in one line (issue 198): two enumerators in one
-// line, or three semicolon clauses past a length, are refused, and the same items one per block, a
-// table, a fenced block and a short sentence are not.
+// A post for a human holds no list run together in one line (issue 198): markers that run in order
+// from the first in one line (a then b, 1 then 2), or three semicolon clauses past a length, are
+// refused, and the same items one per block, a table, a fenced block and a short sentence are not.
 func TestAListInOneLineIsFound(t *testing.T) {
 	long := "Do the first thing now; then do the second thing later; and finally do the third thing at the end of the week"
 	for _, c := range []struct {
@@ -44,6 +44,8 @@ func TestAListInOneLineIsFound(t *testing.T) {
 		{"numbered with a dot", "1. first 2. second", 1},
 		{"after a label", "Options: 1. keep it 2. drop it", 1},
 		{"semicolons", "ok\n" + long, 2},
+		{"markers in a row", "(a) (b) (c)", 1},
+		{"numbers in a row", "1. 2.", 1},
 		{"capitals in parentheses", "(A) keep it (B) drop it", 1},
 		{"capitals with a paren", "A) first B) second", 1},
 		{"no space before the marker", "Options:(a) x,(b) y", 1},
