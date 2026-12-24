@@ -127,6 +127,17 @@ The coordinator's engineering calls, and the review's:
 - **The delivery line is not the way a person learns it.** In the case issue 183 confirms, the
   conversation nobody reads is the first and the one acting is the refused second. The status and
   the log are the primary places; the delivery line stays because it is cheap.
+- **An older reader of a newer member's `status.json` is accepted.** Every reader of `status.json`
+  (the status line, `teamchat whoami`, `teamchat work`) is a subcommand of the one `teamchat`
+  binary and decodes strictly, so a newer member that wrote `second_claude` and an older installed
+  binary (a rolled-back binary, or a kit older than the member) would refuse the whole file: the
+  status line, whoami and work show unusable status for that run until the member restarts. The key
+  is written only while a second Claude Code is refused, the failure is visible, and the decoder is
+  not loosened. The release notes carry this case: do not roll the installed binary back under a
+  running seat that has a refused second Claude Code.
+- **`Session.ClaudeGone` can wait out one `session.json` write** on a status build, because the
+  session's mutex is held across the write. It changes no answer; it is a follow-up
+  (issue 197), kept out of this change's gate.
 
 ## Open question
 
