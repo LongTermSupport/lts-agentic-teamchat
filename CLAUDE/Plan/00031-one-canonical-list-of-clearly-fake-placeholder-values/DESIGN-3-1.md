@@ -8,7 +8,14 @@ This answers the five questions the independent reviewer set. No code is written
 is never written whole in the source, and it refuses a secret-shaped literal before a push rather
 than after.
 
-The secret scan already flags an unlisted secret-shaped literal, but only on push, and it cannot
+**Where the scan runs, as it is:** in CI, by `.github/workflows/public-safety.yml` (its secret-scan
+job, on every push, every pull request and the schedule), with the gitleaks release the QA tool
+pins. No commit hook and no stage of the local gate runs it (the local gate's stages are fmt,
+record, suppression, summary, docs, ci, ast-grep, golangci, analyzers, deadcode, vuln, mod, build,
+test, coverage, cross-build and rules-tests), so a secret-shaped literal is first seen after the
+push. The purpose line's "before a push" is true because the new check runs in the local gate.
+
+The secret scan already flags an unlisted secret-shaped literal, but only in CI, and it cannot
 see a value assembled at run time (a concatenation or a format of parts that are each harmless).
 That assembled value is the failover test's workaround that Plan 00031 removes, and nothing finds
 the next one.
@@ -60,10 +67,14 @@ stage to run in diff mode or B, which is a pass that runs in the analyzers stage
 
 ## 4. A missing or wrong gitleaks
 
-The test fails, never skips. It resolves the binary the way the gate does, checks the version
-against the one the QA tool pins (`tools.lock`), and fails by name when the binary is missing, when
-its version differs, or when the version cannot be read: a check that could not reach a verdict is
-a failure. A case proves each: no binary on the path, a binary printing another version.
+The test fails, never skips. It resolves the binary the way the gate does and checks its version
+against `tools.lock` of the go-qa-ci module at the version this repository pins, read from the
+module directory the Go tool resolves (`go list -m -f {{.Dir}}`). This repository holds no
+`tools.lock` of its own, so the gitleaks version has one source. The check fails by name when the
+binary is missing, when its version differs from that lock, when the lock names no gitleaks, or
+when the version cannot be read: a check that could not reach a verdict is a failure. A case
+proves each: no binary on the path, a binary printing another version, a lock with no gitleaks
+line, an unreadable version.
 
 There is no existing seam in `qa/rules` for calling an external tool, so Task 3.1 adds one: a small
 interface with a real implementation and a fake, so the failure cases are unit tests and only one
@@ -85,13 +96,17 @@ test runs the real binary.
    reaches the scan. Red first against a version that hands over the bare value.
 4. **The same value assembled by concatenation fails** (the run-time workaround): the folded value
    is what is checked, on its own line.
-5. **A value with a listed prefix and a body outside the listed pattern is not exempt.** It asserts
-   that the generated configuration does not allow it (`Match` refuses it) and that the real scan's
-   verdict on it, with a key name, is reported with the rule that flags it; if no rule flags it
-   the case says that, and the value is then a shape no scan sees, which is the list's R3 concern,
-   not this check's.
+5. **A value with a listed prefix and a body outside the listed pattern is not exempt.** The one
+   fixed value is chosen when the case is written, by running the real gitleaks over `key = "` plus
+   the prefix and a forty-character body, and the case asserts the rule id it reported. If no
+   default rule flags any such value, this file says so and the case is dropped: a case with no
+   verdict is not kept. (Until that run, this case is not in the plan.)
 6. **gitleaks missing fails; gitleaks of another version fails;** the version unreadable fails.
 7. **A non-constant value is not seen:** the case documents the limit and passes.
+8. **A value with a quote, a backslash and a newline keeps the line's meaning.** The folded value
+   goes back as one literal quoted by the language's own quoting (`strconv.Quote`), so it cannot
+   end the literal early or break the line; the case rewrites one such value and shows the copy
+   parses and holds the same value. Red first against a rewrite that pastes the raw text.
 
 A secret-shaped value in a testdata file is not a case of this check: the scan already reads those
 files whole, in context, so the check adds nothing there and the earlier case is dropped.
