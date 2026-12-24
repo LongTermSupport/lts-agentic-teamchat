@@ -46,6 +46,19 @@ the main checkout and in a linked worktree of the same commit, not 47. So the st
 not come from stock `gofmt` over the tree; the difference lies in how the gate's own `fmt` stage
 picks its files or which formatter it runs. Task 1.1 reproduces with the stage's own command.
 
+Second finding, the likely cause: the `fmt` stage is the QA tool's formatter step, which runs the
+`golangci-lint` formatters (`gofumpt`, `goimports`) over the working tree, not over the files git
+tracks. The main checkout holds an ignored `untracked/` tree of scratch and linked worktrees: 88833
+Go files under it against 1589 tracked. The formatter run there did not finish in 42 minutes, and
+the same command in a clean linked worktree reports no file to change. So the checkout differs from
+a worktree by what it holds that git ignores, and the stage reads ignored files, including other
+copies of this repository's own fixtures. What stops it coming back is the file listing, not a
+pattern added for one directory: the stage must work on the files git lists (tracked, plus untracked
+and not ignored), the same set in every checkout. Excluding `untracked/` in the lint configuration
+would narrow a rule, which is the owner's decision, and fixes one directory, not the class; the
+fix is in the QA tool's stage (upstream) with the Task 2.1 test as the detector here. Still to
+prove, not yet shown: that the 47 files are the fixtures of the copies under `untracked/`.
+
 ### Phase 2: the detector, then the fix
 
 - [ ] ⬜ **Task 2.1**: a test that lists the files the fmt stage works on in a checkout and in a
