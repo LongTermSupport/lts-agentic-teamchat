@@ -58,6 +58,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00030-a-list-in-one-line-is-banned-in-a-post-for-a-human](00030-a-list-in-one-line-is-banned-in-a-post-for-a-human/PLAN.md) — Not Started: the coordinator skill bans a list of items run together in one line in a post for a human, and the check a question passes before it is sent refuses it (issue 198)
 
+- [00031-one-canonical-list-of-clearly-fake-placeholder-values](00031-one-canonical-list-of-clearly-fake-placeholder-values/PLAN.md) — Not Started: one list of clearly fake token, address and host shapes that the safety scans always allow and every fixture uses, with a QA check that holds fixtures to it (issue 199)
+
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
@@ -68,6 +70,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Statistics
 
-- **Total**: 27
-- **Active**: 24
+- **Total**: 28
+- **Active**: 25
 - **Completed**: 3
