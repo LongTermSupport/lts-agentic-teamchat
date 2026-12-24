@@ -46,18 +46,31 @@ the main checkout and in a linked worktree of the same commit, not 47. So the st
 not come from stock `gofmt` over the tree; the difference lies in how the gate's own `fmt` stage
 picks its files or which formatter it runs. Task 1.1 reproduces with the stage's own command.
 
-Second finding, the likely cause: the `fmt` stage is the QA tool's formatter step, which runs the
-`golangci-lint` formatters (`gofumpt`, `goimports`) over the working tree, not over the files git
-tracks. The main checkout holds an ignored `untracked/` tree of scratch and linked worktrees: 88833
-Go files under it against 1589 tracked. The formatter run there did not finish in 42 minutes, and
-the same command in a clean linked worktree reports no file to change. So the checkout differs from
-a worktree by what it holds that git ignores, and the stage reads ignored files, including other
-copies of this repository's own fixtures. What stops it coming back is the file listing, not a
-pattern added for one directory: the stage must work on the files git lists (tracked, plus untracked
-and not ignored), the same set in every checkout. Excluding `untracked/` in the lint configuration
-would narrow a rule, which is the owner's decision, and fixes one directory, not the class; the
-fix is in the QA tool's stage (upstream) with the Task 2.1 test as the detector here. Still to
-prove, not yet shown: that the 47 files are the fixtures of the copies under `untracked/`.
+Second finding, a first cause withdrawn: an earlier version of this plan said the stage walks the
+ignored scratch tree of the main checkout (88833 Go files against 1589 tracked). That was read from
+a formatter run made directly, not through the gate's stage, so it says nothing about the stage.
+The stage's own code, at the pin this repository uses (v0.10.0) and at the newer revision, decides
+what the formatter is given in `internal/tools/ignored.go`, `fmtScope`: the scope's own paths if
+any, else, where **some Go source is git-ignored**, the Go files git would publish
+(`gitscope.GoFiles`), else the whole module directory.
+
+Third finding, the working cause (read from the code, to be shown by a run): that rule makes the
+file list depend on whether the checkout holds any ignored Go. The main checkout does (its ignored
+scratch tree), so the formatter is handed git's list, which includes the tracked fixtures under
+`testdata`; a clean linked worktree holds none, so the formatter is handed the whole module
+directory and skips `testdata` as Go does. The pin has no rule dropping `testdata` from git's list
+(the newer revision has `leftOutByGo`, which drops a `testdata` directory and one named with a
+leading `_` or `.`). So the same commit gives two different file lists, and the fixtures that are
+not formatted fail only in the first. The kit repository shows the same symptom for the same reason
+(its checkout holds ignored Go, 103114 files against 469 tracked). A run that prints the files the
+formatter was handed, in a checkout with one ignored Go file and in one with none, shows it (Task 1.1).
+
+What stops it coming back is the file listing, not a pattern for one directory: the stage hands the
+formatter the same set in every checkout, which the newer revision does for `testdata`, so the fix may
+be a bump of the pin, not a change to the stage; Task 1.2 says which after the run. Excluding
+`testdata` or `untracked/` in the lint configuration would narrow a rule, the owner's decision, and
+fixes one directory, not the class. Whose stage it is: the QA tool's (go-qa-ci), so any change to the
+stage is that repository's.
 
 ### Phase 2: the detector, then the fix
 
