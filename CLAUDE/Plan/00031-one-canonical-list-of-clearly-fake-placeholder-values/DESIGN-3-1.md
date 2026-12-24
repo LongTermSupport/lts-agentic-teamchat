@@ -17,15 +17,26 @@ the next one.
 
 **No, by design: the check holds no pattern.** It has two halves, and neither decides.
 
-- **The collector** reads the Go test files and the testdata of the repository, folds every
-  constant string (a literal, a constant concatenation, a constant `Sprintf` of constants) to its
-  whole value with the type checker, and writes the set of values with their positions. It holds
-  no pattern and no keyword. A concatenation is folded, so an assembled credential is seen whole.
+- **The collector** reads the Go test files of the repository and, with the type checker, finds
+  each outermost constant string expression (a literal, or a concatenation of constants that
+  folds to one value). It writes a copy of each file in which that expression is replaced, in its
+  own place, by the folded whole value as one literal, and nothing else in the file changes. It
+  holds no pattern and no keyword. A concatenation is folded, so an assembled credential is seen
+  whole, and the value keeps the line it was written on: `key := "AKIA" + "..."` becomes
+  `key := "AKIA..."`, with the key name, the assignment and the header around it.
 - **The decider** is the real secret scan: the gitleaks binary the gate installs, run with the
-  configuration generated from the pinned list (`GitleaksConfig`), over a file made of the
-  collected values. A finding is a failure, and the message names the position the value came from
-  and the listed shape to use. Keywords and entropy are the scan's own, so the check and the scan
-  cannot disagree.
+  configuration generated from the pinned list (`GitleaksConfig`), over the rewritten copies. A
+  finding is a failure, and the message names the original position and the listed shape to use.
+
+**Why the scan and the check see the same thing.** Gitleaks rules judge a value by the words around
+it (a key name, an assignment, a header) and by entropy, not by a bare value. Because the copy
+keeps every line as written and changes only the folded expressions, the keywords, the entropy and
+the allowlists work on what the real scan would see if the value had been written whole. A bare
+value is never handed over alone. One case proves it (section 5, case 3).
+
+**If the rewrite proves not to be cheap,** Task 3.1 says so before building and brings B (shape
+data with keywords and entropy, generated from the pinned gitleaks, in the QA tool's repository
+first) to the coordinator.
 
 **Why that is not a second list.** The only data the check owns is "which strings to look at", and
 that is every constant string, not a shape. Everything that decides "looks like a secret" is
@@ -60,19 +71,30 @@ test runs the real binary.
 
 ## 5. The case list, each red first
 
-1. **A listed value passes:** `FAKE_0123456789abcdef` in a test file. Red proof: the check does not
-   exist yet, so a fixture with an unlisted twin fails first and this one passes only once the
-   config is generated from the list.
-2. **An unlisted provider-shaped literal in a test file fails** and the message names the position
-   and the listed shape. The value is built in the test from parts, never written whole in the
-   repository.
-3. **The same value assembled by concatenation fails** (the run-time workaround): the folded value
-   is what is checked.
-4. **A secret-shaped value in a testdata file fails.**
-5. **A listed prefix with a real-looking body is not a fake:** it is flagged by the real scan only
-   if a rule flags it; the case says which, so a row cannot hide a real shape (R3).
+1. **A listed value passes, in a key-name context too:** `token = "FAKE_0123456789abcdef"` in a test
+   file, run through the real gitleaks. The list's own claim is that no scan rule flags its
+   shapes (its rows name no rule), so this case pins that claim and **passes first time**; that is
+   said, not dressed as a red. Its red proof is the guard it gives the list: a row added that a
+   default rule does flag, without naming the rule, is shown flagged here, and the list's reader
+   already refuses a row that does not match its own example.
+2. **An unlisted provider-shaped literal in a test file fails,** and the message names the position
+   and the listed shape to use. The value is built in the test from parts, never written whole in
+   the repository. Red first: the check does not exist.
+3. **The same value passes bare and fails after a key name.** One fixture holds the value alone in
+   a string and the same value after `key :=`; only the second is flagged, which shows the context
+   reaches the scan. Red first against a version that hands over the bare value.
+4. **The same value assembled by concatenation fails** (the run-time workaround): the folded value
+   is what is checked, on its own line.
+5. **A value with a listed prefix and a body outside the listed pattern is not exempt.** It asserts
+   that the generated configuration does not allow it (`Match` refuses it) and that the real scan's
+   verdict on it, with a key name, is reported with the rule that flags it; if no rule flags it
+   the case says that, and the value is then a shape no scan sees, which is the list's R3 concern,
+   not this check's.
 6. **gitleaks missing fails; gitleaks of another version fails;** the version unreadable fails.
 7. **A non-constant value is not seen:** the case documents the limit and passes.
+
+A secret-shaped value in a testdata file is not a case of this check: the scan already reads those
+files whole, in context, so the check adds nothing there and the earlier case is dropped.
 
 Each case is shown failing before the code that makes it pass. The repository sweep (the other half
 of Task 3.1) moves each flagged fixture to a listed shape in the same change, and the failover
