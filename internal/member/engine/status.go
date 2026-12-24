@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -181,7 +182,7 @@ func (e *Engine) buildStatus() state.Status {
 		rows = append(rows, state.StatusTeam{Team: id, Down: true, Delivery: state.DeliveryNone, Colour: teamColour(id, nil)})
 	}
 	return state.Status{
-		Run: e.cfg.Run, Desired: e.desired, UnusableHookStdin: e.unusable.HookStdin, UnusableHookLast: e.unusable.HookLast, Teams: rows,
+		Run: e.cfg.Run, Desired: e.desired, UnusableHookStdin: e.unusable.HookStdin, UnusableHookLast: e.unusable.HookLast, Teams: rows, SecondClaude: e.secondShown(),
 	}
 }
 
@@ -316,6 +317,8 @@ type teamView struct {
 	presence map[string]string
 	// kits is each member's highest kit seen since the link started (Plan 00267 C7).
 	kits map[string]int64
+	// second is the second Claude Code the link refused, nil for none (issue 183).
+	second *state.StatusSecondClaude
 }
 
 // The presence a member record shows beside the three Matrix names: none recorded, or the read
@@ -427,7 +430,8 @@ func (e *Engine) snapshot(only *paths.TeamID) ([]teamView, []paths.TeamID) {
 			id: id, tm: h.team, userID: h.userID, handle: h.handle(), mainRoom: h.anchors.MainRoom, health: h.shown(),
 			counts: h.counts, pending: h.pending(), awaiting: h.awaiting(), pings: pings, answers: answers, unsent: h.unsent,
 			seenTwice: h.seenTwice, deliveries: h.deliveries, deliveredItems: h.deliveredItems,
-			alarm: e.alarmProblems(),
+			second: e.secondShown(),
+			alarm:  e.alarmProblems(),
 		}
 		if h.store != nil {
 			v.sending = slices.Clone(h.store.Outbox.Sending)
@@ -516,7 +520,32 @@ func teamProblems(v teamView) []records.TeamProblem {
 			Fix:  "log gh in as this seat's user (gh auth login --hostname github.com); this clears when the next forge check succeeds",
 		})
 	}
+	if v.second != nil {
+		out = append(out, secondProblem(*v.second))
+	}
 	return append(out, v.alarm...)
+}
+
+// secondProblem is the refusal of a second Claude Code (issue 183) as a problem with its next
+// step: only the run's first Claude Code conversation receives deliveries, and when that has
+// ended nothing in the run does, so only a new run mends it.
+func secondProblem(s state.StatusSecondClaude) records.TeamProblem {
+	// The count is a floor: the link writes it at the first refusal and each power of ten.
+	times := "at least " + strconv.FormatInt(s.Count, 10) + " times"
+	if s.Count == 1 {
+		times = "at least once"
+	}
+	pid := "pid " + strconv.Itoa(s.PID)
+	if s.FirstGone {
+		return records.TeamProblem{
+			What: "a second Claude Code (" + pid + ") was refused, " + times + ", and the first Claude Code has ended: nothing in this run receives deliveries",
+			Fix:  "start the seat in a new run; a second Claude Code is never taken into a run that had a first",
+		}
+	}
+	return records.TeamProblem{
+		What: "a second Claude Code (" + pid + ") was refused, " + times + ": only the first Claude Code conversation of this run receives deliveries",
+		Fix:  "work in the first Claude Code's terminal, or end it and start the seat once in a new run",
+	}
 }
 
 // bundleCause is the reason seat.json did not read, as the problem's text says it, "" for none.

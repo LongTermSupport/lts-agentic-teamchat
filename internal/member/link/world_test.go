@@ -80,6 +80,8 @@ type fakeProc struct {
 	parents map[int]int
 	ticks   map[int]int64
 	costErr error
+	// ticksErr, when set, is every StartTicks answer: a process table that cannot be read.
+	ticksErr error
 }
 
 func newFakeProc() *fakeProc { return &fakeProc{parents: map[int]int{}, ticks: map[int]int64{}} }
@@ -97,6 +99,9 @@ func (p *fakeProc) PPid(pid int) (int, error) {
 func (p *fakeProc) StartTicks(pid int) (int64, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.ticksErr != nil {
+		return 0, p.ticksErr
+	}
 	t, ok := p.ticks[pid]
 	if !ok {
 		return 0, os.ErrNotExist
@@ -111,6 +116,14 @@ func (p *fakeProc) Cost(pid int) (Cost, error) {
 		return Cost{}, p.costErr
 	}
 	return Cost{RSSKiB: int64(pid), StartTicks: p.ticks[pid]}, nil
+}
+
+// drop ends pid: it is no longer in the table.
+func (p *fakeProc) drop(pid int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.parents, pid)
+	delete(p.ticks, pid)
 }
 
 func (p *fakeProc) add(pid, parent int, ticks int64) {

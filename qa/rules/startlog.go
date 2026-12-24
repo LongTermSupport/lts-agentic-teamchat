@@ -101,7 +101,7 @@ var startPathOutOfScope = startPath(
 ).and(
 	linkPkg, "owed.go: the debt's own bookkeeping, in memory, with no error to log",
 	"owed.session", "owed.taken", "owed.pending", "owed.restore", "cmpOr", "owed.unusableCounts", "owed.poke", "owed.take", "link.oweSession",
-	"link.oweUnusable",
+	"link.oweUnusable", "link.oweSecondClaude", "owed.secondClaude", "owed.takeSecond", "owed.restoreSecond",
 ).and(
 	teamchatEnginePkg, "teams.go: a team's removal and the engine's shutdown, where an error has nothing left to reach, or a pure view of a held team",
 	"held.shown", "held.pokeSender", "restoreHanded", "Engine.teamEnded", "Engine.Remove", "Engine.stop", "Engine.stopAndFlush", "Engine.drop", "droppedErr",

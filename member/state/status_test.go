@@ -106,6 +106,8 @@ func TestStatusCap(t *testing.T) {
 	doc := edit(t, statusDoc, `[`+statusTeam+`]`, `[`+teamsJSON(maxTeams, team)+`]`)
 	doc = edit(t, doc, `"unusable_hook_stdin":0,"unusable_hook_last":null`,
 		`"unusable_hook_stdin":9007199254740991,"unusable_hook_last":{"event":"UserPromptSubmit","reason":"utf8","bytes":1048577}`)
+	// The refused second Claude Code at its widest: the largest pid, time and count.
+	doc = strings.TrimSuffix(doc, "}") + `,"second_claude":{"pid":4194304,"at_ms":253402300799999,"count":9007199254740991,"first_gone":true}}`
 	if len(doc) > MaxStatus/2 {
 		t.Fatalf("the largest status.json is %d bytes", len(doc))
 	}

@@ -64,6 +64,9 @@ type sessionDeps struct {
 	cwd       string
 	onClaude  func(state.Process)
 	onStarted func()
+	// onRefused is told each refusal written to session.json, for the engine to show; it must not
+	// block. Nil allowed.
+	onRefused func(state.RefusedClaude)
 	log       io.Writer
 }
 
@@ -80,6 +83,13 @@ type Session struct {
 	started bool
 	// pidKnown is closed once the keeper has told the session's pid.
 	pidKnown chan struct{}
+	// refused is the last second Claude Code refused, and refusals how many times it was: the
+	// count lives here between the writes to session.json.
+	refused  *state.Process
+	refusals int64
+	// recorded is whether session.json holds the refused process: false after a write that
+	// failed, so the next refusal writes again.
+	recorded bool
 }
 
 // newSession reads session.json back. One that is missing is a session not yet started; one
@@ -90,6 +100,10 @@ func newSession(d sessionDeps) (*Session, error) {
 	switch {
 	case err == nil:
 		s.file, s.claude, s.started = f, f.Claude, f.Started()
+		if f.Refused != nil {
+			p := f.Refused.Process()
+			s.refused, s.refusals, s.recorded = &p, f.Refused.Count, true
+		}
 	case errors.Is(err, fs.ErrNotExist):
 	case errors.As(err, new(*state.InvalidError)):
 		if _, logErr := fmt.Fprintf(d.log, "link: session.json does not decode, so it starts afresh: %v\n", err); logErr != nil {
@@ -247,7 +261,7 @@ func (s *Session) acceptWith(f Facts, edit func(*state.Session)) error {
 		return err
 	}
 	if s.claude != nil && *s.claude != claude {
-		return refuseFacts(exits.CodeClaude, msgOneClaude)
+		return s.refuseSecond(claude)
 	}
 	if refused := s.checkTranscript(f); refused != nil {
 		return refused
@@ -260,6 +274,89 @@ func (s *Session) acceptWith(f Facts, edit func(*state.Session)) error {
 		edit(&next)
 	}
 	return s.keep(f, next, claude)
+}
+
+// refuseSecond is the refusal of facts from a second Claude Code (issue 183), with the refusal
+// recorded: session.json names the process at each change of the refused process and at each
+// power of ten of its count after, the count in between kept in memory, and one log line names
+// both processes at each change. A write that failed is tried again at the next refusal, and the
+// engine is told the refusal whether or not the write worked, so status shows what happened. A
+// record or line that cannot be written is reported with the refusal, never in place of it. The
+// run's own facts are untouched.
+func (s *Session) refuseSecond(second state.Process) error {
+	refusal := refuseFacts(exits.CodeClaude, msgOneClaude)
+	first := s.refused == nil || *s.refused != second
+	if first {
+		s.refused, s.refusals, s.recorded = &second, 1, false
+	} else {
+		s.refusals++
+	}
+	var failed []error
+	if first || !s.recorded || isPowerOfTen(s.refusals) {
+		record := state.RefusedClaude{PID: second.PID, StartTicks: second.StartTicks, AtMS: s.d.clock.WallMS(), Count: s.refusals}
+		next := s.file
+		next.Refused = &record
+		// session.json holds a refusal only on a session that has begun: the keeper may have told
+		// the run's Claude Code before any of its hooks was accepted, and then the file has none to
+		// attach it to. Not written is not recorded: the next refusal writes it.
+		if !s.file.Started() {
+			s.recorded = false
+		} else if err := s.writeLocked(next); err != nil {
+			failed = append(failed, fmt.Errorf("link: record the refused second Claude Code in session.json: %w", err))
+		} else {
+			s.recorded = true
+		}
+		if s.d.onRefused != nil {
+			s.d.onRefused(record)
+		}
+	}
+	if first {
+		if _, err := fmt.Fprintf(s.d.log, "link: a second Claude Code (pid %d) was refused; this run's own is pid %d, the only conversation that receives deliveries\n",
+			second.PID, s.claude.PID); err != nil {
+			failed = append(failed, fmt.Errorf("link: log the refused second Claude Code: %w", err))
+		}
+	}
+	return errors.Join(append([]error{refusal}, failed...)...)
+}
+
+// Refused is the second Claude Code session.json holds as refused, nil for none.
+func (s *Session) Refused() *state.RefusedClaude {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.file.Refused == nil {
+		return nil
+	}
+	r := *s.file.Refused
+	return &r
+}
+
+// ClaudeGone is whether the run's own Claude Code has ended: its pid is not in the process table,
+// or is there with another start time. False for a session with none, and for a process table
+// that fails to answer for another reason than the process being absent: gone is said only when
+// it is proven.
+func (s *Session) ClaudeGone() bool {
+	s.mu.Lock()
+	claude := s.claude
+	s.mu.Unlock()
+	if claude == nil {
+		return false
+	}
+	ticks, err := s.d.proc.StartTicks(claude.PID)
+	if err != nil {
+		return errors.Is(err, fs.ErrNotExist)
+	}
+	return ticks != claude.StartTicks
+}
+
+// isPowerOfTen is whether n is 10, 100, 1000 and on.
+func isPowerOfTen(n int64) bool {
+	if n < 10 {
+		return false
+	}
+	for n%10 == 0 {
+		n /= 10
+	}
+	return n == 1
 }
 
 // chain is the peer and its parents up to the session's process, which must be found, with

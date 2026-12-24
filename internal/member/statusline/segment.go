@@ -66,12 +66,10 @@ func segment(getenv func(string) string, clk clock.Clock, recorded string) strin
 	if ok && st.Desired == state.DesiredRefused {
 		ws.note("teamchat membership refused")
 	}
-	if ok && st.UnusableHookStdin > 0 {
-		text := "teamchat hook input unusable: " + strconv.FormatInt(st.UnusableHookStdin, 10)
-		if h := st.UnusableHookLast; h != nil {
-			text += " (last: " + h.Event + ", " + h.Reason + ", " + strconv.FormatInt(h.Bytes, 10) + " bytes)"
+	if ok {
+		for _, text := range sessionNotes(st) {
+			ws.note(text)
 		}
-		ws.note(text)
 	}
 	if facts.verdict != "" {
 		ws.note(facts.verdict)
@@ -83,6 +81,35 @@ func segment(getenv func(string) string, clk clock.Clock, recorded string) strin
 		return ""
 	}
 	return wrapped(ws, columns(getenv("COLUMNS")))
+}
+
+// sessionNotes are the red notes about the session's hooks that status.json holds, in order: the
+// unusable hook input, then a refused second Claude Code.
+func sessionNotes(st state.Status) []string {
+	var notes []string
+	if st.UnusableHookStdin > 0 {
+		text := "teamchat hook input unusable: " + strconv.FormatInt(st.UnusableHookStdin, 10)
+		if h := st.UnusableHookLast; h != nil {
+			text += " (last: " + h.Event + ", " + h.Reason + ", " + strconv.FormatInt(h.Bytes, 10) + " bytes)"
+		}
+		notes = append(notes, text)
+	}
+	if st.SecondClaude != nil {
+		notes = append(notes, secondNote(*st.SecondClaude))
+	}
+	return notes
+}
+
+// secondNote is the note for a refused second Claude Code (issue 183): while the run's own Claude
+// Code lives, that only its conversation receives deliveries; once it has ended, that a new run is
+// what takes deliveries again.
+func secondNote(s state.StatusSecondClaude) string {
+	pid := strconv.Itoa(s.PID)
+	if s.FirstGone {
+		return "teamchat second Claude Code refused (pid " + pid + ") and the first has ended: start a new run"
+	}
+	return "teamchat second Claude Code refused (pid " + pid + ", at least " + strconv.FormatInt(s.Count, 10) +
+		" times): only the first conversation receives deliveries"
 }
 
 // words are the segment's words in order.

@@ -19,7 +19,36 @@ type owed struct {
 	given    int64
 	facts    *engine.SessionFacts
 	unusable *state.Unusable
-	wake     chan struct{}
+	// second is the latest refused second Claude Code not yet taken (issue 183).
+	second *state.RefusedClaude
+	wake   chan struct{}
+}
+
+// secondClaude owes r, which replaces any refusal owed: the latest holds the count of every
+// earlier one.
+func (o *owed) secondClaude(r state.RefusedClaude) {
+	o.mu.Lock()
+	o.second = &r
+	o.mu.Unlock()
+	o.poke()
+}
+
+// takeSecond empties the refusal slot: the refusal owed, nil for none.
+func (o *owed) takeSecond() *state.RefusedClaude {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	r := o.second
+	o.second = nil
+	return r
+}
+
+// restoreSecond owes r again after a failed give, unless a newer refusal was owed meanwhile.
+func (o *owed) restoreSecond(r *state.RefusedClaude) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.second == nil {
+		o.second = r
+	}
 }
 
 // session owes f, numbered after every fact owed before it; a field f leaves empty keeps the
@@ -105,6 +134,9 @@ func (l *link) oweSession(f engine.SessionFacts) engine.SessionFacts { return l.
 // oweUnusable owes the engine the unusable counts.
 func (l *link) oweUnusable(u state.Unusable) { l.debt.unusableCounts(u) }
 
+// oweSecondClaude owes the engine the refused second Claude Code.
+func (l *link) oweSecondClaude(r state.RefusedClaude) { l.debt.secondClaude(r) }
+
 // applyOwed gives the engine what is owed each time something is, until the link ends: on the
 // run context, so a call waits for a busy state goroutine and fails only when the engine has ended
 // or the link is ending. No retry mends either, so a failure ends the link (a seat that cannot
@@ -158,6 +190,12 @@ func (l *link) giveOwed(ctx context.Context) error {
 	if unusable != nil {
 		if err := l.eng.SetUnusable(ctx, *unusable); err != nil {
 			l.debt.restore(nil, unusable)
+			return err
+		}
+	}
+	if second := l.debt.takeSecond(); second != nil {
+		if err := l.eng.SetSecondClaude(ctx, *second); err != nil {
+			l.debt.restoreSecond(second)
 			return err
 		}
 	}

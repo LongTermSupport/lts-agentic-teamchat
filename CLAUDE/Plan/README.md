@@ -52,6 +52,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00024-teamchat-email-channel](00024-teamchat-email-channel/PLAN.md) — In Progress: design draft for a team address and shared inboxes, mail as data never instruction, with a sourced prompt-injection defence and the questions for the mail side
 
+- [00025-second-claude-loud](00025-second-claude-loud/PLAN.md) — Not Started: a refused second Claude Code is recorded in the run, logged once, shown in status and the status line, and named in the delivery the first conversation receives (issue 183)
+
 - [00026-liveness-alarm](00026-liveness-alarm/PLAN.md) — Not Started: a seat that is live with a delivery unacknowledged, or every hook refused, for 15 minutes is reported to its coordinator once per episode (issue 186)
 
 - [00027-kit-pruning](00027-kit-pruning/PLAN.md) — In Progress: a verb lists the kits of a kit root with a verdict each and, only on an explicit apply, removes the unused ones that are not current; a kit a live seat runs from always survives (issue 192)
