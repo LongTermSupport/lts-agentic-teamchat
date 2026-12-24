@@ -64,9 +64,44 @@ is no longer the easy path.
 
 ### Phase 1: the design, agreed
 
-- [ ] ⬜ **Task 1.1**: the home and the file's form, decided with the shared kit's owner and the QA
-  tool's owner; the full-match rule for each shape written down with its accepted and refused
-  examples. Nothing is built before this is agreed and reviewed.
+- [ ] ⬜ **Task 1.1**: the home and the file's form, and the five points of the design review,
+  each written down before anything is built:
+  - **The home.** The shared kit's owner recommends the kit: Go test helpers must read the list
+    (a fixture asks for "a fake token" and never types one), and a kit helper cannot import the
+    QA tool repository without a leaf depending on a tool; the kit is already pinned by the
+    repositories that write fixtures. The QA tool's owner agrees with the QA tool repository's
+    public-safety workflow, which both scans run from. Decided: the kit, for the shared kit's three
+    reasons. The file is one tab-separated data file (name, kind, an anchored whole-value pattern, one
+    example), with one small reader (`Load`, `Match`, `Example`), and the scan configurations are
+    generated from the same rows.
+  - **R1, the list is not an exemption dump.** A guard test over the list itself: every row is
+    anchored at both ends, matched against the secret and not the line, has a reserved prefix, a
+    bounded length and a fixed body alphabet, no wildcard over a free body, and its example
+    matches its own pattern. Who may add a row: only by a reviewed change, read as a loosening
+    by the QA tool's reviewer.
+  - **R1, the reader's refusals are tested by rows.** Anchored is not narrow (`^.*$` is
+    anchored), so the reader also refuses a row with no reserved prefix, no bounded length, or a
+    free body (a dot or a wide class with an open repeat); its tests refuse `^.*$`, `^x.*$` and
+    `^[A-Za-z0-9]+$`.
+  - **"Matches a value the scanners treat as real" has a corpus.** The reader's tests keep, in
+    the kit's testdata, a corpus of real-shaped values per scan rule and fail a row that matches
+    any of them; a check with no corpus passes whatever it is given.
+  - **R2, the denylist skip takes no free local part.** Only whole fixed addresses (a fixed
+    local part and a reserved domain, or a fixed word list), and fixed host names, never "any
+    address on a reserved domain" or "anything under a reserved top-level domain".
+  - **R3, what a listed token is for.** A prefix no provider issues is matched by no scan rule
+    and needs no allowlist. A fake with a real provider's shape, used to test our own rules,
+    is allowed only with a test per rule that the rule still bites with the allowlist on.
+  - **R4, one source of "secret-shaped".** The QA check reuses the secret scan's rules,
+    generated from the same configuration, not a second pattern set. Its reach is stated: an
+    analyzer sees Go test files and testdata; what covers shell, workflow and markdown fixtures
+    is the secret scan itself plus the rule that documents use only listed shapes, checked by the
+    scan on those files.
+  - **R5, the last success criterion has a check.** The run-time assembly of a credential-shaped
+    value is found by the same analyzer (a concatenation whose parts form a secret-shaped value)
+    and fails the gate.
+  - **Order.** The list lands first; each consumer then bumps its pin. A change to a scanner
+    configuration or allowlist is owner-bound and read as a loosening.
 
 ### Phase 2: the list and the scanners
 
