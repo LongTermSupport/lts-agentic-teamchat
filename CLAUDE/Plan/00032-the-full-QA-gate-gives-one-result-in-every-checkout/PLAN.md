@@ -65,9 +65,22 @@ not formatted fail only in the first. The kit repository shows the same symptom 
 (its checkout holds ignored Go, 103114 files against 469 tracked). A run that prints the files the
 formatter was handed, in a checkout with one ignored Go file and in one with none, shows it (Task 1.1).
 
+Shown by a run (fourth finding): the formatter handed the Go files git lists (1586 in a clean clone
+of this commit) reports 94 header lines, which is 47 files, all under `qa/rules/testdata/`: the
+count in the issue. A run through the stage itself, and the full diff of the two lists, are still
+Task 1.1.
+
+Which revision has the rule: read from the QA tool's repository, `leftOutByGo` is absent at the
+released tags v0.10.0 and v0.11.0 and present at revision 56add1f04b69, which is not a released tag.
+So a pin bump needs a release first, and the kit repository, pinned at v0.11.0, has the same
+symptom for that reason.
+
 What stops it coming back is the file listing, not a pattern for one directory: the stage hands the
-formatter the same set in every checkout, which the newer revision does for `testdata`, so the fix may
-be a bump of the pin, not a change to the stage; Task 1.2 says which after the run. Excluding
+formatter the same set in every checkout. The newer revision does it for `testdata` only; a git
+list and a whole-directory listing can still differ elsewhere (an untracked, unignored Go file is in
+both; a generated file is in the directory and not in git's list), so Task 1.1 diffs the two lists
+in full, not only for `testdata`. The fix is then a release of the stage's rule and a bump, or a
+further change to the stage; Task 1.2 says which after the run. Excluding
 `testdata` or `untracked/` in the lint configuration would narrow a rule, the owner's decision, and
 fixes one directory, not the class. Whose stage it is: the QA tool's (go-qa-ci), so any change to the
 stage is that repository's.
