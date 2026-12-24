@@ -1,6 +1,6 @@
 # Plan 00030: a list in one line is banned in a post for a human
 
-**Status**: In Progress
+**Status**: Complete (delivered by `d068d255`)
 **Created**: 2026-12-24
 **Owner**: dev
 **Priority**: High
@@ -64,15 +64,15 @@ own skeleton is tested to pass the check.
 
 ### Phase 3: review and land
 
-- [ ] ⬜ **Task 3.1**: independent review by go-qa-ci.8 of the diff; full gate; land by a signed merge
+- [x] ✅ **Task 3.1**: independent review by go-qa-ci.8 of the diff; full gate; land by a signed merge
   from `main`.
 
 ## Success Criteria
 
-- [ ] A test refuses each form of the single-line list and accepts the same items one per block.
-- [ ] The coordinator skill carries the rule within its size budget.
-- [ ] The full gate is green.
+- [x] A test refuses each form of the single-line list and accepts the same items one per block.
+- [x] The coordinator skill carries the rule within its size budget.
+- [x] The full gate is green.
 
 ## Delivery & Milestones
 
-- None yet.
+- Delivered by the signed merge `d068d255` on `main`, CI green on the merge commit.
