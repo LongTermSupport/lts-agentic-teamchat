@@ -54,10 +54,11 @@ hard rule and makes the check a question passes before it is sent refuse the sha
   files, by a single sentence that points at section 4.
 
 **Limits of the check, stated:** it covers `ask-human` only. A report to the human (the digest) has
-the one sentence in the skill and no detector. The marker pattern can refuse prose that holds two
-parenthesised single characters ("use (x) and (y)"), two sentences ending in numbers ("after
-step 1. Then step 2."), or a long line with two semicolons inside a code span; the refusal names
-the line, so the author rewords. A fence opened and never closed does not hide the rest of the
+the one sentence in the skill and no detector. A line is a list only when its markers run in
+order from the first (a then b, 1 then 2, either case), so a sentence that ends on a number
+("PR 44. Next is PR 45.") or holds two abbreviations in parentheses ("(CI) and (PR)") passes. What can
+still be refused: prose that really runs 1 then 2 ("after step 1. Then step 2."), or a long line
+with two semicolons inside a code span; the refusal names the line, so the author rewords. A fence opened and never closed does not hide the rest of the
 question. The form's own skeleton is tested to pass the check.
 
 ### Phase 3: review and land
