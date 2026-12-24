@@ -56,6 +56,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00028-breakout-rooms](00028-breakout-rooms/PLAN.md) — Not Started: a topic room for a human, the coordinator and chosen seats, opened, invited and closed by verb, permanent or temporary (issue 195)
 
+- [00030-a-list-in-one-line-is-banned-in-a-post-for-a-human](00030-a-list-in-one-line-is-banned-in-a-post-for-a-human/PLAN.md) — Not Started: the coordinator skill bans a list of items run together in one line in a post for a human, and the check a question passes before it is sent refuses it (issue 198)
+
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
@@ -66,6 +68,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Statistics
 
-- **Total**: 26
-- **Active**: 23
+- **Total**: 27
+- **Active**: 24
 - **Completed**: 3
