@@ -90,7 +90,7 @@ var startPathOutOfScope = startPath(
 ).and(
 	linkPkg, "hooks.go: a pure function of a hook's view or text, or the hook that ends the session, with no error to log",
 	"isHookOp", "answered", "hookEvent", "factsOf", "link.takeToken", "deref", "frameTeams", "stopDecision", "due", "totals", "pendingLine",
-	"failureLines", "digestOf", "link.refusals", "link.sessionEnd", "endReason", "told", "strOrEmpty",
+	"failureLines", "digestOf", "link.refusals", "link.sessionEnd", "endReason", "told", "strOrEmpty", "endJudged",
 ).and(
 	linkPkg, "membership.go: the held teams' diff and its memory, pure or in memory, with no error to log",
 	"link.onTeams", "link.noteFarewell", "link.setGeneration", "membership.snapshot", "link.changeNow", "framedCurrent", "newTold", "keepTold",

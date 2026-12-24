@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 )
@@ -92,6 +93,22 @@ func TestEveryHookIsCountedByKind(t *testing.T) {
 	}
 }
 
+// A session end of reason clear or resume judges no facts, so it is no sign of life: it is told as
+// a hook that was neither accepted nor refused, as a pre-tool-use hook is.
+func TestClearEndIsNoSign(t *testing.T) {
+	for _, reason := range []string{state.SourceClear, state.SourceResume} {
+		obs := &fakeObserver{}
+		w := newObservedHookWorld(t, obs)
+		end := w.args(wire.OpHookSessionEnd)
+		end.Reason = &reason
+		w.hookWith(wire.OpHookSessionEnd, end)
+		acc, ref := obs.seen()
+		if acc != 0 || len(ref) != 0 || obs.toolHooks() != 1 {
+			t.Errorf("session end %q: accepted %d, refused %v, unjudged %d; want 0, none, 1", reason, acc, ref, obs.toolHooks())
+		}
+	}
+}
+
 func TestANilObserverIsANoOp(t *testing.T) {
 	w := newHookWorld(t)
 	w.hook(wire.OpHookSessionStart)
@@ -131,6 +148,7 @@ func TestKindOfNamesEachRefusal(t *testing.T) {
 		{"transcript", transcript.s.AcceptFacts(transcriptFacts), KindTranscript},
 		{"source", source.s.AcceptFacts(source.facts(wire.OpHookSessionStart, sessA, "bogus")), KindSource},
 		{"session id", id.s.AcceptFacts(id.facts(wire.OpHookPrompt, sessB, "")), KindSessionID},
+		{"facts write", errors.Join(refuseFacts(exits.CodeInternal, msgFacts), os.ErrClosed), KindFacts},
 		{"anything else", os.ErrClosed, KindOther},
 	} {
 		if c.err == nil {
