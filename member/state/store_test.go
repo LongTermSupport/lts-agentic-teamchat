@@ -402,11 +402,13 @@ func TestStoreFullFitsTheFileCap(t *testing.T) {
 	if bound > MaxStore {
 		t.Fatalf("the list caps sum to %d bytes, over the file cap of %d", bound, MaxStore)
 	}
-	// n3d-D1: the file cap is that sum rounded up to the next 256 KiB, no more; QX6 and Plan 00267's
-	// bookkeeping, sent list and recorded answers make it 19 x 256 KiB.
+	// n3d-D1: the file cap is that sum rounded up to the next 256 KiB, no more; QX6, Plan 00267's
+	// bookkeeping, sent list and recorded answers, and Plan 00029's trackers key make it
+	// 20 x 256 KiB. The literal step count is pinned on purpose: a new key moves the cap by a
+	// deliberate edit of both lines, never silently.
 	const step = 256 << 10
-	if want := (bound + step - 1) / step * step; MaxStore != want || MaxStore != 19*step {
-		t.Fatalf("the file cap is %d, want the sum %d rounded up to %d (19 x 256 KiB)", MaxStore, bound, want)
+	if want := (bound + step - 1) / step * step; MaxStore != want || MaxStore != 20*step {
+		t.Fatalf("the file cap is %d, want the sum %d rounded up to %d (20 x 256 KiB)", MaxStore, bound, want)
 	}
 }
 

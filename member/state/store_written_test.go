@@ -249,6 +249,7 @@ func fixedWritten() map[string]int {
 		"outbox.questions_unechoed": 2 + 44,
 		"remind_late":               sizeListFrame + capRemindLate*sizeRemindLate,
 		"questions":                 proto.MaxQuestionsStateBytes,
+		"trackers":                  proto.MaxTrackersStateBytes,
 		"run.id":                    2 + 16,
 		"run.ended.notice":          2 + len(NoticeDisconnected),
 		"run.ended.reason":          2 + len(ReasonLaunchFailed),

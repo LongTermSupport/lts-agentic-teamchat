@@ -16,10 +16,10 @@ import (
 // MaxStore is the seat store's file cap (B 2.3.2): the list caps' sum, rounded up to the next
 // 256 KiB (n3d-D1), so a list cap always fires first. The sum is n3d's lists, about 3.0 MB, the
 // questions room's, about 1.1 MB (SPEC-n3f 12.6, QX6), and Plan 00267's receiver bookkeeping
-// (DESIGN C2, C6), the sender's sent list (C5) and the recorded answers (finding F3): 4 979 908
-// bytes as TestStoreFullFitsTheFileCap counts them, so 19 x 256 KiB, with 828 bytes to spare. The
-// next list added moves the cap to 20 x 256 KiB.
-const MaxStore = 19 * 256 << 10
+// (DESIGN C2, C6), the sender's sent list (C5), the recorded answers (finding F3) and Plan 00029's
+// trackers key: 5 079 236 bytes as TestStoreFullFitsTheFileCap counts them, so 20 x 256 KiB, with
+// 163 644 bytes to spare. The next list added that does not fit moves the cap to 21 x 256 KiB.
+const MaxStore = 20 * 256 << 10
 
 // B 2.3.2's caps: entries per list, and bytes per entry as the store writes it (writtenSize).
 const (
@@ -175,6 +175,9 @@ type Store struct {
 	Outbox   Outbox     `json:"outbox"`
 	// Questions is the room's question index, null for a seat with none (SPEC-n3f QX5).
 	Questions *proto.QuestionsState `json:"questions"`
+	// Trackers is the room's T series (Plan 00029): absent from a store written before it and
+	// while the seat has folded no tracker.
+	Trackers *proto.TrackersState `json:"trackers,omitempty"`
 	// RemindedMS is the latest due time this seat has reminded; RemindLate the open questions a
 	// build or catch-up found below it (n3f-D11).
 	RemindedMS int64    `json:"reminded_ms"`
@@ -886,6 +889,15 @@ func (s *Store) checkQuestionsRoom(c *rules, server string) {
 				rule = qe.Rule
 			}
 			c.need(false, "questions: "+rule)
+		}
+	}
+	if s.Trackers != nil {
+		if err := s.Trackers.Check(server); err != nil {
+			rule := "the key is not valid"
+			if qe, ok := errors.AsType[*proto.QuestionsStateError](err); ok {
+				rule = qe.Rule
+			}
+			c.need(false, "trackers: "+rule)
 		}
 	}
 	c.need(s.RemindedMS >= 0, "reminded_ms is not a time")
