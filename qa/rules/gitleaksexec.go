@@ -25,11 +25,25 @@ func verifiedGitleaks(path, locked string) (execGitleaks, error) {
 	return g, nil
 }
 
+// command is the scanner started with the arguments given. The binary is the one found by looking
+// the path up, as the shell would, so a bare name is searched for on PATH and a name that is nowhere
+// is exec.ErrNotFound; the process is then described whole, rather than started from a variable.
+func (g execGitleaks) command(args ...string) (*exec.Cmd, error) {
+	resolved, err := exec.LookPath(g.path)
+	if err != nil {
+		return nil, err
+	}
+	return &exec.Cmd{Path: resolved, Args: append([]string{g.path}, args...)}, nil
+}
+
 // Version runs `<path> version` and returns what it printed on standard output. A missing binary
 // comes back as exec.ErrNotFound, wrapped; a run that exits non-zero comes back as an error that
 // names the tool and carries what it printed on standard error.
 func (g execGitleaks) Version() (string, error) {
-	cmd := exec.Command(g.path, "version")
+	cmd, err := g.command("version")
+	if err != nil {
+		return "", fmt.Errorf("%s version could not run: %w", g.path, err)
+	}
 	out, err := cmd.Output()
 	if err != nil {
 		var exit *exec.ExitError

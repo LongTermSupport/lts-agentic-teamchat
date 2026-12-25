@@ -19,7 +19,7 @@ const qaModule = "github.com/LongTermSupport/go-qa-ci"
 // version. A module directory or lock that cannot be read is an error.
 func pinnedToolsLock(t *testing.T) string {
 	t.Helper()
-	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", qaModule).Output()
+	out, err := exec.CommandContext(t.Context(), "go", "list", "-m", "-f", "{{.Dir}}", qaModule).Output()
 	if err != nil {
 		t.Fatalf("the directory of %s could not be found: %v", qaModule, err)
 	}

@@ -62,6 +62,12 @@ placeholders (`team-A`, `seat-B`, `<checkout>`, `host.example`). Never commit cr
 public-safety workflow scans the tree and the whole history on every push: its denylist job
 against terms kept outside the repository, its gitleaks job for secrets.
 
+**A test fixture that needs a token, an address or a host starts from the one list of clearly fake
+values** (go-qa-ci's `placeholders` package, the list file it embeds), never from a value that looks
+real and never from one assembled at run time to get past the scan. The `rules` package of `qa/`
+runs the real secret scan over every `_test.go` file of the repository, folded so a constant is
+judged whole, and fails a finding by file, line and rule, naming the listed shapes to use.
+
 ### QA before every commit, CI gates `main`
 
 - Before each commit run the Go gate locally, from the repository root:

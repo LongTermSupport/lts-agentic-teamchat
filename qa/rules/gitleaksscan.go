@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -30,11 +29,14 @@ func (g execGitleaks) Scan(dir string, config []byte) (found []finding, err erro
 	if err := os.WriteFile(configPath, config, 0o600); err != nil {
 		return nil, fmt.Errorf("%s: its configuration was not written: %w", g.path, err)
 	}
-	cmd := exec.Command(g.path, "dir", dir, "--config", configPath, "--report-format", "json", "--report-path", reportPath, "--redact", "--no-banner", "--exit-code", "0", "--ignore-gitleaks-allow")
+	cmd, err := g.command("dir", dir, "--config", configPath, "--report-format", "json", "--report-path", reportPath, "--redact", "--no-banner", "--exit-code", "0", "--ignore-gitleaks-allow")
+	if err != nil {
+		return nil, fmt.Errorf("%s dir could not run: %w", g.path, err)
+	}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return nil, fmt.Errorf("%s dir exited with an error: %w: %s", g.path, err, strings.TrimSpace(string(out)))
 	}
-	data, err := os.ReadFile(reportPath)
+	data, err := os.ReadFile(filepath.Clean(reportPath))
 	if err != nil {
 		return nil, fmt.Errorf("%s dir wrote no report: %w", g.path, err)
 	}

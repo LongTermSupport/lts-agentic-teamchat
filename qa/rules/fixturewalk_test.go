@@ -3,6 +3,7 @@ package rules
 import (
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -16,10 +17,10 @@ func writeModule(t *testing.T, files map[string]string) string {
 	files["go.mod"] = "module example.test/m\n\ngo 1.22\n"
 	for name, body := range files {
 		path := filepath.Join(root, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -192,5 +193,26 @@ func keys(m map[string][]byte) []string {
 	for k := range m {
 		out = append(out, k)
 	}
+	sort.Strings(out)
 	return out
+}
+
+// A variant is loaded by the directories of its files, not as the whole module: a package with
+// nothing buildable for the platform must not take the file's own package down with it.
+func TestAVariantLoadsOnlyThePackagesOfItsFiles(t *testing.T) {
+	root := writeModule(t, map[string]string{
+		"u/u.go":              "//go:build linux\n\npackage u\n\nconst Only = \"x\"\n",
+		"p/p.go":              "package p\n",
+		"p/x_windows_test.go": "package p\n\nconst winHead = \"AK\" + \"IA\"\n\nvar winKey = winHead + \"QRSTUVWX\"\n",
+	})
+	sources, raw, err := collectFixtureSources(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(sources["p/x_windows_test.go"]), "winHead +") || !strings.Contains(string(sources["p/x_windows_test.go"]), `var winKey = "AKIAQRSTUVWX"`) {
+		t.Fatalf("the platform file was not folded: %q", sources["p/x_windows_test.go"])
+	}
+	if raw["p/x_windows_test.go"] != "" {
+		t.Fatalf("the platform file must be type checked, not leniently: %v", raw)
+	}
 }

@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/build/constraint"
@@ -11,8 +12,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+
+	"golang.org/x/tools/go/packages"
 )
 
 // platforms are the operating systems and architectures the Go toolchain builds for.
@@ -35,6 +39,18 @@ func toolchainPlatforms() (platforms, error) {
 		p.oses[goos], p.arches[goarch] = true, true
 	}
 	return p, nil
+}
+
+func (p platforms) sortedOSes() []string   { return sortedKeys(p.oses) }
+func (p platforms) sortedArches() []string { return sortedKeys(p.arches) }
+
+func sortedKeys(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // variant is what a file needs to be in a load: the platform its name or constraint names (empty is
@@ -122,9 +138,11 @@ func nameVariant(file string, p platforms) (goos, goarch string) {
 }
 
 // variantFor picks the platform and the smallest set of tags that satisfy the file: its name, and
-// its constraint (//go:build or // +build). ok is false when nothing satisfies it. A tag that names
-// an operating system or an architecture is the platform, not a -tags entry: the toolchain does not
-// take those as tags. A file with no constraint and no platform in its name has the zero variant.
+// its constraint (//go:build or // +build). The platforms the constraint names (and the host's) are
+// tried first; when none satisfies it, every platform of the toolchain is. ok is false when nothing
+// satisfies it. A tag that names an operating system or an architecture is the platform, not a
+// -tags entry: the toolchain does not take those as tags. The empty platform is the host's. A file
+// with no constraint and no platform in its name has the zero variant.
 func variantFor(file string, src []byte, p platforms) (v variant, ok bool, err error) {
 	expr, err := constraintOf(src)
 	if err != nil {
@@ -153,30 +171,52 @@ func variantFor(file string, src []byte, p platforms) (v variant, ok bool, err e
 	if len(free) > maxFreeTags {
 		return variant{}, false, fmt.Errorf("the constraint of %s has %d free tags, more than the %d tried", file, len(free), maxFreeTags)
 	}
-	osCands, archCands := []string{nameOS}, []string{nameArch}
+	named := [2][]string{{nameOS}, {nameArch}}
 	if nameOS == "" {
-		osCands = append([]string{""}, osTags...)
+		named[0] = append([]string{""}, osTags...)
 	}
 	if nameArch == "" {
-		archCands = append([]string{""}, archTags...)
+		named[1] = append([]string{""}, archTags...)
 	}
-	for _, size := range subsetSizes(len(free)) {
-		for _, goos := range osCands {
-			for _, goarch := range archCands {
-				for _, subset := range subsetsOf(free, size) {
-					if satisfies(expr, goos, goarch, subset) {
-						return variant{goos: goos, goarch: goarch, tags: strings.Join(subset, ",")}, true, nil
-					}
-				}
-			}
+	every := [2][]string{named[0], named[1]}
+	if nameOS == "" {
+		every[0] = append([]string{""}, p.sortedOSes()...)
+	}
+	if nameArch == "" {
+		every[1] = append([]string{""}, p.sortedArches()...)
+	}
+	for _, cands := range [][2][]string{named, every} {
+		if v, ok := searchVariant(expr, free, cands[0], cands[1]); ok {
+			return v, true, nil
 		}
 	}
 	return variant{}, false, nil
 }
 
-// satisfies evaluates the constraint under a platform (empty is the host's, which only matters for
-// unix) and a set of tags.
+// searchVariant tries each platform pair and, smallest first, each subset of the free tags.
+func searchVariant(expr constraint.Expr, free, oses, arches []string) (variant, bool) {
+	for size := 0; size <= len(free); size++ {
+		for _, goos := range oses {
+			for _, goarch := range arches {
+				for _, subset := range subsetsOf(free, size) {
+					if satisfies(expr, goos, goarch, subset) {
+						return variant{goos: goos, goarch: goarch, tags: strings.Join(subset, ",")}, true
+					}
+				}
+			}
+		}
+	}
+	return variant{}, false
+}
+
+// satisfies evaluates the constraint under a platform (empty is the host's) and a set of tags.
 func satisfies(expr constraint.Expr, goos, goarch string, tags []string) bool {
+	if goos == "" {
+		goos = runtime.GOOS
+	}
+	if goarch == "" {
+		goarch = runtime.GOARCH
+	}
 	chosen := map[string]bool{}
 	for _, t := range tags {
 		chosen[t] = true
@@ -187,19 +227,11 @@ func satisfies(expr constraint.Expr, goos, goarch string, tags []string) bool {
 			return true
 		case tag == "unix":
 			return unixSystems[goos]
-		case goos != "" && tag == goos, goarch != "" && tag == goarch:
+		case tag == goos, tag == goarch:
 			return true
 		}
 		return chosen[tag]
 	})
-}
-
-func subsetSizes(n int) []int {
-	sizes := make([]int, n+1)
-	for i := range sizes {
-		sizes[i] = i
-	}
-	return sizes
 }
 
 // subsetsOf is every subset of items with exactly size members, in order.
@@ -219,30 +251,160 @@ func subsetsOf(items []string, size int) [][]string {
 	return out
 }
 
-// lenientImporter resolves what the source importer can and gives any other path an empty,
-// complete package, so a directory whose imports do not resolve still type checks as far as it can.
-type lenientImporter struct {
-	real types.Importer
+// treeImporter resolves an import for a directory that is not a loadable package. A path that is a
+// directory under the nearest testdata/src (the layout of an analysis test) is checked there, as
+// far as it checks; any other path is asked of the source importer from the importing file's own
+// directory. A path that resolves nowhere gets an empty, complete package and is recorded, so the
+// check goes on and the caller knows what it could not see.
+type treeImporter struct {
+	fset     *token.FileSet
+	dir      string
+	srcRoot  string
+	real     types.ImporterFrom
+	cache    map[string]*types.Package
+	building map[string]bool
+	missing  map[string]bool
+	nested   error
 }
 
-func (l lenientImporter) Import(path string) (*types.Package, error) {
-	if pkg, err := l.real.Import(path); err == nil {
+func newTreeImporter(fset *token.FileSet, dir string) (*treeImporter, error) {
+	real, ok := importer.ForCompiler(fset, "source", nil).(types.ImporterFrom)
+	if !ok {
+		return nil, errors.New("the source importer does not resolve an import from a directory")
+	}
+	return &treeImporter{
+		fset:     fset,
+		dir:      dir,
+		srcRoot:  srcRootOf(dir),
+		real:     real,
+		cache:    map[string]*types.Package{},
+		building: map[string]bool{},
+		missing:  map[string]bool{},
+	}, nil
+}
+
+// fromModule type checks the package at an import path as the module of the importing directory
+// sees it (the source importer looks from the process's own directory, not from the file's).
+func fromModule(path, dir string) (*types.Package, bool) {
+	cfg := &packages.Config{Mode: packages.NeedName | packages.NeedTypes | packages.NeedSyntax | packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps, Dir: dir}
+	pkgs, err := packages.Load(cfg, path)
+	if err != nil || len(pkgs) != 1 || pkgs[0].Types == nil || len(pkgs[0].Errors) > 0 {
+		return nil, false
+	}
+	return pkgs[0].Types, true
+}
+
+// srcRootOf is the nearest enclosing directory named src that is under a testdata directory.
+func srcRootOf(dir string) string {
+	underTestdata := false
+	for _, part := range strings.Split(filepath.ToSlash(dir), "/") {
+		if part == "testdata" {
+			underTestdata = true
+		}
+	}
+	if !underTestdata {
+		return ""
+	}
+	for d := dir; d != filepath.Dir(d); d = filepath.Dir(d) {
+		if filepath.Base(d) == "src" {
+			return d
+		}
+	}
+	return ""
+}
+
+func (t *treeImporter) Import(path string) (*types.Package, error) {
+	return t.ImportFrom(path, t.dir, 0)
+}
+
+func (t *treeImporter) ImportFrom(path, dir string, mode types.ImportMode) (*types.Package, error) {
+	if pkg, ok := t.cache[path]; ok {
 		return pkg, nil
 	}
+	if t.srcRoot != "" && !t.building[path] {
+		pkg, found, err := t.fromTree(path)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			t.cache[path] = pkg
+			return pkg, nil
+		}
+	}
+	// A path with a dot in its first element is a module's; any other is the standard library's or
+	// a path of the tree, which the source importer finds wherever it is run.
+	first, _, _ := strings.Cut(path, "/")
+	if strings.Contains(first, ".") {
+		if pkg, ok := fromModule(path, dir); ok {
+			t.cache[path] = pkg
+			return pkg, nil
+		}
+	} else if pkg, err := t.real.ImportFrom(path, dir, mode); err == nil {
+		t.cache[path] = pkg
+		return pkg, nil
+	}
+	t.missing[path] = true
 	pkg := types.NewPackage(path, filepath.Base(path))
 	pkg.MarkComplete()
+	t.cache[path] = pkg
 	return pkg, nil
 }
 
-// foldDirectory type checks the .go files of dir as the packages they declare, as far as they will
-// check: an import that does not resolve is an error recorded, not a stop, and the named
-// constants of the package (every file of the directory) get their values all the same. It returns
-// the folded copy of each wanted file, by file name, and the first type error (nil when the
-// directory checked clean). A file that does not parse is an error: it has no verdict.
-func foldDirectory(dir string, wanted []string) (folded map[string][]byte, typeErr error, err error) {
-	entries, err := os.ReadDir(dir)
+// fromTree checks the package at srcRoot/path, when there is one, from its non-test files.
+func (t *treeImporter) fromTree(path string) (pkg *types.Package, found bool, err error) {
+	dir := filepath.Join(t.srcRoot, filepath.FromSlash(path))
+	entries, err := os.ReadDir(filepath.Clean(dir))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, false, nil
+	}
 	if err != nil {
-		return nil, nil, fmt.Errorf("the directory %s could not be read: %w", dir, err)
+		return nil, false, fmt.Errorf("the directory %s could not be read: %w", dir, err)
+	}
+	var files []*ast.File
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(t.fset, filepath.Join(dir, e.Name()), nil, parser.SkipObjectResolution)
+		if err != nil {
+			return nil, false, fmt.Errorf("%s does not parse: %w", filepath.Join(dir, e.Name()), err)
+		}
+		files = append(files, file)
+	}
+	if len(files) == 0 {
+		return nil, false, nil
+	}
+	t.building[path] = true
+	conf := types.Config{Importer: t, FakeImportC: true, Error: func(e error) {
+		if t.nested == nil {
+			t.nested = e
+		}
+	}}
+	pkg, checkErr := conf.Check(path, t.fset, files, nil)
+	delete(t.building, path)
+	if pkg == nil {
+		return nil, false, fmt.Errorf("the package %s could not be checked: %w", path, checkErr)
+	}
+	return pkg, true, nil
+}
+
+// dirFold is what foldDirectory returns: the folded copy of each wanted file by file name; the first
+// type error (nil when the directory checked clean); the import paths that resolved nowhere.
+type dirFold struct {
+	files      map[string][]byte
+	typeErr    error
+	unresolved []string
+}
+
+// foldDirectory type checks the .go files of dir as the packages they declare, as far as they will
+// check: an import is resolved as treeImporter says, and one that resolves nowhere is an error on
+// record and not a stop, so the named constants of the package (every file of the directory) and of
+// the packages it imports still take their values. A file that does not parse is an error: it has
+// no verdict.
+func foldDirectory(dir string, wanted []string) (dirFold, error) {
+	entries, err := os.ReadDir(filepath.Clean(dir))
+	if err != nil {
+		return dirFold{}, fmt.Errorf("the directory %s could not be read: %w", dir, err)
 	}
 	fset := token.NewFileSet()
 	byPackage := map[string][]*ast.File{}
@@ -253,48 +415,65 @@ func foldDirectory(dir string, wanted []string) (folded map[string][]byte, typeE
 		}
 		file, err := parser.ParseFile(fset, filepath.Join(dir, e.Name()), nil, parser.ParseComments)
 		if err != nil {
-			return nil, nil, fmt.Errorf("%s does not parse: %w", filepath.Join(dir, e.Name()), err)
+			return dirFold{}, fmt.Errorf("%s does not parse: %w", filepath.Join(dir, e.Name()), err)
 		}
 		byPackage[file.Name.Name] = append(byPackage[file.Name.Name], file)
 		names[file] = e.Name()
 	}
-	imp := lenientImporter{real: importer.ForCompiler(fset, "source", nil)}
-	folded = map[string][]byte{}
-	for pkgName, files := range byPackage {
+	imp, err := newTreeImporter(fset, dir)
+	if err != nil {
+		return dirFold{}, err
+	}
+	out := dirFold{files: map[string][]byte{}}
+	for _, pkgName := range sortedPackageNames(byPackage) {
+		files := byPackage[pkgName]
 		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
 		conf := types.Config{
 			Importer:    imp,
 			FakeImportC: true,
 			Error: func(e error) {
-				if typeErr == nil {
-					typeErr = e
+				if out.typeErr == nil {
+					out.typeErr = e
 				}
 			},
 		}
-		if _, checkErr := conf.Check(pkgName, fset, files, info); checkErr != nil && typeErr == nil {
-			typeErr = checkErr
+		if _, checkErr := conf.Check(pkgName, fset, files, info); checkErr != nil && out.typeErr == nil {
+			out.typeErr = checkErr
 		}
 		for _, file := range files {
 			if !contains(wanted, names[file]) {
 				continue
 			}
-			src, err := os.ReadFile(filepath.Join(dir, names[file]))
+			src, err := os.ReadFile(filepath.Clean(filepath.Join(dir, names[file])))
 			if err != nil {
-				return nil, nil, fmt.Errorf("%s: %w", filepath.Join(dir, names[file]), err)
+				return dirFold{}, fmt.Errorf("%s: %w", filepath.Join(dir, names[file]), err)
 			}
-			out, err := foldConstantStrings(fset, file, info, src)
+			folded, err := foldConstantStrings(fset, file, info, src)
 			if err != nil {
-				return nil, nil, fmt.Errorf("%s: %w", filepath.Join(dir, names[file]), err)
+				return dirFold{}, fmt.Errorf("%s: %w", filepath.Join(dir, names[file]), err)
 			}
-			folded[names[file]] = out
+			out.files[names[file]] = folded
 		}
 	}
 	for _, name := range wanted {
-		if _, ok := folded[name]; !ok {
-			return nil, nil, fmt.Errorf("%s was not among the files of %s", name, dir)
+		if _, ok := out.files[name]; !ok {
+			return dirFold{}, fmt.Errorf("%s was not among the files of %s", name, dir)
 		}
 	}
-	return folded, typeErr, nil
+	if out.typeErr == nil {
+		out.typeErr = imp.nested
+	}
+	out.unresolved = sortedKeys(imp.missing)
+	return out, nil
+}
+
+func sortedPackageNames(m map[string][]*ast.File) []string {
+	out := make([]string, 0, len(m))
+	for name := range m {
+		out = append(out, name)
+	}
+	sort.Strings(out)
+	return out
 }
 
 func contains(list []string, item string) bool {

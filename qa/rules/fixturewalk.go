@@ -29,7 +29,7 @@ func collectFixtureSources(root string) (sources map[string][]byte, raw map[stri
 		return nil, nil, fmt.Errorf("fixture check: the root has no absolute path: %w", err)
 	}
 	sources, raw = map[string][]byte{}, map[string]string{}
-	if err := foldModule(root, root, variant{}, sources); err != nil {
+	if err := foldModule(root, root, variant{}, nil, sources); err != nil {
 		return nil, nil, err
 	}
 	failed := map[string]string{}
@@ -61,7 +61,7 @@ func collectFixtureSources(root string) (sources map[string][]byte, raw map[stri
 		return nil, nil, fmt.Errorf("fixture check: the files under %s could not be listed: %w", root, walkErr)
 	}
 	for _, dir := range modules {
-		if loadErr := foldModule(dir, root, variant{}, sources); loadErr != nil {
+		if loadErr := foldModule(dir, root, variant{}, nil, sources); loadErr != nil {
 			failed[dir] = loadErr.Error()
 		}
 	}
@@ -94,7 +94,7 @@ func foldVariants(root string, onDisk, modules []string, sources map[string][]by
 		if _, done := sources[rel]; done || inTestdata(rel) {
 			continue
 		}
-		src, err := os.ReadFile(path)
+		src, err := os.ReadFile(filepath.Clean(path))
 		if err != nil {
 			return fmt.Errorf("fixture check: %s: %w", rel, err)
 		}
@@ -128,7 +128,7 @@ func foldVariants(root string, onDisk, modules []string, sources map[string][]by
 	for _, key := range keys {
 		dir, _, _ := strings.Cut(key, "\x00")
 		v := variants[key]
-		if loadErr := foldModule(dir, root, v, sources); loadErr != nil {
+		if loadErr := foldModule(dir, root, v, packagePatterns(dir, groups[key]), sources); loadErr != nil {
 			for _, path := range groups[key] {
 				failed[path] = fmt.Sprintf("its variant %+v did not load: %s", v, loadErr)
 			}
@@ -161,7 +161,7 @@ func foldUnreached(root string, onDisk []string, sources map[string][]byte, raw,
 		for _, path := range byDir[dir] {
 			names = append(names, filepath.Base(path))
 		}
-		folded, typeErr, err := foldDirectory(dir, names)
+		fold, err := foldDirectory(dir, names)
 		if err != nil {
 			return fmt.Errorf("fixture check: %w", err)
 		}
@@ -171,11 +171,14 @@ func foldUnreached(root string, onDisk []string, sources map[string][]byte, raw,
 				return fmt.Errorf("fixture check: %s is not under %s: %w", path, root, err)
 			}
 			rel = filepath.ToSlash(rel)
-			sources[rel] = folded[filepath.Base(path)]
-			if _, bad := failed[path]; bad || typeErr != nil {
+			sources[rel] = fold.files[filepath.Base(path)]
+			if _, bad := failed[path]; bad || fold.typeErr != nil {
 				raw[rel] = rawReason(rel, path, failed)
-				if typeErr != nil {
-					raw[rel] += "; its type check had errors, the first: " + oneLineText(typeErr.Error())
+				if fold.typeErr != nil {
+					raw[rel] += "; its type check had errors, the first: " + oneLineText(fold.typeErr.Error())
+				}
+				if len(fold.unresolved) > 0 {
+					raw[rel] += "; imports that resolve nowhere: " + strings.Join(fold.unresolved, ", ")
 				}
 			}
 		}
@@ -229,12 +232,29 @@ func rawReason(rel, path string, failed map[string]string) string {
 	return "no load reached it"
 }
 
-// foldModule loads every package of the module at dir with its test files, as the variant given
-// (its platform, as GOOS and GOARCH, and its tags; the zero variant is the host's with no tags),
-// type checks them, and adds the folded copy of each test file not yet in out under its path
-// relative to root. A file that belongs to several test variants of a package is folded once. A
-// package that does not load or type check is an error naming it, and nothing of the load is added.
-func foldModule(dir, root string, v variant, out map[string][]byte) error {
+// packagePatterns are the package patterns of the directories of the given files, relative to the
+// module at dir: a variant is loaded by the packages of its files, never as the whole module,
+// since another package of the module may have nothing buildable for the platform.
+func packagePatterns(dir string, files []string) []string {
+	seen := map[string]bool{}
+	for _, f := range files {
+		rel, err := filepath.Rel(dir, filepath.Dir(f))
+		if err != nil || rel == "." {
+			seen["."] = true
+			continue
+		}
+		seen["./"+filepath.ToSlash(rel)] = true
+	}
+	return sortedKeys(seen)
+}
+
+// foldModule loads the packages of the module at dir that patterns name (every package when there
+// are none) with their test files, as the variant given (its platform, as GOOS and GOARCH, and its
+// tags; the zero variant is the host's with no tags), type checks them, and adds the folded copy of
+// each test file not yet in out under its path relative to root. A file that belongs to several
+// test variants of a package is folded once. A package that does not load or type check is an
+// error naming it, and nothing of the load is added.
+func foldModule(dir, root string, v variant, patterns []string, out map[string][]byte) error {
 	cfg := &packages.Config{
 		Mode:  packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps,
 		Dir:   dir,
@@ -252,43 +272,54 @@ func foldModule(dir, root string, v variant, out map[string][]byte) error {
 			cfg.Env = append(cfg.Env, "GOARCH="+v.goarch)
 		}
 	}
-	pkgs, err := packages.Load(cfg, "./...")
+	if len(patterns) == 0 {
+		patterns = []string{"./..."}
+	}
+	pkgs, err := packages.Load(cfg, patterns...)
 	if err != nil {
 		return fmt.Errorf("fixture check: the packages of %s did not load: %w", dir, err)
 	}
 	staged := map[string][]byte{}
 	for _, pkg := range pkgs {
 		if len(pkg.Errors) > 0 {
-			return fmt.Errorf("fixture check: package %s does not load: %v", pkg.ID, pkg.Errors[0])
+			return fmt.Errorf("fixture check: package %s does not load: %w", pkg.ID, pkg.Errors[0])
 		}
-		for _, file := range pkg.Syntax {
-			name := pkg.Fset.PositionFor(file.Pos(), false).Filename
-			if !strings.HasSuffix(name, "_test.go") {
-				continue
-			}
-			rel, err := filepath.Rel(root, name)
-			if err != nil {
-				return fmt.Errorf("fixture check: %s is not under %s: %w", name, root, err)
-			}
-			rel = filepath.ToSlash(rel)
-			if _, done := staged[rel]; done {
-				continue
-			}
-			src, err := os.ReadFile(name)
-			if err != nil {
-				return fmt.Errorf("fixture check: %s: %w", rel, err)
-			}
-			folded, err := foldConstantStrings(pkg.Fset, file, pkg.TypesInfo, src)
-			if err != nil {
-				return fmt.Errorf("fixture check: %s: %w", rel, err)
-			}
-			staged[rel] = folded
+		if err := foldPackage(pkg, root, staged); err != nil {
+			return err
 		}
 	}
 	for rel, src := range staged {
 		if _, done := out[rel]; !done {
 			out[rel] = src
 		}
+	}
+	return nil
+}
+
+// foldPackage adds the folded copy of each test file of a loaded package to staged, once each.
+func foldPackage(pkg *packages.Package, root string, staged map[string][]byte) error {
+	for _, file := range pkg.Syntax {
+		name := pkg.Fset.PositionFor(file.Pos(), false).Filename
+		if !strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		rel, err := filepath.Rel(root, name)
+		if err != nil {
+			return fmt.Errorf("fixture check: %s is not under %s: %w", name, root, err)
+		}
+		rel = filepath.ToSlash(rel)
+		if _, done := staged[rel]; done {
+			continue
+		}
+		src, err := os.ReadFile(filepath.Clean(name))
+		if err != nil {
+			return fmt.Errorf("fixture check: %s: %w", rel, err)
+		}
+		folded, err := foldConstantStrings(pkg.Fset, file, pkg.TypesInfo, src)
+		if err != nil {
+			return fmt.Errorf("fixture check: %s: %w", rel, err)
+		}
+		staged[rel] = folded
 	}
 	return nil
 }

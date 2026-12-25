@@ -25,20 +25,26 @@ type fakeScanner struct {
 func (f *fakeScanner) Scan(dir string, config []byte) ([]finding, error) {
 	f.gotCfg = config
 	f.gotDir = map[string][]byte{}
+	var paths []string
 	walkErr := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
+		if err == nil && !d.IsDir() {
+			paths = append(paths, path)
 		}
-		rel, err := filepath.Rel(dir, path)
-		if err != nil {
-			return err
-		}
-		body, err := os.ReadFile(path)
-		f.gotDir[filepath.ToSlash(rel)] = body
 		return err
 	})
 	if walkErr != nil {
 		return nil, walkErr
+	}
+	for _, path := range paths {
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return nil, err
+		}
+		body, err := os.ReadFile(filepath.Clean(path))
+		if err != nil {
+			return nil, err
+		}
+		f.gotDir[filepath.ToSlash(rel)] = body
 	}
 	return f.findings, f.err
 }
