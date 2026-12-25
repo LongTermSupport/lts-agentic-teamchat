@@ -59,16 +59,18 @@ const (
 // server has received may still be answering. The count of requests is not the count of announces:
 // a request whose answer is lost (a timeout on a loaded host) is counted and is not in the room until
 // the client's retry, which waits on the fake clock (issue 104).
-func (w *world) announceLanded(n int) bool {
-	deadline := time.Now().Add(announceAnswer)
+func (w *world) announceLanded(t *testing.T, n int) bool {
+	t.Helper()
+	over := testwait.DoneWithin(t, announceAnswer)
 	for {
 		if len(w.announces()) >= n {
 			return true
 		}
-		if time.Now().After(deadline) {
+		select {
+		case <-over:
 			return false
+		case <-time.After(announcePoll):
 		}
-		time.Sleep(announcePoll)
 	}
 }
 
@@ -84,7 +86,7 @@ func (w *world) announceLands(t *testing.T, n int) {
 		if !w.puts.Await(t, n, testwait.Budget) {
 			t.FailNow()
 		}
-		if w.announceLanded(n) {
+		if w.announceLanded(t, n) {
 			return
 		}
 		if retries == announceRetries {
@@ -102,10 +104,12 @@ func (w *world) announceLands(t *testing.T, n int) {
 // made before the announce has armed its wait is lost and made again.
 func (w *world) announceTo(t *testing.T, n int) {
 	t.Helper()
-	deadline := time.Now().Add(testwait.Budget)
+	over := testwait.Done(t)
 	for steps := 0; w.announcePuts() < n; steps++ {
-		if time.Now().After(deadline) {
+		select {
+		case <-over:
 			t.Fatalf("%d announces requested after %d advances of %s, want %d", w.announcePuts(), steps, maxBackoff, n)
+		default:
 		}
 		w.clk.Advance(maxBackoff)
 		w.puts.Within(n, announceSlice)
