@@ -4,10 +4,11 @@
 // cgo setting it is built for. The bus never speaks a mail protocol, so nothing it builds or tests
 // may pull in a mail client.
 //
-// Known limits: dependencies are listed for linux, darwin and windows only, so third-party code
-// that imports a client only for another system, or under a tag nothing sets, is unseen (the
-// module's own files are read for every constraint); and the walk is wider than the build on
-// purpose, testdata and nested modules included, so a banned import in a fixture is a finding.
+// Known limits: dependencies are listed for every operating system the toolchain lists (with one
+// architecture each) and cgo on and off, so third-party code under a tag nothing sets, or one that
+// differs only by architecture, is unseen (the module's own files are read for every constraint);
+// and the walk is wider than the build on purpose, testdata and nested modules included, so a
+// banned import in a fixture is a finding.
 package importban
 
 import (
@@ -29,19 +30,44 @@ import (
 // imports directly, split by a bar that no path or import holds.
 const listTemplate = `{{.ImportPath}}|{{.Dir}}|{{join .Imports " "}}|{{with .Error}}{{.Err}}{{end}}`
 
-// noFilesForSystem is the one listing error that is no failure: a package of the module that has no
+// noFilesForSystem is a listing error that is no failure: a package of the module that has no
 // file for the system being listed (a Linux-only package listed for Windows). Any other error is
-// one.
+// one, bar needsCgo.
 const noFilesForSystem = "build constraints exclude all Go files"
 
-// systems are the operating systems and cgo settings a dependency is listed for.
-var systems = []struct{ goos, cgo string }{
-	{"linux", "0"},
-	{"linux", "1"},
-	{"darwin", "0"},
-	{"darwin", "1"},
-	{"windows", "0"},
-	{"windows", "1"},
+// needsCgo is the other: a system the toolchain builds only with cgo (android, ios) cannot be
+// listed with cgo off. The same system is listed with cgo on in the same run, so it is covered.
+const needsCgo = "requires external (cgo) linking, but cgo is not enabled"
+
+// cgoSettings are the cgo settings each operating system is listed with.
+var cgoSettings = []string{"0", "1"}
+
+// target is an operating system with one architecture it is built for.
+type target struct{ goos, goarch string }
+
+// targets is every operating system the toolchain can build for, once each, with the first
+// architecture the toolchain lists for it: the toolchain's own list, never one of ours.
+func targets(ctx context.Context) ([]target, error) {
+	out, err := exec.CommandContext(ctx, "go", "tool", "dist", "list").Output()
+	if err != nil {
+		return nil, fmt.Errorf("importban: go tool dist list failed: %w", err)
+	}
+	var all []target
+	seen := map[string]bool{}
+	for _, line := range strings.Fields(string(out)) {
+		goos, goarch, ok := strings.Cut(line, "/")
+		if !ok || goos == "" || goarch == "" {
+			return nil, fmt.Errorf("importban: go tool dist list printed %q, not os/arch", line)
+		}
+		if !seen[goos] {
+			seen[goos] = true
+			all = append(all, target{goos, goarch})
+		}
+	}
+	if len(all) == 0 {
+		return nil, errors.New("importban: go tool dist list printed nothing")
+	}
+	return all, nil
 }
 
 // protocolElements are the path elements that name a mail protocol: a package that is not the
@@ -72,9 +98,15 @@ func Offending(ctx context.Context, dir string, patterns, banned []string) ([]st
 	if err := b.readFiles(abs, found); err != nil {
 		return nil, err
 	}
-	for _, sys := range systems {
-		if err := b.listDependencies(ctx, abs, patterns, sys.goos, sys.cgo, found); err != nil {
-			return nil, err
+	all, err := targets(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, tgt := range all {
+		for _, cgo := range cgoSettings {
+			if err := b.listDependencies(ctx, abs, patterns, tgt, cgo, found); err != nil {
+				return nil, err
+			}
 		}
 	}
 	findings := make([]string, 0, len(found))
@@ -195,10 +227,11 @@ func importsOf(fset *token.FileSet, path string) ([]string, error) {
 // listDependencies lists the packages reachable from patterns, test imports included, as built for
 // one system and cgo setting, and records each package outside the module that imports a banned
 // path. The module's own packages are the files' already.
-func (b banning) listDependencies(ctx context.Context, dir string, patterns []string, goos, cgo string, found map[string]bool) error {
+func (b banning) listDependencies(ctx context.Context, dir string, patterns []string, tgt target, cgo string, found map[string]bool) error {
+	goos := tgt.goos
 	cmd := exec.CommandContext(ctx, "go", append([]string{"list", "-e", "-deps", "-test", "-f", listTemplate}, patterns...)...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOOS="+goos, "CGO_ENABLED="+cgo)
+	cmd.Env = append(os.Environ(), "GOOS="+goos, "GOARCH="+tgt.goarch, "CGO_ENABLED="+cgo)
 	out, err := cmd.Output()
 	if err != nil {
 		var exit *exec.ExitError
@@ -212,7 +245,7 @@ func (b banning) listDependencies(ctx context.Context, dir string, patterns []st
 		if len(parts) != 4 {
 			return fmt.Errorf("importban: a listing line has no four parts: %q", line)
 		}
-		if parts[3] != "" && !strings.Contains(parts[3], noFilesForSystem) {
+		if parts[3] != "" && !strings.Contains(parts[3], noFilesForSystem) && !(cgo == "0" && strings.Contains(parts[3], needsCgo)) {
 			return fmt.Errorf("importban: %s did not load for %s with cgo %s: %s", parts[0], goos, cgo, parts[3])
 		}
 		if underDir(parts[1], dir) {

@@ -121,6 +121,47 @@ func TestADependencyThatImportsOnAnotherSystemIsFound(t *testing.T) {
 	}
 }
 
+// The systems are every one the toolchain can build for, not a list of ours: a dependency whose
+// only mail import is in a file for freebsd, or for a system no one named, is found too.
+func TestADependencyThatImportsOnAnyOtherSystemIsFound(t *testing.T) {
+	for _, system := range []string{"freebsd", "plan9", "solaris"} {
+		root := writeTree(t, map[string]string{
+			"m/go.mod":                  "module example.test/m\n\ngo 1.22\n\nrequire example.test/dep v0.0.0\n\nreplace example.test/dep => ../dep\n",
+			"m/a/a.go":                  "package a\n\nimport _ \"example.test/dep\"\n",
+			"dep/go.mod":                "module example.test/dep\n\ngo 1.22\n",
+			"dep/dep.go":                "package dep\n",
+			"dep/dep_" + system + ".go": "package dep\n\nimport _ \"net/smtp\"\n",
+		})
+		got := offending(t, filepath.Join(root, "m"), []string{"./..."}, mailLibraries)
+		if want := []string{"example.test/dep imports net/smtp"}; !slices.Equal(got, want) {
+			t.Errorf("%s: got %v, want %v", system, got, want)
+		}
+	}
+}
+
+// The systems come from the toolchain's own list, each operating system once.
+func TestTheSystemsAreTheToolchainsOwnOperatingSystems(t *testing.T) {
+	all, err := targets(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, target := range all {
+		if target.goarch == "" {
+			t.Errorf("%s has no architecture", target.goos)
+		}
+		got = append(got, target.goos)
+	}
+	for _, want := range []string{"linux", "darwin", "windows", "freebsd", "plan9"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("%s is missing from %v", want, got)
+		}
+	}
+	if len(slices.Compact(slices.Sorted(slices.Values(got)))) != len(got) {
+		t.Errorf("an operating system is listed twice: %v", got)
+	}
+}
+
 // A prefix bans its subpackages and not a neighbour that only shares its leading letters.
 func TestAPrefixBansItsSubpackagesAndNotItsNeighbours(t *testing.T) {
 	dir := writeModule(t, map[string]string{

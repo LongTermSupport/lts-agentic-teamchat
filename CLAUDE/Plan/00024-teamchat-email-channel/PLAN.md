@@ -268,9 +268,10 @@ owner then. Task 1.3 also waits on the ccy job runner.
   which reaches none. The standard-library names are proven packages by
   `internal/pkgexists.Named`; the third-party names are modules this one does not require, so the
   sweep holds them. **Known limits: the list is names, so a client nobody listed and whose path
-  names no protocol passes; dependencies are listed for linux, darwin and windows only, so third-party
-  code that imports a client only for another system or under a tag nothing sets is unseen (the
-  module's own files are read for every constraint); and the walk reads every Go file under the
+  names no protocol passes; dependencies are listed for every operating system `go tool dist list`
+  names (one architecture each) with cgo on and off, so third-party code under a tag nothing sets,
+  or one that differs only by architecture, is unseen (the module's own files are read for every
+  constraint); and the walk reads every Go file under the
   module, testdata and nested modules included, so a banned import in a fixture is a finding.**
 - [ ] ⬜ **Task 1.3**: the adapter's inbound path in its own repository: the sanitiser, the proxy
   job seam, the schema check (a strict parser: unknown keys refused, a size bound before
