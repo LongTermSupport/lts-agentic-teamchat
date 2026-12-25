@@ -3,7 +3,6 @@ package teamsync
 import (
 	"encoding/json"
 	"net/http"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -36,24 +35,18 @@ func (w *world) announces() []string {
 	return from
 }
 
-// announcePuts are the announce posts fakehs received, by their transaction ID's prefix.
-func (w *world) announcePuts() int {
-	n := 0
-	for _, r := range w.srv.Requests() {
-		if r.Method == http.MethodPut && strings.Contains(r.Path, "/send/") && strings.Contains(r.Path, "kitannounce") {
-			n++
-		}
-	}
-	return n
-}
+// announcePuts are the announce posts fakehs received, by their transaction ID's prefix: the count
+// the server raises as each arrives (world.puts).
+func (w *world) announcePuts() int { return w.puts.Count() }
 
-// announceWindow is how many yields a post is waited for after an advance before the clock is
-// advanced again, announceLooks how many times the meta room is read for it once it is known to have
-// been tried, and announceSteps the most advances before the test fails.
 const (
-	announceWindow = 50000
-	announceLooks  = 200
-	announceSteps  = 500
+	// announceSlice is how long a post is waited for after an advance before the clock is advanced
+	// again: an event wait with the clock still, not a count of yields.
+	announceSlice = 250 * time.Millisecond
+	// announceAnswer is how long the meta room is read for an announce once its request is known to
+	// have been tried, announcePoll apart.
+	announceAnswer = 2 * time.Second
+	announcePoll   = 10 * time.Millisecond
 	// announceRetries is the most retry waits announceLands moves the clock on by: a spurious one, with
 	// the answer only slow, must stay far short of the announce period.
 	announceRetries = 60
@@ -62,18 +55,23 @@ const (
 	announceRetryWait = time.Second
 )
 
-// announceLanded is whether n announces are in the meta room, read announceLooks times: a request
-// the server has received may still be answering. The count of requests is not the count of announces:
+// announceLanded is whether n announces are in the meta room within announceAnswer: a request the
+// server has received may still be answering. The count of requests is not the count of announces:
 // a request whose answer is lost (a timeout on a loaded host) is counted and is not in the room until
 // the client's retry, which waits on the fake clock (issue 104).
-func (w *world) announceLanded(n int) bool {
-	for range announceLooks {
+func (w *world) announceLanded(t *testing.T, n int) bool {
+	t.Helper()
+	over := testwait.DoneWithin(t, announceAnswer)
+	for {
 		if len(w.announces()) >= n {
 			return true
 		}
-		runtime.Gosched()
+		select {
+		case <-over:
+			return false
+		case <-time.After(announcePoll):
+		}
 	}
-	return false
 }
 
 // announceLands waits, with the clock still, for n announces to be in the meta room; one whose request
@@ -81,20 +79,14 @@ func (w *world) announceLanded(n int) bool {
 // announceRetryWait on the fake clock, so the clock is moved on by that and no more.
 func (w *world) announceLands(t *testing.T, n int) {
 	t.Helper()
-	for looks, retries := 0, 0; ; {
-		if w.announcePuts() < n {
-			// Not tried yet: the wait is the post's own, with the clock still, and bounded, so a
-			// request that never comes fails this test by name and not the package at its watchdog.
-			if looks == announceSteps {
-				t.Fatalf("no request for the announce after %d looks of %d yields", looks, announceWindow)
-			}
-			looks++
-			for i := 0; i < announceWindow && w.announcePuts() < n; i++ {
-				runtime.Gosched()
-			}
-			continue
+	for retries := 0; ; {
+		// Not tried yet: the wait is the post's own, with the clock still, on the event the server
+		// raises when the request arrives, up to a real bound, so a request that never comes fails
+		// this test by name and not the package at its watchdog.
+		if !w.puts.Await(t, n, testwait.Budget) {
+			t.FailNow()
 		}
-		if w.announceLanded(n) {
+		if w.announceLanded(t, n) {
 			return
 		}
 		if retries == announceRetries {
@@ -112,14 +104,15 @@ func (w *world) announceLands(t *testing.T, n int) {
 // made before the announce has armed its wait is lost and made again.
 func (w *world) announceTo(t *testing.T, n int) {
 	t.Helper()
+	over := testwait.Done(t)
 	for steps := 0; w.announcePuts() < n; steps++ {
-		if steps == announceSteps {
+		select {
+		case <-over:
 			t.Fatalf("%d announces requested after %d advances of %s, want %d", w.announcePuts(), steps, maxBackoff, n)
+		default:
 		}
 		w.clk.Advance(maxBackoff)
-		for i := 0; i < announceWindow && w.announcePuts() < n; i++ {
-			runtime.Gosched()
-		}
+		w.puts.Within(n, announceSlice)
 	}
 	w.announceLands(t, n)
 }

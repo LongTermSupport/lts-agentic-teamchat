@@ -39,6 +39,8 @@ type webState struct {
 	closing  bool
 	active   sync.WaitGroup
 	requests []Request
+	// onRequest is Options.OnRequest, set once by New and read without the lock.
+	onRequest func(Request)
 }
 
 // Start serves the server over HTTP on 127.0.0.1: at a free port the first time, and at the
@@ -148,13 +150,25 @@ func (s *Server) Requests() []Request {
 
 // enter records r and counts it in flight, unless the server is stopping.
 func (w *webState) enter(r *http.Request, path string) bool {
+	req := Request{Method: r.Method, Path: path, Query: r.URL.Query(), Header: r.Header.Clone()}
+	if !w.record(req) {
+		return false
+	}
+	if w.onRequest != nil {
+		w.onRequest(req)
+	}
+	return true
+}
+
+// record keeps req and counts it in flight under the lock, unless the server is stopping.
+func (w *webState) record(req Request) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.closing {
 		return false
 	}
 	w.active.Add(1)
-	w.requests = append(w.requests, Request{Method: r.Method, Path: path, Query: r.URL.Query(), Header: r.Header.Clone()})
+	w.requests = append(w.requests, req)
 	return true
 }
 

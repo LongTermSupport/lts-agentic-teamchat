@@ -213,6 +213,10 @@ The human reads on a client that renders markdown, often on a phone.
 - **What they need to do, if anything, last and on its own line.**
 - One screen at most. Detail goes in a file they can open; link it.
 - **Never a wall of text.** Prose running past three lines is the fault.
+- **Never a list in one line.** "(a) first; (b) second; (c) third" run together cannot be read on a
+  phone: one item per block, with a line break between, each with a bold lead line.
+  `teamchat ask-human` refuses a line with two or more list markers, or three semicolon clauses
+  past 100 characters, and names the line.
 - **Links go behind plain words**, `[open thread](<link>)`, never a bare URL. An issue or pull
   request is linked by its full URL, labelled `[repo#N](<full URL>)`, never by a bare number.
   To link a question's thread write the token `[[Q54]]`, or `[[Q54|your words]]`: teamchat
@@ -245,7 +249,8 @@ each in one tap and keep on top of many threads.
   heading: the decisions waiting on the human, what was done, what is in flight, and what can
   wait. One line per item: a status emoji, a title in plain words (no ids), and the link to its
   thread or message. Findings go by severity, most severe first, each naming who it is handed
-  to. The last line says what the human must do, or "Nothing for you to do".
+  to. The last line says what the human must do, or "Nothing for you to do". Never a list in one
+  line (section 4).
 - **Size**: a report refused as too long (exit 10, code body) is split into numbered parts
   ("1/3", "2/3", "3/3"), each its own report, split only at line ends. Never cut a line short or
   drop items to make it fit.

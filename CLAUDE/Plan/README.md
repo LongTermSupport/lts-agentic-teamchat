@@ -60,9 +60,9 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00028-breakout-rooms](00028-breakout-rooms/PLAN.md) — Not Started: a topic room for a human, the coordinator and chosen seats, opened, invited and closed by verb, permanent or temporary (issue 195)
 
-- [00030-a-list-in-one-line-is-banned-in-a-post-for-a-human](00030-a-list-in-one-line-is-banned-in-a-post-for-a-human/PLAN.md) — Not Started: the coordinator skill bans a list of items run together in one line in a post for a human, and the check a question passes before it is sent refuses it (issue 198)
-
 - [00031-one-canonical-list-of-clearly-fake-placeholder-values](00031-one-canonical-list-of-clearly-fake-placeholder-values/PLAN.md) — Not Started: one list of clearly fake token, address and host shapes that the safety scans always allow and every fixture uses, with a QA check that holds fixtures to it (issue 199)
+
+- [00032-the-full-QA-gate-gives-one-result-in-every-checkout](00032-the-full-QA-gate-gives-one-result-in-every-checkout/PLAN.md) — Not Started: the full gate gives the same result from a checkout and a worktree of the same commit, the cause found and named, with a detector that compares the file lists (issue 200)
 
 ## Completed Plans
 
@@ -72,8 +72,12 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00015-a-post-notifies-a-human-only-by-choice](Completed/00015-a-post-notifies-a-human-only-by-choice/PLAN.md) — Complete: whether a post notifies a human is chosen per message, `--quiet` (issue 117)
 
+- [00030-a-list-in-one-line-is-banned-in-a-post-for-a-human](Completed/00030-a-list-in-one-line-is-banned-in-a-post-for-a-human/PLAN.md) — Complete: the coordinator skill bans a list of items run together in one line in a post for a human, and the check a question passes before it is sent refuses it (issue 198)
+
+- [00033-a-test-waits-on-an-event-and-never-on-a-count-of-yields](Completed/00033-a-test-waits-on-an-event-and-never-on-a-count-of-yields/PLAN.md) — Complete: a test waits on an event or a real deadline and never on a count of scheduler yields, with a detector for the class and one counted-signal helper (issue 201)
+
 ## Statistics
 
-- **Total**: 30
+- **Total**: 32
 - **Active**: 27
-- **Completed**: 3
+- **Completed**: 5
