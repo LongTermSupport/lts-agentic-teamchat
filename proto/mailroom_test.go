@@ -222,6 +222,43 @@ var mailRoomAuditReasons = map[string]string{
 	"the link's team is not a string":    "does not name team",
 }
 
+// The levels check that runs after the invariants is held on its own, called directly so the
+// invariants cannot stop an input first: a users_default that is not the integer 0, a users list
+// that is not an object, an account listed with a level that is not an integer, and one missing or
+// at another level, are each refused by it. Without this the three kind checks in it would be
+// reachable by no input of CheckMailRoom (the invariants refuse those shapes before it) and so held
+// by nothing.
+func TestTheMailRoomLevelsCheckHoldsOnItsOwn(t *testing.T) {
+	base := func() Value {
+		return Obj(M("users_default", Int(0)), M("users", Obj(M(workerID, Int(agentReportsLevel)))))
+	}
+	if err := checkMailRoomLevels(base(), workerID, agentReportsLevel); err != nil {
+		t.Fatalf("the levels of a room the design makes: %v", err)
+	}
+	for name, c := range map[string]struct {
+		content Value
+		reason  string
+	}{
+		"users_default a string": {setKey(base(), "users_default", Str("0")), "users_default"},
+		"users_default empty":    {setKey(base(), "users_default", Str("")), "users_default"},
+		"no users_default":       {dropKey(base(), "users_default"), "users_default"},
+		"users_default not 0":    {setKey(base(), "users_default", Int(5)), "users_default"},
+		"no users":               {dropKey(base(), "users"), "list no users"},
+		"users not an object":    {setKey(base(), "users", Str("x")), "list no users"},
+		"the account's level a string": {
+			setKey(base(), "users", Obj(M(workerID, Str("50")))), "is not at level",
+		},
+		"the account unlisted":   {setKey(base(), "users", Obj()), "is not at level"},
+		"the account at another": {setKey(base(), "users", Obj(M(workerID, Int(1)))), "is not at level"},
+	} {
+		err := checkMailRoomLevels(c.content, workerID, agentReportsLevel)
+		mustRefuse(t, name, err)
+		if err != nil && !strings.Contains(err.Error(), c.reason) {
+			t.Errorf("%s: refused for another reason: %v, want one naming %q", name, err, c.reason)
+		}
+	}
+}
+
 // The check does not stand in for the mirror: MirrorOf takes only the admin's, so a room the check
 // believes still has to hold a fresh one.
 func TestACheckedRoomStillNeedsTheAdminsMirror(t *testing.T) {

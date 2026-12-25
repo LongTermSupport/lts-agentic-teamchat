@@ -13,6 +13,25 @@ func notMailRoom(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrMailRoom, fmt.Sprintf(format, args...))
 }
 
+// checkMailRoomLevels holds a mail room's power levels to the account's: everyone not listed is at
+// 0, and self is listed at exactly the level the design gives its kind. It reads each field for its
+// kind itself and does not lean on the invariants check that runs before it, so it is held on its
+// own, called with a malformed value.
+func checkMailRoomLevels(content Value, self string, want int64) error {
+	if def, set := content.Get("users_default"); !set || def.Kind() != KindInt || def.Int() != 0 {
+		return notMailRoom("users_default is not 0")
+	}
+	users, set := content.Get("users")
+	if !set || users.Kind() != KindObject {
+		return notMailRoom("the power levels list no users")
+	}
+	level, listed := users.Get(self)
+	if !listed || level.Kind() != KindInt || level.Int() != want {
+		return notMailRoom("%s is not at level %d in the power levels", self, want)
+	}
+	return nil
+}
+
 // CheckMailRoom judges a room's state, read by a mail account, before the account believes anything
 // in it (Plan 00024 Task 1.12). The bundle only names the room; these checks are what make it the
 // team's. The reader and the sender are in no room with the roster, so they cannot learn the room
@@ -45,16 +64,8 @@ func CheckMailRoom(state []StateEvent, server, team, self, kind string) error {
 	if rule := powerLevelsBroken(power.Content, server); rule != "" {
 		return notMailRoom("the power levels break the design's invariants (%s)", rule)
 	}
-	if def, set := power.Content.Get("users_default"); !set || def.Kind() != KindInt || def.Int() != 0 {
-		return notMailRoom("users_default is not 0")
-	}
-	users, set := power.Content.Get("users")
-	if !set || users.Kind() != KindObject {
-		return notMailRoom("the power levels list no users")
-	}
-	level, listed := users.Get(self)
-	if !listed || level.Kind() != KindInt || level.Int() != want {
-		return notMailRoom("%s is not at level %d in the power levels", self, want)
+	if err := checkMailRoomLevels(power.Content, self, want); err != nil {
+		return err
 	}
 	link, ok := adminState(state, LinkType, server)
 	if !ok {
