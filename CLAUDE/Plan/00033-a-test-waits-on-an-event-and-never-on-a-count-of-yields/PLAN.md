@@ -37,21 +37,27 @@ to a real bound.
 
 ### Phase 1: the detector
 
-- [ ] ⬜ **Task 1.1**: name the class and its hazard in the detector's own comment, and write the
-  analyzer: a loop in a test file bounded by a count that calls `runtime.Gosched`. Its test is
-  written first and seen red on a fixture holding the pattern, green on a fixture waiting on a
-  channel.
-- [ ] ⬜ **Task 1.2**: run it over the repository and list every instance, including any in
-  another form of the loop; record the list in this plan.
+- [x] ✅ **Task 1.1**: the rule `project_gosched_loop` (`qa/rules/goschedloop.go`) flags a
+  `runtime.Gosched` call inside a for or range statement in a test file. Its test was seen red on
+  all five bad fixtures against an empty rule, then green.
+- [x] ✅ **Task 1.2**: the instances: three loops in the announce test and one in the receipts-join
+  test, all in `internal/member/teamsync`; a search of every test file for `Gosched` finds no other
+  call outside the rule's own fixtures. The rule itself is run over the tree by the gate's
+  analyzers stage (Task 2.3).
 
 ### Phase 2: the helper and the sweep
 
-- [ ] ⬜ **Task 2.1**: the counted-signal package, test first: `Add()` raises the count, `Await`
-  returns true once the count reaches n and false, reported with `Errorf`, when the bound passes;
-  it is safe to call from any goroutine.
-- [ ] ⬜ **Task 2.2**: replace each instance of Task 1.2 with the helper; the announce put count
-  becomes the counted signal. Each replaced test is run many times under the race detector.
-- [ ] ⬜ **Task 2.3**: the detector is blocking in QA and finds nothing.
+- [x] ✅ **Task 2.1**: the counted signal is `testwait.Counter` (`internal/testwait`): `Add()`
+  raises the count, `Await(tb, n, bound)` waits on a channel, reports a wait that ran out with
+  `Errorf` and returns false, `Within(n, d)` waits quietly; safe from any goroutine. The fake
+  server (`fakehs`) gained `Options.OnRequest`, called with each recorded request outside its lock.
+  Each was red as a compile failure first.
+- [x] ✅ **Task 2.2**: the announce waits and the receipts-join wait go through the counter, which
+  the fake server raises as each announce post arrives; the clock is advanced and the post given a
+  slice of real time, and the meta room read until a real deadline. The tests pass five times
+  under the race detector.
+- [ ] ⬜ **Task 2.3**: the rule is registered with the others, so the gate's analyzers stage runs it
+  over the tree; the full gate from a worktree finds nothing.
 
 ### Phase 3: review and land
 
