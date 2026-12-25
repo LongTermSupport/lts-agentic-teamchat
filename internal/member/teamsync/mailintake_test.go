@@ -818,6 +818,57 @@ func TestTheFloorMovesWithTheRoster(t *testing.T) {
 	}
 }
 
+// The store keeps what it has delivered for a time only (its ledger rolls), so a reader or a mail-in
+// room the seat read before, named again after another, would have its old mail read as new. The
+// floor is the later of the seat's declaration and the roster event that first named the current
+// reader and room in the unbroken run: A, then B, then A again gives the second A a floor later than
+// every mail of the first.
+func TestAReaderOrRoomNamedAgainHasItsFloorFromTheLaterNaming(t *testing.T) {
+	for name, other := range map[string]func(r *proto.Roster, w *world){
+		"another reader": func(r *proto.Roster, w *world) { r.Comms.Reader, r.Comms.Sender = r.Comms.Sender, r.Comms.Reader },
+		"another room":   func(r *proto.Roster, w *world) { r.Rooms.MailIn, r.Rooms.MailOut = w.ids.MailOut, w.ids.MailIn },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newCommsWorld(t)
+			w.asRoomSeat()
+			w.writeMirror()
+			w.readerJoinsMailIn()
+			w.undeclareThenDeclare(func() {})
+			tm := w.newTeam()
+			s := w.seatSession(tm)
+			s.roster.Rev = 1
+			floorAt := func(rev int64) int64 {
+				t.Helper()
+				s.roster.Rev = rev
+				ok, err := s.mailFloorReady(t.Context(), 0)
+				if err != nil || !ok {
+					t.Fatalf("the floor was not found at revision %d: %v %v", rev, ok, err)
+				}
+				return tm.mailPager.floorMS
+			}
+			first := floorAt(1)
+			// Unchanged, named again by a later roster of the same reader and room: the run is
+			// unbroken and the floor stays at the first naming.
+			w.clk.Advance(time.Second)
+			w.writeRoster(w.roster)
+			if got := floorAt(2); got != first {
+				t.Fatalf("a roster naming the same reader and room moved the floor to %d, want it kept at %d", got, first)
+			}
+			named := w.roster
+			changed := named
+			other(&changed, w)
+			w.clk.Advance(time.Second)
+			w.writeRoster(changed)
+			w.clk.Advance(time.Second)
+			w.writeRoster(named)
+			w.clk.Advance(time.Second)
+			if got := floorAt(3); got <= first {
+				t.Errorf("the floor of the returning one is %d, want it later than the first naming at %d", got, first)
+			}
+		})
+	}
+}
+
 // A floor that cannot be found stops the room seat's mail and nothing else: the call answers "not
 // ready" and no error, so the pass goes on (an error would fail the whole pass, main and meta with
 // it); the fault is named in the health, the history is not read again before the retry is due, and
@@ -926,7 +977,7 @@ func TestOnlyTheAdminsRosterEventsAreDeclarations(t *testing.T) {
 	tm := w.newTeam()
 	_, pair, err := tm.current()
 	check(t, err)
-	s := &sess{t: tm, a: anchorsOf(tm.cfg.Team, pair)}
+	s := &sess{t: tm, a: anchorsOf(tm.cfg.Team, pair), roster: w.roster}
 	full := w.roster
 	bare := full
 	bare.Comms = proto.Comms{}

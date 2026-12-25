@@ -632,6 +632,13 @@ func (s *sess) rosterFloorEvent(raw json.RawMessage) (int64, rosterFloor, error)
 	if r.Comms.RoomSeat != s.a.Self {
 		return 0, floorEnded, nil
 	}
+	// A roster that names another reader or another mail-in room ends the run too: the store keeps
+	// what it delivered for a time only, so mail of a reader or room the seat read before, named
+	// again after another, would be read as new. The floor is then the naming that began the run of
+	// this reader and room, and a returning one loses its older mail rather than having it twice.
+	if r.Comms.Reader != s.roster.Comms.Reader || r.Rooms.MailIn != s.roster.Rooms.MailIn {
+		return 0, floorEnded, nil
+	}
 	return originTs(v), floorDeclared, nil
 }
 
