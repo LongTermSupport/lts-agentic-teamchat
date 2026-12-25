@@ -84,6 +84,50 @@ func TestCollectFixtureSourcesFailsOnAPackageThatDoesNotTypeCheck(t *testing.T) 
 	}
 }
 
+// A value that is flagged is reported wherever its file is: in a nested module, behind a build
+// constraint, in a testdata directory (as written there). One finding per file, and the reason a
+// file was scanned as written rides on its finding.
+func TestFixtureTreeReportsAFlaggedValueInEveryKindOfFile(t *testing.T) {
+	assembled := "package a\n\nvar awsAccessKeyID = \"AK\" + \"IA\" + \"QRSTUVWX\" + \"YZ234567\"\n"
+	whole := "package p\n\nvar awsAccessKeyID = \"" + provider("AK", "IA", "QRSTUVWX", "YZ234567") + "\"\n"
+	root := writeModule(t, map[string]string{
+		"a/a_test.go":                "package a\n",
+		"a/tagged_test.go":           "//go:build neverset\n\n" + assembled,
+		"nested/go.mod":              "module example.test/nested\n\ngo 1.22\n",
+		"nested/n_test.go":           strings.Replace(assembled, "package a", "package n", 1),
+		"a/testdata/src/p/p_test.go": strings.Replace(assembled, "package a", "package p", 1),
+		"a/testdata/src/q/q_test.go": whole,
+	})
+	sources, raw, err := collectFixtureSources(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	msgs, err := checkFixtureTree(realGitleaks(t), loadList(t), sources, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(msgs) != 4 {
+		t.Fatalf("want one finding in each of the four files, got %d: %v", len(msgs), msgs)
+	}
+	for _, file := range []string{"a/tagged_test.go:", "nested/n_test.go:", "a/testdata/src/p/p_test.go:", "a/testdata/src/q/q_test.go:"} {
+		found := false
+		for _, m := range msgs {
+			found = found || strings.HasPrefix(m, file)
+		}
+		if !found {
+			t.Fatalf("no finding for %s in %v", file, msgs)
+		}
+	}
+	for _, m := range msgs {
+		if strings.HasPrefix(m, "a/testdata/") && !strings.Contains(m, "[not type checked: ") {
+			t.Fatalf("a file that was not type checked must say why: %q", m)
+		}
+		if (strings.HasPrefix(m, "nested/") || strings.HasPrefix(m, "a/tagged_")) && strings.Contains(m, "[not type checked: ") {
+			t.Fatalf("a type-checked file carries no such note: %q", m)
+		}
+	}
+}
+
 // A test file the loader does not reach is not skipped: it is returned as it is on disk, with the
 // reason it was not folded. The files here are in a nested module, behind a build constraint and
 // under a testdata directory.
@@ -105,17 +149,20 @@ func TestCollectFixtureSourcesReturnsEveryTestFileOnDisk(t *testing.T) {
 	if !strings.Contains(string(got["a/a_test.go"]), `"AB"`) {
 		t.Fatalf("a reached file must be folded: %q", got["a/a_test.go"])
 	}
-	for _, name := range []string{"a/tagged_test.go", "a/testdata/src/p/p_test.go"} {
-		src, ok := got[name]
-		if !ok {
-			t.Fatalf("%s was not returned: a file not reached must not be skipped", name)
-		}
-		if strings.Contains(string(src), `"TU"`) || strings.Contains(string(src), `"PQ"`) {
-			t.Fatalf("%s was returned folded, want raw: %q", name, src)
-		}
-		if raw[name] == "" {
-			t.Fatalf("%s has no reason for being scanned raw: %v", name, raw)
-		}
+	// A file behind a build constraint is loaded again with the constraint's tags, so it is
+	// folded like any other: only what no load reaches is left as written.
+	if !strings.Contains(string(got["a/tagged_test.go"]), `"TU"`) || raw["a/tagged_test.go"] != "" {
+		t.Fatalf("a tagged file must be loaded with its tag and folded: %q (raw: %v)", got["a/tagged_test.go"], raw)
+	}
+	src, ok := got["a/testdata/src/p/p_test.go"]
+	if !ok {
+		t.Fatal("a testdata file was not returned: a file not reached must not be skipped")
+	}
+	if !strings.Contains(string(src), `"PQ"`) {
+		t.Fatalf("a testdata file's literals are joined without types: %q", src)
+	}
+	if raw["a/testdata/src/p/p_test.go"] == "" {
+		t.Fatalf("a testdata file has no reason for not being type checked: %v", raw)
 	}
 	if _, ok := got["nested/n_test.go"]; !ok {
 		t.Fatalf("a file of a nested module was not returned: %v", keys(got))

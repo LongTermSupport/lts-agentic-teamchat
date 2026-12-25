@@ -36,14 +36,12 @@ func TestFixturesHoldNoValueTheSecretScanFlags(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	msgs, err := checkFixtureSources(scanner, loadList(t), sources)
+	msgs, err := checkFixtureTree(scanner, loadList(t), sources, raw)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("%d test files; %s", len(sources), rawSummary(raw))
 	for _, m := range msgs {
-		if file, _, ok := strings.Cut(m, ":"); ok && raw[file] != "" {
-			m += " [scanned as written: " + raw[file] + "]"
-		}
 		t.Error(m)
 	}
 }
