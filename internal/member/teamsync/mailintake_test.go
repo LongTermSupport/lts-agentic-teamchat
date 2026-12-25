@@ -825,7 +825,7 @@ func TestTheFloorMovesWithTheRoster(t *testing.T) {
 // every mail of the first.
 func TestAReaderOrRoomNamedAgainHasItsFloorFromTheLaterNaming(t *testing.T) {
 	for name, other := range map[string]func(r *proto.Roster, w *world){
-		"another reader": func(r *proto.Roster, w *world) { r.Comms.Reader, r.Comms.Sender = r.Comms.Sender, r.Comms.Reader },
+		"another reader": func(r *proto.Roster, _ *world) { r.Comms.Reader, r.Comms.Sender = r.Comms.Sender, r.Comms.Reader },
 		"another room":   func(r *proto.Roster, w *world) { r.Rooms.MailIn, r.Rooms.MailOut = w.ids.MailOut, w.ids.MailIn },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -1265,6 +1265,49 @@ func TestAnOutcomeTakeMailDoesNotNameIsCountedAsAFault(t *testing.T) {
 	}
 	if j.mailFaulted != 1 || len(j.batch.Items) != 0 {
 		t.Errorf("an unnamed outcome: %d faulted (want 1, once by its id), %d items taken (want 0)", j.mailFaulted, len(j.batch.Items))
+	}
+}
+
+// The outcomes of the other rooms' judgements are named in takeMail, so the exhaustive check sees a
+// new one; named or not, each is a fault of the room, counted once by its id and never taken.
+func TestEveryOutcomeOfAnotherRoomIsCountedOnceAsAFaultOfTheRoom(t *testing.T) {
+	for name, outcome := range map[string]proto.Outcome{
+		"a fault": proto.Fault, "a record": proto.Record, "an index": proto.Index, "a fact": proto.Fact,
+	} {
+		s := &sess{t: &Team{mailRefused: newBounded[struct{}](memorySize)}}
+		j := &judged{}
+		id := "$" + strings.Repeat("v", 43)
+		v := proto.Verdict{Outcome: outcome, Event: proto.Event{ID: id}}
+		if held := s.takeMail(j, roomJudged{lk: &memLookup{view: team.View{}}, vs: []proto.Verdict{v, v}}, true); held != 0 {
+			t.Errorf("%s held %d mail", name, held)
+		}
+		if j.mailFaulted != 1 || len(j.batch.Items) != 0 {
+			t.Errorf("%s: %d faulted (want 1, once by its id), %d items taken (want 0)", name, j.mailFaulted, len(j.batch.Items))
+		}
+	}
+}
+
+// The floor fault of an event that cannot be read wraps both what says the floor cannot be found and
+// the cause of the unreadable event, so the pass tells them apart and the status shows the cause.
+func TestTheFloorFaultOfAnUnreadableEventWrapsItsCause(t *testing.T) {
+	w := newCommsWorld(t)
+	w.asRoomSeat()
+	w.writeMirror()
+	w.readerJoinsMailIn()
+	w.undeclareThenDeclare(func() {})
+	if _, err := w.admin().PutState(t.Context(), w.main, proto.RosterType, "", json.RawMessage(`{"not":"a roster"}`)); err != nil {
+		t.Fatalf("the unreadable roster event was not written: %v", err)
+	}
+	w.writeRoster(w.roster)
+	tm := w.newTeam()
+	s := w.seatSession(tm)
+	_, err := s.mailFloor(t.Context())
+	if !errors.Is(err, errMailFloor) {
+		t.Fatalf("the floor fault is %v, want it to wrap errMailFloor", err)
+	}
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok || len(joined.Unwrap()) != 2 || joined.Unwrap()[1] == nil {
+		t.Errorf("the floor fault %v does not wrap the cause of the unreadable event beside errMailFloor", err)
 	}
 }
 

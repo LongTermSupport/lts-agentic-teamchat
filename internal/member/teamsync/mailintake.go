@@ -132,6 +132,10 @@ func (s *sess) takeMail(j *judged, jr roomJudged, inOrder bool) (held int64) {
 		case proto.Redact:
 			j.batch.Counts.Redacted++
 			s.t.mailPager.took(v.Redacts)
+		case proto.Fault, proto.Record, proto.Index, proto.Fact:
+			// The outcomes of the other rooms' judgements are named, so a new one is a compile-time
+			// question of the exhaustive check, and they are all a fault of this room.
+			fallthrough
 		default:
 			// Mail-in judges to a delivery, a drop, an ignore, a redaction or a fault; an outcome
 			// of another room's, or one the judge grows later, is a fault of this room too, counted
@@ -573,7 +577,7 @@ func (s *sess) mailFloor(ctx context.Context) (int64, error) {
 			case floorUnreadable:
 				// Neither a naming nor a leaving: ending the run here would move the floor to a later
 				// declaration and lose the mail posted between, so the floor is not found.
-				return false, fmt.Errorf("%w: a roster event of main's history cannot be read (%v); the admin clears it by writing a roster that does not name this seat and then one that does, which moves the floor past it", errMailFloor, readErr)
+				return false, fmt.Errorf("%w: a roster event of main's history cannot be read (%w); the admin clears it by writing a roster that does not name this seat and then one that does, which moves the floor past it", errMailFloor, readErr)
 			}
 		}
 		return false, nil
