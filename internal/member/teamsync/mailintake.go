@@ -129,9 +129,10 @@ func (s *sess) takeMail(j *judged, jr roomJudged, inOrder bool) (held int64) {
 		case proto.Redact:
 			j.batch.Counts.Redacted++
 			s.t.mailPager.took(v.Redacts)
-		case proto.Fault, proto.Record, proto.Index, proto.Fact:
+		default:
 			// Mail-in judges to a delivery, a drop, an ignore, a redaction or a fault; an outcome
-			// of another room's is a fault of this one too, never taken for mail.
+			// of another room's, or one the judge grows later, is a fault of this room too, counted
+			// and never taken for mail.
 			if s.refusedBefore(v.Event.ID) {
 				continue
 			}

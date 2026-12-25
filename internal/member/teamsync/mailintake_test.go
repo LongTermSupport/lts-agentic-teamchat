@@ -1039,6 +1039,24 @@ func TestTakeMailCountsARedactionAndAppliesNone(t *testing.T) {
 	}
 }
 
+// An outcome the judge may grow and takeMail does not name is a fault of the room, counted once by
+// its event id, and never taken, held or lost without a count.
+func TestAnOutcomeTakeMailDoesNotNameIsCountedAsAFault(t *testing.T) {
+	s := &sess{t: &Team{mailRefused: newBounded[struct{}](memorySize)}}
+	j := &judged{}
+	id := "$" + strings.Repeat("u", 43)
+	jr := roomJudged{
+		lk: &memLookup{view: team.View{}},
+		vs: []proto.Verdict{{Outcome: proto.Fact + 1, Event: proto.Event{ID: id}}, {Outcome: proto.Fact + 1, Event: proto.Event{ID: id}}},
+	}
+	if held := s.takeMail(j, jr, true); held != 0 {
+		t.Errorf("an unnamed outcome held %d mail", held)
+	}
+	if j.mailFaulted != 1 || len(j.batch.Items) != 0 {
+		t.Errorf("an unnamed outcome: %d faulted (want 1, once by its id), %d items taken (want 0)", j.mailFaulted, len(j.batch.Items))
+	}
+}
+
 // A mail is taken once in a pass, however many ways reach it: the same delivery offered twice (the
 // sync's direct take and the catch-up's page, a page read again from the same cursor) is one item, and
 // the cap's room is spent once. The property is held in takeMail, not by the control flow around it.
