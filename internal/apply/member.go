@@ -758,7 +758,7 @@ func (r *run) notice(ctx context.Context, p *Pending, event, handle, role string
 	}
 	roster, err := DeriveRoster(r.files.roster, r.team, armed)
 	if err != nil {
-		return refused(p.Step, err)
+		return refusedRoster(p.Step, r.team, err)
 	}
 	subject := r.userID(handle)
 	to := slices.Clone(roster.Humans)

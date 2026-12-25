@@ -328,7 +328,7 @@ func (s *securing) checkRev(ctx context.Context, main string, rev int64) error {
 // deactivates it.
 func (s *securing) retire(ctx context.Context, a restoreArgs) error {
 	for _, h := range a.retire {
-		for _, room := range a.rooms.List() {
+		for _, room := range a.rooms.Known() {
 			if err := s.kick(ctx, h, room.Purpose, room.ID); err != nil {
 				return err
 			}

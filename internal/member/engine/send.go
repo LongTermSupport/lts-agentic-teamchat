@@ -317,21 +317,12 @@ func resolveAll(cands []sendCandidate, flag *paths.TeamID, names []string, toCoo
 // candidates are the held teams a send may go to: the flag's, or every one.
 func (e *Engine) candidates(ctx context.Context, flag *paths.TeamID) ([]sendCandidate, error) {
 	var cands []sendCandidate
-	if err := e.do(ctx, func() {
-		for _, id := range e.order() {
-			h := e.teams[id]
-			if h.removed || flag != nil && *flag != id {
-				continue
-			}
-			c := sendCandidate{id: id, tm: h.team, self: h.userID, anchors: h.anchors}
-			if h.roster != nil {
-				r := *h.roster
-				c.cached = &r
-			}
-			cands = append(cands, c)
-		}
-	}); err != nil {
+	var downed error
+	if err := e.do(ctx, func() { cands, downed = e.heldCandidates(flag) }); err != nil {
 		return nil, err
+	}
+	if downed != nil {
+		return nil, downed
 	}
 	if len(cands) == 0 {
 		if flag != nil {
@@ -339,6 +330,32 @@ func (e *Engine) candidates(ctx context.Context, flag *paths.TeamID) ([]sendCand
 		}
 		_, err := cli.ResolveTeam(nil, nil, nil)
 		return nil, err
+	}
+	return cands, nil
+}
+
+// heldCandidates is the held teams a send may go to, on the state goroutine. A team the one-team
+// rule took down is no candidate: named, it is refused with the rule's reason; unnamed, it is
+// passed over, so a send never reaches it.
+func (e *Engine) heldCandidates(flag *paths.TeamID) ([]sendCandidate, error) {
+	var cands []sendCandidate
+	for _, id := range e.order() {
+		h := e.teams[id]
+		if h.removed || flag != nil && *flag != id {
+			continue
+		}
+		if h.takenDown() {
+			if flag != nil {
+				return nil, exits.New(exits.CodeUsage, flag, msgMailAlone, exits.Team(id))
+			}
+			continue
+		}
+		c := sendCandidate{id: id, tm: h.team, self: h.userID, anchors: h.anchors}
+		if h.roster != nil {
+			r := *h.roster
+			c.cached = &r
+		}
+		cands = append(cands, c)
 	}
 	return cands, nil
 }
@@ -571,6 +588,8 @@ func (e *Engine) sendable(t paths.TeamID) (storeLookup, error) {
 func stoppedErr(h *held) error {
 	code := h.shown().Stopped
 	switch {
+	case h.takenDown():
+		return exits.New(exits.CodeUsage, &h.id, msgMailAlone, exits.Team(h.id))
 	case h.refused:
 		code = exits.CodeStore
 	case h.team == nil:

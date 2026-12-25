@@ -463,6 +463,7 @@ func (s *Server) routeTable() []route {
 		{http.MethodGet, roomPrefix + `/state`, s.fullState, authUser},
 		{http.MethodPut, roomPrefix + `/redact/([^/]+)/([^/]+)`, s.redact, authUser},
 		{http.MethodGet, roomPrefix + `/event/([^/]+)`, s.getEvent, authUser},
+		{http.MethodGet, roomPrefix + `/context/([^/]+)`, s.getContext, authUser},
 		{http.MethodPost, roomPrefix + `/receipt/([^/]+)/([^/]+)`, s.receipt, authUser},
 		{http.MethodGet, roomPrefix + `/messages`, s.messages, authUser},
 		{http.MethodGet, `/_matrix/client/v3/sync`, s.sync, authUser},

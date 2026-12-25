@@ -114,16 +114,10 @@ func newWorld(t *testing.T) *world {
 	return newWorldOf(t, nil, nil)
 }
 
-// newWorldOf is newWorld with the extra members enrolled as well and the team document tweaked
-// before it is decoded.
-func newWorldOf(t *testing.T, extra []string, tweak func(doc map[string]any)) *world {
+// approvedInput is doc decoded as the declaration and approved whole, as `team approve` would.
+func approvedInput(t *testing.T, doc map[string]any) (declare.Input, declare.Gated) {
 	t.Helper()
-	srv, a := newServer(t)
-	handles := append([]string{coord, worker}, extra...)
-	for _, h := range handles {
-		srv.AddUser(h, pw, false)
-	}
-	raw, err := json.Marshal(teamDoc())
+	raw, err := json.Marshal(doc)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,13 +129,26 @@ func newWorldOf(t *testing.T, extra []string, tweak func(doc map[string]any)) *w
 	if err != nil {
 		t.Fatal(err)
 	}
+	return in, g
+}
+
+// newWorldOf is newWorld with the extra members enrolled as well and the team document tweaked
+// before it is decoded.
+func newWorldOf(t *testing.T, extra []string, tweak func(doc map[string]any)) *world {
+	t.Helper()
+	srv, a := newServer(t)
+	handles := append([]string{coord, worker}, extra...)
+	for _, h := range handles {
+		srv.AddUser(h, pw, false)
+	}
+	in, g := approvedInput(t, teamDoc())
 	w := &world{srv: srv, admin: a, dir: t.TempDir(), in: in}
 	// The world is a host whose failover switch is on: its roster names a declared standby.
-	if err = failover.SetArmed(w.path(armedName), true); err != nil {
+	if err := failover.SetArmed(w.path(armedName), true); err != nil {
 		t.Fatal(err)
 	}
 	deps := apply.Deps{Admin: a, Approvals: approvals{"alpha": &g}, Now: fixedNow, RosterPath: w.path(rosterName), RoomsPath: w.path(roomsName), ArmedPath: w.path(armedName)}
-	if _, err = apply.Run(t.Context(), deps, in); err != nil {
+	if _, err := apply.Run(t.Context(), deps, in); err != nil {
 		t.Fatalf("first apply: %v", err)
 	}
 	w.editRoster(t, func(f *apply.RosterFile) {
@@ -154,15 +161,7 @@ func newWorldOf(t *testing.T, extra []string, tweak func(doc map[string]any)) *w
 	if tweak != nil {
 		doc := teamDoc()
 		tweak(doc)
-		if raw, err = json.Marshal(doc); err != nil {
-			t.Fatal(err)
-		}
-		if in, err = declare.DecodeInput(raw); err != nil {
-			t.Fatal(err)
-		}
-		if g, err = declare.Approve(nil, in, nil); err != nil {
-			t.Fatal(err)
-		}
+		in, g = approvedInput(t, doc)
 		deps.Approvals = approvals{"alpha": &g}
 		w.in = in
 	}
@@ -177,6 +176,10 @@ func newWorldOf(t *testing.T, extra []string, tweak func(doc map[string]any)) *w
 	w.join(t, coord, w.rooms.Main, w.rooms.Reports, w.rooms.Questions)
 	w.join(t, worker, w.rooms.Main, w.rooms.Reports, w.rooms.Questions)
 	for _, h := range extra {
+		// A mail account is invited to its own rooms, not these (Plan 00024).
+		if c := w.in.Team.Comms; c != (proto.Comms{}) && slices.Contains([]string{c.Reader, c.Sender, c.RoomSeat}, h) {
+			continue
+		}
 		w.join(t, h, w.rooms.Main, w.rooms.Reports, w.rooms.Questions)
 	}
 	return w

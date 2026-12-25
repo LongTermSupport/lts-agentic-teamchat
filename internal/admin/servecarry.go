@@ -450,8 +450,8 @@ func validTail(tail []carry.TailEntry) error {
 		return err
 	}
 	for _, e := range tail {
-		if !slices.Contains(proto.Purposes(), e.Room) {
-			return fmt.Errorf("a tail room is not one of %s", strings.Join(proto.Purposes(), ", "))
+		if !slices.Contains(proto.AllPurposes(), e.Room) {
+			return fmt.Errorf("a tail room is not one of %s", strings.Join(proto.AllPurposes(), ", "))
 		}
 	}
 	return nil

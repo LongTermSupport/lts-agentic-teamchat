@@ -28,6 +28,7 @@ const (
 	itemPing    = "ping"
 	itemNotice  = "notice"
 	itemTimeout = "timeout"
+	itemMail    = "mail"
 )
 
 // Item is one pending item and what renders it: the verdict of its event (nil for a restored
@@ -76,8 +77,14 @@ type Facts struct {
 	// NoReceipt are the sends that went the team's receipt_warn_s limit with no receipt: trailing
 	// facts that make a delivery of their own.
 	NoReceipt []proto.NoReceipt
-	Receipts  []state.Sent
-	Holds     func(ids []string, rows []state.SentKey) bool
+	// MailWaiting are the room seat's notices for the acting coordinator, at most a delivery's cap:
+	// trailing facts that make a delivery of their own.
+	MailWaiting []proto.MailWaiting
+	// MailUnread is the room seat's count of mail it has not taken, a number alone: it rides in a
+	// delivery that is made anyway and makes none of its own.
+	MailUnread int
+	Receipts   []state.Sent
+	Holds      func(ids []string, rows []state.SentKey) bool
 	// Demoted is whether the seat is now a worker of the team: a `role` bounce among its
 	// receipts says it is no longer the coordinator (Plan 00002 Task 1.8b).
 	Demoted bool
@@ -142,7 +149,7 @@ func Build(t paths.TeamID, self string, items []Item, f Facts, from Namer, nonce
 	entries, held := holdable(m.entries, f.Holds)
 	d := proto.Delivery{
 		Team: t.String(), Answered: f.Answered, HeldBack: f.HeldBack, ForgeHolds: f.ForgeHolds, NotShown: m.notShown, Gap: f.Gap, GapSinceMS: f.GapSinceMS, GapUntilMS: f.GapUntilMS, Stopped: f.Stopped,
-		NoReceipt: f.NoReceipt, Pending: len(m.unfetched) + len(held),
+		NoReceipt: f.NoReceipt, MailWaiting: f.MailWaiting, MailUnread: f.MailUnread, Pending: len(m.unfetched) + len(held),
 	}
 	for _, r := range entries {
 		d.Entries = append(d.Entries, r.entry)
@@ -154,7 +161,7 @@ func Build(t paths.TeamID, self string, items []Item, f Facts, from Namer, nonce
 		unfetched = append(unfetched, r.ids...)
 	}
 	unfetched = append(unfetched, m.unfetched...)
-	if len(d.Entries) == 0 && len(d.Answered) == 0 && len(d.HeldBack) == 0 && len(d.ForgeHolds) == 0 && len(d.NotShown) == 0 && len(d.NoReceipt) == 0 && !d.Gap && !d.Stopped {
+	if len(d.Entries) == 0 && len(d.Answered) == 0 && len(d.HeldBack) == 0 && len(d.ForgeHolds) == 0 && len(d.NotShown) == 0 && len(d.NoReceipt) == 0 && len(d.MailWaiting) == 0 && !d.Gap && !d.Stopped {
 		out.Left = unfetched
 		return out, nil
 	}
@@ -399,25 +406,49 @@ func entry(t paths.TeamID, self string, it Item, from Namer) (proto.Entry, bool)
 		if ping.Ref != "" && it.Verdict.Forge != nil {
 			e.Trust = it.Verdict.Forge.Trust()
 		}
+	case itemMail:
+		// The reader's text as data: no reply, no link, no verb (proto.Entry shows none for MAIL).
+		if !mailEntry(&e, s, *it.Verdict) {
+			return proto.Entry{}, false
+		}
 	case itemNotice:
 		e.Kind, e.From, e.Role = proto.KindNotice, s.name, s.role
 		noticeFields(&e, *it.Verdict, from)
 	case itemTimeout:
-		if it.Timeout == nil {
+		if !timeoutEntry(&e, it) {
 			return proto.Entry{}, false
-		}
-		// The key is the ping's or the question's event id, `~`, and the silent addressee.
-		if i := strings.IndexByte(p.ID, '~'); i >= 0 {
-			e.EventID = p.ID[:i]
-		}
-		e.Kind, e.Restored, e.Silent, e.Verb = proto.KindTimeout, false, it.Timeout.Silent, it.Timeout.Ping.Verb
-		if it.Timeout.Ping.Ref != nil {
-			e.Ref = *it.Timeout.Ping.Ref
 		}
 	default:
 		return proto.Entry{}, false
 	}
 	return e, true
+}
+
+// mailEntry fills e as a mail: the reader's text as data, no reply, no link, no verb (proto.Entry shows
+// none for MAIL). A verdict that is no delivery (a fetch again that found nothing to deliver) has no
+// words, and is never shown as a mail with none.
+func mailEntry(e *proto.Entry, s sender, v proto.Verdict) bool {
+	if v.MailBody == "" {
+		return false
+	}
+	e.Kind, e.From, e.Role, e.Body = proto.KindMail, s.name, s.role, v.MailBody
+	return true
+}
+
+// timeoutEntry fills e as a TIMEOUT; false for one with no account.
+func timeoutEntry(e *proto.Entry, it Item) bool {
+	if it.Timeout == nil {
+		return false
+	}
+	// The key is the ping's or the question's event id, `~`, and the silent addressee.
+	if i := strings.IndexByte(it.Pending.ID, '~'); i >= 0 {
+		e.EventID = it.Pending.ID[:i]
+	}
+	e.Kind, e.Restored, e.Silent, e.Verb = proto.KindTimeout, false, it.Timeout.Silent, it.Timeout.Ping.Verb
+	if it.Timeout.Ping.Ref != nil {
+		e.Ref = *it.Timeout.Ping.Ref
+	}
+	return true
 }
 
 // noticeFields are a NOTICE's event, subject and reason, or a carried item's account.

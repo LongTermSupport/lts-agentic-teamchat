@@ -35,7 +35,7 @@ var startPathFunctions = startPath(
 	"link.queueSignal", "link.drainSignals", "link.notice", "link.noticeOf", "link.holdSignalErr", "link.signal", "link.owedSignalLines",
 ).and(
 	teamchatEnginePkg, "teams.go: the engine's add of a team: a seat whose team could not start must show it",
-	"Engine.Add", "Engine.load", "Engine.readBundle", "Engine.start",
+	"Engine.Add", "Engine.load", "Engine.readBundle", "Engine.start", "Engine.checkMailAlone",
 )
 
 // startPathFile is the files of one package that make up the start path, whose every function is
@@ -63,7 +63,7 @@ var startPathOutOfScopeFiles = []startPathFile{
 		pkg: teamchatEnginePkg,
 		names: []string{
 			"alarm.go", "batch.go", "coalesce.go", "deliver.go", "deliverloop.go", "digest.go", "dropped.go", "engine.go", "failrecord.go", "firstcontact.go",
-			"forgeholdfact.go", "hookview.go", "listline.go", "markup.go", "outbox.go", "owe.go", "permalink.go", "points.go", "points_armed.go", "points_inert.go",
+			"forgeholdfact.go", "hookview.go", "listline.go", "mailnotice.go", "markup.go", "outbox.go", "owe.go", "permalink.go", "points.go", "points_armed.go", "points_inert.go",
 			"proof.go", "questionsend.go", "questionsverbs.go", "questionswrite.go", "receipts.go", "receiptwarn.go", "recv.go",
 			"refusal.go", "relay.go", "render.go", "reply.go", "report.go", "restart.go", "roster.go", "send.go", "sender.go",
 			"sentstatus.go", "serve.go", "status.go", "statuspace.go", "storewrite.go", "timeout.go",

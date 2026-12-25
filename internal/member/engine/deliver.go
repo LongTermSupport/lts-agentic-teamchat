@@ -88,6 +88,9 @@ type deliveryState struct {
 	// noReceipt are the sends warned of (receiptwarn.go), oldest first, held until a delivery
 	// carries them.
 	noReceipt []proto.NoReceipt
+	// mailWaiting are the room seat's notices taken, oldest first, held in memory until a delivery
+	// carries them, at most proto.MaxTrailingLines in one.
+	mailWaiting []proto.MailWaiting
 	// forgeRefs are the references of the held fetches this link judged, and forgeTold the held
 	// fetches already told to the session, by item id (forgeholdfact.go); memory only.
 	forgeRefs map[string]string
@@ -109,6 +112,7 @@ func (d *deliveryState) hold(b team.Batch, answered []proto.Answered) {
 		d.gapSpan = d.gapSpan.with(d.gap, b.GapSinceMS, b.GapUntilMS)
 	}
 	d.gap = d.gap || b.Gap
+	d.mailWaiting = append(d.mailWaiting, b.MailWaiting...)
 }
 
 // gapSpan is the times between which held gaps lost messages: known only while every gap held
@@ -135,7 +139,7 @@ func (d *deliveryState) stopDue(stopped string) bool { return stopped != "" && s
 // factsAt is when the team's trailing facts alone are due as a delivery (n3e-D14: at most once
 // per trailingEvery); false with no fact held. forge is whether a held fetch is yet to be told.
 func (d *deliveryState) factsAt(stopped string, forge bool) (time.Duration, bool) {
-	if len(d.answered) == 0 && len(d.heldBack) == 0 && len(d.noReceipt) == 0 && !forge && !d.gap && !d.stopDue(stopped) {
+	if len(d.answered) == 0 && len(d.heldBack) == 0 && len(d.noReceipt) == 0 && len(d.mailWaiting) == 0 && !forge && !d.gap && !d.stopDue(stopped) {
 		return 0, false
 	}
 	if !d.trailingSent {
@@ -151,6 +155,8 @@ type told struct {
 	heldBack  map[string]int64
 	stopped   string
 	noReceipt int
+	// mailWaiting is how many of the held mail waiting lines the delivery carried.
+	mailWaiting int
 	// forge are the held fetches the delivery named, by item id.
 	forge []string
 	// unshown are the held fetches that cannot render as a line and were not yet named: the
@@ -163,6 +169,8 @@ type told struct {
 func (d *deliveryState) take(stopped string, n namer, forge []proto.ForgeHold) told {
 	t := told{answered: len(d.answered), heldBack: maps.Clone(d.heldBack), noReceipt: len(d.noReceipt)}
 	t.facts = deliver.Facts{Gap: d.gap, NoReceipt: slices.Clone(d.noReceipt)}
+	t.facts.MailWaiting = slices.Clone(d.mailWaiting[:min(len(d.mailWaiting), proto.MaxTrailingLines)])
+	t.mailWaiting = len(t.facts.MailWaiting)
 	for _, f := range forge {
 		f.From = n.from(f.From)
 		if !f.Renders() {
@@ -203,6 +211,7 @@ func (d *deliveryState) take(stopped string, n namer, forge []proto.ForgeHold) t
 func (d *deliveryState) sent(t told, factsOnly bool, now time.Duration) {
 	d.answered = slices.Clone(d.answered[min(t.answered, len(d.answered)):])
 	d.noReceipt = slices.Clone(d.noReceipt[min(t.noReceipt, len(d.noReceipt)):])
+	d.mailWaiting = slices.Clone(d.mailWaiting[min(t.mailWaiting, len(d.mailWaiting)):])
 	for from, n := range t.heldBack {
 		if d.heldBack[from] -= n; d.heldBack[from] <= 0 {
 			delete(d.heldBack, from)
@@ -222,7 +231,7 @@ func (d *deliveryState) sent(t told, factsOnly bool, now time.Duration) {
 
 // drop forgets facts that do not render, so they never hold the team's deliveries.
 func (d *deliveryState) drop(stopped string) {
-	d.answered, d.heldBack, d.gap, d.gapSpan, d.noReceipt = nil, nil, false, gapSpan{}, nil
+	d.answered, d.heldBack, d.gap, d.gapSpan, d.noReceipt, d.mailWaiting = nil, nil, false, gapSpan{}, nil, nil
 	if stopped != "" {
 		d.stopTold = stopped
 	}

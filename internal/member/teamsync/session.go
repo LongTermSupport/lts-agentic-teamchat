@@ -45,6 +45,10 @@ type sess struct {
 	dropOwed bool
 	// qinvited is an invite to the questions room seen in this answer, QS2's signal to join.
 	qinvited bool
+	// notices are the mail-in events a room seat's notice has been taken for in this session, so one
+	// notice per mail reaches the coordinator however many times the seat posts it. Memory only: a
+	// new session takes the notice again, the safe direction.
+	notices proto.NoticeSet
 }
 
 // session is one pass of the loop: verify, load, start (SY1), the run's ends, SY6's read, then
@@ -53,6 +57,9 @@ func (t *Team) session(ctx context.Context, wg *sync.WaitGroup) error {
 	c, pair, err := t.current()
 	if err != nil {
 		return err
+	}
+	if proto.IsMailKind(t.CommsKind()) {
+		return errMailMode
 	}
 	s := &sess{t: t, c: c, pair: pair, a: anchorsOf(t.cfg.Team, pair)}
 	// A job reads through this session's client; the next session begins its own (QS5).
@@ -198,12 +205,12 @@ func (s *sess) start(ctx context.Context, store state.Store) (string, bool, erro
 func (s *sess) filterOf() json.RawMessage { return s.filterFor(s.t.qget().ready()) }
 
 func (s *sess) filterFor(ready bool) json.RawMessage {
-	return proto.SyncFilter(s.roster, s.a, ready).Compact()
+	return proto.SyncFilterMail(s.roster, s.a, ready, s.t.mailRead()).Compact()
 }
 
 // readd is SY1 (c): one sync with timeline limit 0, persisted with no items.
 func (s *sess) readd(ctx context.Context) (string, error) {
-	f := proto.SyncFilterReAdd(s.roster, s.a, s.t.qget().ready()).Compact()
+	f := proto.SyncFilterReAddMail(s.roster, s.a, s.t.qget().ready(), s.t.mailRead()).Compact()
 	s.t.onFilter(f)
 	resp, err := s.c.Sync(ctx, matrix.SyncRequest{FilterJSON: f})
 	if err != nil {
@@ -587,6 +594,9 @@ func (s *sess) handleHeld(ctx context.Context, since string, a answer) error {
 	if err = s.qjudge(ctx, &j, since, a); err != nil {
 		return err
 	}
+	if err = s.mailJudge(ctx, &j, a); err != nil {
+		return err
+	}
 	if gap {
 		j.batch.Gap = true
 		j.batch.Counts.Gaps++
@@ -689,6 +699,9 @@ func (s *sess) commitJudged(j judged) {
 	for _, line := range j.lines {
 		t.log.Print(line)
 	}
+	if line := t.mail.note(j.mailDropped, j.mailFaulted, t.cfg.Clock.WallMS()); line != "" {
+		t.log.Print(line)
+	}
 	t.noteForge(j.forge)
 }
 
@@ -737,7 +750,7 @@ func (j *judged) reserving(id string, f func()) {
 
 func empty(b team.Batch) bool {
 	return len(b.Items) == 0 && len(b.Redacts) == 0 && len(b.Floors) == 0 && len(b.Answered) == 0 &&
-		len(b.Echoes) == 0 && !b.Gap && b.Counts.IsZero() && len(b.HeldBack) == 0 &&
+		len(b.Echoes) == 0 && !b.Gap && b.Counts.IsZero() && len(b.HeldBack) == 0 && b.MailHeld == 0 &&
 		b.Questions == nil && !b.DropQuestions
 }
 
@@ -843,6 +856,9 @@ type judged struct {
 	// taken is each slot the judging took in flood and budget, by the event that took it, in
 	// order: a part written of a refused write keeps its own (commitWritten).
 	taken []took
+	// mailDropped and mailFaulted are the events of mail-in this judging refused or could not judge,
+	// which commitJudged tells in a line of the mail log at most once a minute.
+	mailDropped, mailFaulted int64
 }
 
 // took is one slot an event's judging took: in the delivery budget, else the flood window.
@@ -998,6 +1014,7 @@ func (s *sess) judgeRoom(ctx context.Context, j *judged, rj roomJudge) (roomJudg
 	judge := proto.Judge{
 		Server: s.a.Server, Self: s.a.Self, RoomID: rj.room, Purpose: rj.purpose,
 		Roster: s.roster, NowMs: j.now, Lookup: lk, Flood: &j.flood, Replay: rj.replayed != nil,
+		Notices: &s.notices,
 	}
 	out := roomJudged{evs: evs, lk: lk, floor: rj.floor, vs: make([]proto.Verdict, 0, len(evs)), judge: judge}
 	for _, e := range evs {
@@ -1079,8 +1096,15 @@ func (s *sess) take(j *judged, v proto.Verdict, id string, restored func(int64) 
 		j.batch.Counts.Redacted++
 	case proto.Record:
 		answered(j, v)
-	case proto.Index, proto.Fault, proto.Fact:
-		// n3f's questions and reports; a report fact is read by history, not taken here.
+	case proto.Fact:
+		// A report fact is read by history, not taken here. A mail notice is the one fact shown: as a
+		// line built from its kind and the mail-in event id alone (proto.MailWaiting), for the
+		// acting coordinator, the only member the judge gives it to.
+		if v.Content.Key == proto.KeyMailNotice {
+			j.batch.MailWaiting = append(j.batch.MailWaiting, proto.MailWaiting{Kind: v.Content.MailNotice.Kind, Event: v.Content.MailNotice.Event})
+		}
+	case proto.Index, proto.Fault:
+		// n3f's questions and reports.
 	}
 }
 
@@ -1172,6 +1196,8 @@ func itemKind(k string) string {
 		return records.KindPing
 	case proto.KindTimeout:
 		return records.KindTimeout
+	case proto.KindMail:
+		return records.KindMail
 	}
 	return records.KindNotice
 }

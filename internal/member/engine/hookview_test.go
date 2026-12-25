@@ -338,3 +338,38 @@ func TestHookTeamSaysWhetherALiaisonIsActive(t *testing.T) {
 		t.Fatal("a parked liaison reads as active")
 	}
 }
+
+// Plan 00024 Task 1.6: the hooks' view says this seat is a team's comms room seat only when the team's
+// VERIFIED roster names it so. A bundle that claims the kind while the roster does not, a roster that
+// names another seat, and a roster not verified this run all frame no room seat: the frame is the one
+// place the seat is told what to do, and it takes the server's word, not the file's.
+func TestHookTeamSaysWhetherTheRosterNamesTheSeatTheRoomSeat(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	r := coordinatorRoster(ops)
+	f := w.sendingUnder(ops, w.newStore(ops), r)
+	w.local(func() { w.e.teams[ops].commsKind = proto.KindRoomSeat })
+	if w.hookTeam(ops).RoomSeat {
+		t.Fatal("a bundle that says room seat, with a roster that names none, frames a room seat")
+	}
+	r.Comms.RoomSeat = agent(ops, 3)
+	f.notices.set(r)
+	if w.hookTeam(ops).RoomSeat {
+		t.Fatal("a roster naming another seat frames this one as the room seat")
+	}
+	r.Comms.RoomSeat = agent(ops, 1)
+	f.notices.set(r)
+	if !w.hookTeam(ops).RoomSeat {
+		t.Fatal("a verified roster naming this seat does not frame it as the room seat")
+	}
+	w.local(func() { w.e.teams[ops].commsKind = "" })
+	if !w.hookTeam(ops).RoomSeat {
+		t.Fatal("the room seat is not the roster's, with no bundle kind")
+	}
+	f.notices.mu.Lock()
+	f.notices.verified = false
+	f.notices.mu.Unlock()
+	if w.hookTeam(ops).RoomSeat {
+		t.Fatal("a roster not verified this run frames a room seat")
+	}
+}

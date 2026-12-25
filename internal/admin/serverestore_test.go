@@ -625,3 +625,33 @@ func TestServeRestoreNeedsItsSeams(t *testing.T) {
 		}
 	}
 }
+
+// A retired member is taken out of every room a team has, the two mail rooms of a team that
+// declares the channel (Plan 00024) included: an account that stayed in a mail room after its
+// retirement would keep reading outside mail, or posting to the room the coordinator trusts.
+func TestServeRestoreSecureTakesARetiredMemberOutOfAMailRoom(t *testing.T) {
+	w := withMember(t)
+	mail, err := w.admin.CreateRoom(t.Context(), matrix.CreateRoomRequest{
+		Name: "mail", Invite: []string{proto.UserID(sampleHandle, server)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := w.rooms(t)
+	ids.MailIn = mail
+	if m, err := w.admin.Membership(t.Context(), mail, proto.UserID(sampleHandle, server)); err != nil || m != "invite" {
+		t.Fatalf("fixture: the third seat is %q, %v in the mail room", m, err)
+	}
+	args := w.secureArgs(t, w.merged(t))
+	for i, a := range args {
+		if a.Key == keyRooms {
+			args[i] = w.roomsArg(t, ids)
+		}
+	}
+	if a := w.serve(t, OpRestoreSecure, args...); !a.OK {
+		t.Fatalf("answer %+v", a)
+	}
+	if m, err := w.admin.Membership(t.Context(), mail, proto.UserID(sampleHandle, server)); err != nil || m == "join" || m == "invite" {
+		t.Errorf("the retired member is still %q, %v in the mail room", m, err)
+	}
+}

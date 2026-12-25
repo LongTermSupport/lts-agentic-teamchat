@@ -131,6 +131,7 @@ func (*fakeTeam) History(context.Context, team.HistoryQuery) ([]records.Record, 
 }
 
 func (f *fakeTeam) Notices() team.Notices                       { return f.notices }
+func (*fakeTeam) CommsKind() string                             { return "" }
 func (*fakeTeam) Wake()                                         {}
 func (*fakeTeam) FlushFloor(context.Context) error              { return nil }
 func (*fakeTeam) FlushOwed(context.Context, []state.Owed) error { return nil }

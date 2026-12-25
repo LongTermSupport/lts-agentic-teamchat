@@ -90,11 +90,37 @@ func (s SeatBundles) Bundle(_ context.Context, team declare.Team, handle, mainRo
 		},
 		Kind: kind, Secret: secret,
 	}
+	issued.Seat.CommsKind = commsKindOf(team.Comms, handle)
+	if issued.Seat.CommsKind == proto.KindRoomSeat {
+		return proto.Value{}, errRoomSeatHeld
+	}
 	raw, err := issued.Encode()
 	if err != nil {
 		return proto.Value{}, err
 	}
 	return proto.Parse(raw)
+}
+
+// errRoomSeatHeld refuses the room seat's bundle: the bundle is what starts that seat, and the seat is
+// held until the owner has chosen how main limits it (Plan 00024 Task 1.6, the open defect). Lifting
+// the hold is the removal of this error and of the test that names it.
+var errRoomSeatHeld = errors.New("the room seat is not started: its limit in main is the owner's open choice (Plan 00024 Task 1.6)")
+
+// commsKindOf is the comms kind of handle's seat, by the declaration: mail-in for the reader,
+// mail-out for the sender, room-seat for the room seat, and "" for every other seat, whose bundle
+// then carries no such key. An empty handle is nobody's account.
+func commsKindOf(c proto.Comms, handle string) string {
+	switch handle {
+	case "":
+		return ""
+	case c.Reader:
+		return proto.PurposeMailIn
+	case c.Sender:
+		return proto.PurposeMailOut
+	case c.RoomSeat:
+		return proto.KindRoomSeat
+	}
+	return ""
 }
 
 // teamCAPEM is the CA certificate a bundle or a reach fact for team carries: the provider's for

@@ -163,6 +163,10 @@ func (t *Team) roomOf(room string, a proto.Anchors, r proto.Roster) (string, err
 		if r.Rooms.Reports != "" && isLiaison && liaison == a.Self {
 			return r.Rooms.Reports, nil
 		}
+	case proto.PurposeMailIn:
+		if r.Rooms.MailIn != "" && r.Comms.KindOf(a.Self) == proto.KindRoomSeat {
+			return r.Rooms.MailIn, nil
+		}
 	default:
 		// Any other room is refused below, as a room this member does not read.
 	}
@@ -199,6 +203,11 @@ func (t *Team) verify(ctx context.Context, id string, room *string) (records.Ver
 		return records.Verified{}, err
 	}
 	a := anchorsOf(t.cfg.Team, pair)
+	// A mail account is in one room and cannot read main: it believes that room, and the roster
+	// mirror in it, and no roster from main (Plan 00024 Task 1.12).
+	if kind := pair.Bundle.Bundle.CommsKind; proto.IsMailKind(kind) {
+		return t.verifyMail(ctx, c, id, room, a, kind)
+	}
 	r, err := t.rosterFor(ctx, c, a)
 	if err != nil {
 		return records.Verified{}, err
@@ -267,7 +276,7 @@ func (t *Team) findEvent(ctx context.Context, c *matrix.Client, id string, room 
 // is QS2's. Any other room is refused.
 func (t *Team) getEvent(ctx context.Context, c *matrix.Client, purpose, roomID, id string, r proto.Roster, self string) (json.RawMessage, error) {
 	switch purpose {
-	case proto.PurposeMain:
+	case proto.PurposeMain, proto.PurposeMailIn:
 		return c.GetEvent(ctx, roomID, id)
 	case proto.PurposeQuestions:
 		return t.getQuestionsEvent(ctx, c, roomID, id, r, self)
@@ -538,7 +547,7 @@ func (t *Team) Refetch(ctx context.Context, room, id string) (proto.Verdict, err
 		Replay: true,
 	}
 	switch room {
-	case proto.PurposeMain:
+	case proto.PurposeMain, proto.PurposeMailIn:
 	case proto.PurposeQuestions:
 		if s.roster.Sender(s.a.Self, s.a.Server) != proto.SenderCoordinator {
 			// A member that does not coordinate holds a questions item only as a relayed post
@@ -571,6 +580,8 @@ func (t *Team) refetchRoom(room string, a proto.Anchors, r proto.Roster) (string
 		return id, t.res, nil
 	case proto.PurposeQuestions:
 		return id, t.qres, nil
+	case proto.PurposeMailIn:
+		return id, t.mres, nil
 	}
 	return "", nil, exits.New(exits.CodeUsage, &t.cfg.Team, notARoom, exits.Name(room))
 }
