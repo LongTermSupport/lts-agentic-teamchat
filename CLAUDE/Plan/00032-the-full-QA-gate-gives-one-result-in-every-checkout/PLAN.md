@@ -103,10 +103,11 @@ stage is that repository's.
   files with and without ignored Go (its pull request 121). Its first run at v0.12.0 showed no
   difference beyond `testdata`, which answers the open remainder of Task 1.1 for what the
   formatters change.
-- [ ] ⬜ **Task 2.2**: the fix: the pin in `qa/go.mod` and `qa/go.sum` is bumped to v0.12.0 and
-  landed on `main` (merge `b406c424`). Remaining: the full gate from a worktree and from a fresh
-  clone with ignored Go present in the clone. What stops it coming back is the detector of Task
-  2.1 plus the pin.
+- [x] ✅ **Task 2.2**: the fix: the pin in `qa/go.mod` and `qa/go.sum` is bumped to v0.12.0 and
+  landed on `main` (merge `b406c424`). The full gate passed from a worktree of that commit, and
+  in a fresh clone of main (`89084eea`) holding an ignored copy of the fixtures named
+  `testdata`: every stage passed, the formatting stage included. What stops it coming back is
+  the detector of Task 2.1 plus the pin.
 
 ### Phase 3: review and land
 
