@@ -1107,6 +1107,36 @@ func TestThePagerStartsAgainWhenTheReaderOrTheRoomChanges(t *testing.T) {
 	}
 }
 
+// A pager that has caught up has nothing waiting, so the pass does not go on into the catch-up: the
+// start again for another reader belongs to the intake's entry, where the room is first known, or a
+// caught pager would keep the old cursor until a restart. One pass with an empty answer is enough.
+func TestACaughtPagerStartsAgainInAPassWithNothingToRead(t *testing.T) {
+	w := newCommsWorld(t)
+	w.asRoomSeat()
+	w.writeMirror()
+	w.readerJoinsMailIn()
+	tm := w.newTeam()
+	s := w.seatSession(tm)
+	tm.mu.Lock()
+	tm.verified, tm.roster = true, w.roster
+	tm.mailIn.found = reportsState{state: team.ReportsJoined, room: w.roster.Rooms.MailIn}
+	tm.mu.Unlock()
+	tm.mailPager = mailPager{reader: "@an-earlier-reader:a", room: w.roster.Rooms.MailIn, caught: true, from: "tok", markKnown: true}
+	if tm.mailPager.waiting() != 0 {
+		t.Fatalf("the pager under test is not one that has caught up: %d waiting", tm.mailPager.waiting())
+	}
+	// Started again, the pager has the new reader's room to read from its beginning, so the pass goes
+	// on into the catch-up; this world's homeserver refuses that read to the seat's session, and the
+	// pass says so. What the case holds is the pager's state, whatever the read answered.
+	if err := s.mailJudge(t.Context(), &judged{}, answer{}); err != nil && !strings.Contains(err.Error(), "M_FORBIDDEN") {
+		t.Fatalf("the pass: %v", err)
+	}
+	if p := tm.mailPager; p.from != "" || p.reader != w.roster.Comms.Reader {
+		t.Errorf("a caught pager kept the old reader's cursor: from %q, reader %q; want it started again for %q",
+			p.from, p.reader, w.roster.Comms.Reader)
+	}
+}
+
 // A roster event of the admin's that cannot be read is neither a naming of the seat nor a leaving of
 // it: in the middle of the run of declarations it must not end the run as a leaving would, which moves
 // the floor to the later declaration and loses the mail posted between. The floor is a named fault

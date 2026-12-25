@@ -32,6 +32,9 @@ func (s *sess) mailJudge(ctx context.Context, j *judged, a answer) error {
 	if !ok {
 		return nil
 	}
+	// Here, where the room is first known and before any decision that a pager with nothing waiting
+	// leaves the catch-up unasked: a roster that names another reader or room starts it again.
+	s.t.mailPager.follow(s.roster.Comms.Reader, room)
 	up, present := a.resp.Join[room]
 	switch {
 	case present && up.Timeline.Limited:
@@ -259,7 +262,6 @@ func (s *sess) mailCatchUp(ctx context.Context, j *judged, room string) error {
 	if mailTaken(j.batch) > 0 {
 		return nil
 	}
-	s.t.mailPager.follow(s.roster.Comms.Reader, room)
 	if ok, err := s.mailFloorReady(ctx, j.now); err != nil || !ok {
 		return err
 	}
@@ -568,7 +570,7 @@ func (s *sess) mailFloor(ctx context.Context) (int64, error) {
 			case floorUnreadable:
 				// Neither a naming nor a leaving: ending the run here would move the floor to a later
 				// declaration and lose the mail posted between, so the floor is not found.
-				return false, fmt.Errorf("%w: a roster event of main's history cannot be read: %v", errMailFloor, readErr)
+				return false, fmt.Errorf("%w: a roster event of main's history cannot be read (%v); the admin clears it by writing a roster that does not name this seat and then one that does, which moves the floor past it", errMailFloor, readErr)
 			}
 		}
 		return false, nil
