@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"bytes"
 	"fmt"
 	"go/ast"
 	"go/constant"
@@ -8,6 +9,7 @@ import (
 	"go/types"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // foldConstantStrings returns src with each outermost constant string expression of file that is
@@ -39,7 +41,10 @@ func foldConstantStrings(fset *token.FileSet, file *ast.File, info *types.Info, 
 			bad = fmt.Errorf("%s: the expression lies outside the source it was read from", fset.PositionFor(e.Pos(), false))
 			return false
 		}
-		edits = append(edits, edit{from, to, strconv.Quote(constant.StringVal(tv.Value))})
+		// The lines the expression spanned are kept as empty lines after the literal, so what follows
+		// is on the line it was written on. The copy is read by the scanner and not compiled.
+		pad := strings.Repeat("\n", bytes.Count(src[from:to], []byte("\n")))
+		edits = append(edits, edit{from, to, strconv.Quote(constant.StringVal(tv.Value)) + pad})
 		return false
 	})
 	if bad != nil {

@@ -14,6 +14,9 @@ import (
 // value never reaches the output or the report; a finding is a rule and a position. A run that did
 // not finish, or a report that cannot be read, is an error and not an empty result.
 func (g execGitleaks) Scan(dir string, config []byte) (found []finding, err error) {
+	if !g.verified {
+		return nil, fmt.Errorf("%s: its version was not checked against the locked one, so it does not scan", g.path)
+	}
 	work, err := os.MkdirTemp("", "gitleaks-run-")
 	if err != nil {
 		return nil, fmt.Errorf("%s: no directory for its configuration and report: %w", g.path, err)
@@ -27,7 +30,7 @@ func (g execGitleaks) Scan(dir string, config []byte) (found []finding, err erro
 	if err := os.WriteFile(configPath, config, 0o600); err != nil {
 		return nil, fmt.Errorf("%s: its configuration was not written: %w", g.path, err)
 	}
-	cmd := exec.Command(g.path, "dir", dir, "--config", configPath, "--report-format", "json", "--report-path", reportPath, "--redact", "--no-banner", "--exit-code", "0")
+	cmd := exec.Command(g.path, "dir", dir, "--config", configPath, "--report-format", "json", "--report-path", reportPath, "--redact", "--no-banner", "--exit-code", "0", "--ignore-gitleaks-allow")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return nil, fmt.Errorf("%s dir exited with an error: %w: %s", g.path, err, strings.TrimSpace(string(out)))
 	}
