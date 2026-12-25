@@ -1,6 +1,6 @@
 # Plan 00033: a test waits on an event and never on a count of yields
 
-**Status**: Not Started
+**Status**: Complete (delivered in `7afaa006`)
 **Created**: 2026-12-25
 **Owner**: dev
 **Priority**: Medium
@@ -52,19 +52,20 @@ to a real bound.
   Each was red as a compile failure first.
 - [x] ✅ **Task 2.2**: the four waits go through the counter, which the fake server raises as each
   request arrives, with a real bound. The tests pass five times under the race detector.
-- [ ] ⬜ **Task 2.3**: the rule is registered with the others, so the gate's analyzers stage runs it
+- [x] ✅ **Task 2.3**: the rule is registered with the others, so the gate's analyzers stage runs it
   over the tree; the full gate from a worktree finds nothing.
 
 ### Phase 3: review and land
 
-- [ ] ⬜ **Task 3.1**: independent review, the full gate from a worktree, a signed merge from
-  `main`.
+- [x] ✅ **Task 3.1**: two independent static reads (the second found wrong cleans of the rule,
+  each made a red fixture first and fixed), the full gate from a worktree, and a signed merge
+  from `main` (`7afaa006`).
 
 ## Success Criteria
 
-- [ ] The detector is red on the instances before the fix and green after, and blocks in QA.
-- [ ] No test file waits on a count of yields.
-- [ ] The announce test passes on a loaded host because it waits on an event.
+- [x] The detector is red on the instances before the fix and green after, and blocks in QA.
+- [x] No test file waits on a count of yields.
+- [x] The announce test passes on a loaded host because it waits on an event.
 
 ## Delivery & Milestones
 

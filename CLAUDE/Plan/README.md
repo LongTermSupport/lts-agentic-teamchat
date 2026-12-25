@@ -64,8 +64,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00032-the-full-QA-gate-gives-one-result-in-every-checkout](00032-the-full-QA-gate-gives-one-result-in-every-checkout/PLAN.md) — Not Started: the full gate gives the same result from a checkout and a worktree of the same commit, the cause found and named, with a detector that compares the file lists (issue 200)
 
-- [00033-a-test-waits-on-an-event-and-never-on-a-count-of-yields](00033-a-test-waits-on-an-event-and-never-on-a-count-of-yields/PLAN.md) — Not Started: a test waits on an event or a real deadline and never on a count of scheduler yields, with a detector for the class and one counted-signal helper (issue 201)
-
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
@@ -76,8 +74,10 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00030-a-list-in-one-line-is-banned-in-a-post-for-a-human](Completed/00030-a-list-in-one-line-is-banned-in-a-post-for-a-human/PLAN.md) — Complete: the coordinator skill bans a list of items run together in one line in a post for a human, and the check a question passes before it is sent refuses it (issue 198)
 
+- [00033-a-test-waits-on-an-event-and-never-on-a-count-of-yields](Completed/00033-a-test-waits-on-an-event-and-never-on-a-count-of-yields/PLAN.md) — Complete: a test waits on an event or a real deadline and never on a count of scheduler yields, with a detector for the class and one counted-signal helper (issue 201)
+
 ## Statistics
 
 - **Total**: 32
-- **Active**: 28
-- **Completed**: 4
+- **Active**: 27
+- **Completed**: 5
