@@ -97,6 +97,16 @@ func TestFixtureTreeReportsAFlaggedValueInEveryKindOfFile(t *testing.T) {
 		"nested/n_test.go":           strings.Replace(assembled, "package a", "package n", 1),
 		"a/testdata/src/p/p_test.go": strings.Replace(assembled, "package a", "package p", 1),
 		"a/testdata/src/q/q_test.go": whole,
+		// A value assembled from named constants: one declared in another file of the directory, one
+		// in the file itself. The directory is not a loadable package (an import that resolves to
+		// nothing), and the value is still found.
+		// A tagged file whose constraint negates a tag, holding a value from named constants; a file
+		// that only its name keeps out of the host's load; a file with only an old // +build line.
+		"a/neg_test.go":              "//go:build neverset && !other\n\npackage a\n\nconst negHead = \"AK\" + \"IA\"\n\nvar negKey = negHead + \"QRSTUVWX\" + \"YZ234567\"\n",
+		"a/x_windows_test.go":        "package a\n\nconst winHead = \"AK\" + \"IA\"\n\nvar winKey = winHead + \"QRSTUVWX\" + \"YZ234567\"\n",
+		"a/old_test.go":              "// +build neverset\n\npackage a\n\nconst oldHead = \"AK\" + \"IA\"\n\nvar oldKey = oldHead + \"QRSTUVWX\" + \"YZ234567\"\n",
+		"a/testdata/src/r/consts.go": "package r\n\nconst head = \"AK\" + \"IA\"\n",
+		"a/testdata/src/r/r_test.go": "package r\n\nimport \"example.test/nowhere\"\n\nconst tail = \"QRSTUVWX\" + \"YZ234567\"\n\nvar awsAccessKeyID = head + tail\n\nvar _ = nowhere.X\n",
 	})
 	sources, raw, err := collectFixtureSources(root)
 	if err != nil {
@@ -106,10 +116,10 @@ func TestFixtureTreeReportsAFlaggedValueInEveryKindOfFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(msgs) != 4 {
-		t.Fatalf("want one finding in each of the four files, got %d: %v", len(msgs), msgs)
+	if len(msgs) != 8 {
+		t.Fatalf("want one finding in each of the eight files, got %d: %v", len(msgs), msgs)
 	}
-	for _, file := range []string{"a/tagged_test.go:", "nested/n_test.go:", "a/testdata/src/p/p_test.go:", "a/testdata/src/q/q_test.go:"} {
+	for _, file := range []string{"a/neg_test.go:", "a/x_windows_test.go:", "a/old_test.go:", "a/tagged_test.go:", "nested/n_test.go:", "a/testdata/src/p/p_test.go:", "a/testdata/src/q/q_test.go:", "a/testdata/src/r/r_test.go:"} {
 		found := false
 		for _, m := range msgs {
 			found = found || strings.HasPrefix(m, file)
@@ -119,11 +129,11 @@ func TestFixtureTreeReportsAFlaggedValueInEveryKindOfFile(t *testing.T) {
 		}
 	}
 	for _, m := range msgs {
-		if strings.HasPrefix(m, "a/testdata/") && !strings.Contains(m, "[not type checked: ") {
-			t.Fatalf("a file that was not type checked must say why: %q", m)
+		if strings.HasPrefix(m, "a/testdata/src/r/") && !strings.Contains(m, "[not fully type checked: ") {
+			t.Fatalf("a file whose type check had errors must say so: %q", m)
 		}
-		if (strings.HasPrefix(m, "nested/") || strings.HasPrefix(m, "a/tagged_")) && strings.Contains(m, "[not type checked: ") {
-			t.Fatalf("a type-checked file carries no such note: %q", m)
+		if !strings.HasPrefix(m, "a/testdata/src/r/") && strings.Contains(m, "[not fully type checked: ") {
+			t.Fatalf("a file that type checked carries no such note: %q", m)
 		}
 	}
 }
@@ -161,8 +171,8 @@ func TestCollectFixtureSourcesReturnsEveryTestFileOnDisk(t *testing.T) {
 	if !strings.Contains(string(src), `"PQ"`) {
 		t.Fatalf("a testdata file's literals are joined without types: %q", src)
 	}
-	if raw["a/testdata/src/p/p_test.go"] == "" {
-		t.Fatalf("a testdata file has no reason for not being type checked: %v", raw)
+	if raw["a/testdata/src/p/p_test.go"] != "" {
+		t.Fatalf("a testdata file that type checks without errors is not a raw file: %v", raw)
 	}
 	if _, ok := got["nested/n_test.go"]; !ok {
 		t.Fatalf("a file of a nested module was not returned: %v", keys(got))

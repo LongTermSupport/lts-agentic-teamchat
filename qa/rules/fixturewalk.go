@@ -14,21 +14,22 @@ import (
 )
 
 // collectFixtureSources returns every _test.go file under root (leaving out .git), by its
-// slash-separated path relative to root.
+// slash-separated path relative to root, folded: each constant string expression is one literal.
 //
-// A file of a package that loads and type checks is returned folded: the module at root, a nested
-// module with its own go.mod, and a file behind a build constraint, loaded again with the tags its
-// constraint names. A file no load reaches (a testdata directory, a module or tagged load that did
-// not succeed) is not skipped: its string literals joined with + are folded without types, and
-// raw names why it was not type checked. The module at root must load and type check: a check that
-// could not reach a verdict is a failure.
+// The module at root and each nested module (its own go.mod) load and type check. A file the
+// default load leaves out for its build constraint or its name (an operating system or an
+// architecture) is loaded again as the platform and tags that satisfy it. A file no load reaches (a
+// testdata directory, a module that did not load) is type checked as far as its directory checks,
+// imports left unresolved, which still gives every named constant of the package its value. raw
+// names, for a file that was not type checked completely, why: its finding says so. The module at
+// root must load and type check: a check that could not reach a verdict is a failure.
 func collectFixtureSources(root string) (sources map[string][]byte, raw map[string]string, err error) {
 	root, err = filepath.Abs(root)
 	if err != nil {
 		return nil, nil, fmt.Errorf("fixture check: the root has no absolute path: %w", err)
 	}
 	sources, raw = map[string][]byte{}, map[string]string{}
-	if err := foldModule(root, root, "", sources); err != nil {
+	if err := foldModule(root, root, variant{}, sources); err != nil {
 		return nil, nil, err
 	}
 	failed := map[string]string{}
@@ -60,41 +61,86 @@ func collectFixtureSources(root string) (sources map[string][]byte, raw map[stri
 		return nil, nil, fmt.Errorf("fixture check: the files under %s could not be listed: %w", root, walkErr)
 	}
 	for _, dir := range modules {
-		if loadErr := foldModule(dir, root, "", sources); loadErr != nil {
+		if loadErr := foldModule(dir, root, variant{}, sources); loadErr != nil {
 			failed[dir] = loadErr.Error()
 		}
 	}
-	if err := foldTagged(root, onDisk, modules, sources, failed); err != nil {
+	if err := foldVariants(root, onDisk, modules, sources, failed); err != nil {
 		return nil, nil, err
 	}
-	for _, path := range onDisk {
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return nil, nil, fmt.Errorf("fixture check: %s is not under %s: %w", path, root, err)
-		}
-		rel = filepath.ToSlash(rel)
-		if _, done := sources[rel]; done {
-			continue
-		}
-		src, err := os.ReadFile(path)
-		if err != nil {
-			return nil, nil, fmt.Errorf("fixture check: %s: %w", rel, err)
-		}
-		folded, err := foldLiterals(src)
-		if err != nil {
-			return nil, nil, fmt.Errorf("fixture check: %s: %w", rel, err)
-		}
-		sources[rel] = folded
-		raw[rel] = rawReason(rel, path, failed)
+	if err := foldUnreached(root, onDisk, sources, raw, failed); err != nil {
+		return nil, nil, err
 	}
 	return sources, raw, nil
 }
 
-// foldTagged loads again, with the tags its constraint names, the module of every file the loads so
-// far did not reach and that has a build constraint. A load that fails leaves its files to the
-// caller, with its error on record under the module and tags.
-func foldTagged(root string, onDisk, modules []string, sources map[string][]byte, failed map[string]string) error {
+// foldVariants loads again the module of every file the loads so far did not reach (a testdata
+// directory is not loadable and is left to foldUnreached), as the variant that satisfies the file:
+// the platform and tags its constraint and its name ask for. A load that fails leaves its files to
+// foldUnreached, with the error on record against each. A constraint nothing satisfies is named the
+// same way.
+func foldVariants(root string, onDisk, modules []string, sources map[string][]byte, failed map[string]string) error {
+	var plats platforms
+	var platsErr error
+	havePlats := false
 	groups := map[string][]string{}
+	variants := map[string]variant{}
+	for _, path := range onDisk {
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return fmt.Errorf("fixture check: %s is not under %s: %w", path, root, err)
+		}
+		rel = filepath.ToSlash(rel)
+		if _, done := sources[rel]; done || inTestdata(rel) {
+			continue
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("fixture check: %s: %w", rel, err)
+		}
+		if !havePlats {
+			plats, platsErr = toolchainPlatforms()
+			havePlats = true
+		}
+		if platsErr != nil {
+			return fmt.Errorf("fixture check: %w", platsErr)
+		}
+		v, ok, err := variantFor(path, src, plats)
+		if err != nil {
+			return fmt.Errorf("fixture check: %s: %w", rel, err)
+		}
+		if !ok {
+			failed[path] = "no platform and tags satisfy its constraint"
+			continue
+		}
+		if v == (variant{}) {
+			continue
+		}
+		key := moduleOf(root, path, modules) + "\x00" + fmt.Sprintf("%+v", v)
+		groups[key] = append(groups[key], path)
+		variants[key] = v
+	}
+	keys := make([]string, 0, len(groups))
+	for key := range groups {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		dir, _, _ := strings.Cut(key, "\x00")
+		v := variants[key]
+		if loadErr := foldModule(dir, root, v, sources); loadErr != nil {
+			for _, path := range groups[key] {
+				failed[path] = fmt.Sprintf("its variant %+v did not load: %s", v, loadErr)
+			}
+		}
+	}
+	return nil
+}
+
+// foldUnreached type checks, directory by directory and as far as each checks, the files no load
+// reached, and puts a reason in raw for each whose directory did not check clean.
+func foldUnreached(root string, onDisk []string, sources map[string][]byte, raw, failed map[string]string) error {
+	byDir := map[string][]string{}
 	for _, path := range onDisk {
 		rel, err := filepath.Rel(root, path)
 		if err != nil {
@@ -103,34 +149,51 @@ func foldTagged(root string, onDisk, modules []string, sources map[string][]byte
 		if _, done := sources[filepath.ToSlash(rel)]; done {
 			continue
 		}
-		src, err := os.ReadFile(path)
-		if err != nil {
-			return fmt.Errorf("fixture check: %s: %w", filepath.ToSlash(rel), err)
-		}
-		tags, err := buildTags(src)
-		if err != nil {
-			return fmt.Errorf("fixture check: %s: %w", filepath.ToSlash(rel), err)
-		}
-		if len(tags) == 0 {
-			continue
-		}
-		key := moduleOf(root, path, modules) + "\x00" + strings.Join(tags, ",")
-		groups[key] = append(groups[key], path)
+		byDir[filepath.Dir(path)] = append(byDir[filepath.Dir(path)], path)
 	}
-	keys := make([]string, 0, len(groups))
-	for key := range groups {
-		keys = append(keys, key)
+	dirs := make([]string, 0, len(byDir))
+	for dir := range byDir {
+		dirs = append(dirs, dir)
 	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		dir, tags, _ := strings.Cut(key, "\x00")
-		if loadErr := foldModule(dir, root, tags, sources); loadErr != nil {
-			for _, path := range groups[key] {
-				failed[path] = "its build tags " + tags + " did not load: " + loadErr.Error()
+	sort.Strings(dirs)
+	for _, dir := range dirs {
+		names := make([]string, 0, len(byDir[dir]))
+		for _, path := range byDir[dir] {
+			names = append(names, filepath.Base(path))
+		}
+		folded, typeErr, err := foldDirectory(dir, names)
+		if err != nil {
+			return fmt.Errorf("fixture check: %w", err)
+		}
+		for _, path := range byDir[dir] {
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return fmt.Errorf("fixture check: %s is not under %s: %w", path, root, err)
+			}
+			rel = filepath.ToSlash(rel)
+			sources[rel] = folded[filepath.Base(path)]
+			if _, bad := failed[path]; bad || typeErr != nil {
+				raw[rel] = rawReason(rel, path, failed)
+				if typeErr != nil {
+					raw[rel] += "; its type check had errors, the first: " + oneLineText(typeErr.Error())
+				}
 			}
 		}
 	}
 	return nil
+}
+
+func inTestdata(rel string) bool {
+	return slices.Contains(strings.Split(rel, "/"), "testdata")
+}
+
+// oneLineText is a type error as one short line, for the report.
+func oneLineText(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if len(s) > 120 {
+		s = s[:120] + "..."
+	}
+	return s
 }
 
 // moduleOf is the directory of the module a file belongs to: the nearest go.mod above it, or root.
@@ -144,8 +207,8 @@ func moduleOf(root, path string, modules []string) string {
 	return best
 }
 
-// rawReason says why a file was not type checked. A module that did not load names the longest
-// such module above the file.
+// rawReason says why a file was not loaded as a package. A module that did not load names the
+// longest such module above the file.
 func rawReason(rel, path string, failed map[string]string) string {
 	if why, ok := failed[path]; ok {
 		return why
@@ -160,27 +223,34 @@ func rawReason(rel, path string, failed map[string]string) string {
 			return "its module did not load: " + failed[dir]
 		}
 	}
-	for _, part := range strings.Split(rel, "/") {
-		if part == "testdata" {
-			return "a testdata directory is not loaded"
-		}
+	if inTestdata(rel) {
+		return "a testdata directory is not loaded"
 	}
 	return "no load reached it"
 }
 
-// foldModule loads every package of the module at dir with its test files (and the given build
-// tags, when there are any), type checks them, and adds the folded copy of each test file not yet
-// in out under its path relative to root. A file that belongs to several test variants of a package
-// is folded once. A package that does not load or type check is an error naming it, and nothing of
-// the load is added.
-func foldModule(dir, root, tags string, out map[string][]byte) error {
+// foldModule loads every package of the module at dir with its test files, as the variant given
+// (its platform, as GOOS and GOARCH, and its tags; the zero variant is the host's with no tags),
+// type checks them, and adds the folded copy of each test file not yet in out under its path
+// relative to root. A file that belongs to several test variants of a package is folded once. A
+// package that does not load or type check is an error naming it, and nothing of the load is added.
+func foldModule(dir, root string, v variant, out map[string][]byte) error {
 	cfg := &packages.Config{
 		Mode:  packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps,
 		Dir:   dir,
 		Tests: true,
 	}
-	if tags != "" {
-		cfg.BuildFlags = []string{"-tags=" + tags}
+	if v.tags != "" {
+		cfg.BuildFlags = []string{"-tags=" + v.tags}
+	}
+	if v.goos != "" || v.goarch != "" {
+		cfg.Env = append(os.Environ(), "CGO_ENABLED=0")
+		if v.goos != "" {
+			cfg.Env = append(cfg.Env, "GOOS="+v.goos)
+		}
+		if v.goarch != "" {
+			cfg.Env = append(cfg.Env, "GOARCH="+v.goarch)
+		}
 	}
 	pkgs, err := packages.Load(cfg, "./...")
 	if err != nil {
@@ -224,7 +294,7 @@ func foldModule(dir, root, tags string, out map[string][]byte) error {
 }
 
 // checkFixtureTree is the whole check over what collectFixtureSources returned: the scan, and on
-// every finding in a file that was not type checked, the reason.
+// every finding in a file that was not type checked completely, the reason.
 func checkFixtureTree(sc fixtureScanner, list placeholders.List, sources map[string][]byte, raw map[string]string) ([]string, error) {
 	msgs, err := checkFixtureSources(sc, list, sources)
 	if err != nil {
@@ -232,7 +302,7 @@ func checkFixtureTree(sc fixtureScanner, list placeholders.List, sources map[str
 	}
 	for i, m := range msgs {
 		if file, _, ok := strings.Cut(m, ":"); ok && raw[file] != "" {
-			msgs[i] = m + " [not type checked: " + raw[file] + "]"
+			msgs[i] = m + " [not fully type checked: " + raw[file] + "]"
 		}
 	}
 	return msgs, nil
