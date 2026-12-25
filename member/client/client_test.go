@@ -427,6 +427,7 @@ func TestTheVerbsArgs(t *testing.T) {
 		want string
 	}{
 		{[]string{"inbox"}, wire.OpInbox, `{"team":null}`},
+		{[]string{"mail-notice", eventID, "new"}, wire.OpMailNotice, `{"event":"$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","kind":"new","team":null}`},
 		{[]string{"verify", eventID}, wire.OpVerify, `{"id":"$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","room":null,"team":null}`},
 		{[]string{"verify", eventID, "--team", "alpha"}, wire.OpVerify, `{"id":"$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","room":null,"team":"alpha"}`},
 		{[]string{"verify", eventID, "--room", "questions"}, wire.OpVerify, `{"id":"$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","room":"questions","team":null}`},

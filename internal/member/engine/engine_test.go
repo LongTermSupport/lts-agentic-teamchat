@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -103,8 +104,12 @@ type fakeNotices struct {
 	messagesErr error
 	txns        []string
 	contents    [][]byte
-	// rooms are the rooms the sends went to, in the order of txns.
+	// rooms are the rooms the sends went to, in the order of txns, and types the event types.
 	rooms []string
+	types []string
+	// pages are canned /messages answers by room, newest first, one page each, served when the
+	// notices have no homeserver behind them.
+	pages map[string][]json.RawMessage
 	own   map[string]proto.Related
 	// gate, when set, holds every Send once it has recorded its txn, until it is closed: the
 	// PUT has reached the server and its answer is not yet read.
@@ -158,10 +163,13 @@ func (*fakeNotices) RoomState(context.Context, string) ([]json.RawMessage, error
 
 func (n *fakeNotices) Messages(ctx context.Context, room string, req matrix.MessagesRequest) (matrix.MessagesPage, error) {
 	n.mu.Lock()
-	hs, err := n.hs, n.messagesErr
+	hs, err, canned := n.hs, n.messagesErr, n.pages[room]
 	n.mu.Unlock()
-	if err != nil || hs == nil {
+	if err != nil {
 		return matrix.MessagesPage{}, err
+	}
+	if hs == nil {
+		return matrix.MessagesPage{Chunk: slices.Clone(canned)}, nil
 	}
 	return hs.Messages(ctx, room, req)
 }
@@ -175,6 +183,7 @@ func (n *fakeNotices) Send(ctx context.Context, room, eventType, txn string, con
 	n.txns = append(n.txns, txn)
 	n.contents = append(n.contents, content)
 	n.rooms = append(n.rooms, room)
+	n.types = append(n.types, eventType)
 	count := len(n.txns)
 	n.mu.Unlock()
 	if gate != nil {
@@ -280,9 +289,19 @@ type fakeTeam struct {
 	mediaAsked mediaAsk
 	mediaCalls int
 
+	// commsKind makes the team a mail account's (Plan 00024 Task 1.12).
+	commsKind string
+
 	ran   bool
 	block bool
 	ended bool
+}
+
+// CommsKind is the kind of mail account the test gave the team, "" for an ordinary seat.
+func (f *fakeTeam) CommsKind() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.commsKind
 }
 
 // VerifyReports answers from reportsAnswers.
@@ -491,7 +510,19 @@ type world struct {
 	runtimeErr error
 	// mains are the main rooms of the teams on fakehs; any other team's is mainRoom.
 	mains map[paths.TeamID]string
+	// kinds are the teams whose bundle says they are a mail account, and of which kind.
+	kinds map[paths.TeamID]string
 	forge *fakeForge
+}
+
+// mailSeat makes id's bundle, when the test writes it, a mail account's of the given kind.
+func (w *world) mailSeat(id paths.TeamID, kind string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.kinds == nil {
+		w.kinds = map[paths.TeamID]string{}
+	}
+	w.kinds[id] = kind
 }
 
 func newWorld(t *testing.T, delivery string) *world {
@@ -612,11 +643,12 @@ func (w *world) bundle(id paths.TeamID) []byte {
 	if m, ok := w.mains[id]; ok {
 		main = m
 	}
+	kind := w.kinds[id]
 	w.mu.Unlock()
 	b := seat.Bundle{
 		V: seat.BundleVersion, Team: id, ServerName: server, UserID: agent(id, 1), AdminID: "@admin:" + server,
 		MainRoom: main, BaseURL: "http://127.0.0.1:8448",
-		DeviceID: paths.SeatDevice, IssuedMS: startWall, Issuer: issuer,
+		DeviceID: paths.SeatDevice, IssuedMS: startWall, Issuer: issuer, CommsKind: kind,
 	}
 	data, err := b.Encode()
 	check(w.t, err)

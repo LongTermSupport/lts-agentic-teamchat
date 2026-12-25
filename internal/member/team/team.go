@@ -39,6 +39,12 @@ type Batch struct {
 	// HeldBack is B 2.7.3's delivery budget: agent sender user id -> the items over its
 	// budget in this batch, which never entered pending (n3e-D1).
 	HeldBack map[string]int64
+	// MailHeld is how many of the reader's mail an answer carried that the room seat's cap left no
+	// room for: they are not taken, and stay on the homeserver for the catch-up, in order.
+	MailHeld int64
+	// MailWaiting are the mail notices the room seat posted that this batch took, for the acting
+	// coordinator: a trailing fact held in memory, never written to the store.
+	MailWaiting []proto.MailWaiting
 	// Questions is the `questions` key as the questions room's fold leaves it (QX5, n3f-D19): an
 	// answer's SY5 write whose filter held the room and whose questions timeline was folded, or a
 	// QX1 page's write. Nil leaves the key as it was, which is every other write's.
@@ -141,6 +147,9 @@ type Item struct {
 	// delivery budget, a forge check still to run), "" for one not held; the engine owes its
 	// sender a held receipt with it (Plan 00267 C2).
 	Held string
+	// InOrder is set on a mail taken with every older mail of its room already taken: the store's
+	// mail mark is raised by such a mail alone, since the mark says everything up to it is taken.
+	InOrder bool
 }
 
 // Counts are a batch's counters (UH1), counted once per event. DroppedBy splits Dropped by its
@@ -192,6 +201,12 @@ type View struct {
 	// Events are ledger and outbox entries, filled by SY4a's rule.
 	Events   map[string]proto.Related
 	OwnPings map[string]proto.OwnPing
+	// MailPending is how many pending rows are mail (state.MaxMailPending bounds it): the room
+	// seat's intake takes no more than the cap leaves.
+	MailPending int
+	// MailMark is the newest mail the store took, nil for none: a restart's catch-up of mail-in takes
+	// nothing at or before it, in the room's order.
+	MailMark *state.MailMark
 }
 
 // Seen is whether id is in pending or the ledger.
@@ -251,6 +266,12 @@ type Health struct {
 	// are held unresolved. It stays true after gh is fixed until the next forge check is
 	// answered, which clears it.
 	ForgeLogin bool
+	// MailFault is why the room seat cannot read its mail (Plan 00024 Task 1.6), "" for none: today
+	// the floor of its mail cannot be found in main's roster history. It clears when the floor is found.
+	MailFault string
+	// MailBacklog is how many mails the room seat knows of and has not taken (Plan 00024 Task 1.6):
+	// held by the cap or not yet read. A count in memory only; it is the room seat's `mail unread:` line.
+	MailBacklog int64
 }
 
 // The states of the questions room for a coordinator (the `room` record's `state` and `check`).
@@ -367,6 +388,11 @@ type HistoryQuery struct {
 type Team interface {
 	// Run runs until ctx ends or a permanent stop.
 	Run(ctx context.Context) error
+	// CommsKind is "mail-in" or "mail-out" for a team whose seat is a mail account (Plan 00024
+	// Task 1.12), and "" for every other seat. It is from memory and never blocks, and once a mail
+	// bundle has been seen it stays set for the life of the team, so a bundle that goes missing or
+	// is replaced does not turn a mail account into an ordinary seat.
+	CommsKind() string
 	// Refetch judges a restored item again (B 2.7.3); ErrItemGone when it never can be.
 	Refetch(ctx context.Context, room, id string) (proto.Verdict, error)
 	// Verify is LN6 in the room named (main or questions), or main then questions for nil (R10).

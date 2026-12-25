@@ -469,6 +469,16 @@ func TestAPeerRendersItsTextOrBody(t *testing.T) {
 	}
 }
 
+func TestAMailRendersItsTextAndNothingElse(t *testing.T) {
+	ops := tid(t, "ops")
+	p := state.Pending{ID: evID(1), Room: proto.PurposeMailIn, Item: records.KindMail, SentMS: 7, From: agent(ops, 3), Restored: true}
+	mail := proto.Verdict{MailBody: "lunch at noon"}
+	r, ok := itemRecord(ops, p, mail, team.InQuestion{}, testNamer(ops), nil).(records.Mail)
+	if !ok || r.Text != "lunch at noon" || !r.Restored || r.SentMS != 7 || r.ID != evID(1) {
+		t.Fatalf("mail = %+v", r)
+	}
+}
+
 func TestAPingRendersItsTrustAndAnswer(t *testing.T) {
 	ops := tid(t, "ops")
 	p := state.Pending{ID: evID(1), Room: proto.PurposeMain, Item: records.KindPing, SentMS: 1, From: agent(ops, 3)}

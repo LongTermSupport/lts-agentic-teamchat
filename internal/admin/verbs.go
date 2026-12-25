@@ -716,6 +716,14 @@ func approveArgs(args []string) (paths.TeamID, *declare.Change, error) {
 	return team, ch, nil
 }
 
+// commsField is the approved field of the mail channel (Plan 00024), and commsApprovedNote what its
+// approval line adds: the verb holds no roster, so it cannot know whether apply will accept the
+// value, and says so, so "approved comms" is never read as "the channel exists".
+const (
+	commsField        = "comms"
+	commsApprovedNote = "; it takes effect only when apply accepts it: run apply, then check status"
+)
+
 // approve writes what declare.Approve answers when it differs from the approval, and answers
 // one line per field that changed.
 func approve(root string, fa declare.FileApprovals, in declare.Input, ch *declare.Change) ([]string, error) {
@@ -739,7 +747,11 @@ func approve(root string, fa declare.FileApprovals, in declare.Input, ch *declar
 	}
 	var lines []string
 	for _, d := range diffs {
-		if line := "approved " + d.Field; !slices.Contains(lines, line) {
+		line := "approved " + d.Field
+		if d.Field == commsField {
+			line += commsApprovedNote
+		}
+		if !slices.Contains(lines, line) {
 			lines = append(lines, line)
 		}
 	}

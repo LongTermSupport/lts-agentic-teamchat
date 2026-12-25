@@ -18,8 +18,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
 	"math"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
@@ -68,6 +70,9 @@ const (
 	OpDropped = "dropped"
 	// OpPermalink is `permalink` (Plan 00271 Task 2.6): the matrix.to link of a message.
 	OpPermalink = "permalink"
+	// OpMailNotice is `mail-notice` (Plan 00024 Task 1.6): the one thing the comms room seat posts in
+	// main, that mail waits in mail-in, as the id of the mail-in event and a kind from a closed table.
+	OpMailNotice = "mail-notice"
 	// OpMedia is `media`: a human's file downloaded through the member's own token.
 	OpMedia = "media"
 
@@ -91,8 +96,8 @@ var deadlines = map[string]time.Duration{
 	OpReopen:  30 * time.Second,
 	OpBatch:   time.Minute,
 	OpRetitle: 30 * time.Second, OpBump: 30 * time.Second, OpSentStatus: 30 * time.Second, OpDropped: 30 * time.Second,
-	OpPermalink: 30 * time.Second,
-	OpHistory:   time.Minute, OpQuestions: time.Minute,
+	OpPermalink: 30 * time.Second, OpMailNotice: 30 * time.Second,
+	OpHistory: time.Minute, OpQuestions: time.Minute,
 	OpWait: 0,
 
 	// A download of up to 20 MiB, in one try of a minute at most, after the event is read.
@@ -189,6 +194,12 @@ func (r Request) Encode() ([]byte, error) {
 	return line, nil
 }
 
+// Ops is every op the link socket names, once each, sorted: the deadline table's keys. A caller that
+// allows some ops and refuses the rest walks this to prove the rest refuse.
+func Ops() []string {
+	return slices.Sorted(maps.Keys(deadlines))
+}
+
 func knownOp(op string) bool {
 	_, ok := deadlines[op]
 	return ok
@@ -227,6 +238,15 @@ type VerifyArgs struct {
 type PermalinkArgs struct {
 	Team *paths.TeamID `json:"team"`
 	ID   string        `json:"id"`
+}
+
+// MailNoticeArgs are mail-notice's: the --team, null for the one held, the mail-in event id the
+// notice is for, and its kind. Neither is free text: the engine checks the id is an event of mail-in
+// and the kind is in the closed table.
+type MailNoticeArgs struct {
+	Team  *paths.TeamID `json:"team"`
+	Event string        `json:"event"`
+	Kind  string        `json:"kind"`
 }
 
 // MediaArgs are media's: the --team, null for the team whose store knows the event id (or the one

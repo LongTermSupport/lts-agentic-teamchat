@@ -209,7 +209,7 @@ func sameState(a, b wire.State) bool {
 }
 
 func (e *Engine) statusRow(h *held, owed bool) state.StatusTeam {
-	row := state.StatusTeam{Team: h.id, Down: h.health.Down || owed, Delivery: e.cfg.Delivery, Live: e.liveLocked(), Pending: h.pending(), Awaiting: h.awaiting()}
+	row := state.StatusTeam{Team: h.id, Down: h.shown().Down || owed, Delivery: e.cfg.Delivery, Live: e.liveLocked(), Pending: h.pending(), Awaiting: h.awaiting()}
 	row.LiveGap = e.socketGapLocked()
 	row.Stalled = e.stall.stalled && row.Pending > 0
 	row.Member, row.Colour = h.member(), teamColour(h.id, h.health.Colour)
@@ -518,6 +518,12 @@ func teamProblems(v teamView) []records.TeamProblem {
 		out = append(out, records.TeamProblem{
 			What: "gh has no login for the forge checks: referenced pings are bounced unresolved (no-login) at once",
 			Fix:  "log gh in as this seat's user (gh auth login --hostname github.com); this clears when the next forge check succeeds",
+		})
+	}
+	if v.health.MailFault != "" {
+		out = append(out, records.TeamProblem{
+			What: "the room seat cannot read its mail, and takes none until it can: " + v.health.MailFault,
+			Fix:  "have the owner check that the roster names this seat as the room seat; this clears when the next read finds where its mail begins",
 		})
 	}
 	if v.second != nil {

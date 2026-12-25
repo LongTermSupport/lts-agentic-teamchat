@@ -888,6 +888,27 @@ func TestAStopIsToldOnce(t *testing.T) {
 	}
 }
 
+// The room seat's backlog, which its sync keeps in the team's health, is the number alone of a
+// `mail unread:` line in the delivery it rides in; it makes no delivery of its own, and with none
+// waiting there is no line.
+func TestTheMailBacklogRidesInADeliveryAsANumber(t *testing.T) {
+	dw := newDeliveryWorld(t, state.DeliverySocket)
+	a := tid(t, "alpha")
+	dw.live(a)
+	dw.e.SetHealth(a, team.Health{MailBacklog: 3})
+	dw.persist(a, humanItem(a, 1, startWall, "one"))
+	dw.facts(false)
+	if ev := dw.next(); !strings.Contains(ev.text, "\nmail unread: 3\n") && !strings.HasSuffix(ev.text, "\nmail unread: 3") {
+		t.Fatalf("the delivery with a backlog of 3: %q", ev.text)
+	}
+	dw.e.SetHealth(a, team.Health{})
+	dw.persist(a, humanItem(a, 2, startWall+1, "two"))
+	dw.advance(paceWait)
+	if ev := dw.next(); strings.Contains(ev.text, "mail unread") {
+		t.Fatalf("a delivery with no backlog names one: %q", ev.text)
+	}
+}
+
 // Facts that fail their slot are dropped with a log line, so they never hold the team.
 func TestFactsThatDoNotRenderAreDropped(t *testing.T) {
 	dw := newDeliveryWorld(t, state.DeliverySocket)

@@ -33,6 +33,7 @@ means and what to do next.
   start and compaction: trust it over the summary.
 - **Sending is not delivering.** Confirm each seat received its job and started it: an
   acknowledgement, a commit, a branch, a status. A message with no answer is not a job given. A `no receipt:` fact names a send unreceipted for ten minutes: check `teamchat status '<id>'` and that seat.
+- **Mail waiting:** give that mail to a job.
 - **Chase silence**: a seat quiet past its expected step is checked and chased, not assumed busy.
 - **An idle seat gets its next job.** A seat that stops with "nothing assigned" is your fault to
   fix, at once.

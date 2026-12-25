@@ -532,7 +532,7 @@ func (s *sess) longPoll(ctx context.Context, since string) (polled, error) {
 	defer cancel(nil)
 	var wg sync.WaitGroup
 	wg.Go(func() { s.watchFilter(rctx, cancel, sent) })
-	resp, err := s.c.Sync(rctx, matrix.SyncRequest{Since: since, Timeout: longPoll, FilterJSON: sent})
+	resp, err := s.c.Sync(rctx, matrix.SyncRequest{Since: since, Timeout: s.pollFor(), FilterJSON: sent})
 	cancel(nil)
 	wg.Wait()
 	if err != nil && ctx.Err() == nil && errors.Is(context.Cause(rctx), errFilterMoved) {

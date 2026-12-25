@@ -381,6 +381,9 @@ func (e *Engine) prepare(j *job, got map[key]fetched, pics map[string]imageOutco
 	f := t.facts
 	f.Receipts, f.Holds = h.store.Unfetched(), holds(e.sess.transcript)
 	f.Demoted = teamroles.IsWorker(h.health.Role)
+	// MailBacklog is at most the page in hand or the held ids the sync keeps (its bound mailHeldKept, 4096),
+	// so the conversion cannot overflow and the count is far inside a count's slot (proto.maxCount).
+	f.MailUnread = int(h.health.MailBacklog)
 	built, err := deliver.Build(j.id, h.handle(), deliveryItems(h, wall), f, j.names.sender, func() (string, error) { return newNonce(h.store) })
 	if err != nil {
 		e.logf("team %s: its trailing facts are dropped, they do not render: %v", j.id, err)

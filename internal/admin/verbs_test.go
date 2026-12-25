@@ -791,3 +791,26 @@ func TestVerbsAreRefusedWhileARestoreIsRecorded(t *testing.T) {
 	}
 	w.lockIsFree(t)
 }
+
+// Plan 00024: approving comms says that the approval is not the channel. The verb holds no roster,
+// so it cannot know whether apply will accept the value; it says that it takes effect only when
+// apply does, so an owner never reads "approved comms" as "the channel exists". Every other field's
+// line is as it was.
+func TestApprovingCommsSaysItTakesEffectOnlyWhenApplyAcceptsIt(t *testing.T) {
+	w := newWorld(t)
+	w.ok(t, encodeDoc(t, alphaDoc()), "team", "approve", "--team", "alpha")
+	d := alphaDoc()
+	docTeam(d)["comms"] = map[string]any{"reader": "mailin.5+desk.podman", "sender": "mailout.6+desk.podman", "room_seat": "mailseat.7+desk.podman"}
+	got := changedLines(t, w.ok(t, encodeDoc(t, d), "team", "approve", "--team", "alpha", "--only", "comms",
+		"--set", "mailin.5+desk.podman,mailout.6+desk.podman,mailseat.7+desk.podman"))
+	want := []string{"approved comms; it takes effect only when apply accepts it: run apply, then check status"}
+	if !slices.Equal(got, want) {
+		t.Errorf("approving comms printed %q, want %q", got, want)
+	}
+
+	docTeam(d)["humans"] = []any{"alice", "bob", "carol"}
+	got = changedLines(t, w.ok(t, encodeDoc(t, d), "team", "approve", "--team", "alpha", "--only", "humans", "--add", "carol"))
+	if !slices.Equal(got, []string{"approved humans"}) {
+		t.Errorf("approving another field printed %q, want the plain line", got)
+	}
+}

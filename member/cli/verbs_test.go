@@ -30,7 +30,7 @@ func mustSeat(t *testing.T, s string) paths.SeatName {
 // B 2.2.1's verbs, every one, and no other.
 var bVerbs = []string{
 	"recv", "wait", "inbox", "reply", "batch", "say", "ping", "restart", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "questions",
-	"history", "verify", "permalink", "media", "status", "dropped", "work", "brief", "failures", "version", "help",
+	"history", "verify", "permalink", "mail-notice", "media", "status", "dropped", "work", "brief", "failures", "version", "help",
 	"run", "link", "hook", "status-line", "whoami", "reach", "tls", "seat disconnected", "seat set-aside", "seat place-issued",
 	"seat place-lxc", "seat handle", "kit assemble", "kit prune", "skills check", "guest check", "guest find-claude", "guest place-bundle", "guest membership", "guest remove",
 }
@@ -77,7 +77,7 @@ func TestOutsideAreTheHooksN3csVerbsAndTheSends(t *testing.T) {
 		"hook", "status-line", "whoami",
 		"run", "link", "recv", "wait", "inbox", "status", "verify", "history", "seat disconnected", "reach",
 		"tls", "reply", "batch", "say", "ping", "restart", "report", "ask-human", "thread", "close", "reopen", "retitle", "bump", "questions", "dropped",
-		"permalink", "work", "media", "brief",
+		"permalink", "work", "media", "brief", "mail-notice",
 	}
 	if got := Outside(); !slices.Equal(got, want) {
 		t.Fatalf("Outside() = %q", got)

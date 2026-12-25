@@ -11,6 +11,7 @@ import (
 	"math/big"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
@@ -79,6 +80,9 @@ type Watcher interface{ Changes() <-chan struct{} }
 var (
 	// errRestart starts the session again at once: the epoch moved, a freeze, a new pair.
 	errRestart = errors.New("teamsync: the session starts again")
+	// errMailMode ends a session that has found the seat is a mail account (Plan 00024 Task 1.12):
+	// Run goes on in mail mode, which syncs nothing.
+	errMailMode = errors.New("teamsync: the seat is a mail account")
 	// errUntrusted is a main room or roster the server will not give.
 	errUntrusted = errors.New("teamsync: the main room or its roster is missing or refused")
 )
@@ -106,6 +110,8 @@ type Team struct {
 	qfloor floorMarker
 	// savedRev is the roster rev last given to the engine's roster cache (n3d-D3).
 	savedRev int64
+	// commsKind is the mail account this seat is, once a bundle has said so; sticky, under mu.
+	commsKind string
 	// joinedWake is closed, and set nil, when a side room is next found joined; nil when no
 	// loop waits for it (sideWake), under mu.
 	joinedWake chan struct{}
@@ -133,9 +139,11 @@ type Team struct {
 	faulted *bounded[struct{}]
 	reports *sideRoom
 	meta    *sideRoom
-	flood   proto.Window
-	spent   spentChecks
-	freeze  freezeDetector
+	// mailIn is the room only the room seat tries (Plan 00024).
+	mailIn *sideRoom
+	flood  proto.Window
+	spent  spentChecks
+	freeze freezeDetector
 	// budget is B 2.7.3's delivery budget, per (team, sender); factsNote the colour note said
 	// last.
 	budget    proto.Window
@@ -147,6 +155,22 @@ type Team struct {
 	// qres resolves the questions room's relations apart from main's, so a relation there
 	// naming a main event marks nothing unknown for main (QS6).
 	qres *resolver
+	// mres resolves the relations of mail-in's events: a room of its own, so a relation naming
+	// another room's event poisons nothing there.
+	mres *resolver
+	// mail is the counts of mail-in's refused events not yet told in the log.
+	mail mailLog
+	// mailPager is where the catch-up of the mail the cap held has got to: memory only, so a restart
+	// forgets it and the catch-up finds the mail again.
+	mailPager mailPager
+	// mailPages is how many pages of mail-in's history the catch-up reads in a pass.
+	mailPages int
+	// mailRefused holds the ids of mail-in events the intake refused or could not judge, so a mail met
+	// again (by the sync, then by the catch-up) is counted once; memory only, bounded.
+	mailRefused *bounded[struct{}]
+	// floorPages is how many pages of main's roster history one read of the room seat's floor goes
+	// back through (mailFloorPages by default); atomic because a test lets it go deeper while the team runs.
+	floorPages atomic.Int64
 	// judging is held while an answer, or a builder's page, is judged, written and committed
 	// (judgingHold).
 	judging chan struct{}
@@ -212,17 +236,48 @@ func New(cfg Config) (*Team, error) {
 		cfg.Jitter = cryptoJitter
 	}
 	l := newLogger(cfg.Log, cfg.Team)
-	return &Team{
-		cfg: cfg, log: l, res: newResolver(l), wake: make(chan struct{}, 1), qmoved: make(chan struct{}, 1), qres: newResolver(l),
+	t := &Team{
+		cfg: cfg, log: l, res: newResolver(l), wake: make(chan struct{}, 1), qmoved: make(chan struct{}, 1), qres: newResolver(l), mres: newResolver(l), mailPages: mailCatchUpPages,
 		pendingSaid: map[string]bool{}, markerSaid: map[string]bool{}, unheard: newBounded[struct{}](memorySize), faulted: newBounded[struct{}](memorySize),
-		reports: newSideRoom(proto.PurposeReports), meta: newSideRoom(proto.PurposeMeta),
+		reports: newSideRoom(proto.PurposeReports), meta: newSideRoom(proto.PurposeMeta), mailIn: newSideRoom(proto.PurposeMailIn),
 		flood: proto.Window{Times: map[string][]int64{}}, freeze: freezeDetector{clk: cfg.Clock},
 		onPoll: func(string) {}, onFilter: func(json.RawMessage) {}, onWait: func(time.Duration) {}, onReceiptWait: func(time.Duration) {},
 		onSideRoom: func(string, team.ReportsRoom) {}, readPair: bundle.ReadPair,
 		judging: make(chan struct{}, 1), onBuildEnd: func() {}, onBuildWait: func(time.Duration) {},
 		judge: func(j proto.Judge, v proto.Value) proto.Verdict { return j.Judge(v) },
 		pages: pageBound{size: pageSize, max: maxPages}, windowPages: maxWindowPages,
-	}, nil
+	}
+	// A seat whose bundle says it is a mail account is known as one from the start. A pair that
+	// cannot be read yet is not a verdict: Run reads it again at once and stops with its cause, and
+	// every read of a pair after this one (current) notes the kind again.
+	if p, err := t.readPair(cfg.Root, cfg.Seat); err == nil {
+		t.noteComms(p)
+	}
+	t.floorPages.Store(mailFloorPages)
+	t.mailRefused = newBounded[struct{}](memorySize)
+	return t, nil
+}
+
+// noteComms remembers the kind of mail account p's bundle names. It only ever sets: a mail account
+// whose bundle later goes missing, or is replaced by an ordinary one, stays a mail account for the
+// life of the team, so the engine never serves it the ordinary verbs on the strength of a gap.
+func (t *Team) noteComms(p bundle.Pair) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.noteCommsLocked(p)
+}
+
+func (t *Team) noteCommsLocked(p bundle.Pair) {
+	if k := p.Bundle.Bundle.CommsKind; k != "" {
+		t.commsKind = k
+	}
+}
+
+// CommsKind is the kind of mail account this seat is, "" for an ordinary seat; from memory.
+func (t *Team) CommsKind() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.commsKind
 }
 
 func cryptoJitter(d time.Duration) time.Duration {
@@ -243,6 +298,11 @@ func (t *Team) Wake() {
 
 // Run syncs the team until ctx ends or the engine removes it; a stop waits here for a Wake.
 func (t *Team) Run(ctx context.Context) error {
+	// A mail account (Plan 00024 Task 1.12) does not sync: it reads no main and no roster. The kind
+	// is the one New or an earlier read of the pair noted, so an ordinary seat pays no extra read.
+	if proto.IsMailKind(t.CommsKind()) {
+		return t.runMail(ctx)
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
 	defer wg.Wait()
@@ -259,6 +319,9 @@ func (t *Team) Run(ctx context.Context) error {
 		switch code, stop := stopCode(err); {
 		case ctx.Err() != nil || errors.Is(err, team.ErrRemoved):
 			return nil
+		case errors.Is(err, errMailMode):
+			// The pair that could not be read at New has been read, and it is a mail account's.
+			return t.runMail(ctx)
 		case errors.Is(err, errRestart):
 		case errors.Is(err, bundle.ErrTorn) || errors.Is(err, fs.ErrNotExist):
 			if !t.await(ctx) {
@@ -438,6 +501,7 @@ func (t *Team) current() (*matrix.Client, bundle.Pair, error) {
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.noteCommsLocked(p)
 	if t.client != nil && reflect.DeepEqual(p, t.pair) {
 		return t.client, p, nil
 	}
