@@ -99,6 +99,10 @@ is no longer the easy path.
   - **R5, the last success criterion has a check.** The run-time assembly of a credential-shaped
     value is found by the same analyzer (a concatenation whose parts form a secret-shaped value)
     and fails the gate.
+  - **A named wait.** The gate's lint stage judges `qa/` by go-qa-ci's baseline, not by the
+    repository's own `.golangci.yml` (go-qa-ci issue 131), so one gosec G204 finding on the
+    scanner's start line stays until the stage reads the project's file. No suppression and no
+    reshaping of the call; the branch's other lint fixes stay.
   - **A known limit of the fixture check.** A value built by a call (Join, Sprintf, a byte
     slice, a reversal) is not judged; only constants are. A case pins this, so a later
     widening turns it red on purpose.
