@@ -10,8 +10,7 @@
 Issue 201: a test that waits for a request by calling `runtime.Gosched()` a counted number of
 times fails on a slow runner although nothing is wrong. The time that count allows is whatever
 the runner makes of it, so the wait is a function of runner speed, and the failure it reports
-("no request") names the symptom, not the slowness. The instances found by a search of the test
-files are in `internal/member/teamsync` (`announce_test.go`, `receipts_join_test.go`).
+names the symptom, not the slowness. The detector finds every instance in the test files.
 
 The class is a test whose wait is bounded by a count of yields instead of by an event or a
 deadline. Its hazard is a flake by construction on a loaded host. The fix is a detector for the
@@ -40,10 +39,9 @@ to a real bound.
 - [x] ✅ **Task 1.1**: the rule `project_gosched_loop` (`qa/rules/goschedloop.go`) flags a
   `runtime.Gosched` call inside a for or range statement in a test file. Its test was seen red on
   all five bad fixtures against an empty rule, then green.
-- [x] ✅ **Task 1.2**: the instances: three loops in the announce test and one in the receipts-join
-  test, all in `internal/member/teamsync`; a search of every test file for `Gosched` finds no other
-  call outside the rule's own fixtures. The rule itself is run over the tree by the gate's
-  analyzers stage (Task 2.3).
+- [x] ✅ **Task 1.2**: a search of every test file for `Gosched` found four loops in one package
+  and no other call outside the rule's own fixtures. The rule itself is run over the tree by the
+  gate's analyzers stage (Task 2.3).
 
 ### Phase 2: the helper and the sweep
 
@@ -52,10 +50,8 @@ to a real bound.
   `Errorf` and returns false, `Within(n, d)` waits quietly; safe from any goroutine. The fake
   server (`fakehs`) gained `Options.OnRequest`, called with each recorded request outside its lock.
   Each was red as a compile failure first.
-- [x] ✅ **Task 2.2**: the announce waits and the receipts-join wait go through the counter, which
-  the fake server raises as each announce post arrives; the clock is advanced and the post given a
-  slice of real time, and the meta room read until a real deadline. The tests pass five times
-  under the race detector.
+- [x] ✅ **Task 2.2**: the four waits go through the counter, which the fake server raises as each
+  request arrives, with a real bound. The tests pass five times under the race detector.
 - [ ] ⬜ **Task 2.3**: the rule is registered with the others, so the gate's analyzers stage runs it
   over the tree; the full gate from a worktree finds nothing.
 

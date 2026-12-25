@@ -17,9 +17,8 @@ body) within the same function, not inside a function literal the loop only call
 Class: a test whose wait is bounded by a count of scheduler yields instead of by an event or a
 deadline. The time a count of yields allows is whatever the runner makes of it: on a loaded host
 the goroutine the test waits for is not scheduled within them, and the test fails although nothing
-is wrong, with a message ("no request") that names the symptom and not the slowness (issue 201:
-teamsync's announce test, 500 looks of 50000 yields, failed after 272 s on a runner that took 188 s
-for another package). A wait that is a function of runner speed is a flake by construction.
+is wrong, with a message that names the symptom and not the slowness (issue 201). A wait that is a
+function of runner speed is a flake by construction.
 
 Not flagged: one yield outside any loop (a nudge, not a wait); a loop that does not yield; a
 function literal that only yields, however a loop calls it; a for statement's init, which runs
