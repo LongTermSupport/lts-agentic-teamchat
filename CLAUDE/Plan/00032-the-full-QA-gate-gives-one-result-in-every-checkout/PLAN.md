@@ -34,8 +34,8 @@ or excluding the 47 files, is a refused fix.
 ### Phase 1: find the cause
 
 - [x] ✅ **Task 1.1**: reproduced in disposable clones with the stage alone (fifth finding): the 47
-  files appear only at v0.10.0 with ignored Go present. Still open inside it: the full diff of the
-  two file lists beyond `testdata` at v0.12.0.
+  files appear only at v0.10.0 with ignored Go present. The full diff of the two file lists beyond
+  `testdata` is answered by the detector of Task 2.1: no difference for what the formatters change.
 - [x] ✅ **Task 1.2**: cause named (the stage's file list depends on whether the checkout holds
   ignored Go; the testdata rule is in v0.12.0). The cause is in the QA tool's stage and v0.12.0
   carries its fix, so no upstream unit is needed beyond the full-list diff above.
@@ -98,13 +98,15 @@ stage is that repository's.
 
 ### Phase 2: the detector, then the fix
 
-- [ ] ⬜ **Task 2.1**: the detector. The stage is the QA tool's, so the detector that a checkout
-  and a worktree of one commit give the same file list belongs in that repository's tests; the
-  unit goes to its owner with the three runs above as the red proof. Here, the stage run alone in
-  a clone with ignored Go is the guard, named in the plan.
-- [ ] ⬜ **Task 2.2**: the fix: bump the pin in `qa/go.mod` and `qa/go.sum` to v0.12.0 and run
-  the full gate from a worktree and from a fresh clone, with ignored Go present in the clone. What
-  stops it coming back is the detector of Task 2.1 plus the pin.
+- [x] ✅ **Task 2.1**: the detector. The stage is the QA tool's, so the detector belongs in that
+  repository's tests, and it is done there: a test that the formatting stage rewrites the same
+  files with and without ignored Go (its pull request 121). Its first run at v0.12.0 showed no
+  difference beyond `testdata`, which answers the open remainder of Task 1.1 for what the
+  formatters change.
+- [ ] ⬜ **Task 2.2**: the fix: the pin in `qa/go.mod` and `qa/go.sum` is bumped to v0.12.0 and
+  landed on `main` (merge `b406c424`). Remaining: the full gate from a worktree and from a fresh
+  clone with ignored Go present in the clone. What stops it coming back is the detector of Task
+  2.1 plus the pin.
 
 ### Phase 3: review and land
 
