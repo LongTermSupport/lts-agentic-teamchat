@@ -319,8 +319,10 @@ owner then. Task 1.3 also waits on the ccy job runner.
   room seat's bundle is refused at issue while the owner's choice below is open; and the read set
   (`proto.ReadPurposes`, the judge refusing any room a seat's kind does not read, one table over
   five kinds of seat, a mail room failing closed until its rule exists). To build: delivering
-  mail-in itself, as ROOMS-DESIGN.md proposes ("Delivering mail-in to the room seat", for the
-  coordinator's ruling), with recv, inbox and wait serving mail-in only; the hold lifts only with
+  mail-in itself, as ROOMS-DESIGN.md sets out ("Delivering mail-in to the room seat", ruled by the
+  coordinator on 25 December as delivery plumbing only, with going live still the owner's through
+  Task 1.11; the judge fails closed, so anything it cannot classify is dropped and never shown; the
+  independent security review of Task 1.5 names this path), with recv, inbox and wait serving mail-in only; the hold lifts only with
   that rule and its tests. A start looks up the newest mail taken (a context lookup in the client and the fake) and
   reads on from it, so it does not walk mail-in's history; built. The hold also lifts only with the engine's drop of a pending
   mail row whose event is gone (redacted or missing), tested: it frees its slot of the 64.

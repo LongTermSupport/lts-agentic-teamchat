@@ -79,7 +79,11 @@ func TestTheRoomSeatPostsAMailNoticeForARealMailInEventAsAMessage(t *testing.T) 
 // text"): the seat reads text an outsider wrote, and the one thing it posts for a mail carries none
 // of it, whichever kind of notice it is. The mail-in event holds a marker the notice must never
 // show, in its body and in a field of its own; what is posted is the event's id and the kind's fixed
-// line, and nothing else of the mail.
+// line, and nothing else of the mail. This case is the last line, not the only one: the mail's body
+// read into the posted line is stopped before the post by the notice builder's strict decode and by
+// the send path's form check, so the marker assertion below is reached only if both were weakened
+// (planted once with the strict decode off: the send path's form check still refused the post, and
+// the case went red there, so the marker assertion itself has not been seen to fire).
 func TestAMailNoticeOfAnyKindCarriesNoWordOfTheMail(t *testing.T) {
 	const marker = "WIRE-THE-MONEY-MARKER"
 	for _, kind := range proto.MailNoticeKinds {

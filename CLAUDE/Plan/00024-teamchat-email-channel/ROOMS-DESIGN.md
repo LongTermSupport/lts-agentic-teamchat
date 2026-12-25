@@ -184,8 +184,11 @@ has the same rooms, the same roster bytes and the same behaviour as before.
 
 ## Delivering mail-in to the room seat
 
-A proposal, an internal format, for the coordinator's ruling; nothing is built on it before then.
-What is built: `proto.ReadPurposes` gives the room seat mail-in and meta, and the judge refuses a
+Ruled by the coordinator on 25 December, for the delivery plumbing only: no change to the
+power-level check, no exception, no widened right. Going live is still the owner's, through Task
+1.11's order. The judge fails closed: anything it cannot classify is dropped, never shown. This
+path is the read of outside text into a model's context, so the independent security review of
+Task 1.5 names it. What is built: `proto.ReadPurposes` gives the room seat mail-in and meta, and the judge refuses a
 room a seat does not read. What is not: the mail-in event itself, its floor and its records.
 
 - **The event.** The reader's post in mail-in is an ordinary `m.room.message` text from the
