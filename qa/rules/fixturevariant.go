@@ -286,7 +286,9 @@ func newTreeImporter(fset *token.FileSet, dir string) (*treeImporter, error) {
 }
 
 // loaded holds what the loader returned for an import path as one module sees it, so a package
-// imported from many directories of a module is type checked once.
+// imported from many directories of a module is type checked once. It holds for the life of the
+// process and keeps a failure as nil, which is right for a test run and would be stale in a
+// long-lived one: a later reuse there would need its own cache.
 var loaded sync.Map
 
 // fromModule type checks the package at an import path as the module of the importing directory

@@ -23,12 +23,12 @@ import (
 // imports left unresolved, which still gives every named constant of the package its value. raw
 // names, for a file that was not type checked completely, why: its finding says so. The module at
 // root must load and type check: a check that could not reach a verdict is a failure.
-func collectFixtureSources(root string) (sources map[string][]byte, raw map[string]string, err error) {
+func collectFixtureSources(root string) (sources map[string][]byte, raw map[string]rawFile, err error) {
 	root, err = filepath.Abs(root)
 	if err != nil {
 		return nil, nil, fmt.Errorf("fixture check: the root has no absolute path: %w", err)
 	}
-	sources, raw = map[string][]byte{}, map[string]string{}
+	sources, raw = map[string][]byte{}, map[string]rawFile{}
 	if err := foldModule(root, root, variant{}, nil, sources); err != nil {
 		return nil, nil, err
 	}
@@ -139,7 +139,7 @@ func foldVariants(root string, onDisk, modules []string, sources map[string][]by
 
 // foldUnreached type checks, directory by directory and as far as each checks, the files no load
 // reached, and puts a reason in raw for each whose directory did not check clean.
-func foldUnreached(root string, onDisk []string, sources map[string][]byte, raw, failed map[string]string) error {
+func foldUnreached(root string, onDisk []string, sources map[string][]byte, raw map[string]rawFile, failed map[string]string) error {
 	byDir, dirs, err := unreachedByDir(root, onDisk, sources)
 	if err != nil {
 		return err
@@ -190,18 +190,12 @@ func unreachedByDir(root string, onDisk []string, sources map[string][]byte) (ma
 }
 
 // unreachedReason is why a file of a directory that did not check clean was not fully type checked.
-func unreachedReason(rel, path string, failed map[string]string, fold dirFold) string {
-	reason := rawReason(rel, path, failed)
+func unreachedReason(rel, path string, failed map[string]string, fold dirFold) rawFile {
+	out := rawFile{reason: rawReason(rel, path, failed), unresolved: fold.unresolved, uses: usesIn(fold.uses, filepath.Base(path))}
 	if fold.typeErr != nil {
-		reason += "; its type check had errors, the first: " + oneLineText(fold.typeErr.Error())
+		out.typeErr = oneLineText(fold.typeErr.Error())
 	}
-	if len(fold.unresolved) > 0 {
-		reason += "; imports that resolve nowhere: " + strings.Join(fold.unresolved, ", ")
-	}
-	if uses := usesIn(fold.uses, filepath.Base(path)); len(uses) > 0 {
-		reason += "; uses of an unresolved import: " + strings.Join(uses, ", ")
-	}
-	return reason
+	return out
 }
 
 // usesIn is the uses ("file:line import-path") that belong to the file of that name.
@@ -355,14 +349,16 @@ func foldPackage(pkg *packages.Package, root string, staged map[string][]byte) e
 
 // checkFixtureTree is the whole check over what collectFixtureSources returned: the scan, and on
 // every finding in a file that was not type checked completely, the reason.
-func checkFixtureTree(sc fixtureScanner, list placeholders.List, sources map[string][]byte, raw map[string]string) ([]string, error) {
+func checkFixtureTree(sc fixtureScanner, list placeholders.List, sources map[string][]byte, raw map[string]rawFile) ([]string, error) {
 	msgs, err := checkFixtureSources(sc, list, sources)
 	if err != nil {
 		return nil, err
 	}
 	for i, m := range msgs {
-		if file, _, ok := strings.Cut(m, ":"); ok && raw[file] != "" {
-			msgs[i] = m + " [not fully type checked: " + raw[file] + "]"
+		if file, _, ok := strings.Cut(m, ":"); ok {
+			if r, partial := raw[file]; partial {
+				msgs[i] = m + " [not fully type checked: " + r.String() + "]"
+			}
 		}
 	}
 	return msgs, nil

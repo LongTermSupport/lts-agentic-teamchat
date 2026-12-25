@@ -42,21 +42,26 @@ func TestRawReasonTakesTheLongestFailedModule(t *testing.T) {
 }
 
 func TestRawSummaryCountsFilesByReason(t *testing.T) {
-	raw := map[string]string{"a_test.go": "one", "b_test.go": "one", "c_test.go": "two"}
+	raw := map[string]rawFile{"a_test.go": {reason: "one"}, "b_test.go": {reason: "one"}, "c_test.go": {reason: "two"}}
 	if got := rawSummary(raw); got != "2 files: one; 1 file: two; uses of a name from an unresolved import: 0" {
 		t.Fatalf("got %q", got)
 	}
-	withDetail := map[string]string{"a_test.go": "one; its type check had errors, the first: /x/a.go:1: y", "b_test.go": "one; its type check had errors, the first: /x/b.go:2: z"}
+	withDetail := map[string]rawFile{"a_test.go": {reason: "one", typeErr: "/x/a.go:1: y"}, "b_test.go": {reason: "one", typeErr: "/x/b.go:2: z"}}
 	if got := rawSummary(withDetail); got != "2 files: one; uses of a name from an unresolved import: 0" {
 		t.Fatalf("a per-file detail must not split the count: %q", got)
 	}
-	withImports := map[string]string{
-		"a_test.go": "one; its type check had errors, the first: x; imports that resolve nowhere: m/b, m/a",
-		"b_test.go": "one; its type check had errors, the first: y; imports that resolve nowhere: m/a",
+	withImports := map[string]rawFile{
+		"a_test.go": {reason: "one", typeErr: "x", unresolved: []string{"m/a", "m/b"}},
+		"b_test.go": {reason: "one", typeErr: "y", unresolved: []string{"m/a"}, uses: []string{"b_test.go:4 m/a", "b_test.go:9 m/a"}},
 	}
-	withImports["b_test.go"] += "; uses of an unresolved import: b_test.go:4 m/a, b_test.go:9 m/a"
 	if got := rawSummary(withImports); got != "2 files: one; imports that resolve nowhere: m/a, m/b; uses of a name from an unresolved import: 2" {
 		t.Fatalf("the residue must be named once by import path: %q", got)
+	}
+	// A type error whose own text holds the words of the display string must not be read as the
+	// parts of it: the count comes from the fields.
+	lookalike := map[string]rawFile{"a_test.go": {reason: "one", typeErr: "x; imports that resolve nowhere: m/z, m/y; uses of an unresolved import: q, r"}}
+	if got := rawSummary(lookalike); got != "1 file: one; uses of a name from an unresolved import: 0" {
+		t.Fatalf("a type error's text must not be counted as imports or uses: %q", got)
 	}
 	if got := rawSummary(nil); got != "every file was type checked" {
 		t.Fatalf("got %q", got)

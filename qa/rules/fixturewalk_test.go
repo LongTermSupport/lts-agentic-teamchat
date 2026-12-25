@@ -11,6 +11,12 @@ import (
 // The walk loads every package of a module with its test files, type checks them, and returns the
 // folded copy of each test file by its path relative to the module's root.
 
+// inRaw reports whether the file was recorded as not fully type checked.
+func inRaw(raw map[string]rawFile, name string) bool {
+	_, partial := raw[name]
+	return partial
+}
+
 func writeModule(t *testing.T, files map[string]string) string {
 	t.Helper()
 	root := t.TempDir()
@@ -162,7 +168,7 @@ func TestCollectFixtureSourcesReturnsEveryTestFileOnDisk(t *testing.T) {
 	}
 	// A file behind a build constraint is loaded again with the constraint's tags, so it is
 	// folded like any other: only what no load reaches is left as written.
-	if !strings.Contains(string(got["a/tagged_test.go"]), `"TU"`) || raw["a/tagged_test.go"] != "" {
+	if !strings.Contains(string(got["a/tagged_test.go"]), `"TU"`) || inRaw(raw, "a/tagged_test.go") {
 		t.Fatalf("a tagged file must be loaded with its tag and folded: %q (raw: %v)", got["a/tagged_test.go"], raw)
 	}
 	src, ok := got["a/testdata/src/p/p_test.go"]
@@ -172,7 +178,7 @@ func TestCollectFixtureSourcesReturnsEveryTestFileOnDisk(t *testing.T) {
 	if !strings.Contains(string(src), `"PQ"`) {
 		t.Fatalf("a testdata file's literals are joined without types: %q", src)
 	}
-	if raw["a/testdata/src/p/p_test.go"] != "" {
+	if inRaw(raw, "a/testdata/src/p/p_test.go") {
 		t.Fatalf("a testdata file that type checks without errors is not a raw file: %v", raw)
 	}
 	if _, ok := got["nested/n_test.go"]; !ok {
@@ -212,7 +218,7 @@ func TestAVariantLoadsOnlyThePackagesOfItsFiles(t *testing.T) {
 	if strings.Contains(string(sources["p/x_windows_test.go"]), "winHead +") || !strings.Contains(string(sources["p/x_windows_test.go"]), `var winKey = "AKIAQRSTUVWX"`) {
 		t.Fatalf("the platform file was not folded: %q", sources["p/x_windows_test.go"])
 	}
-	if raw["p/x_windows_test.go"] != "" {
+	if inRaw(raw, "p/x_windows_test.go") {
 		t.Fatalf("the platform file must be type checked, not leniently: %v", raw)
 	}
 }
