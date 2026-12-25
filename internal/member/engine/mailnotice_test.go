@@ -78,7 +78,9 @@ func TestTheRoomSeatPostsAMailNoticeForARealMailInEventAsAMessage(t *testing.T) 
 // noticeShowsMail is the verdict on a posted notice: the problem with it (what of the mail it
 // shows, or what of its fixed form it lacks), or "" when it is the event's id and the kind's fixed
 // line and none of the mail. It is its own function so its refusal is proved on a hand-made post,
-// whatever the guards before the post do.
+// whatever the guards before the post do. Its limit: it finds the one marker string, so a leak that
+// changed the text on the way (cut, case-folded, encoded) passes it; the guards in front are the
+// real stop, and this is the smoke line.
 func noticeShowsMail(post, marker, kind, event string) string {
 	switch {
 	case strings.Contains(post, marker):
