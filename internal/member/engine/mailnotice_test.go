@@ -75,6 +75,39 @@ func TestTheRoomSeatPostsAMailNoticeForARealMailInEventAsAMessage(t *testing.T) 
 	}
 }
 
+// Plan 00024 Task 1.6, the case moved here from Task 1.2 ("a reply draft never carries inbound
+// text"): the seat reads text an outsider wrote, and the one thing it posts for a mail carries none
+// of it, whichever kind of notice it is. The mail-in event holds a marker the notice must never
+// show, in its body and in a field of its own; what is posted is the event's id and the kind's fixed
+// line, and nothing else of the mail.
+func TestAMailNoticeOfAnyKindCarriesNoWordOfTheMail(t *testing.T) {
+	const marker = "WIRE-THE-MONEY-MARKER"
+	for _, kind := range proto.MailNoticeKinds {
+		t.Run(kind, func(t *testing.T) {
+			w := newWorld(t, state.DeliverySocket)
+			id := tid(t, "alpha")
+			f := w.noticeSeat(id, agent(id, 1))
+			f.notices.pages = map[string][]json.RawMessage{noticeMailIn: {json.RawMessage(`{"event_id":"` + evID(70) +
+				`","type":"m.room.message","sender":"` + agent(id, 4) + `","origin_server_ts":9,"content":{"msgtype":"m.text","body":"` +
+				marker + `","subject":"` + marker + `","formatted_body":"` + marker + `"}}`)}}
+			posted(t, w.mailNotice(evID(70), kind))
+			f.notices.mu.Lock()
+			contents := append([][]byte(nil), f.notices.contents...)
+			f.notices.mu.Unlock()
+			if len(contents) != 1 {
+				t.Fatalf("%d posts, want one", len(contents))
+			}
+			got := string(contents[0])
+			if strings.Contains(got, marker) {
+				t.Errorf("the %s notice carries the mail's text: %s", kind, got)
+			}
+			if !strings.Contains(got, proto.MailNoticeLine(kind)) || !strings.Contains(got, evID(70)) {
+				t.Errorf("the %s notice %s lacks its fixed line or the event's id", kind, got)
+			}
+		})
+	}
+}
+
 func TestAMailNoticeIsRefusedWhenItsCheckCannotPass(t *testing.T) {
 	id := tid(t, "alpha")
 	for name, tc := range map[string]struct {
