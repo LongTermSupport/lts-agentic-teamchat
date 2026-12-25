@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
@@ -67,14 +68,22 @@ type world struct {
 	ends   *fakeEnds
 	log    *syncBuffer
 	watch  *fakeWatcher
+	// puts counts the kit announce posts the server has received, raised as each arrives.
+	puts *testwait.Counter
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	clk := clock.NewFake(time.Hour, startMS)
+	puts := testwait.NewCounter("kit announce posts")
 	srv := fakehs.New(fakehs.Options{
 		ServerName: server, Quirks: fakehs.TuwunelQuirks(), Hold: clk.Hold,
 		Now: func() time.Time { return time.UnixMilli(clk.WallMS()).UTC() },
+		OnRequest: func(r fakehs.Request) {
+			if r.Method == http.MethodPut && strings.Contains(r.Path, "/send/") && strings.Contains(r.Path, "kitannounce") {
+				puts.Add()
+			}
+		},
 	})
 	check(t, srv.Start())
 	// The waits of this package end on t.Context(), which ends with the test, so a wait whose event
@@ -93,7 +102,7 @@ func newWorld(t *testing.T) *world {
 		}
 	})
 	w := emptyWorld(t, srv.URL())
-	w.clk, w.srv = clk, srv
+	w.clk, w.srv, w.puts = clk, srv, puts
 	srv.AddUser(proto.AdminLocalpart, "pw", true)
 	for _, local := range accounts {
 		srv.AddUser(local, "pw", false)

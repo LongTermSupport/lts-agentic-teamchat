@@ -61,6 +61,17 @@ func TestAwaitFailsByNameWhenTheBoundPasses(t *testing.T) {
 	}
 }
 
+func TestWithinIsQuietWhenTheCountIsNotReached(t *testing.T) {
+	c := NewCounter("announce posts")
+	if c.Within(1, 10*time.Millisecond) {
+		t.Fatal("nothing was added, so the count of 1 is not reached")
+	}
+	c.Add()
+	if !c.Within(1, time.Minute) {
+		t.Fatal("a count of 1 must satisfy a wait for 1")
+	}
+}
+
 func TestAwaitMayBeCalledFromAnyGoroutine(t *testing.T) {
 	c := NewCounter("announce posts")
 	done := make(chan bool, 1)

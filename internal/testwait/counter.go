@@ -43,11 +43,22 @@ func (c *Counter) Count() int {
 // never stops the goroutine it is called from, so any goroutine may call it.
 func (c *Counter) Await(tb testing.TB, n int, bound time.Duration) bool {
 	tb.Helper()
-	timer := time.NewTimer(bound)
+	if c.Within(n, bound) {
+		return true
+	}
+	tb.Errorf("waited %v for %d of %s, saw %d", bound, n, c.what, c.Count())
+	return false
+}
+
+// Within waits until the count is at least n, for at most d, and says whether it got there. It
+// reports nothing: a test that gives an event a slice of time before it does something else (move
+// a fake clock on) asks it, and keeps the failure for the wait that has a real bound.
+func (c *Counter) Within(n int, d time.Duration) bool {
+	timer := time.NewTimer(d)
 	defer timer.Stop()
 	for {
 		c.mu.Lock()
-		reached, changed, seen := c.n >= n, c.changed, c.n
+		reached, changed := c.n >= n, c.changed
 		c.mu.Unlock()
 		if reached {
 			return true
@@ -55,7 +66,6 @@ func (c *Counter) Await(tb testing.TB, n int, bound time.Duration) bool {
 		select {
 		case <-changed:
 		case <-timer.C:
-			tb.Errorf("waited %v for %d of %s, saw %d", bound, n, c.what, seen)
 			return false
 		}
 	}
