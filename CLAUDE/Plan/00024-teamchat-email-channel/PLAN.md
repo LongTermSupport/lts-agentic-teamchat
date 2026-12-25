@@ -257,6 +257,11 @@ owner then. Task 1.3 also waits on the ccy job runner.
   naming the two handles as data from outside; and an import-ban detector built on `go list -deps` (transitive,
   test imports too, with `internal/pkgexists.Named` first) over a prefix list including
   `net/smtp`, `net/mail` and the common IMAP libraries, seen red on a planted transitive import.
+  Built: `internal/importban` (`Offending`, over `go list -deps -test`) and its cases, including the
+  planted transitive import, a test file's import, a prefix that bans its subpackages and not its
+  neighbours, a listing that fails being an error, and a sweep of this whole module, which reaches
+  none. The standard-library names are proven packages by `internal/pkgexists.Named`; the
+  third-party prefixes are modules this one does not require, so the sweep is what holds them.
 - [ ] ⬜ **Task 1.3**: the adapter's inbound path in its own repository: the sanitiser, the proxy
   job seam, the schema check (a strict parser: unknown keys refused, a size bound before
   parsing, since the credential holder parses model output) and the per-day budget (also per
@@ -398,6 +403,9 @@ owner then. Task 1.3 also waits on the ccy job runner.
   exception, which is the owner's choice, the same one as the notice's. Until then the readers'
   drop rule is the limit, as Task 1.6 states. The cost note (readers, writers, an old reader, the
   corpus test) is written when the owner has chosen, since it is only needed if the exception is.
+  **Under the default (the notice is a plain message, no exception), this task stays unticked with
+  its gap named: the homeserver does not refuse free text in meta, the readers' drop rule does, and
+  a receipt event type that the room itself enforces is the exception's, so it is not built.**
 
 ## Success Criteria
 
