@@ -1,7 +1,6 @@
 package teamsync
 
 import (
-	"runtime"
 	"testing"
 	"time"
 
@@ -60,8 +59,8 @@ func TestAnAnnounceKeptForTheMetaRoomIsPostedWhenTheRoomIsJoined(t *testing.T) {
 	w.writeRoster(next)
 	r.poll(t)
 	waitMetaJoined(t, tm)
-	for i := 0; i < announceWindow && w.announcePuts() < 1; i++ {
-		runtime.Gosched()
+	if !w.puts.Await(t, 1, testwait.Budget) {
+		t.FailNow()
 	}
 	if n := w.announcePuts(); n != 1 {
 		t.Fatalf("%d announces posted once the room was joined, want 1", n)
