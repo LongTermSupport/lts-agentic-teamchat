@@ -3,6 +3,11 @@
 // whatever its build constraints, and the packages it depends on are listed for each system and
 // cgo setting it is built for. The bus never speaks a mail protocol, so nothing it builds or tests
 // may pull in a mail client.
+//
+// Known limits: dependencies are listed for linux, darwin and windows only, so third-party code
+// that imports a client only for another system, or under a tag nothing sets, is unseen (the
+// module's own files are read for every constraint); and the walk is wider than the build on
+// purpose, testdata and nested modules included, so a banned import in a fixture is a finding.
 package importban
 
 import (

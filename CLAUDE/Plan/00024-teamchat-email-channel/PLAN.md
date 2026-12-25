@@ -267,8 +267,11 @@ owner then. Task 1.3 also waits on the ccy job runner.
   packages, a failing listing and an unparsable file being errors, and a sweep of this whole module,
   which reaches none. The standard-library names are proven packages by
   `internal/pkgexists.Named`; the third-party names are modules this one does not require, so the
-  sweep holds them. **Known limit: the list is names; a client nobody listed and whose path names
-  no protocol passes.**
+  sweep holds them. **Known limits: the list is names, so a client nobody listed and whose path
+  names no protocol passes; dependencies are listed for linux, darwin and windows only, so third-party
+  code that imports a client only for another system or under a tag nothing sets is unseen (the
+  module's own files are read for every constraint); and the walk reads every Go file under the
+  module, testdata and nested modules included, so a banned import in a fixture is a finding.**
 - [ ] ⬜ **Task 1.3**: the adapter's inbound path in its own repository: the sanitiser, the proxy
   job seam, the schema check (a strict parser: unknown keys refused, a size bound before
   parsing, since the credential holder parses model output) and the per-day budget (also per
