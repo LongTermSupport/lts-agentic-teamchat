@@ -3,6 +3,7 @@ package proto
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -139,6 +140,86 @@ func TestARoomOfAnotherKindOrTeamThanTheBundleNamesIsRefused(t *testing.T) {
 	for _, kind := range []string{"", PurposeMain, PurposeReports} {
 		mustRefuse(t, "kind "+kind, CheckMailRoom(s, testServer, "myteam", workerID, kind))
 	}
+}
+
+// Task 1.12's audit: one case per failed check that no case above reaches. Each is a room that has
+// every event from the admin and breaks one thing: an event that is repeated (the check wants a
+// single one, so a second from anyone is refused), a field that is missing or of the wrong kind in
+// the power levels or the link. A check that could not reach a verdict is a refusal.
+func TestARoomWithARepeatedOrMalformedEventIsRefused(t *testing.T) {
+	other := UserID("someone.9+desk.podman", testServer)
+	repeat := func(typ string, sender string) func([]StateEvent) []StateEvent {
+		return func(s []StateEvent) []StateEvent {
+			for _, ev := range s {
+				if ev.Type == typ && ev.StateKey == "" {
+					ev.Sender, ev.EventID = sender, "$again"
+					return append(slices.Clone(s), ev)
+				}
+			}
+			t.Fatalf("the state has no %s event", typ)
+			return s
+		}
+	}
+	inPower := func(f func(Value) Value) func([]StateEvent) []StateEvent {
+		return func(s []StateEvent) []StateEvent {
+			return with(s, PowerLevelsType, func(e StateEvent) *StateEvent { e.Content = f(e.Content); return &e })
+		}
+	}
+	inLink := func(f func(Value) Value) func([]StateEvent) []StateEvent {
+		return func(s []StateEvent) []StateEvent {
+			return with(s, LinkType, func(e StateEvent) *StateEvent { e.Content = f(e.Content); return &e })
+		}
+	}
+	setSelf := func(val Value) func(Value) Value {
+		return func(c Value) Value {
+			users, found := c.Get("users")
+			if !found {
+				t.Fatal("the power levels have no users")
+			}
+			return setKey(c, "users", setKey(users, workerID, val))
+		}
+	}
+	for name, mutate := range map[string]func([]StateEvent) []StateEvent{
+		"a second create event from the admin": repeat(CreateType, AdminID(testServer)),
+		"a second create event from another":   repeat(CreateType, other),
+		"a second power levels event":          repeat(PowerLevelsType, AdminID(testServer)),
+		"a second link event":                  repeat(LinkType, AdminID(testServer)),
+		"no users_default":                     inPower(func(c Value) Value { return dropKey(c, "users_default") }),
+		"users_default a string":               inPower(func(c Value) Value { return setKey(c, "users_default", Str("0")) }),
+		"no users":                             inPower(func(c Value) Value { return dropKey(c, "users") }),
+		"users not an object":                  inPower(func(c Value) Value { return setKey(c, "users", Str("x")) }),
+		"the account's level a string":         inPower(setSelf(Str("50"))),
+		"the link has no purpose":              inLink(func(c Value) Value { return dropKey(c, "purpose") }),
+		"the link's purpose is not a string":   inLink(func(c Value) Value { return setKey(c, "purpose", Int(1)) }),
+		"the link has no team":                 inLink(func(c Value) Value { return dropKey(c, "team") }),
+		"the link's team is not a string":      inLink(func(c Value) Value { return setKey(c, "team", Int(1)) }),
+	} {
+		err := CheckMailRoom(mutate(mailRoomState(t, PurposeMailIn)), testServer, "myteam", workerID, PurposeMailIn)
+		mustRefuse(t, name, err)
+		if err != nil && !strings.Contains(err.Error(), mailRoomAuditReasons[name]) {
+			t.Errorf("%s: refused for another reason: %v, want one naming %q", name, err, mailRoomAuditReasons[name])
+		}
+	}
+}
+
+// mailRoomAuditReasons is the part of the refusal each case of the audit must name, so a room
+// refused by some other check cannot stand for the one under test.
+var mailRoomAuditReasons = map[string]string{
+	"a second create event from the admin": "create event",
+	"a second create event from another":   "create event",
+	"a second power levels event":          "power levels",
+	"a second link event":                  "link event",
+	"no users_default":                     "users_default",
+	"no users":                             "list no users",
+	// A malformed field of the power levels is stopped by the invariants check before the later
+	// checks read it, so these three are refused there, and that is the reason they must name.
+	"users_default a string":             "break the design's invariants",
+	"users not an object":                "break the design's invariants",
+	"the account's level a string":       "break the design's invariants",
+	"the link has no purpose":            "does not say it is",
+	"the link's purpose is not a string": "does not say it is",
+	"the link has no team":               "does not name team",
+	"the link's team is not a string":    "does not name team",
 }
 
 // The check does not stand in for the mirror: MirrorOf takes only the admin's, so a room the check

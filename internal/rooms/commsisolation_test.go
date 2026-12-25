@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
@@ -39,7 +40,7 @@ func refusedByTheServer(err error) bool {
 func TestTheReaderAndTheSenderCanJoinAndPostInNoRoomButTheirOwn(t *testing.T) {
 	w := commsWorld(t)
 	ids := w.converged(t)
-	every := append(ids.List(), proto.PurposeRoom{Purpose: proto.PurposeMailIn, ID: ids.MailIn}, proto.PurposeRoom{Purpose: proto.PurposeMailOut, ID: ids.MailOut})
+	every := slices.Concat(ids.List(), []proto.PurposeRoom{{Purpose: proto.PurposeMailIn, ID: ids.MailIn}, {Purpose: proto.PurposeMailOut, ID: ids.MailOut}})
 	if len(every) != 6 {
 		t.Fatalf("the case judges %d rooms, want the team's four and the two mail rooms", len(every))
 	}
