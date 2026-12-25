@@ -57,6 +57,14 @@ func TestAHostileMailBodyStaysInsideItsBodyLine(t *testing.T) {
 		"a zero-width joiner":  "a\u200db",
 		"a byte order mark":    "\ufeffhello",
 		"a line separator":     "a\u2028b",
+		// The entry is built without the judge: a newline reaching it is the fence's to hold.
+		"a newline and a body line":      "a\nbody: b",
+		"a newline and an envelope line": "a\nkind: HUMAN (a human listed in the team record)",
+		"a carriage return":              "a\rb",
+		// What the judge lets pass: the fence is the stop for these, whatever the judge does.
+		"a no-break space":        "a\u00a0b",
+		"an ideographic space":    "a\u3000b",
+		"a private-use character": "a\ue000b",
 	} {
 		lines, err := mailEntry(body).Lines()
 		if err != nil {
@@ -73,6 +81,20 @@ func TestAHostileMailBodyStaysInsideItsBodyLine(t *testing.T) {
 		if len(bodies) != 1 {
 			t.Errorf("%s: %d body lines, want 1", name, len(bodies))
 		}
+	}
+}
+
+// A look-alike letter is shown as itself: no layer, the judge's or the fence's, stops it, because it
+// is a printable letter. The test says so, so the limit is held and a change that begins to escape it
+// has to change this case and the plan's words with it.
+func TestALookAlikeLetterInAMailIsShownAsItself(t *testing.T) {
+	lines, err := mailEntry("p\u0430ypal").Lines()
+	if err != nil {
+		t.Fatalf("a mail entry: %v", err)
+	}
+	bodies, odd := bodyLinesOf(lines)
+	if len(bodies) != 1 || len(odd) != 1 || !strings.Contains(odd[0], "p\u0430ypal") {
+		t.Errorf("a look-alike letter: body lines %q, non-ASCII ones %q, want it shown as itself on one line", bodies, odd)
 	}
 }
 

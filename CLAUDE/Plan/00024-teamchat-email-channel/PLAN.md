@@ -321,7 +321,9 @@ owner then. Task 1.3 also waits on the ccy job runner.
   five kinds of seat, a mail room failing closed until its rule exists). Delivering mail-in itself
   is built too, each rule test first, by these commits: the judge's rule (`proto/mailin.go`: the
   declared reader alone, the strict decode, the body held to the cap, no control or format
-  character; it does not stop other space or look-alike characters, which the fence stops) 7273b37f,
+  character; it does not stop other space or private-use characters, which the fence stops, nor a
+  look-alike letter, which is shown as itself and which no layer stops: a limit for Task 1.11 to
+  put to the owner) 7273b37f,
   a77575f1; the fence and the entry's own section d1e8971e; the cap of 64, held and never lost, and
   the forward catch-up 29f91c39, 3b690532 and the commits after it; the mark 82ff0de0 and after; an
   edit or a redaction after delivery 3b690532; the pending row whose event is gone cacdab86; the

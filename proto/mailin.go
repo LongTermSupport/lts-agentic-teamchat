@@ -17,9 +17,9 @@ const KindMail = "MAIL"
 // delivered again), a body of 1 to MaxText bytes of valid UTF-8 with no control character (a
 // newline included, and no format character or line or paragraph separator: the adapter posts a
 // plain short string). The reason is `size` for a body past the cap
-// and `schema` for anything else. What it does not stop: a no-break or ideographic space, a
-// homoglyph and a private-use character pass it; the fence that shows the body (the escape to
-// visible ASCII in one body line) is the stop for those.
+// and `schema` for anything else. What it does not stop: a no-break or ideographic space and a
+// private-use character pass it, and the fence that shows the body (the escape in one body line)
+// stops those; a look-alike letter passes it and is shown as itself, which no layer stops.
 func DecodeMail(content Value) (string, string) {
 	if content.kind != KindObject {
 		return "", ReasonSchema
