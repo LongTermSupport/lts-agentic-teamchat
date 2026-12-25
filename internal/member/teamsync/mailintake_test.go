@@ -1101,7 +1101,10 @@ func TestThePagerStartsAgainWhenTheReaderOrTheRoomChanges(t *testing.T) {
 	} {
 		p := held()
 		change(&p)
-		if p.from != "" || len(p.ready) != 0 || p.caught || p.markKnown || p.floorKnown || p.arrived != 0 || len(p.held) != 0 {
+		// The store's mail mark is the old reader's or the old room's place: the pager does not jump to
+		// it again (markKnown with no mark), or the new reader's earlier posts, or the new room's, would
+		// be passed unread. Mail already taken is not taken twice: it is held in the store by id.
+		if p.from != "" || len(p.ready) != 0 || p.caught || !p.markKnown || p.mark != nil || p.floorKnown || p.arrived != 0 || len(p.held) != 0 {
 			t.Errorf("%s: the pager was not started again: %+v", name, p)
 		}
 	}

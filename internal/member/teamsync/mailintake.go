@@ -236,7 +236,10 @@ func (p *mailPager) follow(reader, room string) {
 		// before the first catch-up is counted and stays.
 		p.reader, p.room = reader, room
 	default:
-		*p = mailPager{reader: reader, room: room}
+		// The store's mail mark is a place in the old reader's posts or the old room: it is not jumped
+		// to again, so the new reader's earlier posts (or the new room's) are read from the room's
+		// beginning past the floor. Mail the store holds by id is not taken twice.
+		*p = mailPager{reader: reader, room: room, markKnown: true}
 	}
 }
 
