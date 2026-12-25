@@ -216,8 +216,8 @@ func mirrorAfter(t *testing.T, r Roster) Mirror {
 // Plan 00024: the sender acts on a send request from the current coordinator. After a failover,
 // when the roster parks the coordinator and a stand-in holds the role, the mirror names the
 // stand-in: the stand-in's request is accepted and the old coordinator's is not. Before the
-// failover it is the other way round, and a direct message from a seat that is neither, a human's
-// message and the comms accounts' own messages are never a request.
+// failover it is the other way round, and a direct message from a seat that is neither and a
+// human's message are never a request (the comms accounts' own are held by the next case).
 func TestTheSenderActsOnTheCurrentCoordinatorsRequestAfterAFailover(t *testing.T) {
 	r := testRoster(t)
 	before := mirrorAfter(t, r)
@@ -241,6 +241,25 @@ func TestTheSenderActsOnTheCurrentCoordinatorsRequestAfterAFailover(t *testing.T
 	for name, sender := range map[string]string{"a worker seat": workerID, "a human": aliceID, "the parked seat": parkedID} {
 		if after.MayRequest(sender) {
 			t.Errorf("a message from %s (%q) was taken as a request", name, sender)
+		}
+	}
+}
+
+// Plan 00024: the reader, the sender and the room seat are workers of the roster, so none of them is
+// ever the coordinator whose request is acted on; the mirror of a roster that declares them names
+// the coordinator alone.
+func TestTheCommsAccountsAreNeverTheRequestingCoordinator(t *testing.T) {
+	r := withComms(testRoster(t))
+	m := mirrorAfter(t, r)
+	if !m.MayRequest(coordID) {
+		t.Fatalf("the mirror names %q, not the coordinator", m.Coordinator)
+	}
+	for name, account := range map[string]string{"the reader": r.Comms.Reader, "the sender": r.Comms.Sender, "the room seat": r.Comms.RoomSeat} {
+		if account == "" || account == coordID {
+			t.Fatalf("%s is %q in the test roster", name, account)
+		}
+		if m.MayRequest(account) {
+			t.Errorf("a message from %s (%q) was taken as a request", name, account)
 		}
 	}
 }

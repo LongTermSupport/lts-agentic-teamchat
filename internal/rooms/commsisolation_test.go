@@ -2,6 +2,8 @@ package rooms
 
 import (
 	"encoding/json"
+	"errors"
+	"net/http"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
@@ -23,6 +25,13 @@ func (w *world) memberOf(t *testing.T, id string) *matrix.Client {
 	return c
 }
 
+// refusedByTheServer is whether err is the homeserver's refusal (forbidden), not a transport failure
+// or an unknown room, so a refusal for another reason cannot stand for this one.
+func refusedByTheServer(err error) bool {
+	apiErr, ok := errors.AsType[*matrix.Error](err)
+	return ok && apiErr.Status == http.StatusForbidden && apiErr.Errcode == "M_FORBIDDEN"
+}
+
 // Plan 00024: the reader and the sender each belong to one room and to no other. Against the
 // homeserver, once the rooms are converged: the reader joins mail-in and is refused every other
 // room, to join and to post in; the sender likewise with mail-out. A room that is not theirs is
@@ -30,6 +39,15 @@ func (w *world) memberOf(t *testing.T, id string) *matrix.Client {
 func TestTheReaderAndTheSenderCanJoinAndPostInNoRoomButTheirOwn(t *testing.T) {
 	w := commsWorld(t)
 	ids := w.converged(t)
+	every := append(ids.List(), proto.PurposeRoom{Purpose: proto.PurposeMailIn, ID: ids.MailIn}, proto.PurposeRoom{Purpose: proto.PurposeMailOut, ID: ids.MailOut})
+	if len(every) != 6 {
+		t.Fatalf("the case judges %d rooms, want the team's four and the two mail rooms", len(every))
+	}
+	for _, room := range every {
+		if room.ID == "" {
+			t.Fatalf("the converged world has no %s room, so the case would judge fewer rooms than it names", room.Purpose)
+		}
+	}
 	for _, c := range []struct{ name, account, own string }{
 		{"the reader", reader, ids.MailIn},
 		{"the sender", sender, ids.MailOut},
@@ -38,12 +56,13 @@ func TestTheReaderAndTheSenderCanJoinAndPostInNoRoomButTheirOwn(t *testing.T) {
 		if _, err := client.Join(t.Context(), c.own); err != nil {
 			t.Fatalf("%s could not join its own room: %v", c.name, err)
 		}
-		for _, room := range append(ids.List(), proto.PurposeRoom{Purpose: proto.PurposeMailIn, ID: ids.MailIn}, proto.PurposeRoom{Purpose: proto.PurposeMailOut, ID: ids.MailOut}) {
-			if room.ID == "" || room.ID == c.own {
+		for _, room := range every {
+			if room.ID == c.own {
 				continue
 			}
-			if _, err := client.Join(t.Context(), room.ID); err == nil {
-				t.Errorf("%s joined the %s room", c.name, room.Purpose)
+			_, joinErr := client.Join(t.Context(), room.ID)
+			if !refusedByTheServer(joinErr) {
+				t.Errorf("%s was not refused by the server joining the %s room: %v", c.name, room.Purpose, joinErr)
 			}
 			txn, err := matrix.NewTxnID()
 			if err != nil {
@@ -53,8 +72,8 @@ func TestTheReaderAndTheSenderCanJoinAndPostInNoRoomButTheirOwn(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := client.Send(t.Context(), room.ID, proto.MessageType, txn, body); err == nil {
-				t.Errorf("%s posted in the %s room", c.name, room.Purpose)
+			if _, err := client.Send(t.Context(), room.ID, proto.MessageType, txn, body); !refusedByTheServer(err) {
+				t.Errorf("%s was not refused by the server posting in the %s room: %v", c.name, room.Purpose, err)
 			}
 		}
 		joined, err := client.JoinedRooms(t.Context())

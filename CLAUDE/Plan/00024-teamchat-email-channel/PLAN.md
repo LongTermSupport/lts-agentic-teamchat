@@ -273,6 +273,9 @@ owner then. Task 1.3 also waits on the ccy job runner.
   or one that differs only by architecture, is unseen (the module's own files are read for every
   constraint); and the walk reads every Go file under the
   module, testdata and nested modules included, so a banned import in a fixture is a finding.**
+  **Still open, moved to Task 1.6: "a reply draft never carries inbound text".** No code that
+  composes a draft exists in this repository, so a test here would pin nothing; it is delivered
+  as one H2 case of Task 1.6, and this task stays unticked until it is.
 - [ ] ⬜ **Task 1.3**: the adapter's inbound path in its own repository: the sanitiser, the proxy
   job seam, the schema check (a strict parser: unknown keys refused, a size bound before
   parsing, since the credential holder parses model output) and the per-day budget (also per
