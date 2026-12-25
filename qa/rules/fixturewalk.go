@@ -140,22 +140,10 @@ func foldVariants(root string, onDisk, modules []string, sources map[string][]by
 // foldUnreached type checks, directory by directory and as far as each checks, the files no load
 // reached, and puts a reason in raw for each whose directory did not check clean.
 func foldUnreached(root string, onDisk []string, sources map[string][]byte, raw, failed map[string]string) error {
-	byDir := map[string][]string{}
-	for _, path := range onDisk {
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return fmt.Errorf("fixture check: %s is not under %s: %w", path, root, err)
-		}
-		if _, done := sources[filepath.ToSlash(rel)]; done {
-			continue
-		}
-		byDir[filepath.Dir(path)] = append(byDir[filepath.Dir(path)], path)
+	byDir, dirs, err := unreachedByDir(root, onDisk, sources)
+	if err != nil {
+		return err
 	}
-	dirs := make([]string, 0, len(byDir))
-	for dir := range byDir {
-		dirs = append(dirs, dir)
-	}
-	sort.Strings(dirs)
 	for _, dir := range dirs {
 		names := make([]string, 0, len(byDir[dir]))
 		for _, path := range byDir[dir] {
@@ -173,17 +161,58 @@ func foldUnreached(root string, onDisk []string, sources map[string][]byte, raw,
 			rel = filepath.ToSlash(rel)
 			sources[rel] = fold.files[filepath.Base(path)]
 			if _, bad := failed[path]; bad || fold.typeErr != nil {
-				raw[rel] = rawReason(rel, path, failed)
-				if fold.typeErr != nil {
-					raw[rel] += "; its type check had errors, the first: " + oneLineText(fold.typeErr.Error())
-				}
-				if len(fold.unresolved) > 0 {
-					raw[rel] += "; imports that resolve nowhere: " + strings.Join(fold.unresolved, ", ")
-				}
+				raw[rel] = unreachedReason(rel, path, failed, fold)
 			}
 		}
 	}
 	return nil
+}
+
+// unreachedByDir groups the files no load reached by directory, and lists the directories in order.
+func unreachedByDir(root string, onDisk []string, sources map[string][]byte) (map[string][]string, []string, error) {
+	byDir := map[string][]string{}
+	for _, path := range onDisk {
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return nil, nil, fmt.Errorf("fixture check: %s is not under %s: %w", path, root, err)
+		}
+		if _, done := sources[filepath.ToSlash(rel)]; done {
+			continue
+		}
+		byDir[filepath.Dir(path)] = append(byDir[filepath.Dir(path)], path)
+	}
+	dirs := make([]string, 0, len(byDir))
+	for dir := range byDir {
+		dirs = append(dirs, dir)
+	}
+	sort.Strings(dirs)
+	return byDir, dirs, nil
+}
+
+// unreachedReason is why a file of a directory that did not check clean was not fully type checked.
+func unreachedReason(rel, path string, failed map[string]string, fold dirFold) string {
+	reason := rawReason(rel, path, failed)
+	if fold.typeErr != nil {
+		reason += "; its type check had errors, the first: " + oneLineText(fold.typeErr.Error())
+	}
+	if len(fold.unresolved) > 0 {
+		reason += "; imports that resolve nowhere: " + strings.Join(fold.unresolved, ", ")
+	}
+	if uses := usesIn(fold.uses, filepath.Base(path)); len(uses) > 0 {
+		reason += "; uses of an unresolved import: " + strings.Join(uses, ", ")
+	}
+	return reason
+}
+
+// usesIn is the uses ("file:line import-path") that belong to the file of that name.
+func usesIn(uses []string, name string) []string {
+	var out []string
+	for _, u := range uses {
+		if strings.HasPrefix(u, name+":") {
+			out = append(out, u)
+		}
+	}
+	return out
 }
 
 func inTestdata(rel string) bool {

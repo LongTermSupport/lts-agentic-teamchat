@@ -1,6 +1,6 @@
 # Plan 00031: one canonical list of clearly fake placeholder values
 
-**Status**: Not Started
+**Status**: In Progress
 **Created**: 2026-12-24
 **Owner**: dev
 **Priority**: High
@@ -99,6 +99,9 @@ is no longer the easy path.
   - **R5, the last success criterion has a check.** The run-time assembly of a credential-shaped
     value is found by the same analyzer (a concatenation whose parts form a secret-shaped value)
     and fails the gate.
+  - **A known limit of the fixture check.** A value built by a call (Join, Sprintf, a byte
+    slice, a reversal) is not judged; only constants are. A case pins this, so a later
+    widening turns it red on purpose.
   - **Order.** The list lands first; each consumer then bumps its pin. A change to a scanner
     configuration or allowlist is owner-bound and read as a loosening.
 

@@ -13,11 +13,21 @@ type execGitleaks struct {
 	verified bool
 }
 
-// verifiedGitleaks is the scanner at path after its version was checked against the locked one. It
-// is the only way to get a scanner that Scan accepts, so no scan runs on a binary of another version
-// or on one that prints none.
-func verifiedGitleaks(path, locked string) (execGitleaks, error) {
-	g := execGitleaks{path: path}
+// scannerName is the one name the scanner is started by; the gate puts the pinned release first on
+// PATH under it.
+const scannerName = "gitleaks"
+
+// verifiedGitleaks is the scanner found on PATH under its name, after its version was checked against
+// the locked one. The file that printed the version is the file every scan runs: the path is looked
+// up once and kept, so a binary put earlier on PATH afterwards takes no scan. It is the only way to
+// get a scanner that Scan accepts, so no scan runs on a binary of another version or on one that
+// prints none.
+func verifiedGitleaks(locked string) (execGitleaks, error) {
+	resolved, err := exec.LookPath(scannerName)
+	if err != nil {
+		return execGitleaks{}, fmt.Errorf("the secret scanner %s is not on PATH: %w", scannerName, err)
+	}
+	g := execGitleaks{path: resolved}
 	if err := checkGitleaksVersion(g, locked); err != nil {
 		return execGitleaks{}, err
 	}
@@ -25,15 +35,22 @@ func verifiedGitleaks(path, locked string) (execGitleaks, error) {
 	return g, nil
 }
 
-// command is the scanner started with the arguments given. The binary is the one found by looking
-// the path up, as the shell would, so a bare name is searched for on PATH and a name that is nowhere
-// is exec.ErrNotFound; the process is then described whole, rather than started from a variable.
+// command is the scanner started with the arguments given: the constant name and the arguments,
+// run from the resolved file. A scanner not yet verified is resolved here, as the shell would, so a
+// name that is nowhere is exec.ErrNotFound.
 func (g execGitleaks) command(args ...string) (*exec.Cmd, error) {
-	resolved, err := exec.LookPath(g.path)
-	if err != nil {
-		return nil, err
+	resolved := g.path
+	if !g.verified {
+		found, err := exec.LookPath(g.path)
+		if err != nil {
+			return nil, err
+		}
+		resolved = found
 	}
-	return &exec.Cmd{Path: resolved, Args: append([]string{g.path}, args...)}, nil
+	cmd := exec.Command(scannerName, append([]string{"--no-banner"}, args...)...)
+	cmd.Path = resolved
+	cmd.Err = nil
+	return cmd, nil
 }
 
 // Version runs `<path> version` and returns what it printed on standard output. A missing binary

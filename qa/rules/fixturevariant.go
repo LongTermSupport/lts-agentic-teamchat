@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"go/ast"
+	"go/build"
 	"go/build/constraint"
 	"go/importer"
 	"go/parser"
@@ -15,6 +16,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 
 	"golang.org/x/tools/go/packages"
 )
@@ -268,7 +270,7 @@ type treeImporter struct {
 }
 
 func newTreeImporter(fset *token.FileSet, dir string) (*treeImporter, error) {
-	real, ok := importer.ForCompiler(fset, "source", nil).(types.ImporterFrom)
+	source, ok := importer.ForCompiler(fset, "source", nil).(types.ImporterFrom)
 	if !ok {
 		return nil, errors.New("the source importer does not resolve an import from a directory")
 	}
@@ -276,22 +278,51 @@ func newTreeImporter(fset *token.FileSet, dir string) (*treeImporter, error) {
 		fset:     fset,
 		dir:      dir,
 		srcRoot:  srcRootOf(dir),
-		real:     real,
+		real:     source,
 		cache:    map[string]*types.Package{},
 		building: map[string]bool{},
 		missing:  map[string]bool{},
 	}, nil
 }
 
+// loaded holds what the loader returned for an import path as one module sees it, so a package
+// imported from many directories of a module is type checked once.
+var loaded sync.Map
+
 // fromModule type checks the package at an import path as the module of the importing directory
 // sees it (the source importer looks from the process's own directory, not from the file's).
 func fromModule(path, dir string) (*types.Package, bool) {
+	key := path + "\x00" + moduleRootOf(dir)
+	if cached, ok := loaded.Load(key); ok {
+		pkg, isPkg := cached.(*types.Package)
+		return pkg, isPkg && pkg != nil
+	}
 	cfg := &packages.Config{Mode: packages.NeedName | packages.NeedTypes | packages.NeedSyntax | packages.NeedTypesInfo | packages.NeedImports | packages.NeedDeps, Dir: dir}
 	pkgs, err := packages.Load(cfg, path)
 	if err != nil || len(pkgs) != 1 || pkgs[0].Types == nil || len(pkgs[0].Errors) > 0 {
+		loaded.Store(key, (*types.Package)(nil))
 		return nil, false
 	}
+	loaded.Store(key, pkgs[0].Types)
 	return pkgs[0].Types, true
+}
+
+// moduleRootOf is the nearest directory at or above dir that holds a go.mod, or dir itself when
+// none does.
+func moduleRootOf(dir string) string {
+	for d := dir; d != filepath.Dir(d); d = filepath.Dir(d) {
+		if _, err := os.Stat(filepath.Join(d, "go.mod")); err == nil {
+			return d
+		}
+	}
+	return dir
+}
+
+// inStdlib reports whether the path names a package of the standard library, which GOPATH layout
+// puts before anything of the tree.
+func inStdlib(path string) bool {
+	info, err := os.Stat(filepath.Join(build.Default.GOROOT, "src", filepath.FromSlash(path)))
+	return err == nil && info.IsDir()
 }
 
 // srcRootOf is the nearest enclosing directory named src that is under a testdata directory.
@@ -321,6 +352,12 @@ func (t *treeImporter) ImportFrom(path, dir string, mode types.ImportMode) (*typ
 	if pkg, ok := t.cache[path]; ok {
 		return pkg, nil
 	}
+	if inStdlib(path) {
+		if pkg, err := t.real.ImportFrom(path, dir, mode); err == nil {
+			t.cache[path] = pkg
+			return pkg, nil
+		}
+	}
 	if t.srcRoot != "" && !t.building[path] {
 		pkg, found, err := t.fromTree(path)
 		if err != nil {
@@ -331,15 +368,9 @@ func (t *treeImporter) ImportFrom(path, dir string, mode types.ImportMode) (*typ
 			return pkg, nil
 		}
 	}
-	// A path with a dot in its first element is a module's; any other is the standard library's or
-	// a path of the tree, which the source importer finds wherever it is run.
-	first, _, _ := strings.Cut(path, "/")
-	if strings.Contains(first, ".") {
-		if pkg, ok := fromModule(path, dir); ok {
-			t.cache[path] = pkg
-			return pkg, nil
-		}
-	} else if pkg, err := t.real.ImportFrom(path, dir, mode); err == nil {
+	// Any other path: a module of the importing file, as the loader sees it from that directory,
+	// whatever the path is called.
+	if pkg, ok := fromModule(path, dir); ok {
 		t.cache[path] = pkg
 		return pkg, nil
 	}
@@ -394,6 +425,33 @@ type dirFold struct {
 	files      map[string][]byte
 	typeErr    error
 	unresolved []string
+	uses       []string
+}
+
+// usesOfMissing lists, as "file:line import-path", each selector in the file that names a member of
+// an import that resolved nowhere: a value the fold could not see.
+func usesOfMissing(fset *token.FileSet, file *ast.File, name string, info *types.Info, missing map[string]bool) []string {
+	var out []string
+	ast.Inspect(file, func(n ast.Node) bool {
+		sel, ok := n.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		id, ok := sel.X.(*ast.Ident)
+		if !ok {
+			return true
+		}
+		pn, ok := info.Uses[id].(*types.PkgName)
+		if !ok || !missing[pn.Imported().Path()] {
+			return true
+		}
+		if _, typed := info.Types[sel]; typed {
+			return true
+		}
+		out = append(out, fmt.Sprintf("%s:%d %s", name, fset.Position(sel.Pos()).Line, pn.Imported().Path()))
+		return true
+	})
+	return out
 }
 
 // foldDirectory type checks the .go files of dir as the packages they declare, as far as they will
@@ -402,32 +460,20 @@ type dirFold struct {
 // the packages it imports still take their values. A file that does not parse is an error: it has
 // no verdict.
 func foldDirectory(dir string, wanted []string) (dirFold, error) {
-	entries, err := os.ReadDir(filepath.Clean(dir))
-	if err != nil {
-		return dirFold{}, fmt.Errorf("the directory %s could not be read: %w", dir, err)
-	}
 	fset := token.NewFileSet()
-	byPackage := map[string][]*ast.File{}
-	names := map[*ast.File]string{}
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") {
-			continue
-		}
-		file, err := parser.ParseFile(fset, filepath.Join(dir, e.Name()), nil, parser.ParseComments)
-		if err != nil {
-			return dirFold{}, fmt.Errorf("%s does not parse: %w", filepath.Join(dir, e.Name()), err)
-		}
-		byPackage[file.Name.Name] = append(byPackage[file.Name.Name], file)
-		names[file] = e.Name()
+	byPackage, names, err := parseDirectory(fset, dir)
+	if err != nil {
+		return dirFold{}, err
 	}
 	imp, err := newTreeImporter(fset, dir)
 	if err != nil {
 		return dirFold{}, err
 	}
 	out := dirFold{files: map[string][]byte{}}
+	var pending []pendingUse
 	for _, pkgName := range sortedPackageNames(byPackage) {
 		files := byPackage[pkgName]
-		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
+		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Uses: map[*ast.Ident]types.Object{}}
 		conf := types.Config{
 			Importer:    imp,
 			FakeImportC: true,
@@ -453,7 +499,11 @@ func foldDirectory(dir string, wanted []string) (dirFold, error) {
 				return dirFold{}, fmt.Errorf("%s: %w", filepath.Join(dir, names[file]), err)
 			}
 			out.files[names[file]] = folded
+			pending = append(pending, pendingUse{file: file, name: names[file], info: info, fset: fset})
 		}
+	}
+	for _, p := range pending {
+		out.uses = append(out.uses, usesOfMissing(p.fset, p.file, p.name, p.info, imp.missing)...)
 	}
 	for _, name := range wanted {
 		if _, ok := out.files[name]; !ok {
@@ -465,6 +515,38 @@ func foldDirectory(dir string, wanted []string) (dirFold, error) {
 	}
 	out.unresolved = sortedKeys(imp.missing)
 	return out, nil
+}
+
+// parseDirectory parses every .go file of dir, grouped by the package it declares, and names each
+// file. A file that does not parse is an error: it has no verdict.
+func parseDirectory(fset *token.FileSet, dir string) (map[string][]*ast.File, map[*ast.File]string, error) {
+	entries, err := os.ReadDir(filepath.Clean(dir))
+	if err != nil {
+		return nil, nil, fmt.Errorf("the directory %s could not be read: %w", dir, err)
+	}
+	byPackage := map[string][]*ast.File{}
+	names := map[*ast.File]string{}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, filepath.Join(dir, e.Name()), nil, parser.ParseComments)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%s does not parse: %w", filepath.Join(dir, e.Name()), err)
+		}
+		byPackage[file.Name.Name] = append(byPackage[file.Name.Name], file)
+		names[file] = e.Name()
+	}
+	return byPackage, names, nil
+}
+
+// pendingUse is a wanted file whose uses of unresolved imports are listed once every package of the
+// directory has been checked, since which imports are missing is known only then.
+type pendingUse struct {
+	file *ast.File
+	name string
+	info *types.Info
+	fset *token.FileSet
 }
 
 func sortedPackageNames(m map[string][]*ast.File) []string {

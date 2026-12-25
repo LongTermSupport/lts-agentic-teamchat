@@ -60,7 +60,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00028-breakout-rooms](00028-breakout-rooms/PLAN.md) — Not Started: a topic room for a human, the coordinator and chosen seats, opened, invited and closed by verb, permanent or temporary (issue 195)
 
-- [00031-one-canonical-list-of-clearly-fake-placeholder-values](00031-one-canonical-list-of-clearly-fake-placeholder-values/PLAN.md) — Not Started: one list of clearly fake token, address and host shapes that the safety scans always allow and every fixture uses, with a QA check that holds fixtures to it (issue 199)
+- [00031-one-canonical-list-of-clearly-fake-placeholder-values](00031-one-canonical-list-of-clearly-fake-placeholder-values/PLAN.md) — In Progress: one list of clearly fake token, address and host shapes that the safety scans always allow and every fixture uses, with a QA check that holds fixtures to it (issue 199)
 
 - [00032-the-full-QA-gate-gives-one-result-in-every-checkout](00032-the-full-QA-gate-gives-one-result-in-every-checkout/PLAN.md) — Not Started: the full gate gives the same result from a checkout and a worktree of the same commit, the cause found and named, with a detector that compares the file lists (issue 200)
 

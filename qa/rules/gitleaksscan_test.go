@@ -1,7 +1,9 @@
 package rules
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -14,15 +16,11 @@ import (
 // gitleaks does not get a verdict.
 func realGitleaks(t *testing.T) execGitleaks {
 	t.Helper()
-	path, err := exec.LookPath("gitleaks")
-	if err != nil {
-		t.Fatalf("the secret scanner is not on PATH, so the fixture check has no verdict: %v", err)
-	}
 	locked, err := lockedGitleaksVersion(pinnedToolsLock(t))
 	if err != nil {
 		t.Fatalf("the pinned scanner version is unknown: %v", err)
 	}
-	g, err := verifiedGitleaks(path, locked)
+	g, err := verifiedGitleaks(locked)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,12 +39,35 @@ func TestAScannerNotVerifiedRefusesToScan(t *testing.T) {
 }
 
 func TestVerifiedGitleaksRefusesAnotherVersion(t *testing.T) {
-	path, err := exec.LookPath("gitleaks")
-	if err != nil {
-		t.Fatalf("the secret scanner is not on PATH: %v", err)
-	}
-	if _, err := verifiedGitleaks(path, "0.0.0-not-the-locked-version"); err == nil {
+	if _, err := verifiedGitleaks("0.0.0-not-the-locked-version"); err == nil {
 		t.Fatal("a scanner of another version than the lock must not be accepted")
+	}
+}
+
+// The binary that printed the locked version is the one that scans: a binary of the same name put
+// earlier on PATH after the check must not take its place.
+func TestVerifiedGitleaksScansTheBinaryItVerified(t *testing.T) {
+	locked, err := lockedGitleaksVersion(pinnedToolsLock(t))
+	if err != nil {
+		t.Fatalf("the pinned scanner version is unknown: %v", err)
+	}
+	g, err := verifiedGitleaks(locked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The decoy is a link named like the scanner to a program that always fails: if a scan starts
+	// it, the scan fails, so a passing scan is the verified binary's.
+	failing, err := exec.LookPath("false")
+	if err != nil {
+		t.Fatalf("the failing program the decoy links to is not on PATH: %v", err)
+	}
+	decoyDir := t.TempDir()
+	if err := os.Symlink(failing, filepath.Join(decoyDir, "gitleaks")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", decoyDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if _, err := g.Scan(t.TempDir(), loadList(t).GitleaksConfig()); err != nil {
+		t.Fatalf("the scan must run the binary that was verified, wherever PATH now points: %v", err)
 	}
 }
 

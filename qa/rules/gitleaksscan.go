@@ -29,7 +29,7 @@ func (g execGitleaks) Scan(dir string, config []byte) (found []finding, err erro
 	if err := os.WriteFile(configPath, config, 0o600); err != nil {
 		return nil, fmt.Errorf("%s: its configuration was not written: %w", g.path, err)
 	}
-	cmd, err := g.command("dir", dir, "--config", configPath, "--report-format", "json", "--report-path", reportPath, "--redact", "--no-banner", "--exit-code", "0", "--ignore-gitleaks-allow")
+	cmd, err := g.command("dir", dir, "--config", configPath, "--report-format", "json", "--report-path", reportPath, "--redact", "--exit-code", "0", "--ignore-gitleaks-allow")
 	if err != nil {
 		return nil, fmt.Errorf("%s dir could not run: %w", g.path, err)
 	}

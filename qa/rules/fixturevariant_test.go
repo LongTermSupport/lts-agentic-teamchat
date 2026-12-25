@@ -179,6 +179,20 @@ func TestFoldDirectoryNamesWhatItCannotResolve(t *testing.T) {
 	}
 }
 
+// A name taken from an import that resolves nowhere is a value the fold cannot see: it is reported
+// by file, line and import path, and a name of the package itself is not.
+func TestFoldDirectoryReportsAUseOfAnUnresolvedImport(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"r_test.go": "package r\n\nimport \"github.com/nobody/nothing\"\n\nconst local = \"a\"\n\nvar k = local + \"b\"\n\nvar m = nothing.X + \"a\"\n"})
+	got, err := foldDirectory(dir, []string{"r_test.go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.uses, []string{"r_test.go:9 github.com/nobody/nothing"}) {
+		t.Fatalf("got %v", got.uses)
+	}
+}
+
 func TestVariantForTriesEveryPlatformWhenTheNamedOnesFail(t *testing.T) {
 	got, ok, err := variantFor("a_test.go", []byte("//go:build !linux\n\npackage a\n"), testPlatforms)
 	if err != nil || !ok {
