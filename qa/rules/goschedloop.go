@@ -175,40 +175,46 @@ func (s *yieldScan) isYield(call *ast.CallExpr) bool {
 // function literal or the Gosched value, that yield when called.
 func yieldingObjects(pass *analysis.Pass) map[types.Object]bool {
 	out := map[types.Object]bool{}
-	mark := func(id *ast.Ident, rhs ast.Expr) {
-		obj := pass.TypesInfo.ObjectOf(id)
-		if obj != nil && yieldsWhenCalled(pass, rhs) {
-			out[obj] = true
-		}
-	}
 	for _, f := range pass.Files {
 		ast.Inspect(f, func(n ast.Node) bool {
-			switch x := n.(type) {
-			case *ast.FuncDecl:
-				if x.Body != nil && bodyYields(pass, x.Body) {
-					if obj := pass.TypesInfo.ObjectOf(x.Name); obj != nil {
-						out[obj] = true
-					}
-				}
-			case *ast.AssignStmt:
-				if len(x.Lhs) == len(x.Rhs) {
-					for i, l := range x.Lhs {
-						if id, ok := l.(*ast.Ident); ok {
-							mark(id, x.Rhs[i])
-						}
-					}
-				}
-			case *ast.ValueSpec:
-				if len(x.Names) == len(x.Values) {
-					for i, id := range x.Names {
-						mark(id, x.Values[i])
-					}
-				}
-			}
+			markYielder(pass, out, n)
 			return true
 		})
 	}
 	return out
+}
+
+// markYielder adds to out what the node declares or assigns that yields when called.
+func markYielder(pass *analysis.Pass, out map[types.Object]bool, n ast.Node) {
+	mark := func(id *ast.Ident, rhs ast.Expr) {
+		if obj := pass.TypesInfo.ObjectOf(id); obj != nil && yieldsWhenCalled(pass, rhs) {
+			out[obj] = true
+		}
+	}
+	switch x := n.(type) {
+	case *ast.FuncDecl:
+		if x.Body != nil && bodyYields(pass, x.Body) {
+			if obj := pass.TypesInfo.ObjectOf(x.Name); obj != nil {
+				out[obj] = true
+			}
+		}
+	case *ast.AssignStmt:
+		if len(x.Lhs) != len(x.Rhs) {
+			return
+		}
+		for i, l := range x.Lhs {
+			if id, ok := l.(*ast.Ident); ok {
+				mark(id, x.Rhs[i])
+			}
+		}
+	case *ast.ValueSpec:
+		if len(x.Names) != len(x.Values) {
+			return
+		}
+		for i, id := range x.Names {
+			mark(id, x.Values[i])
+		}
+	}
 }
 
 func yieldsWhenCalled(pass *analysis.Pass, e ast.Expr) bool {
