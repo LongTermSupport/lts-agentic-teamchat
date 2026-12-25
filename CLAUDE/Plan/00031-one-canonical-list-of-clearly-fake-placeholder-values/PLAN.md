@@ -121,8 +121,18 @@ is no longer the easy path.
 - [ ] ⬜ **Task 3.1**: the QA check on fixtures, red on an unlisted secret-shaped literal, blocking in
   the gate; each repository's current fixtures swept and moved to listed patterns. The design is
   [DESIGN-3-1.md](DESIGN-3-1.md); no code until the independent reviewer has read it.
+  - Root problem: a fixture value that looks like a credential trips the secret scan, and the usual
+    escape was to assemble it at run time or to exclude it, which hides the class.
+  - What stops it coming back: the `rules` package of `qa/` runs the real, version-verified secret
+    scan over every `_test.go` file on disk, constants folded whole, blocking in the gate; the
+    only values it passes are the listed shapes. Built on `ci/fixtures-31`; its landing waits on
+    the named wait above.
 - [ ] ⬜ **Task 3.2**: the documentation says where the list is and that a fixture starts there; the
   run-time assembly in the failover test is removed.
+  - Root problem: nobody was told where clearly fake values come from, so each fixture invented one.
+  - What stops it coming back: the line in the project rules (public-repository section) and the
+    check's own failure text, which names the listed shapes to use. The failover test's run-time
+    assembly is gone (constants, found by the same check).
 
 ## Success Criteria
 
