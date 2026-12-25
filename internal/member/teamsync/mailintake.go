@@ -216,6 +216,25 @@ type mailPager struct {
 	// already and is not this one's business.
 	mark                  *state.MailMark
 	markKnown, markPassed bool
+	// reader and room are the reader's account and the mail-in room the cursor above belongs to: it
+	// is a place in one reader's posts in one room.
+	reader, room string
+}
+
+// follow starts the pager again when the reader or the mail-in room is not the one it was reading: what
+// the cursor passed says nothing of what another reader's posts, or another room, hold, and the
+// events the old reader's filter never fetched would otherwise stay unread for good. The same reader
+// and room leave it as it is.
+func (p *mailPager) follow(reader, room string) {
+	switch {
+	case p.reader == reader && p.room == room:
+	case p.reader == "" && p.room == "":
+		// A pager that has read nothing yet only learns whose posts it is to read: what the sync took
+		// before the first catch-up is counted and stays.
+		p.reader, p.room = reader, room
+	default:
+		*p = mailPager{reader: reader, room: room}
+	}
 }
 
 // waiting is how many mail the seat still has to take or find: the page in hand, the events that
@@ -240,6 +259,7 @@ func (s *sess) mailCatchUp(ctx context.Context, j *judged, room string) error {
 	if mailTaken(j.batch) > 0 {
 		return nil
 	}
+	s.t.mailPager.follow(s.roster.Comms.Reader, room)
 	if ok, err := s.mailFloorReady(ctx, j.now); err != nil || !ok {
 		return err
 	}
@@ -297,11 +317,13 @@ func (s *sess) mailTakeChunk(ctx context.Context, j *judged, room string, free i
 	p := &s.t.mailPager
 	n := min(len(p.ready), free)
 	taking := p.ready[:n]
-	p.ready = p.ready[n:]
 	jr, err := s.judgeRoom(ctx, j, roomJudge{room: room, purpose: proto.PurposeMailIn, events: taking, res: s.t.mres})
 	if err != nil {
+		// The page stays in hand: the pass is retried, and a mail let go of before the judge answered
+		// would be found again only by a restart.
 		return err
 	}
+	p.ready = p.ready[n:]
 	// The page is read from the cursor, oldest first, and the cap stops the taking at its first refusal.
 	p.arrived += s.takeMail(j, jr, true)
 	return nil
@@ -333,6 +355,10 @@ func (s *sess) mailFloorReady(ctx context.Context, now int64) (bool, error) {
 		return false, err
 	}
 	p.floorMS, p.floorRev, p.floorKnown, p.floorFault = floor, s.roster.Rev, true, false
+	// The page in hand was kept under an earlier floor: a floor that moved later must take out of it the
+	// mail from before the new one, or the seat takes text the floor was to keep out. (What the cap
+	// held is only counted by id and is read again, under this floor, by the catch-up.)
+	p.ready = slices.DeleteFunc(p.ready, func(raw json.RawMessage) bool { return before(raw, floor) })
 	s.t.setMailFault("")
 	return true, nil
 }
@@ -532,13 +558,17 @@ func (s *sess) mailFloor(ctx context.Context) (int64, error) {
 	req := matrix.MessagesRequest{Dir: matrix.Backward, Limit: pageSize, Types: []string{proto.RosterType}}
 	_, err := matrix.ReadPages(ctx, s.c, s.a.MainRoom, req, pages, func(page matrix.MessagesPage) (bool, error) {
 		for _, raw := range page.Chunk {
-			ms, kind := s.rosterFloorEvent(raw)
+			ms, kind, readErr := s.rosterFloorEvent(raw)
 			switch kind {
 			case floorEnded:
 				return true, nil
 			case floorDeclared:
 				floor = ms
 			case floorSkipped:
+			case floorUnreadable:
+				// Neither a naming nor a leaving: ending the run here would move the floor to a later
+				// declaration and lose the mail posted between, so the floor is not found.
+				return false, fmt.Errorf("%w: a roster event of main's history cannot be read: %v", errMailFloor, readErr)
 			}
 		}
 		return false, nil
@@ -571,26 +601,33 @@ const (
 	// floorSkipped is an event another sender posted: no declaration, and no end of the run. The
 	// homeserver refuses a member's roster event, so this holds the line should it ever hold one.
 	floorSkipped
+	// floorUnreadable is an admin event that does not parse, has no content or does not decode as a
+	// roster: neither a naming of this seat nor a leaving of it, so the run does not end there.
+	floorUnreadable
 )
 
-// rosterFloorEvent classifies one event of main's roster history, with its homeserver time.
-func (s *sess) rosterFloorEvent(raw json.RawMessage) (int64, rosterFloor) {
+// rosterFloorEvent classifies one event of main's roster history, with its homeserver time, and the
+// error that made it unreadable when it is.
+func (s *sess) rosterFloorEvent(raw json.RawMessage) (int64, rosterFloor, error) {
 	v, err := proto.Parse(raw)
 	if err != nil {
-		return 0, floorEnded
+		return 0, floorUnreadable, err
 	}
 	if sender := str(v, "sender"); proto.ClassifyUserID(sender, s.a.Server) != proto.IDAdmin {
-		return 0, floorSkipped
+		return 0, floorSkipped, nil
 	}
 	content, ok := v.Get("content")
 	if !ok {
-		return 0, floorEnded
+		return 0, floorUnreadable, errors.New("it has no content")
 	}
 	r, err := proto.DecodeRoster(content, s.a.Server, s.a.Team, s.a.MainRoom)
-	if err != nil || r.Comms.RoomSeat != s.a.Self {
-		return 0, floorEnded
+	if err != nil {
+		return 0, floorUnreadable, err
 	}
-	return originTs(v), floorDeclared
+	if r.Comms.RoomSeat != s.a.Self {
+		return 0, floorEnded, nil
+	}
+	return originTs(v), floorDeclared, nil
 }
 
 // floorFound is nil when a roster naming this seat was found, an error when none was.

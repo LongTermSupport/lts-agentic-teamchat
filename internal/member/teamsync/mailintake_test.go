@@ -944,15 +944,20 @@ func TestOnlyTheAdminsRosterEventsAreDeclarations(t *testing.T) {
 		raw  json.RawMessage
 		want rosterFloor
 	}{
-		"the admin names the seat":       {event(adminID, full), floorDeclared},
-		"the admin's roster names none":  {event(adminID, bare), floorEnded},
-		"another sender names the seat":  {event(user(deaf), full), floorSkipped},
-		"another sender names no seat":   {event(user(deaf), bare), floorSkipped},
-		"an event that does not parse":   {json.RawMessage(`{"type":"x"`), floorEnded},
-		"an admin event with no content": {json.RawMessage(`{"type":"` + proto.RosterType + `","sender":"` + adminID + `"}`), floorEnded},
+		"the admin names the seat":         {event(adminID, full), floorDeclared},
+		"the admin's roster names none":    {event(adminID, bare), floorEnded},
+		"another sender names the seat":    {event(user(deaf), full), floorSkipped},
+		"another sender names no seat":     {event(user(deaf), bare), floorSkipped},
+		"an event that does not parse":     {json.RawMessage(`{"type":"x"`), floorUnreadable},
+		"an admin event with no content":   {json.RawMessage(`{"type":"` + proto.RosterType + `","sender":"` + adminID + `"}`), floorUnreadable},
+		"an admin event that is no roster": {json.RawMessage(`{"type":"` + proto.RosterType + `","sender":"` + adminID + `","content":{"not":"a roster"}}`), floorUnreadable},
 	} {
-		if _, got := s.rosterFloorEvent(tc.raw); got != tc.want {
+		_, got, readErr := s.rosterFloorEvent(tc.raw)
+		if got != tc.want {
 			t.Errorf("%s: classified %v, want %v", name, got, tc.want)
+		}
+		if (readErr != nil) != (tc.want == floorUnreadable) {
+			t.Errorf("%s: error %v, want one exactly for an event that cannot be read", name, readErr)
 		}
 	}
 }
@@ -1036,6 +1041,128 @@ func TestTakeMailCountsARedactionAndAppliesNone(t *testing.T) {
 	if len(j.batch.Redacts) != 0 || len(j.batch.Items) != 0 || j.batch.Counts.Redacted != 1 {
 		t.Errorf("the batch after a redaction: redacts %v, items %d, counted %d; want none applied and one counted",
 			j.batch.Redacts, len(j.batch.Items), j.batch.Counts.Redacted)
+	}
+}
+
+// The floor keeps out mail posted before the seat was declared. A page already in hand was kept under
+// the floor of the earlier revision: when the roster is re-declared and the floor moves later, mail in
+// hand from before the new floor must go, or the seat takes text the floor was to keep out.
+func TestAFloorThatMovesLaterDropsTheMailInHandFromBeforeIt(t *testing.T) {
+	w := newCommsWorld(t)
+	w.asRoomSeat()
+	w.writeMirror()
+	w.readerJoinsMailIn()
+	w.undeclareThenDeclare(func() {})
+	tm := w.newTeam()
+	s := w.seatSession(tm)
+	s.roster.Rev = 1
+	if ok, err := s.mailFloorReady(t.Context(), 0); err != nil || !ok {
+		t.Fatalf("the first floor was not found: %v %v", ok, err)
+	}
+	first := tm.mailPager.floorMS
+	mail := func(id string, ts int64) json.RawMessage {
+		return json.RawMessage(fmt.Sprintf(`{"type":"m.room.message","event_id":%q,"sender":%q,"origin_server_ts":%d,"content":{"msgtype":"m.text","body":"hi"}}`,
+			id, w.roster.Comms.Reader, ts))
+	}
+	old := "$" + strings.Repeat("o", 43)
+	tm.mailPager.ready = []json.RawMessage{mail(old, first)}
+	w.undeclareThenDeclare(func() {})
+	s.roster.Rev = 2
+	if ok, err := s.mailFloorReady(t.Context(), 0); err != nil || !ok {
+		t.Fatalf("the later floor was not found: %v %v", ok, err)
+	}
+	if tm.mailPager.floorMS <= first {
+		t.Fatalf("the floor is %d, want it moved past %d", tm.mailPager.floorMS, first)
+	}
+	if n := len(tm.mailPager.ready); n != 0 {
+		t.Errorf("%d mail from before the new floor are still in hand, want none", n)
+	}
+}
+
+// The cursor reads one reader's posts in one room. A roster that names another reader, or another
+// mail-in room, makes what the cursor passed no measure of what the new reader or room holds, so the
+// pager starts again; a roster that names the same ones leaves it where it is.
+func TestThePagerStartsAgainWhenTheReaderOrTheRoomChanges(t *testing.T) {
+	held := func() mailPager {
+		p := mailPager{reader: "@reader:a", room: "!room:a"}
+		p.from, p.caught, p.markKnown, p.floorKnown, p.floorMS, p.arrived = "tok", true, true, true, 5, 2
+		p.ready = []json.RawMessage{json.RawMessage(`{}`)}
+		p.hold("$held")
+		return p
+	}
+	same := held()
+	same.follow("@reader:a", "!room:a")
+	if same.from != "tok" || len(same.ready) != 1 || !same.floorKnown {
+		t.Errorf("the same reader and room reset the pager: %+v", same)
+	}
+	for name, change := range map[string]func(*mailPager){
+		"another reader": func(p *mailPager) { p.follow("@other:a", "!room:a") },
+		"another room":   func(p *mailPager) { p.follow("@reader:a", "!other:a") },
+	} {
+		p := held()
+		change(&p)
+		if p.from != "" || len(p.ready) != 0 || p.caught || p.markKnown || p.floorKnown || p.arrived != 0 || len(p.held) != 0 {
+			t.Errorf("%s: the pager was not started again: %+v", name, p)
+		}
+	}
+}
+
+// A roster event of the admin's that cannot be read is neither a naming of the seat nor a leaving of
+// it: in the middle of the run of declarations it must not end the run as a leaving would, which moves
+// the floor to the later declaration and loses the mail posted between. The floor is a named fault
+// instead, the mail is not read, and nothing is lost.
+func TestARosterEventThatCannotBeReadIsAFloorFaultNotTheEndOfTheRun(t *testing.T) {
+	w := newCommsWorld(t)
+	w.asRoomSeat()
+	w.writeMirror()
+	w.readerJoinsMailIn()
+	w.clk.Advance(time.Second)
+	w.writeRoster(w.roster)
+	w.clk.Advance(time.Second)
+	if _, err := w.admin().PutState(t.Context(), w.main, proto.RosterType, "", json.RawMessage(`{"not":"a roster"}`)); err != nil {
+		t.Fatalf("the unreadable roster event: %v", err)
+	}
+	w.clk.Advance(time.Second)
+	w.writeRoster(w.roster)
+	tm := w.newTeam()
+	s := w.seatSession(tm)
+	ok, err := s.mailFloorReady(t.Context(), 0)
+	if err != nil {
+		t.Fatalf("an unreadable event failed the pass: %v", err)
+	}
+	if ok || !strings.Contains(tm.healthNow().MailFault, "cannot be read") {
+		t.Errorf("ready %v, fault %q: want no floor, and the fault naming the event that cannot be read", ok, tm.healthNow().MailFault)
+	}
+}
+
+// A page in hand is cut only once the judge has answered: a pass whose judge fails is retried, and
+// the retry must find the same mail in hand, not a pager that has already let it go.
+func TestAMailTheJudgeFailedOnIsStillInHandForTheRetry(t *testing.T) {
+	w := newCommsWorld(t)
+	w.asRoomSeat()
+	w.writeMirror()
+	w.readerJoinsMailIn()
+	tm := w.newTeam()
+	s := w.seatSession(tm)
+	id := "$" + strings.Repeat("d", 43)
+	raw := json.RawMessage(fmt.Sprintf(`{"type":"m.room.message","event_id":%q,"sender":%q,"origin_server_ts":%d,"content":{"msgtype":"m.text","body":"hi"}}`,
+		id, w.roster.Comms.Reader, 1))
+	tm.mailPager.ready = []json.RawMessage{raw}
+	w.eng.mu.Lock()
+	w.eng.viewErr = errors.New("the engine's view failed")
+	w.eng.mu.Unlock()
+	if err := s.mailTakeChunk(t.Context(), &judged{}, w.ids.MailIn, 1); err == nil {
+		t.Fatal("the judge's failure was not returned")
+	}
+	if n := len(tm.mailPager.ready); n != 1 {
+		t.Fatalf("after the judge failed %d mail are in hand, want the 1 it failed on, for the retry", n)
+	}
+	j := &judged{}
+	if err := s.mailTakeChunk(t.Context(), j, w.ids.MailIn, 1); err != nil {
+		t.Fatalf("the retry: %v", err)
+	}
+	if n := len(tm.mailPager.ready); n != 0 {
+		t.Errorf("after the retry %d mail are still in hand, want none", n)
 	}
 }
 

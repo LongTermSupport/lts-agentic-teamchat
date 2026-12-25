@@ -443,13 +443,15 @@ type fakeEngine struct {
 	store      *state.Store
 	related    map[string]proto.Related
 	persistErr func(team.Batch) error
-	health     []team.Health
-	resets     []int64
-	begun      int
-	views      int
-	persisted  int
-	batches    chan team.Batch
-	healthed   chan struct{}
+	// viewErr fails the next View, once.
+	viewErr   error
+	health    []team.Health
+	resets    []int64
+	begun     int
+	views     int
+	persisted int
+	batches   chan team.Batch
+	healthed  chan struct{}
 	// own are the outbox's pings View gives as OwnPings.
 	own map[string]proto.OwnPing
 	// saves are the revs SaveRoster was given, contents their contents; saveErr fails each.
@@ -488,6 +490,10 @@ func (e *fakeEngine) View(_ paths.TeamID, ids, relations []string, _ proto.Roste
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.views++
+	if err := e.viewErr; err != nil {
+		e.viewErr = nil
+		return team.View{}, err
+	}
 	v := team.View{SeenIDs: map[string]bool{}, Events: map[string]proto.Related{}, OwnPings: maps.Clone(e.own)}
 	if e.store == nil {
 		return v, nil
