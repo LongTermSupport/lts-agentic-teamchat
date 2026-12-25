@@ -17,7 +17,9 @@ const KindMail = "MAIL"
 // delivered again), a body of 1 to MaxText bytes of valid UTF-8 with no control character (a
 // newline included, and no format character or line or paragraph separator: the adapter posts a
 // plain short string). The reason is `size` for a body past the cap
-// and `schema` for anything else.
+// and `schema` for anything else. What it does not stop: a no-break or ideographic space, a
+// homoglyph and a private-use character pass it; the fence that shows the body (the escape to
+// visible ASCII in one body line) is the stop for those.
 func DecodeMail(content Value) (string, string) {
 	if content.kind != KindObject {
 		return "", ReasonSchema
@@ -55,7 +57,7 @@ func notPlainMailRune(r rune) bool {
 // sender is dropped for it before a byte of the content is parsed; a body the strict decoder
 // refuses is dropped with its reason; the rest is delivered as mail.
 func (j Judge) mailIn(v Verdict) Verdict {
-	if v.Event.Sender != j.Roster.Comms.Reader {
+	if j.Roster.Comms.Reader == "" || v.Event.Sender != j.Roster.Comms.Reader {
 		return drop(v, ReasonSender)
 	}
 	body, reason := DecodeMail(v.Event.Content)

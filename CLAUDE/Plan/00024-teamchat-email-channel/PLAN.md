@@ -318,8 +318,15 @@ owner then. Task 1.3 also waits on the ccy job runner.
   per mail by the session; main's power levels the plain form for every team; and the hold: the
   room seat's bundle is refused at issue while the owner's choice below is open; and the read set
   (`proto.ReadPurposes`, the judge refusing any room a seat's kind does not read, one table over
-  five kinds of seat, a mail room failing closed until its rule exists). To build: delivering
-  mail-in itself, as ROOMS-DESIGN.md sets out ("Delivering mail-in to the room seat", ruled by the
+  five kinds of seat, a mail room failing closed until its rule exists). Delivering mail-in itself
+  is built too, each rule test first, by these commits: the judge's rule (`proto/mailin.go`: the
+  declared reader alone, the strict decode, the body held to the cap, no control or format
+  character; it does not stop other space or look-alike characters, which the fence stops) 7273b37f,
+  a77575f1; the fence and the entry's own section d1e8971e; the cap of 64, held and never lost, and
+  the forward catch-up 29f91c39, 3b690532 and the commits after it; the mark 82ff0de0 and after; an
+  edit or a redaction after delivery 3b690532; the pending row whose event is gone cacdab86; the
+  fresh store 2e26b311; the flood of refused mail, one counted line a pass 01daa967. What remains of
+  it is the going live, which is Task 1.11's. The design, ROOMS-DESIGN.md sets out ("Delivering mail-in to the room seat", ruled by the
   coordinator on 25 December as delivery plumbing only, with going live still the owner's through
   Task 1.11; the judge fails closed, so anything it cannot classify is dropped and never shown; the
   independent security review of Task 1.5 names this path), with recv, inbox and wait serving mail-in only; the hold lifts only with

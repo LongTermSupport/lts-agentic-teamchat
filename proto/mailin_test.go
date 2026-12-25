@@ -26,6 +26,20 @@ func TestTheReadersTextInMailInIsDeliveredToTheRoomSeatAsMail(t *testing.T) {
 	}
 }
 
+// A roster that declares no reader delivers no mail: the rule is not left to the classification two
+// calls before it, so an empty sender cannot equal an empty reader. The rule is asked directly,
+// with an event whose sender is empty and one whose sender is a listed account.
+func TestARosterWithNoReaderDeliversNoMail(t *testing.T) {
+	j, _ := mailSeatJudge(t)
+	j.Roster.Comms.Reader = ""
+	for name, sender := range map[string]string{"an empty sender": "", "the coordinator": coordID} {
+		v := j.mailIn(Verdict{Event: Event{Sender: sender, Content: mustParse(t, `{"msgtype":"m.text","body":"hello"}`)}})
+		if v.Outcome != Drop || v.Reason != ReasonSender {
+			t.Errorf("%s: %+v, want a drop for the sender", name, v)
+		}
+	}
+}
+
 // Only the declared reader posts mail: anyone else's event is dropped for its sender before any of
 // its content is read, so a wrongly invited account cannot reach the parser.
 func TestAnythingButTheReadersPostInMailInIsDroppedForItsSender(t *testing.T) {
