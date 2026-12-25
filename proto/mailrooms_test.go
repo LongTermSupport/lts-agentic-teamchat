@@ -130,6 +130,30 @@ func TestRosterCommsRoundTripsAndIsAbsentByDefault(t *testing.T) {
 	}
 }
 
+// Plan 00024 Task 1.2: the reader, the sender and the room seat are ordinary workers of the
+// members list. No role was added for them, so a reader from before the comms key (which knows only
+// the coordinator and the rest) shows each as a worker whose entry carries authority none, and the
+// corpus of envelopes, which has no such role, does not change.
+func TestTheCommsAccountsAreOrdinaryWorkersWithAuthorityNone(t *testing.T) {
+	back, err := DecodeRoster(withComms(testRoster(t)).Encode(), testServer, testTeam, mainRoom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, id := range map[string]string{"reader": back.Comms.Reader, "sender": back.Comms.Sender, "room seat": back.Comms.RoomSeat} {
+		member, ok := back.Members[id]
+		if !ok {
+			t.Fatalf("the %s is no member of the roster", name)
+		}
+		if member.Role != RoleWorker {
+			t.Errorf("the %s has role %q: no role of its own may be added for it", name, member.Role)
+		}
+		e := peerEntry()
+		e.Copy = nil
+		e.From, e.Role = envWorker, member.Role
+		wantLines(t, name, mustLines(t, e)[9:10], "authority: "+AuthorityPeer)
+	}
+}
+
 func TestRosterCommsRefusesWhatCannotWork(t *testing.T) {
 	r := testRoster(t)
 	cases := map[string]func(*Roster){
