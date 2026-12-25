@@ -245,7 +245,7 @@ func (b banning) listDependencies(ctx context.Context, dir string, patterns []st
 		if len(parts) != 4 {
 			return fmt.Errorf("importban: a listing line has no four parts: %q", line)
 		}
-		if parts[3] != "" && !strings.Contains(parts[3], noFilesForSystem) && !(cgo == "0" && strings.Contains(parts[3], needsCgo)) {
+		if listingFailed(parts[3], cgo) {
 			return fmt.Errorf("importban: %s did not load for %s with cgo %s: %s", parts[0], goos, cgo, parts[3])
 		}
 		if underDir(parts[1], dir) {
@@ -258,6 +258,18 @@ func (b banning) listDependencies(ctx context.Context, dir string, patterns []st
 		}
 	}
 	return nil
+}
+
+// listingFailed is whether a package's listing error is a failure: any error is, bar a package with
+// no file for the system (noFilesForSystem) and, with cgo off, a system built only with cgo (needsCgo).
+func listingFailed(listingErr, cgo string) bool {
+	switch {
+	case listingErr == "", strings.Contains(listingErr, noFilesForSystem):
+		return false
+	case cgo == "0" && strings.Contains(listingErr, needsCgo):
+		return false
+	}
+	return true
 }
 
 // underDir reports whether path is dir or lies under it.

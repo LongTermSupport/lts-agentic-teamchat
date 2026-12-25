@@ -75,15 +75,47 @@ func TestTheRoomSeatPostsAMailNoticeForARealMailInEventAsAMessage(t *testing.T) 
 	}
 }
 
+// noticeShowsMail is the verdict on a posted notice: the problem with it (what of the mail it
+// shows, or what of its fixed form it lacks), or "" when it is the event's id and the kind's fixed
+// line and none of the mail. It is its own function so its refusal is proved on a hand-made post,
+// whatever the guards before the post do.
+func noticeShowsMail(post, marker, kind, event string) string {
+	switch {
+	case strings.Contains(post, marker):
+		return "carries the mail's text"
+	case !strings.Contains(post, proto.MailNoticeLine(kind)) || !strings.Contains(post, event):
+		return "lacks its fixed line or the event's id"
+	}
+	return ""
+}
+
+// The verdict fires on its own: a post carrying the marker, in its body or elsewhere, is refused;
+// one with only the fixed line and the id is not; and one missing either of those is refused too.
+func TestTheNoticeVerdictFiresOnAPostThatCarriesTheMail(t *testing.T) {
+	const marker = "WIRE-THE-MONEY-MARKER"
+	const event = "$event70"
+	line := proto.MailNoticeLine(proto.MailNew)
+	for name, c := range map[string]struct{ post, want string }{
+		"the fixed line and the id":        {`{"body":"` + line + `","event":"` + event + `"}`, ""},
+		"the marker in the body":           {`{"body":"` + line + ` ` + marker + `","event":"` + event + `"}`, "carries the mail's text"},
+		"the marker in a field of its own": {`{"body":"` + line + `","event":"` + event + `","subject":"` + marker + `"}`, "carries the mail's text"},
+		"no fixed line":                    {`{"body":"x","event":"` + event + `"}`, "lacks its fixed line"},
+		"no event id":                      {`{"body":"` + line + `"}`, "lacks its fixed line"},
+	} {
+		if got := noticeShowsMail(c.post, marker, proto.MailNew, event); !strings.Contains(got, c.want) || (c.want == "") != (got == "") {
+			t.Errorf("%s: verdict %q, want one naming %q", name, got, c.want)
+		}
+	}
+}
+
 // Plan 00024 Task 1.6, the case moved here from Task 1.2 ("a reply draft never carries inbound
 // text"): the seat reads text an outsider wrote, and the one thing it posts for a mail carries none
 // of it, whichever kind of notice it is. The mail-in event holds a marker the notice must never
 // show, in its body and in a field of its own; what is posted is the event's id and the kind's fixed
 // line, and nothing else of the mail. This case is the last line, not the only one: the mail's body
 // read into the posted line is stopped before the post by the notice builder's strict decode and by
-// the send path's form check, so the marker assertion below is reached only if both were weakened
-// (planted once with the strict decode off: the send path's form check still refused the post, and
-// the case went red there, so the marker assertion itself has not been seen to fire).
+// the send path's form check, so the verdict below is reached with a leaking post only if both were
+// weakened; that the verdict fires is proved apart, on a hand-made post, by the case before this one.
 func TestAMailNoticeOfAnyKindCarriesNoWordOfTheMail(t *testing.T) {
 	const marker = "WIRE-THE-MONEY-MARKER"
 	for _, kind := range proto.MailNoticeKinds {
@@ -101,12 +133,8 @@ func TestAMailNoticeOfAnyKindCarriesNoWordOfTheMail(t *testing.T) {
 			if len(contents) != 1 {
 				t.Fatalf("%d posts, want one", len(contents))
 			}
-			got := string(contents[0])
-			if strings.Contains(got, marker) {
-				t.Errorf("the %s notice carries the mail's text: %s", kind, got)
-			}
-			if !strings.Contains(got, proto.MailNoticeLine(kind)) || !strings.Contains(got, evID(70)) {
-				t.Errorf("the %s notice %s lacks its fixed line or the event's id", kind, got)
+			if problem := noticeShowsMail(string(contents[0]), marker, kind, evID(70)); problem != "" {
+				t.Errorf("the %s notice %s: %s", kind, contents[0], problem)
 			}
 		})
 	}

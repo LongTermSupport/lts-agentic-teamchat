@@ -58,23 +58,8 @@ func TestTheReaderAndTheSenderCanJoinAndPostInNoRoomButTheirOwn(t *testing.T) {
 			t.Fatalf("%s could not join its own room: %v", c.name, err)
 		}
 		for _, room := range every {
-			if room.ID == c.own {
-				continue
-			}
-			_, joinErr := client.Join(t.Context(), room.ID)
-			if !refusedByTheServer(joinErr) {
-				t.Errorf("%s was not refused by the server joining the %s room: %v", c.name, room.Purpose, joinErr)
-			}
-			txn, err := matrix.NewTxnID()
-			if err != nil {
-				t.Fatal(err)
-			}
-			body, err := json.Marshal(map[string]string{"msgtype": "m.text", "body": "x"})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := client.Send(t.Context(), room.ID, proto.MessageType, txn, body); !refusedByTheServer(err) {
-				t.Errorf("%s was not refused by the server posting in the %s room: %v", c.name, room.Purpose, err)
+			if room.ID != c.own {
+				expectRefusedJoinAndPost(t, client, c.name, room)
 			}
 		}
 		joined, err := client.JoinedRooms(t.Context())
@@ -84,5 +69,24 @@ func TestTheReaderAndTheSenderCanJoinAndPostInNoRoomButTheirOwn(t *testing.T) {
 		if len(joined) != 1 || joined[0] != c.own {
 			t.Errorf("%s is in %v, want only %s", c.name, joined, c.own)
 		}
+	}
+}
+
+// expectRefusedJoinAndPost fails unless the server refuses name's join of room and its post in it.
+func expectRefusedJoinAndPost(t *testing.T, client *matrix.Client, name string, room proto.PurposeRoom) {
+	t.Helper()
+	if _, err := client.Join(t.Context(), room.ID); !refusedByTheServer(err) {
+		t.Errorf("%s was not refused by the server joining the %s room: %v", name, room.Purpose, err)
+	}
+	txn, err := matrix.NewTxnID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(map[string]string{"msgtype": "m.text", "body": "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.Send(t.Context(), room.ID, proto.MessageType, txn, body); !refusedByTheServer(err) {
+		t.Errorf("%s was not refused by the server posting in the %s room: %v", name, room.Purpose, err)
 	}
 }
