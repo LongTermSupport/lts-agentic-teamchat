@@ -13,5 +13,5 @@ import (
 // wait on a channel up to a bound, one yield outside any loop, a loop that does not yield, and a
 // literal that only yields.
 func TestGoschedLoop(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), GoschedLoop, "fix/internal/yieldbad", "fix/internal/yieldgood")
+	analysistest.Run(t, analysistest.TestData(), GoschedLoop, "fix/internal/yieldbad", "fix/internal/yielddot", "fix/internal/yieldgood")
 }

@@ -33,11 +33,29 @@ func TestLoopWithoutAYield(t *testing.T) {
 	}
 }
 
-// A yield in a function literal that a loop only calls is the literal's own body, not a loop of
-// its own.
-func TestLiteralCalledInALoop(t *testing.T) {
-	nudge := func() { runtime.Gosched() }
+// A literal that does not yield, called in a loop, is no wait by yields.
+func TestLiteralWithoutAYieldInALoop(t *testing.T) {
+	n := 0
+	add := func() { n++ }
 	for i := 0; i < 3; i++ {
-		nudge()
+		add()
 	}
+}
+
+// A goroutine started in a loop that yields once is a nudge to that goroutine, not a wait.
+func TestGoroutineThatYieldsStartedInALoop(t *testing.T) {
+	for i := 0; i < 3; i++ {
+		go func() { runtime.Gosched() }()
+	}
+}
+
+// A backward goto with no yield between its label and itself is no wait by yields.
+func TestGotoWithoutAYield(t *testing.T) {
+	n := 0
+again:
+	n++
+	if n < 3 {
+		goto again
+	}
+	runtime.Gosched()
 }

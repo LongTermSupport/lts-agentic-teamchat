@@ -35,6 +35,44 @@ func TestNestedLoops(t *testing.T) {
 	}
 }
 
+// A loop on state that calls a local function literal which yields is the same wait one name away.
+func TestLiteralCalledInALoop(t *testing.T) {
+	nudge := func() { runtime.Gosched() }
+	for posted < 1 {
+		nudge() // want `wait by a count of yields \(project_gosched_loop\)`
+	}
+}
+
+func TestImmediatelyInvokedLiteral(t *testing.T) {
+	for posted < 1 {
+		func() { runtime.Gosched() }() // want `wait by a count of yields \(project_gosched_loop\)`
+	}
+}
+
+func nudgeNamed() { runtime.Gosched() }
+
+func TestNamedHelperInALoop(t *testing.T) {
+	for posted < 1 {
+		nudgeNamed() // want `wait by a count of yields \(project_gosched_loop\)`
+	}
+}
+
+func TestMethodValueInALoop(t *testing.T) {
+	yield := runtime.Gosched
+	for posted < 1 {
+		yield() // want `wait by a count of yields \(project_gosched_loop\)`
+	}
+}
+
+// A backward goto is a loop with no for statement.
+func TestGotoLoop(t *testing.T) {
+again:
+	runtime.Gosched() // want `wait by a count of yields \(project_gosched_loop\)`
+	if posted < 1 {
+		goto again
+	}
+}
+
 func TestInAHelperLiteral(t *testing.T) {
 	wait := func() {
 		for posted < 1 {

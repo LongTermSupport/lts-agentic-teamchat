@@ -40,7 +40,8 @@ func (c *Counter) Count() int {
 
 // Await waits until the count is at least n, for at most bound. It reports a wait that ran out
 // with Errorf, naming the event, the count it wanted and the count it saw, and returns false; it
-// never stops the goroutine it is called from, so any goroutine may call it.
+// never stops the goroutine it is called from, so any goroutine may call it while the test is
+// running (a report after the test has ended is a fault of the testing package).
 func (c *Counter) Await(tb testing.TB, n int, bound time.Duration) bool {
 	tb.Helper()
 	if c.Within(n, bound) {
@@ -66,7 +67,9 @@ func (c *Counter) Within(n int, d time.Duration) bool {
 		select {
 		case <-changed:
 		case <-timer.C:
-			return false
+			// An Add and the timer may be ready together and select takes either: the count is read
+			// once more, so a wait whose count was reached is never reported as one that ran out.
+			return c.Count() >= n
 		}
 	}
 }

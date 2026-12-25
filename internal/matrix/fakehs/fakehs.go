@@ -94,7 +94,7 @@ type Options struct {
 	PresenceIdle, PresenceOffline time.Duration
 	// OnRequest, when set, is called with each HTTP request the server records, after it is
 	// recorded and outside the server's lock, so a test can wait for a request the code under
-	// test makes by the event and not by reading Requests in a loop. It must not block.
+	// test makes by the event and not by reading Requests in a loop. It must not block or panic.
 	OnRequest func(Request)
 }
 
