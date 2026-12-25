@@ -257,11 +257,18 @@ owner then. Task 1.3 also waits on the ccy job runner.
   naming the two handles as data from outside; and an import-ban detector built on `go list -deps` (transitive,
   test imports too, with `internal/pkgexists.Named` first) over a prefix list including
   `net/smtp`, `net/mail` and the common IMAP libraries, seen red on a planted transitive import.
-  Built: `internal/importban` (`Offending`, over `go list -deps -test`) and its cases, including the
-  planted transitive import, a test file's import, a prefix that bans its subpackages and not its
-  neighbours, a listing that fails being an error, and a sweep of this whole module, which reaches
-  none. The standard-library names are proven packages by `internal/pkgexists.Named`; the
-  third-party prefixes are modules this one does not require, so the sweep is what holds them.
+  Built: `internal/importban` (`Offending`) and its cases. It judges what the module contains, not
+  what one build selects: every Go file under the module is read whatever its build constraints (a
+  file for another system, `//go:build ignore`), and the packages outside the module are listed with
+  `go list -deps -test` for linux, darwin and windows with cgo on and off. Cases: a planted
+  transitive import, a test file's import, a file the host build leaves out, a dependency that
+  imports a mail client on another system only, a prefix that bans its subpackages and not its
+  neighbours, a path element naming a protocol (imap, smtp, pop3, jmap) outside the module's own
+  packages, a failing listing and an unparsable file being errors, and a sweep of this whole module,
+  which reaches none. The standard-library names are proven packages by
+  `internal/pkgexists.Named`; the third-party names are modules this one does not require, so the
+  sweep holds them. **Known limit: the list is names; a client nobody listed and whose path names
+  no protocol passes.**
 - [ ] ⬜ **Task 1.3**: the adapter's inbound path in its own repository: the sanitiser, the proxy
   job seam, the schema check (a strict parser: unknown keys refused, a size bound before
   parsing, since the credential holder parses model output) and the per-day budget (also per

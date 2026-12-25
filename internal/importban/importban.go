@@ -1,49 +1,75 @@
-// Package importban finds the packages that reach a banned import, through any chain of imports and
-// in tests too. It is the detector for a class: the bus never speaks a mail protocol, so nothing it
-// builds or tests may pull in a mail client.
+// Package importban finds the code that reaches a banned import. The check is on what the module
+// contains, not on what one build happens to select: every Go file under the module is read
+// whatever its build constraints, and the packages it depends on are listed for each system and
+// cgo setting it is built for. The bus never speaks a mail protocol, so nothing it builds or tests
+// may pull in a mail client.
 package importban
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 )
 
-// listTemplate prints one line per package: its import path and each package it imports directly.
-const listTemplate = `{{.ImportPath}}{{range .Imports}} {{.}}{{end}}`
+// listTemplate prints one line per package: its import path, its directory and each package it
+// imports directly, split by a bar that no path or import holds.
+const listTemplate = `{{.ImportPath}}|{{.Dir}}|{{join .Imports " "}}|{{with .Error}}{{.Err}}{{end}}`
 
-// Offending lists, as "<package> imports <banned>", each package of the module at dir that imports
-// a banned path directly, among everything reachable from the patterns, test files included. A path
-// is banned when it is a listed one or lies under it. A listing that could not run is an error and
-// never an empty result.
+// noFilesForSystem is the one listing error that is no failure: a package of the module that has no
+// file for the system being listed (a Linux-only package listed for Windows). Any other error is
+// one.
+const noFilesForSystem = "build constraints exclude all Go files"
+
+// systems are the operating systems and cgo settings a dependency is listed for.
+var systems = []struct{ goos, cgo string }{
+	{"linux", "0"},
+	{"linux", "1"},
+	{"darwin", "0"},
+	{"darwin", "1"},
+	{"windows", "0"},
+	{"windows", "1"},
+}
+
+// protocolElements are the path elements that name a mail protocol: a package that is not the
+// module's own and has one in its path is banned whether or not the list names it.
+var protocolElements = []string{"imap", "smtp", "pop3", "jmap"}
+
+// Offending lists what reaches a banned import, one line each. A file of the module at dir that
+// imports one is "<file> imports <path>", the file relative to dir, read whatever its build
+// constraints; a package outside the module that imports one on any system it is listed for is
+// "<package> imports <path>". A path is banned when it is a listed one or lies under it, or, for a
+// package the module does not own, when an element of its path is a mail protocol. The list is a
+// known limit: a client nobody listed and whose path names no protocol passes. A listing that could
+// not run, or a file that does not parse, is an error and never an empty result.
 func Offending(ctx context.Context, dir string, patterns, banned []string) ([]string, error) {
 	if len(patterns) == 0 {
 		return nil, errors.New("importban: no package pattern to list")
 	}
-	cmd := exec.CommandContext(ctx, "go", append([]string{"list", "-deps", "-test", "-f", listTemplate}, patterns...)...)
-	cmd.Dir = dir
-	out, err := cmd.Output()
+	abs, err := filepath.Abs(dir)
 	if err != nil {
-		var exit *exec.ExitError
-		if errors.As(err, &exit) {
-			return nil, fmt.Errorf("importban: go list failed in %s: %w: %s", dir, err, strings.TrimSpace(string(exit.Stderr)))
-		}
-		return nil, fmt.Errorf("importban: go list could not run in %s: %w", dir, err)
+		return nil, fmt.Errorf("importban: %s has no absolute path: %w", dir, err)
 	}
+	own, err := modulePath(abs)
+	if err != nil {
+		return nil, err
+	}
+	b := banning{list: banned, own: own}
 	found := map[string]bool{}
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) == 0 {
-			continue
-		}
-		importer := packageOf(fields[0])
-		for _, imp := range fields[1:] {
-			if isBanned(imp, banned) {
-				found[importer+" imports "+imp] = true
-			}
+	if err := b.readFiles(abs, found); err != nil {
+		return nil, err
+	}
+	for _, sys := range systems {
+		if err := b.listDependencies(ctx, abs, patterns, sys.goos, sys.cgo, found); err != nil {
+			return nil, err
 		}
 	}
 	findings := make([]string, 0, len(found))
@@ -54,17 +80,156 @@ func Offending(ctx context.Context, dir string, patterns, banned []string) ([]st
 	return findings, nil
 }
 
-// packageOf is an import path without the test variant's mark ("p [p.test]" is p).
-func packageOf(path string) string {
-	return strings.TrimSuffix(path, ".test")
+// banning is what makes an import banned: the list, and the module whose own packages are exempt
+// from the protocol-element rule.
+type banning struct {
+	list []string
+	own  string
 }
 
-// isBanned reports whether path is a banned one or lies under one.
-func isBanned(path string, banned []string) bool {
-	for _, b := range banned {
-		if path == b || strings.HasPrefix(path, b+"/") {
+// isBanned reports whether path is a listed one or lies under one, or, outside the module, names a
+// mail protocol in one of its elements.
+func (b banning) isBanned(path string) bool {
+	for _, name := range b.list {
+		if path == name || strings.HasPrefix(path, name+"/") {
 			return true
 		}
 	}
+	first, _, _ := strings.Cut(path, "/")
+	if !strings.Contains(first, ".") || path == b.own || strings.HasPrefix(path, b.own+"/") {
+		return false
+	}
+	for _, element := range strings.Split(path, "/") {
+		for _, protocol := range protocolElements {
+			if element == protocol {
+				return true
+			}
+		}
+	}
 	return false
+}
+
+// modulePath is the module line of the go.mod in dir.
+func modulePath(dir string) (string, error) {
+	body, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	if err != nil {
+		return "", fmt.Errorf("importban: the module at %s has no go.mod: %w", dir, err)
+	}
+	for _, line := range strings.Split(string(body), "\n") {
+		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), "module "); ok {
+			return strings.Trim(strings.TrimSpace(rest), `"`), nil
+		}
+	}
+	return "", fmt.Errorf("importban: the go.mod in %s names no module", dir)
+}
+
+// readFiles reads the imports of every Go file under dir, build constraints ignored.
+func (b banning) readFiles(dir string, found map[string]bool) error {
+	files, err := goFilesUnder(dir)
+	if err != nil {
+		return err
+	}
+	fset := token.NewFileSet()
+	for _, path := range files {
+		imports, err := importsOf(fset, path)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return fmt.Errorf("importban: %s is not under %s: %w", path, dir, err)
+		}
+		for _, imp := range imports {
+			if b.isBanned(imp) {
+				found[filepath.ToSlash(rel)+" imports "+imp] = true
+			}
+		}
+	}
+	return nil
+}
+
+// goFilesUnder is every .go file under dir, whatever its name or constraints, but not the .git
+// directory's.
+func goFilesUnder(dir string) ([]string, error) {
+	var files []string
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && d.Name() == ".git" {
+			return filepath.SkipDir
+		}
+		if !d.IsDir() && strings.HasSuffix(d.Name(), ".go") {
+			files = append(files, path)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("importban: %s could not be walked: %w", dir, err)
+	}
+	return files, nil
+}
+
+// importsOf is the import paths a Go file declares, read from its header alone.
+func importsOf(fset *token.FileSet, path string) ([]string, error) {
+	file, err := parser.ParseFile(fset, filepath.Clean(path), nil, parser.ImportsOnly)
+	if err != nil {
+		return nil, fmt.Errorf("importban: %s does not parse: %w", path, err)
+	}
+	out := make([]string, 0, len(file.Imports))
+	for _, spec := range file.Imports {
+		imp, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			return nil, fmt.Errorf("importban: %s has an import that is no string: %w", path, err)
+		}
+		out = append(out, imp)
+	}
+	return out, nil
+}
+
+// listDependencies lists the packages reachable from patterns, test imports included, as built for
+// one system and cgo setting, and records each package outside the module that imports a banned
+// path. The module's own packages are the files' already.
+func (b banning) listDependencies(ctx context.Context, dir string, patterns []string, goos, cgo string, found map[string]bool) error {
+	cmd := exec.CommandContext(ctx, "go", append([]string{"list", "-e", "-deps", "-test", "-f", listTemplate}, patterns...)...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOOS="+goos, "CGO_ENABLED="+cgo)
+	out, err := cmd.Output()
+	if err != nil {
+		var exit *exec.ExitError
+		if errors.As(err, &exit) {
+			return fmt.Errorf("importban: go list failed in %s for %s with cgo %s: %w: %s", dir, goos, cgo, err, strings.TrimSpace(string(exit.Stderr)))
+		}
+		return fmt.Errorf("importban: go list could not run in %s: %w", dir, err)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		parts := strings.SplitN(line, "|", 4)
+		if len(parts) != 4 {
+			return fmt.Errorf("importban: a listing line has no four parts: %q", line)
+		}
+		if parts[3] != "" && !strings.Contains(parts[3], noFilesForSystem) {
+			return fmt.Errorf("importban: %s did not load for %s with cgo %s: %s", parts[0], goos, cgo, parts[3])
+		}
+		if underDir(parts[1], dir) {
+			continue
+		}
+		for _, imp := range strings.Fields(parts[2]) {
+			if b.isBanned(imp) {
+				found[packageOf(parts[0])+" imports "+imp] = true
+			}
+		}
+	}
+	return nil
+}
+
+// underDir reports whether path is dir or lies under it.
+func underDir(path, dir string) bool {
+	return path == dir || strings.HasPrefix(path, dir+string(filepath.Separator))
+}
+
+// packageOf is an import path without the mark a test variant of it carries in a listing
+// ("p [p.test]" is p).
+func packageOf(path string) string {
+	name, _, _ := strings.Cut(path, " [")
+	return name
 }
