@@ -92,6 +92,10 @@ type Options struct {
 	// offline; both are the pinned homeserver's presence timers as the host renders them, and not yet
 	// proved against the real server (Plan 00002 Task 0.2). 0 leaves a presence as last set.
 	PresenceIdle, PresenceOffline time.Duration
+	// OnRequest, when set, is called with each HTTP request the server records, after it is
+	// recorded and outside the server's lock, so a test can wait for a request the code under
+	// test makes by the event and not by reading Requests in a loop. It must not block.
+	OnRequest func(Request)
 }
 
 // Quirks are Tuwunel's departures from the Matrix specification, each a switch (SPEC M40).
@@ -242,6 +246,7 @@ func New(opts Options) *Server {
 		hold = clock.System().Hold
 	}
 	s := &Server{
+		web:           webState{onRequest: opts.OnRequest},
 		name:          opts.ServerName,
 		now:           now,
 		hold:          hold,
