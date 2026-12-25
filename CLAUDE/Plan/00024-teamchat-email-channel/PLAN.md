@@ -260,7 +260,7 @@ owner then. Task 1.3 also waits on the ccy job runner.
   Built: `internal/importban` (`Offending`) and its cases. It judges what the module contains, not
   what one build selects: every Go file under the module is read whatever its build constraints (a
   file for another system, `//go:build ignore`), and the packages outside the module are listed with
-  `go list -deps -test` for linux, darwin and windows with cgo on and off. Cases: a planted
+  `go list -deps -test` for every operating system the toolchain names, cgo on and off. Cases: a planted
   transitive import, a test file's import, a file the host build leaves out, a dependency that
   imports a mail client on another system only, a prefix that bans its subpackages and not its
   neighbours, a path element naming a protocol (imap, smtp, pop3, jmap) outside the module's own

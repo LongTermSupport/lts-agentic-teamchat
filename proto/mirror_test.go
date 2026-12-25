@@ -201,3 +201,61 @@ func TestAMirrorApprovesOnlyTheNamedHumans(t *testing.T) {
 		}
 	}
 }
+
+// mirrorAfter is the mirror the sender reads once r is written: r's content, decoded as the sender
+// decodes it.
+func mirrorAfter(t *testing.T, r Roster) Mirror {
+	t.Helper()
+	m, err := DecodeMirror(MirrorContent(r, mirrorNow))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// Plan 00024: the sender acts on a send request from the current coordinator. After a failover,
+// when the roster parks the coordinator and a stand-in holds the role, the mirror names the
+// stand-in: the stand-in's request is accepted and the old coordinator's is not. Before the
+// failover it is the other way round, and a direct message from a seat that is neither, a human's
+// message and the comms accounts' own messages are never a request.
+func TestTheSenderActsOnTheCurrentCoordinatorsRequestAfterAFailover(t *testing.T) {
+	r := testRoster(t)
+	before := mirrorAfter(t, r)
+	if !before.MayRequest(coordID) || before.MayRequest(lxcWorkerID) {
+		t.Fatalf("before the failover the mirror names %q", before.Coordinator)
+	}
+	standIn := r.Members[lxcWorkerID]
+	standIn.Role = RoleCoordinator
+	r.Members[lxcWorkerID] = standIn
+	old := r.Members[coordID]
+	old.Parked = true
+	r.Members[coordID] = old
+	r.Rev++
+	after := mirrorAfter(t, r)
+	if !after.MayRequest(lxcWorkerID) {
+		t.Errorf("the stand-in's request was refused after the failover; the mirror names %q", after.Coordinator)
+	}
+	if after.MayRequest(coordID) {
+		t.Error("the old coordinator's request was accepted after the failover")
+	}
+	for name, sender := range map[string]string{"a worker seat": workerID, "a human": aliceID, "the parked seat": parkedID} {
+		if after.MayRequest(sender) {
+			t.Errorf("a message from %s (%q) was taken as a request", name, sender)
+		}
+	}
+}
+
+// Plan 00024: with every coordinator parked the roster names none open, the mirror carries none, and
+// the sender acts on no request, not the last coordinator's and not a wildcard.
+func TestTheSenderActsOnNoRequestWhileNoCoordinatorIsOpen(t *testing.T) {
+	r := testRoster(t)
+	old := r.Members[coordID]
+	old.Parked = true
+	r.Members[coordID] = old
+	m := mirrorAfter(t, r)
+	for _, sender := range []string{coordID, workerID, aliceID, ""} {
+		if m.MayRequest(sender) {
+			t.Errorf("a request from %q was accepted while no coordinator is open", sender)
+		}
+	}
+}
