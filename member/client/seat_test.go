@@ -139,7 +139,7 @@ func TestSeatDisconnectedRefusals(t *testing.T) {
 			writeSeat(t, c.dir, bundleFor(t, deadURL(t), deadRoom), "some-token")
 		}},
 		{"no bundle directory", seedRun, exits.CodeBundle, func(*testing.T, seatCase) {}},
-		{"no token", seedRun, exits.CodeBundle, func(t *testing.T, c seatCase) {
+		{"an empty seat file", seedRun, exits.CodeBundle, func(t *testing.T, c seatCase) {
 			t.Helper()
 			writeSeat(t, c.dir, bundleFor(t, deadURL(t), deadRoom), "")
 		}},

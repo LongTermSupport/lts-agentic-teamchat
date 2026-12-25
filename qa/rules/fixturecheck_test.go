@@ -32,7 +32,7 @@ func pinnedToolsLock(t *testing.T) string {
 
 func TestFixturesHoldNoValueTheSecretScanFlags(t *testing.T) {
 	scanner := realGitleaks(t)
-	sources, err := collectFixtureSources(filepath.Join("..", ".."))
+	sources, raw, err := collectFixtureSources(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,6 +41,9 @@ func TestFixturesHoldNoValueTheSecretScanFlags(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, m := range msgs {
+		if file, _, ok := strings.Cut(m, ":"); ok && raw[file] != "" {
+			m += " [scanned as written: " + raw[file] + "]"
+		}
 		t.Error(m)
 	}
 }

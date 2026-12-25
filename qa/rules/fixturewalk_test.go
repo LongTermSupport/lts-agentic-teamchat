@@ -34,9 +34,12 @@ func TestCollectFixtureSourcesFoldsEachTestFileOnceByRelativeName(t *testing.T) 
 		"b/b_test.go":     "package b\n\nvar whole = \"whole\"\n",
 		"a/testdata/x.go": "package x\n\nvar skipped = \"S\" + \"T\"\n",
 	})
-	got, err := collectFixtureSources(root)
+	got, raw, err := collectFixtureSources(root)
 	if err != nil {
 		t.Fatalf("collect: %v", err)
+	}
+	if len(raw) != 0 {
+		t.Fatalf("every file was reached, none should be raw: %v", raw)
 	}
 	if len(got) != 3 {
 		t.Fatalf("want the three test files and nothing else, got %d: %v", len(got), keys(got))
@@ -64,7 +67,7 @@ func TestCollectFixtureSourcesTakesARelativeRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := collectFixtureSources(rel)
+	got, _, err := collectFixtureSources(rel)
 	if err != nil {
 		t.Fatalf("a relative root must work: %v", err)
 	}
@@ -76,8 +79,54 @@ func TestCollectFixtureSourcesTakesARelativeRoot(t *testing.T) {
 // A module that does not type check has no verdict: the walk fails and names the package.
 func TestCollectFixtureSourcesFailsOnAPackageThatDoesNotTypeCheck(t *testing.T) {
 	root := writeModule(t, map[string]string{"a/a_test.go": "package a\n\nvar broken int = \"not an int\"\n"})
-	if _, err := collectFixtureSources(root); err == nil {
+	if _, _, err := collectFixtureSources(root); err == nil {
 		t.Fatal("a package that does not type check must fail the walk")
+	}
+}
+
+// A test file the loader does not reach is not skipped: it is returned as it is on disk, with the
+// reason it was not folded. The files here are in a nested module, behind a build constraint and
+// under a testdata directory.
+func TestCollectFixtureSourcesReturnsEveryTestFileOnDisk(t *testing.T) {
+	root := writeModule(t, map[string]string{
+		"a/a_test.go":                 "package a\n\nvar k = \"A\" + \"B\"\n",
+		"a/tagged_test.go":            "//go:build neverset\n\npackage a\n\nvar t = \"T\" + \"U\"\n",
+		"nested/go.mod":               "module example.test/nested\n\ngo 1.22\n",
+		"nested/n_test.go":            "package n\n\nvar k = \"N\" + \"O\"\n",
+		"a/testdata/src/p/p_test.go":  "package p\n\nvar k = \"P\" + \"Q\"\n",
+		".git/hooks/not_a_test.go":    "package h\n",
+		"a/testdata/src/q/other.go":   "package q\n",
+		"a/testdata/src/p/broken.txt": "x",
+	})
+	got, raw, err := collectFixtureSources(root)
+	if err != nil {
+		t.Fatalf("collect: %v", err)
+	}
+	if !strings.Contains(string(got["a/a_test.go"]), `"AB"`) {
+		t.Fatalf("a reached file must be folded: %q", got["a/a_test.go"])
+	}
+	for _, name := range []string{"a/tagged_test.go", "a/testdata/src/p/p_test.go"} {
+		src, ok := got[name]
+		if !ok {
+			t.Fatalf("%s was not returned: a file not reached must not be skipped", name)
+		}
+		if strings.Contains(string(src), `"TU"`) || strings.Contains(string(src), `"PQ"`) {
+			t.Fatalf("%s was returned folded, want raw: %q", name, src)
+		}
+		if raw[name] == "" {
+			t.Fatalf("%s has no reason for being scanned raw: %v", name, raw)
+		}
+	}
+	if _, ok := got["nested/n_test.go"]; !ok {
+		t.Fatalf("a file of a nested module was not returned: %v", keys(got))
+	}
+	if strings.Contains(string(got["nested/n_test.go"]), `"N" + "O"`) {
+		t.Fatalf("a nested module loads with its own module and is folded: %q", got["nested/n_test.go"])
+	}
+	for name := range got {
+		if strings.HasPrefix(name, ".git/") {
+			t.Fatalf("%s is under .git", name)
+		}
 	}
 }
 

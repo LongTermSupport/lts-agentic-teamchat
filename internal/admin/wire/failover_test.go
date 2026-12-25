@@ -61,11 +61,10 @@ func TestTheFailoverSeamWritesACauseToTheDiagnosticOutput(t *testing.T) {
 // A cause is journal text: one line, bounded, and nothing in it that looks like a secret. The child's
 // own output inside a switch error is the case that matters, and the rule does not rest on that
 // output being clean.
-// The token fixture is put together from pieces, so no line of this file reads as a credential to a
-// secret scanner: a made-up value, in the shape of a homeserver's access token, behind its key.
-var (
-	tokenKey   = "access" + "_" + "token"
-	tokenValue = "s" + "yt" + "_YWxwaGE" + "_AbCdEfGhIj" + "KlMnOpQr" + "_1a2B3c"
+// The token fixture is a clearly fake value from the one list, behind its key.
+const (
+	tokenKey   = "access_token"
+	tokenValue = "FAKE_0123456789abcdef"
 )
 
 // causeCase is one cause and what the line written for it must and must not hold.
@@ -115,7 +114,7 @@ func TestACauseIsWrittenAsOneBoundedLineWithNothingSecretInIt(t *testing.T) {
 		"a path":          {cause: "open /var/lib/teamchat/alpha/failover.json: permission denied", mustHave: []string{"/var/lib/teamchat/alpha/failover.json", "permission denied"}},
 		"a newline":       {cause: "first\nsecond\r\nthird", mustNot: []string{"\r", "first\nsecond"}, mustHave: []string{"first second", "third"}},
 		"a long cause":    {cause: long, mustBeLess: 700},
-		"an access token": {cause: "M_UNKNOWN: " + tokenKey + "=" + tokenValue, mustNot: []string{"YWxwaGE", "AbCdEfGhIj"}, mustHave: []string{"M_UNKNOWN"}},
+		"an access token": {cause: "M_UNKNOWN: " + tokenKey + "=" + tokenValue, mustNot: []string{"FAKE_0123456789abcdef"}, mustHave: []string{"M_UNKNOWN"}},
 		"a bearer header": {cause: "request failed: Authorization: Bearer abcdef0123456789.abcdef0123456789", mustNot: []string{"abcdef0123456789"}, mustHave: []string{"request failed"}},
 		"a password":      {cause: "login refused: password: hunter2hunter2 for web.1", mustNot: []string{"hunter2"}, mustHave: []string{"login refused"}},
 		"a long run":      {cause: "the child said 0123456789abcdef0123456789abcdef0123456789abcdef", mustNot: []string{"0123456789abcdef0123456789abcdef"}, mustHave: []string{"the child said"}},

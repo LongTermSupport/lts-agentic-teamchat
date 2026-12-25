@@ -21,7 +21,7 @@ import (
 
 // leakMarker is the admin token the fake homeserver accepts: distinctive, so a test can look for
 // it in every file and every output.
-const leakMarker = "syt_YWRtaW4_ZXhwb3J0LXRva2VuLW5ldmVyLXNob3du_0xV1x"
+const leakMarker = "FAKE_0123456789abcdef"
 
 // fixed is the fake clock's time: the record's stamp is 20261124T101112Z.
 var fixed = time.Date(2026, 11, 24, 10, 11, 12, 345_000_000, time.UTC)
