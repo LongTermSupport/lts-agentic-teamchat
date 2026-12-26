@@ -52,8 +52,8 @@ func TestPlacementOfPlacesAQuestionAndAThreadPostAndNothingElse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, reason := proto.DecodeContent(v, proto.QuestionKeys); reason == "" {
-		t.Fatal("content that does not decode decoded")
+	if dc, reason := proto.DecodeContent(v, proto.QuestionKeys); reason == "" || dc.Key != "" {
+		t.Fatalf("content that does not decode came back as %+v with reason %q, want a reason and empty content", dc, reason)
 	}
 	for name, content := range map[string]string{
 		"not json":               `not json`,
