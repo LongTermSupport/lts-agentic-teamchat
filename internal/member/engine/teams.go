@@ -170,6 +170,7 @@ func (e *Engine) Add(ctx context.Context, t paths.TeamID, l *lock.SeatLock, remo
 		Team: t, Seat: l.Seat(), Run: e.cfg.Run, Lock: l, RemovedUserIDs: removedUserIDs, Engine: e, Ends: e.ends,
 		Root: e.cfg.Root, Plain: e.cfg.Plain, FirstSessionStart: e.cfg.FirstSessionStart,
 		Clock: e.cfg.Clock, Log: e.cfg.Log, Receipts: e, Forge: e.cfg.Forge,
+		Verdict: e.cfg.Verdict,
 	})
 	return e.do(ctx, func() {
 		e.start(ctx, h, tm, newErr)
