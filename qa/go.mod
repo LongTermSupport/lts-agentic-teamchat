@@ -8,11 +8,12 @@ tool (
 )
 
 require (
-	github.com/LongTermSupport/go-qa-ci v0.12.0
+	github.com/LongTermSupport/go-qa-ci v0.14.0
 	golang.org/x/tools v0.52.0
 )
 
 require (
+	github.com/LongTermSupport/lts-agentic-go-kit/qa v0.18.0 // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/mod v0.42.0 // indirect
