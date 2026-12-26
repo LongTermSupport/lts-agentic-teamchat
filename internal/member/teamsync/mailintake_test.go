@@ -1478,6 +1478,11 @@ func TestARestartWithAMarkTheRoomDoesNotHoldWalksByTime(t *testing.T) {
 	first := w.sayIn(w.ids.MailIn, peer, human("older"))
 	w.clk.StepWall(1000) // a mail of the same millisecond as a gone mark is read as behind it (behindMark)
 	second := w.sayIn(w.ids.MailIn, peer, human("newer"))
+	if got := w.mailIDs(2); !slices.Equal(got, []string{first, second}) {
+		t.Fatalf("the first run took %v, want both mail in order", got)
+	}
+	w.eng.drainMail()
+	w.eng.forgetLedger()
 	w.seatRun.stop()
 	err := <-w.seatRun.done
 	w.seatRun.done <- err // the run's own cleanup reads it again
