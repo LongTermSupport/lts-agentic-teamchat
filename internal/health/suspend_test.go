@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
@@ -64,5 +65,31 @@ func TestSeatsToSuspendChangesNothingAndIsStable(t *testing.T) {
 	}
 	if again := SeatsToSuspend(seats); !slices.Equal(first, again) || !slices.Equal(first, []string{"w1", "w2"}) {
 		t.Errorf("first %v, again %v", first, again)
+	}
+}
+
+// Every role of the closed set is either one that holds a floor or named here as exempt, so a role
+// added to the set cannot be silently never suspended: this test fails until the decision names it.
+func TestEveryRoleIsEitherSuspendableOrNamedExempt(t *testing.T) {
+	holds := []roles.Role{roles.Worker, roles.Reviewer, roles.Collaborator, roles.Deployer}
+	exempt := []roles.Role{roles.Coordinator, roles.Liaison}
+	for _, r := range roles.All {
+		switch {
+		case slices.Contains(holds, r):
+			if !holdsAFloor(string(r)) {
+				t.Errorf("role %s holds a floor but the decision never suspends it", r)
+			}
+		case slices.Contains(exempt, r):
+			if holdsAFloor(string(r)) {
+				t.Errorf("role %s is exempt but the decision suspends it", r)
+			}
+		default:
+			t.Errorf("role %s is neither suspendable nor named exempt: decide which in suspend.go and here", r)
+		}
+	}
+	for _, r := range []string{proto.RoleProbe, proto.RoleSuspended, ""} {
+		if holdsAFloor(r) {
+			t.Errorf("%q is suspended by the decision", r)
+		}
 	}
 }
