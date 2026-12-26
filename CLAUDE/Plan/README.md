@@ -64,6 +64,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00032-the-full-QA-gate-gives-one-result-in-every-checkout](00032-the-full-QA-gate-gives-one-result-in-every-checkout/PLAN.md) — Not Started: the full gate gives the same result from a checkout and a worktree of the same commit, the cause found and named, with a detector that compares the file lists (issue 200)
 
+- [00034-coverage-follow-ups](00034-coverage-follow-ups/PLAN.md) — In Progress: the test-only follow-ups to the coverage units, and the notes on checks kept as they are
+
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
@@ -78,6 +80,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Statistics
 
-- **Total**: 32
-- **Active**: 27
+- **Total**: 33
+- **Active**: 28
 - **Completed**: 5

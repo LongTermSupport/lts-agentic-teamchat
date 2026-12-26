@@ -21,6 +21,9 @@ func TestPeerRefusesAnIPv4ConnectionThatIsNotLoopback(t *testing.T) {
 		"the server end is not":   {loopClient, elsewhere},
 		"the client end is not":   {elsewhereClient, loop},
 		"the unspecified address": {netip.MustParseAddrPort("0.0.0.0:51000"), netip.MustParseAddrPort("0.0.0.0:8448")},
+		"the mapped form of an address that is not loopback": {
+			netip.MustParseAddrPort("[::ffff:192.0.2.11]:51000"), netip.MustParseAddrPort("[::ffff:192.0.2.10]:8448"),
+		},
 		"another documentation range": {
 			netip.MustParseAddrPort("198.51.100.2:51000"), netip.MustParseAddrPort("198.51.100.1:8448"),
 		},
