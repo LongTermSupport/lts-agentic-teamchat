@@ -113,6 +113,29 @@ func TestAChangedWordIsPostedAtMostOncePerPeriod(t *testing.T) {
 	}
 }
 
+// A recovery is not held to the period: a word that is not below is posted at once, so a seat that was
+// below and is ok again does not keep showing below on the host for the rest of the period. Only the
+// word it recovers from is released; the ok it posts then is held to the period like any other.
+func TestARecoveryFromBelowIsPostedAtOnce(t *testing.T) {
+	p := newVerdictPoster()
+	ok, below := verdictOf(state.VerdictOK), verdictOf(state.VerdictBelow)
+	if got := step(p, 0, ok); got != state.VerdictOK {
+		t.Fatalf("the first reading posted %q", got)
+	}
+	if got := step(p, 5*time.Second, below); got != "" {
+		t.Fatalf("a below first read posted %q before it held", got)
+	}
+	if got := step(p, proto.KitAnnouncePeriod, below); got != state.VerdictBelow {
+		t.Fatalf("the held below posted %q at the period", got)
+	}
+	if got := step(p, proto.KitAnnouncePeriod+5*time.Second, ok); got != state.VerdictOK {
+		t.Fatalf("the recovery inside the period posted %q, want ok at once", got)
+	}
+	if got := step(p, proto.KitAnnouncePeriod+10*time.Second, ok); got != "" {
+		t.Fatalf("the recovered ok posted again %q inside the period", got)
+	}
+}
+
 func TestTheCurrentWordIsPostedAgainEachPeriod(t *testing.T) {
 	p := newVerdictPoster()
 	ok := verdictOf(state.VerdictOK)
