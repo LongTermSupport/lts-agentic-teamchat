@@ -9,7 +9,39 @@ import (
 
 const reportApplied = `{"v":1,"run":"` + sampleRun + `","started_ms":1760000000000,"seat":"alpha/2","handle":"repo.2+site.podman",` +
 	`"link":"running","why":null,"last_sync_ok_ms":1760000000000,"down":null,"pending":0,"delivery":"socket",` +
-	`"desired":{"generation":3,"state":"applied","code":null},"store":"ok","needs_relaunch":false}`
+	`"desired":{"generation":3,"state":"applied","code":null},"store":"ok","needs_relaunch":false,"model_verdict":null}`
+
+// TestReportCarriesTheModelVerdict holds Plan 00003 Task 3.3 unit 1: a report carries the keeper's
+// model verdict as one optional key, null for a launch without a floor, and a report written
+// before the key existed is read with it null, so a host updated first still reads a running
+// session's report.
+func TestReportCarriesTheModelVerdict(t *testing.T) {
+	for _, word := range []string{VerdictOK, VerdictUnverified, VerdictBelow} {
+		r, err := DecodeReport([]byte(edit(t, reportApplied, `"model_verdict":null`, `"model_verdict":"`+word+`"`)))
+		if err != nil || r.ModelVerdict == nil || *r.ModelVerdict != word {
+			t.Errorf("a report with model_verdict %q = %+v, %v", word, r, err)
+		}
+	}
+	for name, doc := range map[string]string{
+		"no model_verdict": strings.Replace(reportApplied, `,"model_verdict":null`, "", 1),
+		"neither it nor down": strings.Replace(strings.Replace(reportApplied, `,"model_verdict":null`, "", 1),
+			`"down":null,`, "", 1),
+	} {
+		r, err := DecodeReport([]byte(doc))
+		if err != nil || r.ModelVerdict != nil || r.Down != nil {
+			t.Errorf("a report with %s = %+v, %v", name, r, err)
+		}
+	}
+	twice := strings.Replace(reportApplied, `"model_verdict":null`, `"model_verdict":null,"model_verdict":null`, 1)
+	if _, err := DecodeReport([]byte(twice)); !errors.Is(err, ErrInvalid) {
+		t.Errorf("a report with model_verdict twice was read: %v", err)
+	}
+	refusesAll(t, reportFile, reportApplied, DecodeReport, []refusal{
+		{`"model_verdict":null`, `"model_verdict":"SECRET"`, CodeSchema},
+		{`"model_verdict":null`, `"model_verdict":""`, CodeSchema},
+		{`"model_verdict":null`, `"MODEL_VERDICT":null`, CodeSchema},
+	})
+}
 
 func TestDecodeReport(t *testing.T) {
 	refused := edit(t, reportApplied, `"state":"applied","code":null`, `"state":"refused","code":"missing"`)
@@ -88,6 +120,24 @@ func TestReportCap(t *testing.T) {
 		t.Fatalf("the largest report.json is %d bytes", len(doc))
 	}
 	accepts(t, DecodeReport, doc)
+}
+
+// A report written before "down" and "model_verdict" existed is read up to MaxReport bytes, though
+// the members the read adds make it longer: the cap it is read by grows with each, and a byte more
+// than MaxReport is refused.
+func TestALegacyReportIsReadUpToTheCapOfItsOwnWrittenSize(t *testing.T) {
+	legacy := strings.Replace(strings.Replace(reportApplied, `,"model_verdict":null`, "", 1), `"down":null,`, "", 1)
+	atCap := legacy + strings.Repeat(" ", MaxReport-len(legacy))
+	if _, err := DecodeReport([]byte(atCap)); err != nil {
+		t.Errorf("a legacy report of exactly %d bytes was refused: %v", MaxReport, err)
+	}
+	if _, err := DecodeReport([]byte(atCap + " ")); !errors.Is(err, ErrInvalid) {
+		t.Errorf("a legacy report of %d bytes was read: %v", MaxReport+1, err)
+	}
+	oneKey := strings.Replace(reportApplied, `,"model_verdict":null`, "", 1)
+	if _, err := DecodeReport([]byte(oneKey + strings.Repeat(" ", MaxReport-len(oneKey)))); err != nil {
+		t.Errorf("a report of exactly %d bytes lacking model_verdict was refused: %v", MaxReport, err)
+	}
 }
 
 // R60: a down cause is clipped to what report.json takes, by its written form, never inside a

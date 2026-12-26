@@ -104,3 +104,32 @@ func TestARunWithNoFloorRecordsNoVerdict(t *testing.T) {
 	l.code(0)
 	exitOf(t, res, term.ExitOK)
 }
+
+// Plan 00003 Task 3.3 unit 1: a seat's report.json carries the keeper's model verdict, so the host
+// reads it from the one file it reads; it follows each change of the verdict.
+func TestASeatsReportCarriesTheModelVerdict(t *testing.T) {
+	w := newWorld(t, "--claude", "--kind", "host", "--role", "worker", "--floor", "opus-5.5", "--floor-effort", "high",
+		"--desired", "DESIRED", "--", "claude")
+	alpha := w.seat("alpha")
+	w.writeDesired(desiredJSON(1, state.InboundRefuse, "alpha/1"))
+	l, c, res := w.running(1)
+	w.reported(l, alpha)
+	awaitReportVerdict := func(want string) {
+		t.Helper()
+		w.eventually("a report with the "+want+" verdict", func() bool {
+			v := w.report(alpha).ModelVerdict
+			return v != nil && *v == want
+		})
+	}
+	awaitReportVerdict("unverified")
+	w.observe(`{"v":1,"model":"claude-opus-5-5","effort":"high","at_ms":1}`)
+	w.advance(floorPoll)
+	awaitReportVerdict("ok")
+	w.observe(`{"v":1,"model":"claude-sonnet-5-5","effort":"high","at_ms":2}`)
+	w.advance(floorPoll)
+	awaitReportVerdict("below")
+	c.code(0)
+	l.expect(t, wire.KindEnd)
+	l.code(0)
+	exitOf(t, res, term.ExitOK)
+}

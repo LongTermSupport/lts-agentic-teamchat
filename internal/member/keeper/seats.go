@@ -104,10 +104,21 @@ func (k *keeper) writeReport(s *seat) {
 		Seat: state.SeatRef{Team: s.team, Seat: s.name}, Handle: s.st.Handle, Link: k.linkStatus,
 		Why: why, LastSyncOKMS: s.st.LastSyncOKMS, Down: s.st.Down, Pending: s.st.Pending, Delivery: s.st.Delivery,
 		Desired: k.reportDesired(), Store: s.st.Store, NeedsRelaunch: k.needsRelaunch(),
+		ModelVerdict: k.modelVerdict(),
 	}
 	if err := state.Write(k.stateRoot, s.path.Report(), r); err != nil {
 		k.logf("seat %s: write report.json: %v", s.team, err)
 	}
+}
+
+// modelVerdict is the state of the verdict the keeper holds, nil while the launch has none (no
+// floor, or not yet judged).
+func (k *keeper) modelVerdict() *string {
+	if k.verdict == nil {
+		return nil
+	}
+	s := k.verdict.State
+	return &s
 }
 
 func (k *keeper) reportDesired() state.ReportDesired {
