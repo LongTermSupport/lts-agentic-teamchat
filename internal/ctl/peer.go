@@ -93,7 +93,7 @@ func addrPort(a net.Addr) (netip.AddrPort, error) {
 // acceptedBy is the uid owning the IPv4 TCP socket whose local end is server and remote end is
 // client, from proc's net/tcp, and whether there is one.
 func acceptedBy(proc string, server, client netip.AddrPort) (int, bool, error) {
-	if !server.Addr().Is4() || !client.Addr().Is4() {
+	if !loopback4(server.Addr()) || !loopback4(client.Addr()) {
 		return 0, false, fmt.Errorf("the connection %s to %s is not IPv4 loopback", client, server)
 	}
 	table := proc + "/net/tcp"
@@ -126,6 +126,10 @@ func acceptedBy(proc string, server, client netip.AddrPort) (int, bool, error) {
 	}
 	return 0, false, sc.Err()
 }
+
+// loopback4 is whether a is an IPv4 loopback address, which is all a connection to the team's
+// homeserver may have at either end.
+func loopback4(a netip.Addr) bool { return a.Is4() && a.IsLoopback() }
 
 // tcpAddr is an IPv4 address and port as /proc/net/tcp writes them: the address's four bytes as
 // one host-order word in hex, then the port in hex.
