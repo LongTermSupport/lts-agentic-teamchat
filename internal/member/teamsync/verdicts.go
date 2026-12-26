@@ -27,7 +27,7 @@ const verdictLook = 5 * time.Second
 func (s *sess) verdicts(ctx context.Context) {
 	t := s.t
 	p := newVerdictPoster()
-	p.held, p.heldSince = t.verdictHeld, t.verdictHeldSince
+	p.held, p.heldSince = carriedHold(t.verdictHeld, t.verdictHeldSince, t.verdictLookAt, t.cfg.Clock.Mono().Milliseconds())
 	start := strconv.FormatInt(t.cfg.Clock.WallMS(), 10)
 	said := ""
 	for n := 0; ; {
@@ -40,7 +40,7 @@ func (s *sess) verdicts(ctx context.Context) {
 		said = why
 		now := t.cfg.Clock.Mono().Milliseconds()
 		word, post := p.stepWord(now, settled)
-		t.verdictHeld, t.verdictHeldSince = p.held, p.heldSince
+		t.verdictHeld, t.verdictHeldSince, t.verdictLookAt = p.held, p.heldSince, now
 		if post {
 			err := s.sendVerdict(ctx, word, "modelverdict"+start+"n"+strconv.Itoa(n))
 			switch {
@@ -71,8 +71,9 @@ func (s *sess) verdicts(ctx context.Context) {
 }
 
 // verdictAheadSlack is how far ahead of the link's clock a verdict's stamp may be and still be
-// believed: one poll of the keeper, which stamps from the clock the link reads.
-const verdictAheadSlack = 5 * time.Second
+// believed: one poll of the keeper, which stamps from the clock the link reads. It is the keeper's
+// own poll, one constant in proto.
+const verdictAheadSlack = proto.ModelVerdictPoll
 
 // verdictWord is the word the link settles on from what the keeper's file gave at wall time wallMS
 // (milliseconds), and, when the file is bad, the text for the log. No verdict yet is no reading and
