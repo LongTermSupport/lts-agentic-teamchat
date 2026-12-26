@@ -122,6 +122,24 @@ func TestReportCap(t *testing.T) {
 	accepts(t, DecodeReport, doc)
 }
 
+// A report written before "down" and "model_verdict" existed is read up to MaxReport bytes, though
+// the members the read adds make it longer: the cap it is read by grows with each, and a byte more
+// than MaxReport is refused.
+func TestALegacyReportIsReadUpToTheCapOfItsOwnWrittenSize(t *testing.T) {
+	legacy := strings.Replace(strings.Replace(reportApplied, `,"model_verdict":null`, "", 1), `"down":null,`, "", 1)
+	atCap := legacy + strings.Repeat(" ", MaxReport-len(legacy))
+	if _, err := DecodeReport([]byte(atCap)); err != nil {
+		t.Errorf("a legacy report of exactly %d bytes was refused: %v", MaxReport, err)
+	}
+	if _, err := DecodeReport([]byte(atCap + " ")); !errors.Is(err, ErrInvalid) {
+		t.Errorf("a legacy report of %d bytes was read: %v", MaxReport+1, err)
+	}
+	oneKey := strings.Replace(reportApplied, `,"model_verdict":null`, "", 1)
+	if _, err := DecodeReport([]byte(oneKey + strings.Repeat(" ", MaxReport-len(oneKey)))); err != nil {
+		t.Errorf("a report of exactly %d bytes lacking model_verdict was refused: %v", MaxReport, err)
+	}
+}
+
 // R60: a down cause is clipped to what report.json takes, by its written form, never inside a
 // character; a short one is kept whole, and an empty one is the generic cause.
 func TestClipDownKeepsTheWrittenFormWithinItsBound(t *testing.T) {
