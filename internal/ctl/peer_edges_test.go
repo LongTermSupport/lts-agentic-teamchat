@@ -90,19 +90,52 @@ func TestPeerWaitEndsWithTheReasonTheWaitFailed(t *testing.T) {
 func TestPeerPassesByProcessesThatEndWhileRead(t *testing.T) {
 	p := newProc(t)
 	p.socket(hsAddr, clientAddr, "61200")
-	// Not a process: a name that is not a number.
-	p.write("self/cgroup", "0::"+unitCgroup+"\n")
 	// Ended before its cgroup was read.
 	if err := os.MkdirAll(filepath.Join(p.root, "5"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	// Ended after its cgroup was read, before its status was.
 	p.write("6/cgroup", "0::"+unitCgroup+"\n")
-	// A cgroup file with no line of the unified hierarchy.
-	p.write("8/cgroup", "1:name=systemd:"+unitCgroup+"\n")
 	p.process("812", unitCgroup, "61200")
 	if err := p.check(&sleeps{}); err != nil {
 		t.Fatalf("a process that ended refused the team's own server: %v", err)
+	}
+}
+
+// A name that is not a number is not a process: with the unit's cgroup and the socket owner's uid
+// in it, it is still no process of the unit, so with no other process the server is refused.
+func TestPeerTakesAnEntryThatIsNotANumberForNoProcess(t *testing.T) {
+	p := newProc(t)
+	p.socket(hsAddr, clientAddr, "61200")
+	p.process("self", unitCgroup, "61200")
+	if err := p.check(&sleeps{}); err == nil || !strings.Contains(err.Error(), "is not teamchat-server@alpha.service") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+// A cgroup file with no line of the unified hierarchy holds the process in no unit: with the
+// socket owner's uid and no other process, the server is refused.
+func TestPeerTakesACgroupFileWithoutAUnifiedLineForNoMember(t *testing.T) {
+	p := newProc(t)
+	p.socket(hsAddr, clientAddr, "61200")
+	p.write("8/cgroup", "1:name=systemd:"+unitCgroup+"\n")
+	p.write("8/status", "Name:\tx\nUid:\t61200\t61200\t61200\t61200\n")
+	if err := p.check(&sleeps{}); err == nil || !strings.Contains(err.Error(), "is not teamchat-server@alpha.service") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+// onlyRemoteNotTCP is a connection whose local end is a TCP address and whose remote end is not.
+type onlyRemoteNotTCP struct{ fakeConn }
+
+func (onlyRemoteNotTCP) RemoteAddr() net.Addr { return &net.UnixAddr{Name: "remote", Net: "unix"} }
+
+func TestPeerRefusesAConnectionWhoseRemoteEndAloneIsNotTCP(t *testing.T) {
+	p := newProc(t)
+	err := ProcPeer{Proc: p.root, Sleep: (&sleeps{}).sleep}.Check(t.Context(), mustTeamID("alpha"),
+		onlyRemoteNotTCP{fakeConn{local: clientAddr, remote: hsAddr}})
+	if err == nil || !strings.Contains(err.Error(), "is not a TCP address") {
+		t.Fatalf("got %v", err)
 	}
 }
 
