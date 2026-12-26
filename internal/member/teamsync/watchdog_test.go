@@ -6,8 +6,12 @@ import (
 	"time"
 )
 
-// parkedHere blocks until release is closed, so a stack of every goroutine names it.
-func parkedHere(release <-chan struct{}) { <-release }
+// parkedHere says it has started, from inside itself, and blocks until release is closed, so a stack
+// of every goroutine taken after started names it.
+func parkedHere(started chan<- struct{}, release <-chan struct{}) {
+	close(started)
+	<-release
+}
 
 // A watchdog that ends a hung run says which test, how long it was given, how many cpus the run had and
 // how loaded the host was, and carries the stack of every goroutine, so the failure names the wait it
@@ -15,7 +19,9 @@ func parkedHere(release <-chan struct{}) { <-release }
 func TestTheWatchdogReportNamesTheTestTheCpusTheLoadAndEveryStack(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
-	go parkedHere(release)
+	started := make(chan struct{})
+	go parkedHere(started, release)
+	<-started
 	report := watchdogReport("TestSomething", 5*time.Minute)
 	for _, want := range []string{"TestSomething", "5m0s", "cpus", "load", "parkedHere"} {
 		if !strings.Contains(report, want) {
