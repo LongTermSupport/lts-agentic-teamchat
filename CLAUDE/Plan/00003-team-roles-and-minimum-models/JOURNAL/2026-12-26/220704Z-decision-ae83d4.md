@@ -1,0 +1,7 @@
+## 22:07 · decision · — — 3b: no verdict file for an observation that never read; the fail-open set stated
+
+Two consequences of the keeper writing nothing on an observation that does not read, put in plain words so a reader of the plan sees the real set.
+
+**A launch whose observation is unreadable from its very first poll has no verdict file at all.** The keeper judges nothing, so it writes nothing; the link posts nothing for the seat and the host reads no file as no word. This was unverified before; it is a decision now, not a gap: unverified would never have passed anyone and cannot release a below (none stands), but a word the keeper could not judge is not worth saying, and the same unreadable file that ages a standing verdict out to stale is what keeps a first verdict from being written. A test pins it: an unreadable observation from the first poll leaves no verdict file.
+
+**The set of cases that release a below without a new reading is wider than a dead keeper.** A standing below whose keeper stopped, or whose keeper cannot read its observation, is left as it is, ages past the bound, and is then said stale by the link after the same one-minute hold; the demotion seam treats stale as no reading, so the seat is released from the below that stood, and the team is told by the status problem line that the seat's verdict has no reading. That is the fail-open direction already on the owner's list, now stated for both causes; the text of the role writer (3c) repeats it as "a keeper that stopped or cannot read its observation".

@@ -42,29 +42,31 @@ const (
 // faked. The link and CMD are in-process children: each Start hands the test a child it ends
 // when it likes, and the link's control socket end, which the test speaks on as the link.
 type world struct {
-	t       *testing.T
-	clk     *clock.Fake
-	dir     string
-	rt      string
-	kitRoot string
-	kit     paths.Kit
-	layout  paths.Layout
-	desired string
-	proc    *procTable
-	pidfds  *fakePidfds
-	starter *execx.Fake
-	runner  *execx.Fake
-	execer  *execx.Fake
-	sigs    chan os.Signal
-	watch   *fakeWatcher
-	links   chan *fakeLink
-	ended   <-chan struct{}
-	cmds    chan *child
-	env     map[string]string
-	stdout  syncBuffer
-	stderr  syncBuffer
-	launch  cli.Launch
-	args    []string
+	// beforeFirstJudge, when set, runs as CMD starts, before the keeper's first judgement of the floor.
+	beforeFirstJudge func()
+	t                *testing.T
+	clk              *clock.Fake
+	dir              string
+	rt               string
+	kitRoot          string
+	kit              paths.Kit
+	layout           paths.Layout
+	desired          string
+	proc             *procTable
+	pidfds           *fakePidfds
+	starter          *execx.Fake
+	runner           *execx.Fake
+	execer           *execx.Fake
+	sigs             chan os.Signal
+	watch            *fakeWatcher
+	links            chan *fakeLink
+	ended            <-chan struct{}
+	cmds             chan *child
+	env              map[string]string
+	stdout           syncBuffer
+	stderr           syncBuffer
+	launch           cli.Launch
+	args             []string
 
 	mu      sync.Mutex
 	nextPID int
@@ -221,6 +223,9 @@ func (w *world) startLink(c execx.Cmd) (execx.Started, error) {
 }
 
 func (w *world) startCmd(c execx.Cmd) (execx.Started, error) {
+	if w.beforeFirstJudge != nil {
+		w.beforeFirstJudge()
+	}
 	ch := w.newChild(c)
 	w.cmds <- ch
 	return ch, nil

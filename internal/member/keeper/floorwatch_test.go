@@ -163,6 +163,23 @@ func TestAStandingVerdictIsLeftAloneWhenTheObservationStopsReading(t *testing.T)
 	}
 }
 
+// A launch whose observation does not read from its very first poll has no verdict to leave alone
+// and judges nothing: it writes no verdict file at all, and the host reads no file as no word.
+func TestAnObservationThatDoesNotReadFromTheFirstPollWritesNoVerdict(t *testing.T) {
+	w := newWorld(t, floorLaunch...)
+	w.beforeFirstJudge = func() { w.observe(`{"v":1,"SECRET":1}`) }
+	l, c, res := w.running(0)
+	w.polls(int(proto.KitAnnouncePeriod/floorPoll) + 1)
+	w.logged("the observation could not be read")
+	if v, there := w.verdictNow(); there {
+		t.Fatalf("a verdict %q was written for an observation that never read", v.State)
+	}
+	c.code(0)
+	l.expect(t, wire.KindEnd)
+	l.code(0)
+	exitOf(t, res, term.ExitOK)
+}
+
 // A verdict refreshed each announce period is read as fresh by the link, with a poll to spare.
 func TestTheHeartbeatPeriodAndOnePollAreWithinTheVerdictBound(t *testing.T) {
 	if proto.KitAnnouncePeriod+floorPoll >= proto.ModelVerdictFresh {
