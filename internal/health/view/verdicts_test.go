@@ -208,10 +208,8 @@ func TestAVerdictEventOfASeatTheRosterDoesNotAcceptIsCountedAndDecidesNothing(t 
 	}
 }
 
-// A roster member the roster gives no class (a suspended seat, whose link goes on posting, or a parked
-// one) decides nothing and is not counted as a sender the roster does not know: counting it would keep
-// a problem on the view for as long as that seat runs. A member of another class, a human or a probe
-// for one, has no business posting a verdict and is counted.
+// Only a roster member the roster gives no class is quiet: a parked seat is, and a probe, which has no
+// business posting a verdict, is not.
 func TestOnlyARosterMemberWithNoClassIsQuiet(t *testing.T) {
 	w := newWorld(t)
 	in := w.input(t)
@@ -231,6 +229,10 @@ func TestOnlyARosterMemberWithNoClassIsQuiet(t *testing.T) {
 		t.Fatalf("quiet = %v, accepted = %v: want the parked seat quiet and the probe not", quiet, accepted)
 	}
 }
+
+// A roster member the roster gives no class (a suspended seat, whose link goes on posting, or a parked
+// one) decides nothing and is not counted as a sender the roster does not know: counting it would keep
+// a problem on the view for as long as that seat runs.
 func TestAVerdictEventOfARosterMemberThatIsNotAcceptedIsQuietAndDecidesNothing(t *testing.T) {
 	events := []json.RawMessage{
 		verdictEvent(t, 2, vOther, 3_000, "below"),
