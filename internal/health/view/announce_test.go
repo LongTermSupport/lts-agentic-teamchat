@@ -77,6 +77,49 @@ func TestNoAnnounceIsReadWithoutAStandby(t *testing.T) {
 	}
 }
 
+// Plan 00003 Task 3.3: a model verdict event of a declared seat is no kit announce, and a kit announce
+// is no verdict; each read gives the answer it gave with the other's events in the room, and a seat
+// that posted only a verdict has no announce.
+func TestAVerdictEventBetweenOtherMetaEventsChangesNoAnswer(t *testing.T) {
+	w := newWorldOf(t, nil, withStandby)
+	w.workerBelow(t)
+	if got := w.read(t).Announced; len(got) != 0 {
+		t.Fatalf("a verdict event was read as a kit announce: %v", got)
+	}
+	w.announce(t, worker)
+	v := w.read(t)
+	if !slices.Equal(v.Announced, []string{worker}) {
+		t.Fatalf("announced = %v, want the worker alone", v.Announced)
+	}
+	if len(v.Verdicts) != 1 || v.Verdicts[worker] != "below" {
+		t.Fatalf("verdicts = %v, want the worker's below, whatever announce follows it", v.Verdicts)
+	}
+}
+
+// A reader that predates the kind sees a verdict event as an event of a kind it does not know. Its
+// answers about the other meta events do not change when the room holds one between two announces:
+// the same announces, the same problems, and no verdict.
+func TestAReaderThatPredatesTheKindAnswersTheSameWithAVerdictEventInTheRoom(t *testing.T) {
+	w := newWorldOf(t, nil, withStandby)
+	w.announce(t, coord)
+	before := w.read(t)
+	w.workerBelow(t)
+	w.announce(t, coord)
+	old := proto.MetaKeys
+	proto.MetaKeys = slices.DeleteFunc(slices.Clone(old), func(k string) bool { return k == proto.KeyModelVerdict })
+	t.Cleanup(func() { proto.MetaKeys = old })
+	after := w.read(t)
+	if !slices.Equal(before.Announced, after.Announced) || !slices.Equal(after.Announced, []string{coord}) {
+		t.Fatalf("announced %v before the verdict event and %v after it, want the coordinator alone both times", before.Announced, after.Announced)
+	}
+	if len(before.Problems) != len(after.Problems) {
+		t.Fatalf("problems %v before the verdict event and %v after it, want the same", before.Problems, after.Problems)
+	}
+	if len(after.Verdicts) != 0 {
+		t.Fatalf("a reader that predates the kind carried verdicts %v", after.Verdicts)
+	}
+}
+
 // A seat that is not declared, though it announced, counts for nothing.
 func TestAnAnnounceOfAnUndeclaredSeatIsNotRead(t *testing.T) {
 	const third = "myrepo.3+desk.podman"

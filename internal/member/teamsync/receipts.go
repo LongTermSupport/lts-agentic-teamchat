@@ -27,6 +27,9 @@ func (s *sess) startReceipts(ctx context.Context) func() {
 	wg.Go(func() { s.owed(ctx) })
 	wg.Go(func() { s.heard(ctx) })
 	wg.Go(func() { s.announce(ctx) })
+	if s.t.cfg.Verdict != nil {
+		wg.Go(func() { s.verdicts(ctx) })
+	}
 	return func() {
 		cancel()
 		wg.Wait()

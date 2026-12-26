@@ -72,6 +72,11 @@ func TestAnswerCarriesAViewANoticeAndTheMainRoom(t *testing.T) {
 			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
 				`"presence":{"` + sampleHandle + `":"online","myrepo.5+desk.podman":"offline"}}}`,
 		},
+		"seats' model verdicts": {
+			Answer{OK: true, View: &health.View{Verdicts: map[string]string{sampleHandle: "below", "myrepo.5+desk.podman": "ok"}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
+				`"verdicts":{"` + sampleHandle + `":"below","myrepo.5+desk.podman":"ok"}}}`,
+		},
 		"seats with a kit announce": {
 			Answer{OK: true, View: &health.View{Announced: []string{sampleHandle, "myrepo.5+desk.podman"}}},
 			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
@@ -145,6 +150,8 @@ func TestEncodeAnswerRefusesABadViewOrNotice(t *testing.T) {
 		"handle":           {OK: true, View: with(func(v *health.View) { v.Members[0].Handle = "x y" })},
 		"online":           {OK: true, View: with(func(v *health.View) { v.Members[1].Online = &online })},
 		"no rooms":         {OK: true, View: with(func(v *health.View) { v.Members[0].Rooms = nil })},
+		"verdict word":     {OK: true, View: with(func(v *health.View) { v.Verdicts = map[string]string{sampleHandle: "Below"} })},
+		"verdict handle":   {OK: true, View: with(func(v *health.View) { v.Verdicts = map[string]string{"x y": "below"} })},
 		"presence word":    {OK: true, View: with(func(v *health.View) { v.Presence = map[string]string{sampleHandle: "away"} })},
 		"presence handle":  {OK: true, View: with(func(v *health.View) { v.Presence = map[string]string{"x y": "online"} })},
 		"announced handle": {OK: true, View: with(func(v *health.View) { v.Announced = []string{"x y"} })},

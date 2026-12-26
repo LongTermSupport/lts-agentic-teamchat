@@ -70,6 +70,9 @@ type Config struct {
 	OnTeams func([]TeamRole)
 	// Forge checks a send's reference at the forge (n3d-D11); required (n3d-D33).
 	Forge team.Forge
+	// Verdict is the keeper's model verdict for this run, which every team's link posts to the meta
+	// room (Plan 00003 Task 3.3); nil posts none.
+	Verdict func() (*state.Verdict, error)
 	// SeatHolds is what holds the seat the link keeps from being healthy (the session's facts it
 	// owes the engine, a signal or notice it cannot tell): each is shown as the seat down and one
 	// problem, until the link lets it go and calls Refresh. Read on the state goroutine, so it
@@ -126,6 +129,8 @@ type TeamConfig struct {
 	Receipts team.Receipts
 	// Forge is the link's one forge checker, Config.Forge (n3d-D20).
 	Forge team.Forge
+	// Verdict is Config.Verdict: the keeper's model verdict the team's link posts; nil posts none.
+	Verdict func() (*state.Verdict, error)
 }
 
 // RecordWriter is where a request's records go, in order.

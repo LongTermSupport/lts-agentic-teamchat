@@ -21,7 +21,7 @@ const (
 	KeyReceipt  = "teamchat.receipt"
 )
 
-var typedKeys = []string{KeyPing, KeyText, KeyNotice, KeyReport, KeyQuestion, KeyThread, KeyCarried, KeyReceipt, KeyRestart, KeyRestartReceipt, KeyKitAnnounce, KeyTokens, KeyMailNotice}
+var typedKeys = []string{KeyPing, KeyText, KeyNotice, KeyReport, KeyQuestion, KeyThread, KeyCarried, KeyReceipt, KeyRestart, KeyRestartReceipt, KeyKitAnnounce, KeyModelVerdict, KeyTokens, KeyMailNotice}
 
 // The typed keys a room takes from its senders (A 7.1): an agent's in main, the admin's in main
 // (A 7.6 rule 06), and the side rooms'. The reports room, a human one, takes reports alone; the
@@ -30,7 +30,7 @@ var (
 	MainKeys      = []string{KeyPing, KeyText, KeyNotice, KeyTokens, KeyMailNotice}
 	AdminMainKeys = []string{KeyNotice, KeyCarried}
 	ReportKeys    = []string{KeyReport}
-	MetaKeys      = []string{KeyReceipt, KeyRestart, KeyRestartReceipt, KeyKitAnnounce}
+	MetaKeys      = []string{KeyReceipt, KeyRestart, KeyRestartReceipt, KeyKitAnnounce, KeyModelVerdict}
 	QuestionKeys  = []string{KeyQuestion, KeyThread}
 )
 
@@ -260,6 +260,8 @@ type Content struct {
 	Tokens TokensAnswer
 	// MailNotice is the room seat's closed-form notice that mail waits in mail-in (Plan 00024).
 	MailNotice MailNotice
+	// ModelVerdict is a seat's keeper's model verdict, posted to the meta room (Plan 00003).
+	ModelVerdict ModelVerdict
 	// Retitles is the question root a coordinator's retitle edit replaces (A 10.4): Body is then
 	// the new body, Question the new content's object.
 	Retitles string
@@ -365,6 +367,7 @@ var objectDecoders = map[string]func(c *Content, obj Value) string{
 	KeyRestart:        decodeRestartObject,
 	KeyRestartReceipt: decodeRestartReceiptObject,
 	KeyKitAnnounce:    decodeKitAnnounceObject,
+	KeyModelVerdict:   decodeModelVerdictObject,
 	KeyTokens:         decodeTokensObject,
 	KeyMailNotice:     decodeMailNoticeObject,
 }

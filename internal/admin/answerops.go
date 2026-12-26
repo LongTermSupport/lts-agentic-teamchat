@@ -248,7 +248,7 @@ func validView(v health.View) error {
 	if _, err := rec.Encode(); err != nil {
 		return fmt.Errorf("the view: %w", err)
 	}
-	return errors.Join(validPresence(v.Presence), validAnnounced(v.Announced), validStandby(v.Standby))
+	return errors.Join(validPresence(v.Presence), validVerdicts(v.Verdicts), validAnnounced(v.Announced), validStandby(v.Standby))
 }
 
 // validAnnounced is the view's seats with a kit announce: each a handle, none twice, at most the
@@ -263,6 +263,20 @@ func validAnnounced(handles []string) error {
 		}
 		if slices.Contains(handles[:i], handle) {
 			return fmt.Errorf("the view: the kit announce of %s is listed twice", handle)
+		}
+	}
+	return nil
+}
+
+// validVerdicts is the view's model verdicts by handle: each a handle, each word a bounded lower-case
+// word (a word the decision does not know is still a valid one).
+func validVerdicts(verdicts map[string]string) error {
+	for _, handle := range slices.Sorted(maps.Keys(verdicts)) {
+		if !validHandle(handle) {
+			return fmt.Errorf("the view: a model verdict of %s, which is not a handle", strconv.Quote(handle))
+		}
+		if !proto.ModelVerdictWordForm(verdicts[handle]) {
+			return fmt.Errorf("the view: the model verdict of %s is %s, which is not a verdict's word", handle, strconv.Quote(verdicts[handle]))
 		}
 	}
 	return nil
@@ -374,6 +388,9 @@ func encodeView(v health.View) proto.Value {
 	if len(v.Presence) > 0 {
 		out = append(out, proto.M(keyPresence, encodeRooms(v.Presence)))
 	}
+	if len(v.Verdicts) > 0 {
+		out = append(out, proto.M(keyVerdicts, encodeRooms(v.Verdicts)))
+	}
 	if len(v.Announced) > 0 {
 		seats := make([]proto.Value, 0, len(v.Announced))
 		for _, handle := range v.Announced {
@@ -381,25 +398,30 @@ func encodeView(v health.View) proto.Value {
 		}
 		out = append(out, proto.M(keyAnnounced, proto.Arr(seats...)))
 	}
-	if s := v.Standby; s != nil {
-		facts := []proto.Member{
-			proto.M("primary", proto.Str(s.Primary)), proto.M("standby", proto.Str(s.Standby)), proto.M("acting", proto.Str(s.Acting)),
-			proto.M("primary_gone", proto.Bool(s.PrimaryGone)), proto.M("standby_gone", proto.Bool(s.StandbyGone)),
-		}
-		if s.Pending.Promote != "" {
-			facts = append(facts, proto.M(keyPending, proto.Obj(
-				proto.M(keyDemote, proto.Str(s.Pending.Demote)), proto.M(keyPromote, proto.Str(s.Pending.Promote)),
-			)))
-		}
-		if s.Resting {
-			facts = append(facts, proto.M(keyResting, proto.Bool(true)))
-		}
-		if s.Returning {
-			facts = append(facts, proto.M(keyReturning, proto.Bool(true)))
-		}
-		out = append(out, proto.M(keyStandby, proto.Obj(facts...)))
+	if v.Standby != nil {
+		out = append(out, proto.M(keyStandby, encodeStandby(*v.Standby)))
 	}
 	return proto.Obj(out...)
+}
+
+// encodeStandby is the view's standby facts in the status record's own encoding.
+func encodeStandby(s health.StandbyFacts) proto.Value {
+	facts := []proto.Member{
+		proto.M("primary", proto.Str(s.Primary)), proto.M("standby", proto.Str(s.Standby)), proto.M("acting", proto.Str(s.Acting)),
+		proto.M("primary_gone", proto.Bool(s.PrimaryGone)), proto.M("standby_gone", proto.Bool(s.StandbyGone)),
+	}
+	if s.Pending.Promote != "" {
+		facts = append(facts, proto.M(keyPending, proto.Obj(
+			proto.M(keyDemote, proto.Str(s.Pending.Demote)), proto.M(keyPromote, proto.Str(s.Pending.Promote)),
+		)))
+	}
+	if s.Resting {
+		facts = append(facts, proto.M(keyResting, proto.Bool(true)))
+	}
+	if s.Returning {
+		facts = append(facts, proto.M(keyReturning, proto.Bool(true)))
+	}
+	return proto.Obj(facts...)
 }
 
 func encodeRooms(rooms map[string]string) proto.Value {
@@ -483,7 +505,7 @@ func decodeRestore(a *Answer, obj map[string]proto.Value) error {
 }
 
 func decodeView(v proto.Value) (health.View, error) {
-	obj, err := keys(v, []string{"members", "humans", "problems"}, keyPresence, keyAnnounced, keyStandby)
+	obj, err := keys(v, []string{"members", "humans", "problems"}, keyPresence, keyVerdicts, keyAnnounced, keyStandby)
 	if err != nil {
 		return health.View{}, err
 	}
@@ -491,9 +513,12 @@ func decodeView(v proto.Value) (health.View, error) {
 	humans, herr := items(obj["humans"], decodeHuman)
 	problems, perr := items(obj["problems"], decodeProblem)
 	out := health.View{Members: members, Humans: humans, Problems: problems}
-	var qerr, aerr, serr error
+	var qerr, verr, aerr, serr error
 	if p, given := obj[keyPresence]; given {
 		out.Presence, qerr = decodePresence(p)
+	}
+	if d, given := obj[keyVerdicts]; given {
+		out.Verdicts, verr = decodeWords(d, "the model verdicts")
 	}
 	if a, given := obj[keyAnnounced]; given {
 		out.Announced, aerr = decodeAnnounced(a)
@@ -503,7 +528,7 @@ func decodeView(v proto.Value) (health.View, error) {
 		facts, serr = decodeStandby(s)
 		out.Standby = &facts
 	}
-	return out, errors.Join(merr, herr, perr, qerr, aerr, serr)
+	return out, errors.Join(merr, herr, perr, qerr, verr, aerr, serr)
 }
 
 // decodeAnnounced is the view's seats with a kit announce: an array of handles.
@@ -567,13 +592,19 @@ func decodeStandby(v proto.Value) (health.StandbyFacts, error) {
 
 // decodePresence is the view's presence object: each value a state name.
 func decodePresence(v proto.Value) (map[string]string, error) {
+	return decodeWords(v, "presence")
+}
+
+// decodeWords is an object of one string word by handle, as the view carries presence and model
+// verdicts; what names it in an error.
+func decodeWords(v proto.Value, what string) (map[string]string, error) {
 	if v.Kind() != proto.KindObject {
-		return nil, errors.New("presence is not an object")
+		return nil, fmt.Errorf("%s is not an object", what)
 	}
 	out := make(map[string]string, len(v.Members()))
 	for _, m := range v.Members() {
 		if m.Val.Kind() != proto.KindString {
-			return nil, fmt.Errorf("the presence of %s is not a string", strconv.Quote(m.Key))
+			return nil, fmt.Errorf("%s of %s is not a string", what, strconv.Quote(m.Key))
 		}
 		out[m.Key] = m.Val.Str()
 	}
@@ -658,6 +689,10 @@ const keyActiveNow = "active_now"
 
 // keyPresence is the view's presence state by handle, there only for a team that declares a standby.
 const keyPresence = "presence"
+
+// keyVerdicts is the view's model verdict word by handle (Plan 00003 Task 3.3), there only when a seat
+// has a fresh one.
+const keyVerdicts = "verdicts"
 
 // keyAnnounced is the declared seats with a fresh kit announce, there only for a team that declares a
 // standby and only when there is one.

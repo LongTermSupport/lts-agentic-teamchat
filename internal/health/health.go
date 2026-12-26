@@ -66,6 +66,10 @@ type View struct {
 	// the meta room no older than proto.KitAnnounceFresh, sorted; a seat not in it runs a kit the
 	// host cannot tell stands in, or one restarted onto a kit that posts none.
 	Announced []string
+	// Verdicts is the model verdict word each enrolled seat's newest verdict event in the meta room
+	// says, by handle, only for a seat whose newest event is no older than proto.ModelVerdictFresh
+	// (Plan 00003 Task 3.3). A seat with none, or only an older one, is left out and decides nothing.
+	Verdicts map[string]string
 	// Standby is the declared pair and who acts, nil for a team that declares no standby.
 	Standby *StandbyFacts
 }
