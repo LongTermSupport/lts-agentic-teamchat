@@ -201,7 +201,7 @@ type runner struct {
 func (r runner) run(argv []string, stdin []byte) (string, error) {
 	res, err := r.d.Root.CaptureIn(r.ctx, bytes.NewReader(stdin), argv...)
 	if err != nil {
-		return "", fmt.Errorf("sudo -n %s: %w: %s", strings.Join(argv, " "), err, bytes.TrimSpace(res.Stderr))
+		return string(res.Stdout), fmt.Errorf("sudo -n %s: %w: %s", strings.Join(argv, " "), err, bytes.TrimSpace(res.Stderr))
 	}
 	return string(res.Stdout), nil
 }
@@ -254,7 +254,7 @@ func Run(ctx context.Context, d Deps, c Config) (err error) {
 // a host account has (a privileged container shares the host's uids).
 func (r runner) refuseNotOurs() error {
 	_, err := r.run([]string{"getent", "passwd", strconv.Itoa(AgentUID)}, nil)
-	if ee, ok := errors.AsType[*execx.ExitError](err); !ok || ee.Code != 2 {
+	if ee, ok := errors.AsType[*execx.ExitError](err); !ok || ee.Signal != 0 || ee.Code != 2 {
 		return errors.Join(fmt.Errorf("%w: uid %d must be no host account's (getent exit 2)", ErrRefused, AgentUID), err)
 	}
 	listed, err := r.run([]string{"lxc-ls", "-1"}, nil)
@@ -336,11 +336,20 @@ func (r runner) prepare(c Config) (paths.SeatKey, error) {
 
 func (r runner) status(argv []string) (Status, error) {
 	out, err := r.run(argv, nil)
-	if err != nil && !execx.ExitedNonZero(err) {
-		return Status{}, err
+	if err != nil {
+		// The daemon answers "not running" by its text with the exit status it documents; the command
+		// that carries the probe fails with other statuses of its own, and a signal ended no answer.
+		if ee, ok := errors.AsType[*execx.ExitError](err); !ok || ee.Signal != 0 || ee.Code != daemonNotRunningExit {
+			return Status{}, err
+		}
 	}
 	return ParseStatus(out)
 }
+
+// daemonNotRunningExit is the exit status of the hooks daemon's status verb when no daemon is running:
+// the verb documents exit 0 if the daemon is running and 1 otherwise, and says which in its text, so
+// the status alone is never taken for the answer.
+const daemonNotRunningExit = 1
 
 // ready waits for the maintenance command to see the daemon running and the session to have
 // written its first status. Until the daemon is provisioned, either may say nothing readable.
