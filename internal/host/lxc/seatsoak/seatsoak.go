@@ -351,6 +351,14 @@ func (r runner) status(argv []string) (Status, error) {
 // the status alone is never taken for the answer.
 const daemonNotRunningExit = 1
 
+// endedWithAStatus reports whether err is a command that ran and ended with an exit status of its
+// own. Until the daemon is provisioned the carrier of the probe ends that way (the shell finds no
+// program), so the wait goes on through it; a signal, or a command that could not run, is no such status.
+func endedWithAStatus(err error) bool {
+	ee, ok := errors.AsType[*execx.ExitError](err)
+	return ok && ee.Signal == 0
+}
+
 // ready waits for the maintenance command to see the daemon running and the session to have
 // written its first status. Until the daemon is provisioned, either may say nothing readable.
 func (r runner) ready(c Config, key paths.SeatKey) error {
@@ -358,7 +366,7 @@ func (r runner) ready(c Config, key paths.SeatKey) error {
 	for range int(c.Ready / c.Every) {
 		s, err := r.status(maintenance(key, "status"))
 		switch {
-		case err != nil && !errors.Is(err, ErrStatus):
+		case err != nil && !errors.Is(err, ErrStatus) && !endedWithAStatus(err):
 			return err
 		case err != nil:
 			last = err
