@@ -155,7 +155,7 @@ func TestTheAnnounceIsPostedAgainEachPeriod(t *testing.T) {
 	// announce itself armed, never of the time a post takes.
 	w.announceLands(t, 1)
 	for n := 2; n <= 4; n++ {
-		check(t, w.clk.AwaitDueFrom(t.Context(), proto.KitAnnouncePeriod, "announce"))
+		w.awaitDue(proto.KitAnnouncePeriod, "announce")
 		w.clk.Advance(proto.KitAnnouncePeriod)
 		w.announceLands(t, n)
 	}
