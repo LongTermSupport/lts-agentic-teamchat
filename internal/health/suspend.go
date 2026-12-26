@@ -3,6 +3,7 @@ package health
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
@@ -90,7 +91,7 @@ func verdictLineText(handles []string) string {
 			next = line + ", " + h
 		}
 		if len(next) > verdictLineMax {
-			return fmt.Sprintf("%s and %d more", line, len(handles)-i)
+			return fmt.Sprintf("%s and %d more", strings.TrimRight(line, " "), len(handles)-i)
 		}
 		line = next
 	}

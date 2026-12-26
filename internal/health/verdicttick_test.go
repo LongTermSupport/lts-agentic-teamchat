@@ -93,6 +93,22 @@ func TestManySeatsWithoutAReadingAreOneLineThatFitsTheRecord(t *testing.T) {
 	if !strings.Contains(p.What, "web.10+box.lxc") || !strings.Contains(p.What, " more") {
 		t.Errorf("line %q: want the first handles named and the rest counted", p.What)
 	}
+	var more int
+	at := strings.LastIndex(p.What, " and ")
+	if _, err := fmt.Sscanf(p.What[at:], " and %d more", &more); at < 0 || err != nil {
+		t.Fatalf("line %q: no count of the rest", p.What)
+	}
+	if named := strings.Count(p.What, "+box.lxc"); named+more != len(words) {
+		t.Errorf("line names %d and counts %d more, want %d seats in all", named, more, len(words))
+	}
+}
+
+// A first handle that alone does not fit still leaves one line of single-spaced text.
+func TestAHandleThatAloneDoesNotFitIsCounted(t *testing.T) {
+	line := verdictLineText([]string{strings.Repeat("a", 600), "b"})
+	if _, err := status.NewProblem(line, "fix"); err != nil || strings.Contains(line, "  ") || !strings.HasSuffix(line, " and 2 more") {
+		t.Fatalf("line %q (err %v): want a valid line that counts both, with no double space", line, err)
+	}
 }
 
 func TestNoVerdictLineForAnyOtherWordRoleOrNoVerdict(t *testing.T) {
