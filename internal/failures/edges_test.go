@@ -3,6 +3,7 @@ package failures
 import (
 	"errors"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -10,16 +11,20 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
-// A line longer than one record may be is dropped and named for its length, and the whole lines
-// around it are kept.
+// A line longer than one record may be is dropped and named for the limit it passes, and the
+// whole lines before it and after it are kept.
 func TestLoadDropsAnOverlongLineAndKeepsTheRest(t *testing.T) {
 	a := seatDir(t, t.TempDir(), "t1")
-	good := rec("t1", item(1), testSeat, 10)
-	fileText(t, a, lineOf(t, good)+strings.Repeat("x", MaxLine+1)+"\n")
+	before := rec("t1", item(1), testSeat, 10)
+	after := rec("t1", item(2), testSeat, 20)
+	fileText(t, a, lineOf(t, before)+strings.Repeat("x", MaxLine+1)+"\n"+lineOf(t, after))
 	root := openSeat(t, a.Dir())
 	recs, dropped, err := Load(root, a, mustTeam(t, "t1"), nowMS)
-	if err != nil || len(recs) != 1 || len(dropped) != 1 || !strings.Contains(dropped[0], "longer than") {
-		t.Fatalf("recs %+v, dropped %q, err %v", recs, dropped, err)
+	if err != nil || len(recs) != 2 || recs[0].Item != before.Item || recs[1].Item != after.Item {
+		t.Fatalf("recs %+v, err %v; want the line before and the line after", recs, err)
+	}
+	if want := "longer than " + strconv.Itoa(MaxLine) + " bytes"; len(dropped) != 1 || !strings.Contains(dropped[0], want) {
+		t.Fatalf("dropped %q, want one naming %q", dropped, want)
 	}
 }
 
@@ -54,8 +59,9 @@ func TestCollectMembersWithoutAnIdentityOrWithOneThatFailsAreProblems(t *testing
 	}
 }
 
-// A seat store root that is absent is a problem when it is named and passes when it is optional;
-// either way no store was reached.
+// A seat store root that is absent is a problem when it is named. When it is optional it is no
+// problem of its own, but a query that reached no store at all still says so; either way no
+// store was reached.
 func TestCollectASeatStoreRootThatIsAbsent(t *testing.T) {
 	missing := t.TempDir() + "/none"
 	got := Collect(Source{SeatStores: []Root{{Path: missing}}}, query())
@@ -63,7 +69,7 @@ func TestCollectASeatStoreRootThatIsAbsent(t *testing.T) {
 		t.Fatalf("a named store root that is absent: %+v", got)
 	}
 	got = Collect(Source{SeatStores: []Root{{Path: missing, Optional: true}}}, query())
-	if len(got.Problems) != 1 || !strings.Contains(got.Problems[0], ReachedNone) {
+	if len(got.Problems) != 1 || !strings.Contains(got.Problems[0], ReachedNone) || got.Reached != 0 {
 		t.Fatalf("an optional store root that is absent: %+v", got)
 	}
 }
@@ -83,8 +89,8 @@ func TestSkippedErrorNamesTheFileAndKeepsTheCause(t *testing.T) {
 // Path is the seat's own failures file.
 func TestPathIsTheSeatsFailuresFile(t *testing.T) {
 	a := seatDir(t, t.TempDir(), "t1")
-	if Path(a) != a.Failures() || Path(a) == "" {
-		t.Fatalf("Path = %q, want %q", Path(a), a.Failures())
+	if got, want := Path(a), a.Dir()+"/failures.jsonl"; got != want {
+		t.Fatalf("Path = %q, want the seat's directory and the file name %q", got, want)
 	}
 }
 
@@ -144,6 +150,8 @@ func TestAsideKeyReadsTimeAndCounterAndRefusesTheRest(t *testing.T) {
 		"no marker":            {"f.jsonl", 0, 0, false},
 		"time is not a number": {"f.aside-x", 0, 0, false},
 		"counter is not":       {"f.aside-5-y", 0, 0, false},
+		"time is empty":        {"f.aside-", 0, 0, false},
+		"time is negative":     {"f.aside--5", 0, 0, false},
 	} {
 		ms, n, ok := asideKey(c.in)
 		if ms != c.ms || n != c.n || ok != c.ok {
