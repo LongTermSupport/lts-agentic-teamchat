@@ -46,6 +46,24 @@ func (w *world) heldSeat(t *testing.T, local string) string {
 	return dir
 }
 
+// moveTo makes dir (and the private directories above it, below the test's own) hold what src
+// holds: the files of a held pair, copied.
+func moveTo(t *testing.T, src, dir string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"seat.json", "token"} {
+		data, err := os.ReadFile(filepath.Join(src, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // H1 through N1: a valid held bundle is read, and the note reaches the coordinator as that seat.
 func TestTellTeamThroughAHeldBundle(t *testing.T) {
 	w := newWorld(t, true)
