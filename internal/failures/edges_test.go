@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -105,6 +106,29 @@ func TestClipBoundsAndCleansWhatIsQuotedBack(t *testing.T) {
 	}
 	if got := clip("a\xffb"); got != "a?b" {
 		t.Errorf("an invalid byte became %q, want it replaced", got)
+	}
+}
+
+// What is quoted back is valid text whatever the value holds and wherever the limit falls.
+func TestClipGivesValidTextAtTheLimit(t *testing.T) {
+	for name, c := range map[string]struct{ in, want string }{
+		"exactly 40 bytes is unchanged":          {strings.Repeat("a", 40), strings.Repeat("a", 40)},
+		"41 bytes is clipped":                    {strings.Repeat("a", 41), strings.Repeat("a", 40) + "..."},
+		"50 invalid bytes in a row":              {strings.Repeat("\xff", 50), "?"},
+		"60 bytes of invalid and valid mixed":    {strings.Repeat("\xffa", 30), strings.Repeat("?a", 20) + "..."},
+		"a multibyte character across the limit": {strings.Repeat("a", 39) + "€", strings.Repeat("a", 39) + "..."},
+		"a four-byte character across the limit": {strings.Repeat("a", 38) + "😀", strings.Repeat("a", 38) + "..."},
+		"a multibyte character ending at it":     {strings.Repeat("a", 37) + "€" + "b", strings.Repeat("a", 37) + "€..."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := clip(c.in)
+			if got != c.want {
+				t.Errorf("clip gave %q, want %q", got, c.want)
+			}
+			if !utf8.ValidString(got) {
+				t.Errorf("clip gave invalid text %q", got)
+			}
+		})
 	}
 }
 
