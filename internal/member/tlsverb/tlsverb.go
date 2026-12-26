@@ -90,15 +90,17 @@ func config(e cli.Env, inv cli.Invocation, clk tlsterm.Clock) (tlsterm.Config, e
 	if err != nil {
 		return tlsterm.Config{}, err
 	}
-	port, err := portOf(inv, team)
+	portText, portGiven := inv.Flag(flagPort)
+	port, err := portOf(portText, portGiven, team)
 	if err != nil {
 		return tlsterm.Config{}, err
 	}
-	listen, err := listenOf(inv, team, port)
+	listen, err := listenOf(inv.Values(flagListen), team, port)
 	if err != nil {
 		return tlsterm.Config{}, err
 	}
-	perSource, err := perSourceOf(inv, team)
+	perSourceText, perSourceGiven := inv.Flag(flagPerSource)
+	perSource, err := perSourceOf(perSourceText, perSourceGiven, team)
 	if err != nil {
 		return tlsterm.Config{}, err
 	}
@@ -110,8 +112,7 @@ func config(e cli.Env, inv cli.Invocation, clk tlsterm.Clock) (tlsterm.Config, e
 
 // perSourceOf is the team's per-source cap, a flag the parser has already held to 1-256; 0, the
 // terminator's default, without it.
-func perSourceOf(inv cli.Invocation, team paths.TeamID) (int, error) {
-	text, given := inv.Flag(flagPerSource)
+func perSourceOf(text string, given bool, team paths.TeamID) (int, error) {
 	if !given {
 		return 0, nil
 	}
@@ -141,8 +142,7 @@ func credential(stderr io.Writer, dir, name string, team paths.TeamID) ([]byte, 
 }
 
 // portOf is the team's port, a flag the parser has already held to a port.
-func portOf(inv cli.Invocation, team paths.TeamID) (uint16, error) {
-	text, given := inv.Flag(flagPort)
+func portOf(text string, given bool, team paths.TeamID) (uint16, error) {
 	n, err := strconv.ParseUint(text, 10, 16)
 	if !given || err != nil || n == 0 {
 		return 0, exits.New(exits.CodeRuntime, &team, msgFlag, exits.Name(flagPort))
@@ -151,9 +151,9 @@ func portOf(inv cli.Invocation, team paths.TeamID) (uint16, error) {
 }
 
 // listenOf is every --listen address at port.
-func listenOf(inv cli.Invocation, team paths.TeamID, port uint16) ([]netip.AddrPort, error) {
+func listenOf(texts []string, team paths.TeamID, port uint16) ([]netip.AddrPort, error) {
 	var out []netip.AddrPort
-	for _, text := range inv.Values(flagListen) {
+	for _, text := range texts {
 		addr, err := netip.ParseAddr(text)
 		if err != nil {
 			return nil, exits.New(exits.CodeRuntime, &team, msgFlag, exits.Name(flagListen))
