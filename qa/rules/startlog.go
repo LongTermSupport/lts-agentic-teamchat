@@ -34,6 +34,9 @@ var startPathFunctions = startPath(
 	linkPkg, "opsignal.go: the operator's signal, told in the delivery loop's turn",
 	"link.queueSignal", "link.drainSignals", "link.notice", "link.noticeOf", "link.holdSignalErr", "link.signal", "link.owedSignalLines",
 ).and(
+	linkPkg, "verdictsource.go: the keeper's verdict as the link posts it: an unreadable verdict is returned, never only logged",
+	"readVerdict", "link.verdictSource",
+).and(
 	teamchatEnginePkg, "teams.go: the engine's add of a team: a seat whose team could not start must show it",
 	"Engine.Add", "Engine.load", "Engine.readBundle", "Engine.start", "Engine.checkMailAlone",
 )
@@ -74,7 +77,7 @@ var startPathOutOfScopeFiles = []startPathFile{
 
 // startPathFiles are the files the scope is read from.
 var startPathFiles = []startPathFile{
-	{pkg: linkPkg, names: []string{"link.go", "hooks.go", "membership.go", "opsignal.go", "owed.go"}},
+	{pkg: linkPkg, names: []string{"link.go", "hooks.go", "membership.go", "opsignal.go", "owed.go", "verdictsource.go"}},
 	{pkg: teamchatEnginePkg, names: []string{"teams.go"}},
 }
 
