@@ -1,10 +1,14 @@
 package tlsverb
 
 import (
+	"io"
 	"net/netip"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/LongTermSupport/lts-agentic-go-kit/term"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
@@ -24,11 +28,12 @@ func TestPortOfRefusesWhatIsNotAPortAndNamesTheFlag(t *testing.T) {
 		text  string
 		given bool
 	}{
-		"not given":    {"", false},
-		"not a number": {"http", true},
-		"zero":         {"0", true},
-		"too large":    {"65536", true},
-		"negative":     {"-1", true},
+		"not given":                 {"", false},
+		"a value that is not given": {"8448", false},
+		"not a number":              {"http", true},
+		"zero":                      {"0", true},
+		"too large":                 {"65536", true},
+		"negative":                  {"-1", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			port, err := portOf(c.text, c.given, team)
@@ -38,11 +43,21 @@ func TestPortOfRefusesWhatIsNotAPortAndNamesTheFlag(t *testing.T) {
 			if !strings.Contains(err.Error(), flagPort) {
 				t.Errorf("the refusal does not name --%s: %v", flagPort, err)
 			}
+			requireRuntimeExit(t, err)
 		})
 	}
-	port, err := portOf("8448", true, team)
-	if err != nil || port != 8448 {
-		t.Errorf("port 8448: got %d, %v", port, err)
+	for text, want := range map[string]uint16{"1": 1, "8448": 8448, "65535": 65535} {
+		if port, err := portOf(text, true, team); err != nil || port != want {
+			t.Errorf("port %s: got %d, %v", text, port, err)
+		}
+	}
+}
+
+// requireRuntimeExit holds a refusal to the runtime exit the unit's journal reports.
+func requireRuntimeExit(t *testing.T, err error) {
+	t.Helper()
+	if code := exits.Write(io.Discard, err); code != term.ExitCode(78) {
+		t.Errorf("the refusal exits %d, want 78: %v", code, err)
 	}
 }
 
@@ -50,8 +65,11 @@ func TestListenOfRefusesAnAddressThatIsNotOneAndNamesTheFlag(t *testing.T) {
 	team := testTeam(t)
 	if _, err := listenOf([]string{"192.0.2.10", "not-an-address"}, team, 8448); err == nil {
 		t.Fatal("an address that does not parse was accepted")
-	} else if !strings.Contains(err.Error(), flagListen) {
-		t.Errorf("the refusal does not name --%s: %v", flagListen, err)
+	} else {
+		if !strings.Contains(err.Error(), flagListen) {
+			t.Errorf("the refusal does not name --%s: %v", flagListen, err)
+		}
+		requireRuntimeExit(t, err)
 	}
 	got, err := listenOf([]string{"192.0.2.10", "2001:db8::1"}, team, 8448)
 	if err != nil {
@@ -69,7 +87,7 @@ func TestPerSourceOfRefusesWhatIsOutsideTheCapAndNamesTheFlag(t *testing.T) {
 		"not a number": "many",
 		"zero":         "0",
 		"negative":     "-3",
-		"over the cap": "257",
+		"over the cap": strconv.Itoa(paths.MaxConnectionsPerSource + 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			n, err := perSourceOf(text, true, team)
@@ -79,9 +97,10 @@ func TestPerSourceOfRefusesWhatIsOutsideTheCapAndNamesTheFlag(t *testing.T) {
 			if !strings.Contains(err.Error(), flagPerSource) {
 				t.Errorf("the refusal does not name --%s: %v", flagPerSource, err)
 			}
+			requireRuntimeExit(t, err)
 		})
 	}
-	for text, want := range map[string]int{"1": 1, "256": 256} {
+	for text, want := range map[string]int{"1": 1, strconv.Itoa(paths.MaxConnectionsPerSource): paths.MaxConnectionsPerSource} {
 		if n, err := perSourceOf(text, true, team); err != nil || n != want {
 			t.Errorf("per-source %q: got %d, %v, want %d", text, n, err, want)
 		}
