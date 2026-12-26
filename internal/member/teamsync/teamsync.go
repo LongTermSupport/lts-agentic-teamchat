@@ -147,6 +147,11 @@ type Team struct {
 	flood  proto.Window
 	spent  spentChecks
 	freeze freezeDetector
+	// verdictHeld and verdictHeldSince are the verdict loop's hold on a word that posts only after
+	// it has held, kept here so a session that ends and starts again does not start the hold over:
+	// a connection that drops every few seconds must not keep a below from ever being posted.
+	verdictHeld      string
+	verdictHeldSince int64
 	// budget is B 2.7.3's delivery budget, per (team, sender); factsNote the colour note said
 	// last.
 	budget    proto.Window

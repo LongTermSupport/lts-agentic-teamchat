@@ -18,35 +18,30 @@ const verdictLook = 5 * time.Second
 
 // verdicts posts this seat's model verdict in the meta room (Plan 00003 Task 3.3), by the rule of
 // verdictPoster: it looks at the keeper's verdict every verdictLook and posts what the rule says.
-// A verdict that cannot be read is said in the log and posts nothing, so a defect there decides
-// nothing on the host, and is said once for as long as it stays the same. The look rests on the
-// keeper and this link living and dying together: the link reposts the word in the keeper's file
-// each period, and the keeper rewrites that file only when its verdict changes, so a keeper that died
-// under a live link would leave its last word posted as fresh. A post that fails is offered again at
-// the next look; a refused token waits for the next session. It runs only for a link that was given
-// a verdict source.
+// A verdict that cannot be read is posted as the word unreadable and one that is older than the
+// bound as stale, each said once in the log for as long as it stays so, and each held before it
+// is posted (verdictpost.go). The keeper rewrites its file each announce period even when the verdict
+// is unchanged, so a keeper that died under a live link is told to the team by the word stale, and
+// a live one never reads as stale. A post that fails is offered again at the next look; a refused
+// token waits for the next session. It runs only for a link that was given a verdict source.
 func (s *sess) verdicts(ctx context.Context) {
 	t := s.t
 	p := newVerdictPoster()
-	start := strconv.FormatInt(t.cfg.Clock.WallMS(), 10)
-	unreadable := ""
+	p.held, p.heldSince = t.verdictHeld, t.verdictHeldSince
+	start :=strconv.FormatInt(t.cfg.Clock.WallMS(), 10)
+	said := ""
 	for n := 0; ; {
 		joined := t.sideWake()
 		v, err := t.cfg.Verdict()
-		switch {
-		case err == nil:
-			unreadable = ""
-		case errors.Is(err, state.ErrNoVerdict):
-			unreadable, v = "", nil
-		case err.Error() != unreadable:
-			unreadable = err.Error()
-			t.log.Printf("the keeper's verdict could not be read, so none is posted: %v", err)
-			v = nil
-		default:
-			v = nil
+		settled, why := verdictWord(v, err, t.cfg.Clock.WallMS())
+		if why != "" && why != said {
+			t.log.Printf("%s", why)
 		}
+		said = why
 		now := t.cfg.Clock.Mono().Milliseconds()
-		if word, post := p.step(now, v); post {
+		word, post := p.stepWord(now, settled)
+		t.verdictHeld, t.verdictHeldSince = p.held, p.heldSince
+		if post {
 			err := s.sendVerdict(ctx, word, "modelverdict"+start+"n"+strconv.Itoa(n))
 			switch {
 			case ctx.Err() != nil:
@@ -73,6 +68,30 @@ func (s *sess) verdicts(ctx context.Context) {
 			return
 		}
 	}
+}
+
+// verdictAheadSlack is how far ahead of the link's clock a verdict's stamp may be and still be
+// believed: one poll of the keeper, which stamps from the clock the link reads.
+const verdictAheadSlack = 5 * time.Second
+
+// verdictWord is the word the link settles on from what the keeper's file gave at wall time wallMS
+// (milliseconds), and, when the file is bad, the text for the log. No verdict yet is no reading and
+// says nothing; a file that is there and cannot be read is unreadable; a verdict last judged more than
+// proto.ModelVerdictFresh ago, or stamped further ahead than verdictAheadSlack, is stale, the word of a
+// keeper that stopped refreshing it; any other is the keeper's own word. The text is the same at each
+// look while the file stays bad, so the log says it once.
+func verdictWord(v *state.Verdict, err error, wallMS int64) (word, said string) {
+	switch {
+	case errors.Is(err, state.ErrNoVerdict):
+		return "", ""
+	case err != nil:
+		return proto.ModelVerdictUnreadable, "the keeper's verdict could not be read, so it is posted unreadable: " + err.Error()
+	case v == nil:
+		return "", ""
+	case wallMS-v.AtMS > proto.ModelVerdictFresh.Milliseconds() || v.AtMS-wallMS > verdictAheadSlack.Milliseconds():
+		return proto.ModelVerdictStale, "the keeper's verdict is older than the bound or ahead of the clock, so it is posted stale"
+	}
+	return v.State, ""
 }
 
 // sendVerdict posts the verdict event once in the meta room on the session's client.

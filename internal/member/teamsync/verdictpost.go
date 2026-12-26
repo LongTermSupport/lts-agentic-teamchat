@@ -15,9 +15,11 @@ import (
 const verdictSettle = time.Minute
 
 // verdictPoster decides, from the keeper's verdict at each look, whether the link posts a verdict
-// event and with which word. A word that is not below is posted at once when the word posted before it
-// was below (a recovery is never held back), and at the first look; a below only after it has held
-// for verdictSettle; any other changed word at most once per announce period after the first; the
+// event and with which word. A word that is not held (ok, unverified) is posted at once when the word
+// posted before it was a held one (a recovery is never held back), and at the first look; a held word
+// (below, and the link's own unreadable and stale) only after it has held for verdictSettle, and a
+// standing word is not replaced by a held one inside that time; any other changed word at most once
+// per announce period after the first; the
 // current word again each period, so the host finds it fresh; and a seat with no reading yet posts
 // nothing, never a null. It reads no clock of its own: the look's time is its argument.
 type verdictPoster struct {
@@ -25,36 +27,49 @@ type verdictPoster struct {
 	last   string
 	lastAt int64
 	sent   bool
-	// belowSince is when the below now read began, while one is being read.
-	belowSince int64
-	belowing   bool
+	// held is the word of the held kind now being read and heldSince when it began, while one is.
+	held      string
+	heldSince int64
 }
 
 func newVerdictPoster() *verdictPoster { return &verdictPoster{} }
+
+// holdsBeforePost is whether word is one that is posted only after it has held for verdictSettle: below, and the
+// two words the link says of its own sight of the keeper's file.
+func holdsBeforePost(word string) bool {
+	return word == state.VerdictBelow || proto.ModelVerdictIsProblem(word)
+}
 
 // step is one look at time nowMS with the keeper's verdict, nil when it has none: the word to post
 // and whether to post.
 func (p *verdictPoster) step(nowMS int64, v *state.Verdict) (string, bool) {
 	if v == nil {
-		p.belowing = false
-		return "", false
+		return p.stepWord(nowMS, "")
 	}
-	word := v.State
-	if word == state.VerdictBelow {
-		if !p.belowing {
-			p.belowing, p.belowSince = true, nowMS
+	return p.stepWord(nowMS, v.State)
+}
+
+// stepWord is one look at time nowMS with the word the link settled on, "" when there is no reading.
+func (p *verdictPoster) stepWord(nowMS int64, word string) (string, bool) {
+	switch {
+	case word == "":
+		p.held = ""
+		return "", false
+	case holdsBeforePost(word):
+		if p.held != word {
+			p.held, p.heldSince = word, nowMS
 		}
-		if nowMS-p.belowSince < verdictSettle.Milliseconds() {
+		if nowMS-p.heldSince < verdictSettle.Milliseconds() {
 			word = p.last
 		}
-	} else {
-		p.belowing = false
+	default:
+		p.held = ""
 	}
 	if word == "" {
 		return "", false
 	}
 	period := proto.KitAnnouncePeriod.Milliseconds()
-	recovery := word != state.VerdictBelow && p.last == state.VerdictBelow
+	recovery := !holdsBeforePost(word) && holdsBeforePost(p.last)
 	if p.sent && nowMS-p.lastAt < period && !recovery {
 		return "", false
 	}
