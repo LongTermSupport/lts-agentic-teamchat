@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"time"
 )
 
 // KeyModelVerdict is `teamchat.model_verdict` (Plan 00003 Task 3.3): a seat's link posts the model
@@ -18,6 +19,11 @@ const MaxModelVerdictWord = 20
 // ModelVerdictFresh is how long a verdict event is believed, by the homeserver's own timestamp on the
 // event: three announce periods. An older one decides nothing.
 const ModelVerdictFresh = 3 * KitAnnouncePeriod
+
+// ModelVerdictPoll is how often a seat's keeper judges the model. The link believes a verdict stamped
+// ahead of its own clock by no more than this, the one poll between the keeper's stamp and the
+// link's reading of it.
+const ModelVerdictPoll = 5 * time.Second
 
 // The words a model verdict event carries (Plan 00003 Task 3.3 unit 3b): the first three are the
 // keeper's own judgement, the last two the link's word of its own sight of the keeper's file. They are

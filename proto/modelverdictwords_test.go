@@ -5,6 +5,18 @@ import (
 	"testing"
 )
 
+// The keeper judges each ModelVerdictPoll and the link believes a stamp ahead of its clock by no more
+// than one poll, so the two share one constant; a refresh each announce period plus one poll must be
+// inside the bound a verdict is believed for, or a healthy keeper would read as stale.
+func TestAKeepersRefreshPlusOnePollIsInsideTheBound(t *testing.T) {
+	if ModelVerdictPoll <= 0 {
+		t.Fatalf("the poll is %v", ModelVerdictPoll)
+	}
+	if KitAnnouncePeriod+ModelVerdictPoll >= ModelVerdictFresh {
+		t.Fatalf("a refresh each %v plus a poll of %v is not inside the bound of %v", KitAnnouncePeriod, ModelVerdictPoll, ModelVerdictFresh)
+	}
+}
+
 // Plan 00003 Task 3.3 unit 3b: the words a model verdict event carries are one closed set, here, so the
 // link that posts them, the poster that holds them and the host that reads them never each spell one.
 func TestTheModelVerdictWordsAreOneClosedSetOfFive(t *testing.T) {
