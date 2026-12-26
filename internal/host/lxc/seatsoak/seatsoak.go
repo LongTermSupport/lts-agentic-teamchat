@@ -346,7 +346,9 @@ func (r runner) status(argv []string) (Status, error) {
 	return ParseStatus(out)
 }
 
-// daemonNotRunningExit is the exit status of the daemon's status verb when no daemon is running.
+// daemonNotRunningExit is the exit status of the hooks daemon's status verb when no daemon is running:
+// the verb documents exit 0 if the daemon is running and 1 otherwise, and says which in its text, so
+// the status alone is never taken for the answer.
 const daemonNotRunningExit = 1
 
 // ready waits for the maintenance command to see the daemon running and the session to have
