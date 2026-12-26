@@ -1,12 +1,15 @@
 package view
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
@@ -131,6 +134,43 @@ func TestTheViewCarriesAFreshVerdictOfAnEnrolledSeat(t *testing.T) {
 	w.verdict(t, worker, "below")
 	if got := w.read(t).Verdicts; !maps.Equal(got, map[string]string{worker: "below"}) {
 		t.Fatalf("verdicts = %v, want the worker's below", got)
+	}
+}
+
+// busyMeta serves a meta room that only ever holds fresh events of no verdict: every page is full and
+// there is always one more behind it.
+type busyMeta struct {
+	Admin
+	meta string
+	n    int
+}
+
+func (b *busyMeta) Messages(ctx context.Context, room string, req matrix.MessagesRequest) (matrix.MessagesPage, error) {
+	if room != b.meta {
+		return b.Admin.Messages(ctx, room, req)
+	}
+	b.n++
+	chunk := make([]json.RawMessage, req.Limit)
+	for i := range chunk {
+		chunk[i] = json.RawMessage(fmt.Sprintf(`{"type":%q,"origin_server_ts":%d,"sender":%q,"content":{"msgtype":"m.notice","body":"x"}}`,
+			proto.MessageType, fixedNow().UnixMilli(), vOther))
+	}
+	return matrix.MessagesPage{Chunk: chunk, Start: fmt.Sprintf("s%d", b.n), End: fmt.Sprintf("s%d", b.n+1)}, nil
+}
+
+func TestAReadThatStopsAtItsBoundIsSaidAsAProblemAndDecidesNothing(t *testing.T) {
+	w := newWorld(t)
+	w.verdict(t, worker, "below")
+	in := w.input(t)
+	r := &reader{a: &busyMeta{Admin: w.admin, meta: in.Rooms.Meta}, in: in, server: in.Team.ServerName}
+	if err := r.verdicts(t.Context()); err != nil {
+		t.Fatalf("a capped read is a problem, not an error: %v", err)
+	}
+	if len(r.view.Verdicts) != 0 {
+		t.Fatalf("verdicts of a read that did not reach them = %v, want none", r.view.Verdicts)
+	}
+	if len(r.view.Problems) != 1 || !strings.Contains(r.view.Problems[0].What, "may not be read") {
+		t.Fatalf("problems = %+v, want the one that says the verdicts may not be read", r.view.Problems)
 	}
 }
 
