@@ -46,9 +46,9 @@ func (w *world) heldSeat(t *testing.T, local string) string {
 	return dir
 }
 
-// moveTo makes dir (and the private directories above it, below the test's own) hold what src
+// copyPair makes dir (and the private directories above it, below the test's own) hold what src
 // holds: the files of a held pair, copied.
-func moveTo(t *testing.T, src, dir string) {
+func copyPair(t *testing.T, src, dir string) {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)

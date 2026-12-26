@@ -36,7 +36,7 @@ func holdHeld(t *testing.T, home, checkout, teamName, seatName, seatDir string, 
 	}
 	held := store.PoolSeat(key, tm, name).Held()
 	if seatDir != "" {
-		moveTo(t, seatDir, held)
+		copyPair(t, seatDir, held)
 	} else if err := os.MkdirAll(held, 0o700); err != nil {
 		t.Fatal(err)
 	}
