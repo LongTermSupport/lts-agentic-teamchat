@@ -2,6 +2,7 @@ package teamsync
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -10,23 +11,22 @@ import (
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 )
 
-// A wait for a timer nobody armed fails inside its bound and says which wait it was and how many timers
-// the clock did hold, so a run on a loaded runner that never gets the event names the missing timer in
-// a minute and a half and not as the whole package ending at the watchdog (issue 104).
+// A wait for a timer nobody armed fails inside its bound and says which wait it was and the due time it
+// waited for, so a run on a loaded runner that never gets the event names the missing timer in a minute
+// and a half and not as the whole package ending at the watchdog (issue 104).
 func TestAClockWaitNobodyArmsFailsByNameInsideItsBound(t *testing.T) {
 	clk := clock.NewFake(time.Hour, startMS)
-	start := time.Now()
 	err := awaitDueWithin(clk, 50*time.Millisecond, time.Second, "(*team).announce")
 	if err == nil {
 		t.Fatal("a wait for a timer nobody armed returned nil")
 	}
-	for _, want := range []string{"(*team).announce", "1s", "0 timers armed"} {
+	for _, want := range []string{"(*team).announce", "1s", "50ms"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the failure %q does not say %q", err, want)
 		}
 	}
-	if took := time.Since(start); took > 10*time.Second {
-		t.Errorf("the wait ran %v past its bound of 50ms", took)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("the failure %q does not wrap the bound that ran out", err)
 	}
 }
 
@@ -47,12 +47,12 @@ func TestAClockWaitIsReleasedByTheTimerItNames(t *testing.T) {
 const clockWaitBound = 90 * time.Second
 
 // awaitDueWithin waits until a timer is armed due d from now (by the function named fn, "" for any), for
-// at most bound. A wait that ran out says which wait it was and how many timers the clock did hold.
+// at most bound. A wait that ran out says which wait it was, the due time it waited for and its bound.
 func awaitDueWithin(clk *clock.Fake, bound, d time.Duration, fn string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), bound)
 	defer cancel()
 	if err := clk.AwaitDueFrom(ctx, d, fn); err != nil {
-		return fmt.Errorf("no timer due %v from now was armed by %q within %v (%d timers armed): %w", d, fn, bound, clk.Waiters(), err)
+		return fmt.Errorf("no timer due %v from now was armed by %q within %v: %w", d, fn, bound, err)
 	}
 	return nil
 }
