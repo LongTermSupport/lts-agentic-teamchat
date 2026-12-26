@@ -368,7 +368,7 @@ var objectDecoders = map[string]func(c *Content, obj Value) string{
 	KeyRestartReceipt: decodeRestartReceiptObject,
 	KeyKitAnnounce:    decodeKitAnnounceObject,
 	KeyModelVerdict:   decodeModelVerdictObject,
-	KeyTokens:        decodeTokensObject,
+	KeyTokens:         decodeTokensObject,
 	KeyMailNotice:     decodeMailNoticeObject,
 }
 
