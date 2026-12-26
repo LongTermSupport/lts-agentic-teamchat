@@ -1,0 +1,136 @@
+package view
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
+)
+
+// verdicts is each seat's model verdict word from the meta room (Plan 00003 Task 3.3): the word of
+// the seat's newest `teamchat.model_verdict` event, newest by the homeserver's own timestamp, counted
+// only while that event is no older than proto.ModelVerdictFresh of the view's clock and only for a
+// seat the roster accepts as a coordinator or a worker. A seat with none, or only an older one, is
+// left out, and the decision made on the view then decides nothing for it. A read the homeserver
+// fails is the view's error; a read that stops at its bound, or a room that holds a verdict event of a
+// seat the roster does not accept, is a problem the view says.
+func (r *reader) verdicts(ctx context.Context) error {
+	if r.in.Rooms.Meta == "" {
+		return nil
+	}
+	roster := r.derived()
+	if roster == nil {
+		return nil
+	}
+	accepted := map[string]string{}
+	for id := range roster.Members {
+		switch roster.Sender(id, r.server) {
+		case proto.SenderCoordinator, proto.SenderWorker:
+			h, ok := proto.AgentHandle(id, r.server)
+			if !ok {
+				return fmt.Errorf("view: the roster member %q is not an agent handle", id)
+			}
+			accepted[id] = h.String()
+		case proto.SenderNone, proto.SenderAdmin, proto.SenderHuman, proto.SenderProbe, proto.SenderLiaison:
+		}
+	}
+	oldest := r.in.Now().Add(-proto.ModelVerdictFresh).UnixMilli()
+	var events []json.RawMessage
+	req := matrix.MessagesRequest{Dir: matrix.Backward, Limit: announcePage, Types: []string{proto.MessageType}}
+	_, err := matrix.ReadPages(ctx, r.a, r.in.Rooms.Meta, req, announcePages, func(page matrix.MessagesPage) (bool, error) {
+		for _, raw := range page.Chunk {
+			events = append(events, raw)
+			v, err := proto.Parse(raw)
+			if err != nil {
+				continue
+			}
+			if m, ok := v.Get("origin_server_ts"); ok && m.Int() < oldest {
+				return true, nil
+			}
+		}
+		return false, nil
+	})
+	if capped, ok := errors.AsType[*matrix.PageCapError](err); ok {
+		r.problem(fmt.Sprintf("the meta room holds more than %d events newer than a fresh model verdict, so a seat's may not be read", capped.Events),
+			"teamchat-admin health "+r.in.Team.ID.String())
+	} else if err != nil {
+		return fmt.Errorf("view: the model verdicts in the meta room: %w", err)
+	}
+	words, refused := verdictsIn(events, accepted, oldest)
+	if len(words) > 0 {
+		r.view.Verdicts = words
+	}
+	if refused > 0 {
+		r.problem(fmt.Sprintf("the meta room holds %d model verdict events of a sender the roster does not accept, which decide nothing", refused),
+			"teamchat-admin health "+r.in.Team.ID.String())
+	}
+	return nil
+}
+
+// verdictsIn is the verdict word by handle of each accepted sender (user id to handle) in events, the
+// meta room's events in any order, for events at or after oldest (a millisecond timestamp), and the
+// number of verdict events a sender that is not accepted posted. A sender whose newest event shares its
+// timestamp with another verdict event of its own has no word: the order of the two is not known.
+func verdictsIn(events []json.RawMessage, accepted map[string]string, oldest int64) (map[string]string, int) {
+	type newest struct {
+		ts   int64
+		word string
+		tie  bool
+	}
+	best := map[string]newest{}
+	refused := 0
+	for _, raw := range events {
+		v, err := proto.Parse(raw)
+		if err != nil {
+			continue
+		}
+		ts, sender, word, ok := verdictOf(v)
+		if !ok || ts < oldest {
+			continue
+		}
+		if _, isAccepted := accepted[sender]; !isAccepted {
+			refused++
+			continue
+		}
+		cur, seen := best[sender]
+		switch {
+		case !seen || ts > cur.ts:
+			best[sender] = newest{ts: ts, word: word}
+		case ts == cur.ts:
+			cur.tie = true
+			best[sender] = cur
+		}
+	}
+	out := map[string]string{}
+	for sender, b := range best {
+		if !b.tie {
+			out[accepted[sender]] = b.word
+		}
+	}
+	return out, refused
+}
+
+// verdictOf is a meta room event's origin timestamp and sender and, when it is a model verdict event,
+// its word.
+func verdictOf(v proto.Value) (int64, string, string, bool) {
+	ts := int64(0)
+	if m, ok := v.Get("origin_server_ts"); ok {
+		ts = m.Int()
+	}
+	sender, ok := v.Get("sender")
+	if !ok {
+		return ts, "", "", false
+	}
+	content, ok := v.Get("content")
+	if !ok {
+		return ts, "", "", false
+	}
+	c, reason := proto.DecodeContent(content, proto.MetaKeys)
+	if reason != "" || c.Key != proto.KeyModelVerdict {
+		return ts, "", "", false
+	}
+	return ts, sender.Str(), c.ModelVerdict.State, true
+}
