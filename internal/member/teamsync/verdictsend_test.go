@@ -18,7 +18,9 @@ import (
 // verdict loop is a second way for a verdict to reach the meta room, one that a seat's tools or a
 // model could use to say ok for a seat that is below its floor. The one place that builds it is
 // verdicts.go in this package; the one place outside proto that names its kind is the host's view,
-// which reads it.
+// which reads it. The scan reads this module's Go sources, selectors and string literals alike, outside
+// proto's own directory and its tests: it proves no Go route builds or names the kind, not that the
+// tools and credentials a model holds have no other way to post one.
 func TestNoSeatSendPathCarriesAVerdictEvent(t *testing.T) {
 	pkgexists.Named(t,
 		"github.com/LongTermSupport/lts-agentic-teamchat/proto",
@@ -26,7 +28,7 @@ func TestNoSeatSendPathCarriesAVerdictEvent(t *testing.T) {
 		"github.com/LongTermSupport/lts-agentic-teamchat/internal/health/view",
 	)
 	root := filepath.Join("..", "..", "..")
-	var builds, names []string
+	var builds, names, literals []string
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -49,6 +51,9 @@ func TestNoSeatSendPathCarriesAVerdictEvent(t *testing.T) {
 			return parseErr
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
+			if lit, isLit := n.(*ast.BasicLit); isLit && lit.Kind == token.STRING && strings.Contains(lit.Value, "teamchat.model_verdict") {
+				literals = append(literals, filepath.ToSlash(rel))
+			}
 			sel, ok := n.(*ast.SelectorExpr)
 			if !ok {
 				return true
@@ -68,6 +73,9 @@ func TestNoSeatSendPathCarriesAVerdictEvent(t *testing.T) {
 	}
 	slices.Sort(builds)
 	slices.Sort(names)
+	if len(literals) != 0 {
+		t.Errorf("the model verdict kind is written as a string in %v, want only proto's constant", literals)
+	}
 	if want := []string{"internal/member/teamsync/verdicts.go"}; !slices.Equal(builds, want) {
 		t.Errorf("model verdict events are built in %v, want only %v", builds, want)
 	}

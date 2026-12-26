@@ -128,6 +128,10 @@ func TestALinkWithNoReadingPostsNothing(t *testing.T) {
 			if got := w.verdictWords(); len(got) != 0 {
 				t.Fatalf("verdict events = %v, want none", got)
 			}
+			// The same defect is said once, not at every look.
+			if n := w.log.count("the keeper's verdict could not be read"); name == "unreadable" && n != 1 || name != "unreadable" && n != 0 {
+				t.Fatalf("%d log lines for an unreadable verdict over four looks, want one for it and none otherwise", n)
+			}
 		})
 	}
 }

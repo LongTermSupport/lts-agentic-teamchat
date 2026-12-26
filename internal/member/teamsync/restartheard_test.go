@@ -1,6 +1,7 @@
 package teamsync
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
@@ -50,6 +51,42 @@ func TestARestartReceiptIsReadFromTheNamedSenderOnly(t *testing.T) {
 	judge.Roster = baseRoster()
 	if _, ok := restartHeardOf(judge, event(host, done)); ok {
 		t.Error("a receipt counted from a team record that names no receipt sender")
+	}
+}
+
+// A reader that predates the kind answers as it did: its restart receipt is read as before and a
+// verdict event between a restart and its receipt is an event of a kind it does not know, heard as
+// nothing.
+func TestAReceiptReaderThatPredatesTheKindAnswersTheSameWithAVerdictEventAmongTheEvents(t *testing.T) {
+	host := "@desk-receipts:" + server
+	roster := baseRoster()
+	m := roster.Members[user(peer)]
+	m.ReceiptSender = host
+	roster.Members[user(peer)] = m
+	judge := proto.Judge{Server: server, Self: user(me), Roster: roster}
+	of := "$" + "ppppppppppppppppppppppppppppppppppppppppppp"
+	parse := func(content proto.Value) proto.Value {
+		v, err := proto.Parse([]byte(`{"type":"m.room.message","event_id":"$eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","sender":"` + host +
+			`","origin_server_ts":1234,"content":` + string(content.Compact()) + `}`))
+		check(t, err)
+		return v
+	}
+	receipt, err := proto.RestartReceiptContent(proto.RestartReceipt{Of: of, Outcome: proto.RestartDone})
+	check(t, err)
+	verdict, err := proto.ModelVerdictContent("below")
+	check(t, err)
+	old := proto.MetaKeys
+	proto.MetaKeys = slices.DeleteFunc(slices.Clone(old), func(k string) bool { return k == proto.KeyModelVerdict })
+	t.Cleanup(func() { proto.MetaKeys = old })
+	want, ok := restartHeardOf(judge, parse(receipt))
+	if !ok {
+		t.Fatal("the receipt is not heard")
+	}
+	if got, ok := restartHeardOf(judge, parse(verdict)); ok {
+		t.Fatalf("a reader that predates the kind heard a verdict event: %+v", got)
+	}
+	if got, ok := restartHeardOf(judge, parse(receipt)); !ok || got != want {
+		t.Fatalf("the receipt after a verdict event is %+v, %v, want %+v", got, ok, want)
 	}
 }
 
