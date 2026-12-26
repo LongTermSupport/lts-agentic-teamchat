@@ -414,6 +414,7 @@ func (t *Tick) locked(ctx context.Context, team Team, f *facts) Outcome {
 			return Outcome{Team: team.ID, Result: ResultFailed, Err: err}
 		}
 	}
+	problems = append(problems, verdictProblems(f.view)...)
 	problems = append(problems, t.failoverStep(ctx, team, f)...)
 	problems = append(problems, t.mirrorStep(ctx, team, f)...)
 	rec := t.record(team, f, members, problems)
