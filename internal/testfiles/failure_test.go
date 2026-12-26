@@ -22,10 +22,22 @@ func (f *fatalSeen) Fatal(args ...any) { f.msg = fmt.Sprint(args...) }
 func TestTheHelpersEndTheTestWithTheReasonTheyCannotRead(t *testing.T) {
 	w := newWorld(t)
 	for name, call := range map[string]func(tb testing.TB){
-		"Read":     func(tb testing.TB) { Read(tb, w.dir, "outlink") },
-		"Find":     func(tb testing.TB) { Find(tb, w.dir, "outlink") },
-		"OpenFile": func(tb testing.TB) { OpenFile(tb, w.dir, "outlink", os.O_RDONLY, 0) },
-		"Open":     func(tb testing.TB) { Open(tb, w.dir, "../outside") },
+		"Read": func(tb testing.TB) {
+			tb.Helper()
+			Read(tb, w.dir, "outlink")
+		},
+		"Find": func(tb testing.TB) {
+			tb.Helper()
+			Find(tb, w.dir, "outlink")
+		},
+		"OpenFile": func(tb testing.TB) {
+			tb.Helper()
+			OpenFile(tb, w.dir, "outlink", os.O_RDONLY, 0)
+		},
+		"Open": func(tb testing.TB) {
+			tb.Helper()
+			Open(tb, w.dir, "../outside")
+		},
 	} {
 		seen := &fatalSeen{TB: t}
 		call(seen)
