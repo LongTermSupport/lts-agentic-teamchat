@@ -19,8 +19,8 @@ type SeatFacts struct {
 // SeatsToSuspend is the handles, in order, of the seats the tick marks suspended (Plan 00003
 // Task 3.3): those of a role that holds a floor whose report says the model is below it. A nil
 // verdict, unverified, ok and a word not known decide nothing; the coordinator, the liaison, a
-// probe, a seat already suspended and a role not known are never marked. It writes nothing and changes none of
-// its input: the suspension is written through the one role writer.
+// probe, a seat already suspended and a role not known are never marked. It writes nothing and
+// changes none of its input: the suspension is written through the one role writer.
 func SeatsToSuspend(seats []SeatFacts) []string {
 	var out []string
 	for _, s := range seats {
