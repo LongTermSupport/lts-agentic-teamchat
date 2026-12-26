@@ -88,7 +88,9 @@ func (w *world) startVerdictTeam(t *testing.T, source func() (*state.Verdict, er
 
 func TestALinkPostsItsSeatsVerdictAtStart(t *testing.T) {
 	w := newWorld(t)
-	w.startVerdictTeam(t, func() (*state.Verdict, error) { return &state.Verdict{State: state.VerdictOK, AtMS: w.clk.WallMS()}, nil })
+	w.startVerdictTeam(t, func() (*state.Verdict, error) {
+		return &state.Verdict{State: state.VerdictOK, AtMS: w.clk.WallMS()}, nil
+	})
 	if got := w.verdictsLand(t, 1); !slices.Equal(got, []string{state.VerdictOK}) {
 		t.Fatalf("verdict events = %v, want one ok", got)
 	}
@@ -98,7 +100,9 @@ func TestALinkPostsItsSeatsVerdictAtStart(t *testing.T) {
 // the event is in the room at the look that completes the settle and not before.
 func TestALinkPostsABelowOnlyAfterTheSettle(t *testing.T) {
 	w := newWorld(t)
-	w.startVerdictTeam(t, func() (*state.Verdict, error) { return &state.Verdict{State: state.VerdictBelow, AtMS: w.clk.WallMS()}, nil })
+	w.startVerdictTeam(t, func() (*state.Verdict, error) {
+		return &state.Verdict{State: state.VerdictBelow, AtMS: w.clk.WallMS()}, nil
+	})
 	for elapsed := time.Duration(0); elapsed < verdictSettle; elapsed += verdictLook {
 		w.awaitDue(verdictLook, "verdicts")
 		if got := w.verdictWords(); len(got) != 0 {

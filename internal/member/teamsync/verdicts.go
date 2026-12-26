@@ -28,7 +28,7 @@ func (s *sess) verdicts(ctx context.Context) {
 	t := s.t
 	p := newVerdictPoster()
 	p.held, p.heldSince = t.verdictHeld, t.verdictHeldSince
-	start :=strconv.FormatInt(t.cfg.Clock.WallMS(), 10)
+	start := strconv.FormatInt(t.cfg.Clock.WallMS(), 10)
 	said := ""
 	for n := 0; ; {
 		joined := t.sideWake()
