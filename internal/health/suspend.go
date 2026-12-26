@@ -3,8 +3,8 @@ package health
 import (
 	"slices"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
-	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // SeatFacts is what the decision to suspend reads of one seat of the roster: its handle, its role
@@ -35,9 +35,15 @@ func SeatsToSuspend(seats []SeatFacts) []string {
 
 // holdsAFloor is whether a seat of this role is demoted for a model below its floor.
 func holdsAFloor(role string) bool {
-	switch role {
-	case proto.RoleWorker, proto.RoleReviewer, proto.RoleCollaborator, proto.RoleDeployer:
+	r, known := roles.Parse(role)
+	if !known {
+		return false
+	}
+	switch r {
+	case roles.Worker, roles.Reviewer, roles.Collaborator, roles.Deployer:
 		return true
+	case roles.Coordinator, roles.Liaison:
+		return false
 	}
 	return false
 }
