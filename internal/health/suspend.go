@@ -2,10 +2,12 @@ package health
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/status"
 )
 
 // SeatFacts is what the decision to suspend reads of one seat of the roster: its handle, its role
@@ -48,6 +50,29 @@ func SeatsWithAProblemVerdict(seats []SeatFacts) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// verdictProblems is the tick's problem line for the seats whose verdict has no reading of their
+// keeper: one line for the team, its handles in order, the fix naming the keeper's log. A view that
+// did not read has no members and so raises none; a seat with no verdict raises none either, since
+// the report cannot tell a launch with no floor from a keeper that never judged (Plan 00003 Task 3.5).
+func verdictProblems(v View) []status.Problem {
+	seats := make([]SeatFacts, 0, len(v.Members))
+	for _, m := range v.Members {
+		f := SeatFacts{Handle: m.Handle, Role: m.Role}
+		if word, ok := v.Verdicts[m.Handle]; ok {
+			f.Verdict = &word
+		}
+		seats = append(seats, f)
+	}
+	handles := SeatsWithAProblemVerdict(seats)
+	if len(handles) == 0 {
+		return nil
+	}
+	return []status.Problem{{
+		What: "a seat's model verdict has no reading of its keeper: " + strings.Join(handles, ", "),
+		Fix:  "read the seat's keeper log in its run directory; a keeper that stopped is started again by a new session, one that cannot read its observation says so there",
+	}}
 }
 
 // holdsAFloor is whether a seat of this role is demoted for a model below its floor.
