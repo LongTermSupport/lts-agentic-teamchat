@@ -1,6 +1,6 @@
 # Plan 00034: coverage follow ups
 
-**Status**: In Progress
+**Status**: In Progress (the ticked follow-ups are committed; two are on main, the rest land next)
 **Created**: 2026-12-26
 **Owner**: dev
 **Priority**: Medium
@@ -59,5 +59,5 @@ next change to that source.
 ## Delivery & Milestones
 
 - Pinnote and testfiles landed in 27ccd8fb.
-- Soak and team follow-ups read by both readers, landing next.
-- Failures and ctl rows read by both readers.
+- The soak, team, failures and ctl follow-ups are committed; each gets its sha here when it
+  lands.
