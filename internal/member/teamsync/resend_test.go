@@ -136,7 +136,7 @@ func TestARestoreUnderALongPoll(t *testing.T) {
 	sideRoomsSettled(t, tm, reports, meta)
 	// fakehs holds the poll to its timeout; the request's own deadline is later and not this
 	// test's.
-	check(t, w.clk.AwaitDue(t.Context(), longPoll))
+	w.awaitDue(longPoll, "")
 	w.clk.Advance(longPoll)
 	// The first batch after the restore is SY1 (b)'s under the new epoch: the held poll's answer
 	// was not persisted.
