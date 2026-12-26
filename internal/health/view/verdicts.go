@@ -27,23 +27,14 @@ func (r *reader) verdicts(ctx context.Context) error {
 	if roster == nil {
 		return nil
 	}
-	accepted, quiet := map[string]string{}, map[string]bool{}
-	for id := range roster.Members {
-		switch roster.Sender(id, r.server) {
-		case proto.SenderCoordinator, proto.SenderWorker:
-			h, ok := proto.AgentHandle(id, r.server)
-			if !ok {
-				return fmt.Errorf("view: the roster member %q is not an agent handle", id)
-			}
-			accepted[id] = h.String()
-		case proto.SenderNone, proto.SenderAdmin, proto.SenderHuman, proto.SenderProbe, proto.SenderLiaison:
-			quiet[id] = true
-		}
+	accepted, quiet, err := classify(*roster, r.server)
+	if err != nil {
+		return err
 	}
 	oldest := r.in.Now().Add(-proto.ModelVerdictFresh).UnixMilli()
 	var events []json.RawMessage
 	req := matrix.MessagesRequest{Dir: matrix.Backward, Limit: announcePage, Types: []string{proto.MessageType}}
-	_, err := matrix.ReadPages(ctx, r.a, r.in.Rooms.Meta, req, announcePages, func(page matrix.MessagesPage) (bool, error) {
+	_, err = matrix.ReadPages(ctx, r.a, r.in.Rooms.Meta, req, announcePages, func(page matrix.MessagesPage) (bool, error) {
 		for _, raw := range page.Chunk {
 			events = append(events, raw)
 			v, err := proto.Parse(raw)
@@ -72,6 +63,28 @@ func (r *reader) verdicts(ctx context.Context) error {
 			"teamchat-admin health "+r.in.Team.ID.String())
 	}
 	return nil
+}
+
+// classify is the roster members whose verdicts count (user id to handle: a coordinator or a worker)
+// and those that are quiet: a roster member the roster gives no class, which is a suspended or a
+// parked seat, the roster telling the two apart no better. A human, admin, probe or liaison has no
+// business posting a verdict and is in neither set, so its events are counted and said.
+func classify(roster proto.Roster, server string) (map[string]string, map[string]bool, error) {
+	accepted, quiet := map[string]string{}, map[string]bool{}
+	for id := range roster.Members {
+		switch roster.Sender(id, server) {
+		case proto.SenderCoordinator, proto.SenderWorker:
+			h, ok := proto.AgentHandle(id, server)
+			if !ok {
+				return nil, nil, fmt.Errorf("view: the roster member %q is not an agent handle", id)
+			}
+			accepted[id] = h.String()
+		case proto.SenderNone:
+			quiet[id] = true
+		case proto.SenderAdmin, proto.SenderHuman, proto.SenderProbe, proto.SenderLiaison:
+		}
+	}
+	return accepted, quiet, nil
 }
 
 // verdictsIn is the verdict word by handle of each accepted sender (user id to handle) in events, the

@@ -208,9 +208,29 @@ func TestAVerdictEventOfASeatTheRosterDoesNotAcceptIsCountedAndDecidesNothing(t 
 	}
 }
 
-// A roster member the roster does not accept as a coordinator or a worker (a suspended seat, whose link
-// goes on posting, or a parked one) decides nothing and is not counted as a sender the roster does not
-// know: counting it would keep a problem on the view for as long as that seat runs.
+// A roster member the roster gives no class (a suspended seat, whose link goes on posting, or a parked
+// one) decides nothing and is not counted as a sender the roster does not know: counting it would keep
+// a problem on the view for as long as that seat runs. A member of another class, a human or a probe
+// for one, has no business posting a verdict and is counted.
+func TestOnlyARosterMemberWithNoClassIsQuiet(t *testing.T) {
+	w := newWorld(t)
+	in := w.input(t)
+	r := &reader{a: w.admin, in: in, server: in.Team.ServerName}
+	roster := r.derived()
+	if roster == nil {
+		t.Fatal("the roster file does not make a roster")
+	}
+	parked, probe := "@parked:"+in.Team.ServerName, "@probe:"+in.Team.ServerName
+	roster.Members[parked] = proto.RosterMember{Role: proto.RoleWorker, Parked: true}
+	roster.Members[probe] = proto.RosterMember{Role: proto.RoleProbe}
+	accepted, quiet, err := classify(*roster, in.Team.ServerName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !quiet[parked] || quiet[probe] || len(accepted) == 0 {
+		t.Fatalf("quiet = %v, accepted = %v: want the parked seat quiet and the probe not", quiet, accepted)
+	}
+}
 func TestAVerdictEventOfARosterMemberThatIsNotAcceptedIsQuietAndDecidesNothing(t *testing.T) {
 	events := []json.RawMessage{
 		verdictEvent(t, 2, vOther, 3_000, "below"),

@@ -21,8 +21,9 @@ const verdictLook = 5 * time.Second
 // nothing on the host, and is said once for as long as it stays the same. The look rests on the
 // keeper and this link living and dying together: the link reposts the word in the keeper's file
 // each period, and the keeper rewrites that file only when its verdict changes, so a keeper that died
-// under a live link would leave its last word posted as fresh. A post that fails is offered again at the next look; a refused token waits
-// for the next session. It runs only for a link that was given a verdict source.
+// under a live link would leave its last word posted as fresh. A post that fails is offered again at
+// the next look; a refused token waits for the next session. It runs only for a link that was given
+// a verdict source.
 func (s *sess) verdicts(ctx context.Context) {
 	t := s.t
 	p := newVerdictPoster()

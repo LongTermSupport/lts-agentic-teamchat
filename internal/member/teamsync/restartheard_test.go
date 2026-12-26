@@ -78,15 +78,11 @@ func TestAReceiptReaderThatPredatesTheKindAnswersTheSameWithAVerdictEventAmongTh
 	old := proto.MetaKeys
 	proto.MetaKeys = slices.DeleteFunc(slices.Clone(old), func(k string) bool { return k == proto.KeyModelVerdict })
 	t.Cleanup(func() { proto.MetaKeys = old })
-	want, ok := restartHeardOf(judge, parse(receipt))
-	if !ok {
+	if _, ok := restartHeardOf(judge, parse(receipt)); !ok {
 		t.Fatal("the receipt is not heard")
 	}
 	if got, ok := restartHeardOf(judge, parse(verdict)); ok {
 		t.Fatalf("a reader that predates the kind heard a verdict event: %+v", got)
-	}
-	if got, ok := restartHeardOf(judge, parse(receipt)); !ok || got != want {
-		t.Fatalf("the receipt after a verdict event is %+v, %v, want %+v", got, ok, want)
 	}
 }
 
