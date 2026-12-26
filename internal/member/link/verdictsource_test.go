@@ -1,6 +1,7 @@
 package link
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
@@ -13,8 +14,8 @@ import (
 func TestTheVerdictSourceHasNoVerdictBeforeTheKeeperWritesOne(t *testing.T) {
 	h := newHome(t)
 	v, err := readVerdict(h.root, h.layout.Run(h.run))
-	if v != nil || err != nil {
-		t.Fatalf("verdict %+v, error %v, want neither", v, err)
+	if v != nil || !errors.Is(err, state.ErrNoVerdict) {
+		t.Fatalf("verdict %+v, error %v, want none and state.ErrNoVerdict", v, err)
 	}
 }
 
@@ -34,7 +35,7 @@ func TestTheVerdictSourceSaysAFileItCannotRead(t *testing.T) {
 	h := newHome(t)
 	run := h.layout.Run(h.run)
 	check(t, h.root.Replace(run.Verdict(), []byte(`{"v":1,"state":"nonsense"}`), 0o600))
-	if v, err := readVerdict(h.root, run); err == nil || v != nil {
-		t.Fatalf("verdict %+v, error %v, want an error and no verdict", v, err)
+	if v, err := readVerdict(h.root, run); err == nil || errors.Is(err, state.ErrNoVerdict) || v != nil {
+		t.Fatalf("verdict %+v, error %v, want a named error that is not ErrNoVerdict, and no verdict", v, err)
 	}
 }

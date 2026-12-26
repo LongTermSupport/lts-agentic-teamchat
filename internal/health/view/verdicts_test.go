@@ -53,58 +53,45 @@ func verdictEvent(t *testing.T, n int, sender string, ts int64, word string) jso
 
 func TestAVerdictIsTheNewestEventsWordByTheHomeserversTimestamp(t *testing.T) {
 	const oldest = 1_000
+	ev := func(n int, sender string, ts int64, word string) json.RawMessage {
+		return verdictEvent(t, n, sender, ts, word)
+	}
+	other := json.RawMessage(`{"type":"m.room.message","content":{"msgtype":"m.text"}}`)
 	rows := []struct {
 		name   string
-		events []func(*testing.T) json.RawMessage // newest first, as a page gives them
+		events []json.RawMessage // newest first, as a page gives them
 		want   map[string]string
 	}{
-		{"one fresh below", []func(*testing.T) json.RawMessage{
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 1, vSeatA, 2_000, "below") },
-		}, map[string]string{"seat-a": "below"}},
-		{"older below then newer ok", []func(*testing.T) json.RawMessage{
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 2, vSeatA, 3_000, "ok") },
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 1, vSeatA, 2_000, "below") },
+		{"one fresh below", []json.RawMessage{ev(1, vSeatA, 2_000, "below")}, map[string]string{"seat-a": "below"}},
+		{"older below then newer ok", []json.RawMessage{
+			ev(2, vSeatA, 3_000, "ok"), ev(1, vSeatA, 2_000, "below"),
 		}, map[string]string{"seat-a": "ok"}},
-		{"older ok then newer below", []func(*testing.T) json.RawMessage{
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 2, vSeatA, 3_000, "below") },
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 1, vSeatA, 2_000, "ok") },
+		{"older ok then newer below", []json.RawMessage{
+			ev(2, vSeatA, 3_000, "below"), ev(1, vSeatA, 2_000, "ok"),
 		}, map[string]string{"seat-a": "below"}},
-		{"the page order is not the time order", []func(*testing.T) json.RawMessage{
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 1, vSeatA, 2_000, "below") },
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 2, vSeatA, 3_000, "ok") },
+		{"the page order is not the time order", []json.RawMessage{
+			ev(1, vSeatA, 2_000, "below"), ev(2, vSeatA, 3_000, "ok"),
 		}, map[string]string{"seat-a": "ok"}},
-		{"equal timestamps decide nothing for that seat", []func(*testing.T) json.RawMessage{
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 2, vSeatA, 3_000, "ok") },
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 1, vSeatA, 3_000, "below") },
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 3, vSeatB, 2_500, "below") },
+		{"equal timestamps decide nothing for that seat", []json.RawMessage{
+			ev(2, vSeatA, 3_000, "ok"), ev(1, vSeatA, 3_000, "below"), ev(3, vSeatB, 2_500, "below"),
 		}, map[string]string{"seat-b": "below"}},
-		{"the newest event being too old decides nothing", []func(*testing.T) json.RawMessage{
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 1, vSeatA, oldest-1, "below") },
+		{"the newest event being too old decides nothing", []json.RawMessage{
+			ev(1, vSeatA, oldest-1, "below"),
 		}, map[string]string{}},
-		{"the bound itself is fresh", []func(*testing.T) json.RawMessage{
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 1, vSeatA, oldest, "below") },
-		}, map[string]string{"seat-a": "below"}},
-		{"an unknown word is carried and decides nothing here", []func(*testing.T) json.RawMessage{
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 1, vSeatA, 2_000, "shaky") },
+		{"the bound itself is fresh", []json.RawMessage{ev(1, vSeatA, oldest, "below")}, map[string]string{"seat-a": "below"}},
+		{"an unknown word is carried and decides nothing here", []json.RawMessage{
+			ev(1, vSeatA, 2_000, "shaky"),
 		}, map[string]string{"seat-a": "shaky"}},
-		{"other meta events between verdicts change no answer", []func(*testing.T) json.RawMessage{
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 3, vSeatA, 4_000, "") },
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 2, vSeatA, 3_000, "below") },
-			func(t *testing.T) json.RawMessage {
-				return json.RawMessage(`{"type":"m.room.message","content":{"msgtype":"m.text"}}`)
-			},
+		{"other meta events between verdicts change no answer", []json.RawMessage{
+			ev(3, vSeatA, 4_000, ""), ev(2, vSeatA, 3_000, "below"), other,
 		}, map[string]string{"seat-a": "below"}},
-		{"each seat has its own", []func(*testing.T) json.RawMessage{
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 2, vSeatB, 3_000, "ok") },
-			func(t *testing.T) json.RawMessage { return verdictEvent(t, 1, vSeatA, 2_000, "below") },
+		{"each seat has its own", []json.RawMessage{
+			ev(2, vSeatB, 3_000, "ok"), ev(1, vSeatA, 2_000, "below"),
 		}, map[string]string{"seat-a": "below", "seat-b": "ok"}},
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
-			var events []json.RawMessage
-			for _, e := range row.events {
-				events = append(events, e(t))
-			}
+			events := row.events
 			got, refused := verdictsIn(events, vAccepted, nil, oldest)
 			if !maps.Equal(got, row.want) || refused != 0 {
 				t.Fatalf("verdicts %v, refused %d, want %v, none refused", got, refused, row.want)
@@ -113,18 +100,19 @@ func TestAVerdictIsTheNewestEventsWordByTheHomeserversTimestamp(t *testing.T) {
 	}
 }
 
-func (w *world) verdict(t *testing.T, handle, word string) {
+// workerBelow has the worker post a below verdict in the meta room.
+func (w *world) workerBelow(t *testing.T) {
 	t.Helper()
-	c := w.seat(t, handle)
+	c := w.seat(t, worker)
 	if _, err := c.Join(t.Context(), w.rooms.Meta); err != nil {
-		t.Fatalf("%s joins meta: %v", handle, err)
+		t.Fatalf("the worker joins meta: %v", err)
 	}
-	content, err := proto.ModelVerdictContent(word)
+	content, err := proto.ModelVerdictContent("below")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.Send(t.Context(), w.rooms.Meta, proto.MessageType, "", content.Compact()); err != nil {
-		t.Fatalf("%s posts a verdict: %v", handle, err)
+		t.Fatalf("the worker posts a verdict: %v", err)
 	}
 }
 
@@ -133,7 +121,7 @@ func TestTheViewCarriesAFreshVerdictOfAnEnrolledSeat(t *testing.T) {
 	if got := w.read(t).Verdicts; len(got) != 0 {
 		t.Fatalf("no verdict posted, yet %v", got)
 	}
-	w.verdict(t, worker, "below")
+	w.workerBelow(t)
 	if got := w.read(t).Verdicts; !maps.Equal(got, map[string]string{worker: "below"}) {
 		t.Fatalf("verdicts = %v, want the worker's below", got)
 	}
@@ -185,7 +173,7 @@ func TestAReadThatStopsAtItsBoundIsSaidAsAProblemAndCarriesNoVerdict(t *testing.
 
 func TestAVerdictPastTheFreshBoundIsNotCarried(t *testing.T) {
 	w := newWorld(t)
-	w.verdict(t, worker, "below")
+	w.workerBelow(t)
 	in := w.input(t)
 	in.Now = func() time.Time { return fixedNow().Add(proto.ModelVerdictFresh + time.Millisecond) }
 	v, err := Read(t.Context(), w.admin, in)

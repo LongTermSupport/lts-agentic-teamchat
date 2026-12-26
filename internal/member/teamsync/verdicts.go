@@ -8,6 +8,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
@@ -35,6 +36,8 @@ func (s *sess) verdicts(ctx context.Context) {
 		switch {
 		case err == nil:
 			unreadable = ""
+		case errors.Is(err, state.ErrNoVerdict):
+			unreadable, v = "", nil
 		case err.Error() != unreadable:
 			unreadable = err.Error()
 			t.log.Printf("the keeper's verdict could not be read, so none is posted: %v", err)

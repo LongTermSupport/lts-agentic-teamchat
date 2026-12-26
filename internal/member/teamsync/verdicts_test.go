@@ -114,7 +114,7 @@ func TestALinkPostsABelowOnlyAfterTheSettle(t *testing.T) {
 // nothing either.
 func TestALinkWithNoReadingPostsNothing(t *testing.T) {
 	for name, source := range map[string]func() (*state.Verdict, error){
-		"none yet":   func() (*state.Verdict, error) { return nil, nil },
+		"none yet":   func() (*state.Verdict, error) { return nil, state.ErrNoVerdict },
 		"unreadable": func() (*state.Verdict, error) { return nil, errors.New("the verdict file could not be read") },
 	} {
 		t.Run(name, func(t *testing.T) {

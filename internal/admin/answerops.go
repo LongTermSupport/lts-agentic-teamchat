@@ -398,25 +398,30 @@ func encodeView(v health.View) proto.Value {
 		}
 		out = append(out, proto.M(keyAnnounced, proto.Arr(seats...)))
 	}
-	if s := v.Standby; s != nil {
-		facts := []proto.Member{
-			proto.M("primary", proto.Str(s.Primary)), proto.M("standby", proto.Str(s.Standby)), proto.M("acting", proto.Str(s.Acting)),
-			proto.M("primary_gone", proto.Bool(s.PrimaryGone)), proto.M("standby_gone", proto.Bool(s.StandbyGone)),
-		}
-		if s.Pending.Promote != "" {
-			facts = append(facts, proto.M(keyPending, proto.Obj(
-				proto.M(keyDemote, proto.Str(s.Pending.Demote)), proto.M(keyPromote, proto.Str(s.Pending.Promote)),
-			)))
-		}
-		if s.Resting {
-			facts = append(facts, proto.M(keyResting, proto.Bool(true)))
-		}
-		if s.Returning {
-			facts = append(facts, proto.M(keyReturning, proto.Bool(true)))
-		}
-		out = append(out, proto.M(keyStandby, proto.Obj(facts...)))
+	if v.Standby != nil {
+		out = append(out, proto.M(keyStandby, encodeStandby(*v.Standby)))
 	}
 	return proto.Obj(out...)
+}
+
+// encodeStandby is the view's standby facts in the status record's own encoding.
+func encodeStandby(s health.StandbyFacts) proto.Value {
+	facts := []proto.Member{
+		proto.M("primary", proto.Str(s.Primary)), proto.M("standby", proto.Str(s.Standby)), proto.M("acting", proto.Str(s.Acting)),
+		proto.M("primary_gone", proto.Bool(s.PrimaryGone)), proto.M("standby_gone", proto.Bool(s.StandbyGone)),
+	}
+	if s.Pending.Promote != "" {
+		facts = append(facts, proto.M(keyPending, proto.Obj(
+			proto.M(keyDemote, proto.Str(s.Pending.Demote)), proto.M(keyPromote, proto.Str(s.Pending.Promote)),
+		)))
+	}
+	if s.Resting {
+		facts = append(facts, proto.M(keyResting, proto.Bool(true)))
+	}
+	if s.Returning {
+		facts = append(facts, proto.M(keyReturning, proto.Bool(true)))
+	}
+	return proto.Obj(facts...)
 }
 
 func encodeRooms(rooms map[string]string) proto.Value {

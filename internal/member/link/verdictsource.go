@@ -10,14 +10,14 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
-// readVerdict is the keeper's verdict for this run, as the link posts it (Plan 00003 Task 3.3): none,
-// with no error, before the keeper has written one, and an error naming the file when it is there
+// readVerdict is the keeper's verdict for this run, as the link posts it (Plan 00003 Task 3.3):
+// state.ErrNoVerdict before the keeper has written one, and an error naming the file when it is there
 // and cannot be read, so the link says it and posts nothing.
 func readVerdict(root *homefs.Root, run paths.Run) (*state.Verdict, error) {
 	v, err := state.Read(root, run.Verdict(), state.MaxVerdict, state.DecodeVerdict)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return nil, nil
+		return nil, state.ErrNoVerdict
 	case err != nil:
 		return nil, fmt.Errorf("link: %s: %w", run.Verdict(), err)
 	}

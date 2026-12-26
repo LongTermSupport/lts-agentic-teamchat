@@ -82,7 +82,7 @@ func TestNoAnnounceIsReadWithoutAStandby(t *testing.T) {
 // that posted only a verdict has no announce.
 func TestAVerdictEventBetweenOtherMetaEventsChangesNoAnswer(t *testing.T) {
 	w := newWorldOf(t, nil, withStandby)
-	w.verdict(t, worker, "below")
+	w.workerBelow(t)
 	if got := w.read(t).Announced; len(got) != 0 {
 		t.Fatalf("a verdict event was read as a kit announce: %v", got)
 	}
@@ -103,7 +103,7 @@ func TestAReaderThatPredatesTheKindAnswersTheSameWithAVerdictEventInTheRoom(t *t
 	w := newWorldOf(t, nil, withStandby)
 	w.announce(t, coord)
 	before := w.read(t)
-	w.verdict(t, worker, "below")
+	w.workerBelow(t)
 	w.announce(t, coord)
 	old := proto.MetaKeys
 	proto.MetaKeys = slices.DeleteFunc(slices.Clone(old), func(k string) bool { return k == proto.KeyModelVerdict })

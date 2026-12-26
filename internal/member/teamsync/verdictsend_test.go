@@ -28,7 +28,7 @@ func TestNoSeatSendPathCarriesAVerdictEvent(t *testing.T) {
 		"github.com/LongTermSupport/lts-agentic-teamchat/internal/health/view",
 	)
 	root := filepath.Join("..", "..", "..")
-	var builds, names, literals []string
+	var uses verdictUses
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -46,40 +46,51 @@ func TestNoSeatSendPathCarriesAVerdictEvent(t *testing.T) {
 		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
-		f, parseErr := parser.ParseFile(token.NewFileSet(), path, nil, 0)
-		if parseErr != nil {
-			return parseErr
-		}
-		ast.Inspect(f, func(n ast.Node) bool {
-			if lit, isLit := n.(*ast.BasicLit); isLit && lit.Kind == token.STRING && strings.Contains(lit.Value, "teamchat.model_verdict") {
-				literals = append(literals, filepath.ToSlash(rel))
-			}
-			sel, ok := n.(*ast.SelectorExpr)
-			if !ok {
-				return true
-			}
-			switch sel.Sel.Name {
-			case "ModelVerdictContent":
-				builds = append(builds, filepath.ToSlash(rel))
-			case "KeyModelVerdict":
-				names = append(names, filepath.ToSlash(rel))
-			}
-			return true
-		})
-		return nil
+		return uses.scan(path, filepath.ToSlash(rel))
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	slices.Sort(builds)
-	slices.Sort(names)
-	if len(literals) != 0 {
-		t.Errorf("the model verdict kind is written as a string in %v, want only proto's constant", literals)
+	slices.Sort(uses.builds)
+	slices.Sort(uses.names)
+	if len(uses.literals) != 0 {
+		t.Errorf("the model verdict kind is written as a string in %v, want only proto's constant", uses.literals)
 	}
-	if want := []string{"internal/member/teamsync/verdicts.go"}; !slices.Equal(builds, want) {
-		t.Errorf("model verdict events are built in %v, want only %v", builds, want)
+	if want := []string{"internal/member/teamsync/verdicts.go"}; !slices.Equal(uses.builds, want) {
+		t.Errorf("model verdict events are built in %v, want only %v", uses.builds, want)
 	}
-	if want := []string{"internal/health/view/verdicts.go"}; !slices.Equal(names, want) {
-		t.Errorf("the model verdict kind is named in %v, want only %v", names, want)
+	if want := []string{"internal/health/view/verdicts.go"}; !slices.Equal(uses.names, want) {
+		t.Errorf("the model verdict kind is named in %v, want only %v", uses.names, want)
 	}
+}
+
+// verdictUses are the files that build a model verdict event, name its kind through proto, or write
+// its kind as a string.
+type verdictUses struct {
+	builds, names, literals []string
+}
+
+// scan reads the Go file at path, known by rel, for those uses.
+func (u *verdictUses) scan(path, rel string) error {
+	f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+	if err != nil {
+		return err
+	}
+	ast.Inspect(f, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.BasicLit:
+			if x.Kind == token.STRING && strings.Contains(x.Value, "teamchat.model_verdict") {
+				u.literals = append(u.literals, rel)
+			}
+		case *ast.SelectorExpr:
+			switch x.Sel.Name {
+			case "ModelVerdictContent":
+				u.builds = append(u.builds, rel)
+			case "KeyModelVerdict":
+				u.names = append(u.names, rel)
+			}
+		}
+		return true
+	})
+	return nil
 }
