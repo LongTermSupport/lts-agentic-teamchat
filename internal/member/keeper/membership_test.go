@@ -338,7 +338,7 @@ func TestReports(t *testing.T) {
 	l, c, res := w.running(1)
 	w.reported(l, alpha)
 	r := w.report(alpha)
-	if r.Handle != handleA || r.Link != state.LinkRunning || r.NeedsRelaunch || r.StartedMS != wallStart {
+	if r.Handle != handleA || r.Link != state.LinkRunning || r.NeedsRelaunch || r.StartedMS != wallStart || r.ModelVerdict != nil {
 		t.Fatalf("report %+v", r)
 	}
 	w.writeDesired(desiredJSON(2, state.InboundAccept, "alpha/1"))

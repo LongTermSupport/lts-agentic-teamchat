@@ -40,6 +40,7 @@ func (k *keeper) judgeFloor() {
 			k.logf("write %s: %v", k.run.Verdict(), err)
 		} else {
 			k.verdict = &next
+			k.writeReports()
 		}
 	}
 	k.after(floorPoll, k.judgeFloor)
