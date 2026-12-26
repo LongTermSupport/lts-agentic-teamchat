@@ -1,8 +1,8 @@
 package health
 
 import (
+	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
@@ -70,9 +70,31 @@ func verdictProblems(v View) []status.Problem {
 		return nil
 	}
 	return []status.Problem{{
-		What: "a seat's model verdict has no reading of its keeper: " + strings.Join(handles, ", "),
+		What: verdictLineText(handles),
 		Fix:  "read the seat's keeper log in its run directory; a keeper that stopped is started again by a new session, one that cannot read its observation says so there",
 	}}
+}
+
+// verdictLineMax keeps the line inside the 512 bytes a problem may hold, with room for the count: a
+// record with a problem longer than that is refused whole, and the team would have no status.
+const verdictLineMax = 480
+
+// verdictLineText names the handles, in the order given, as many as fit verdictLineMax and counts
+// the rest.
+func verdictLineText(handles []string) string {
+	const lead = "a seat's model verdict has no reading of its keeper: "
+	line := lead
+	for i, h := range handles {
+		next := line + h
+		if i > 0 {
+			next = line + ", " + h
+		}
+		if len(next) > verdictLineMax {
+			return fmt.Sprintf("%s and %d more", line, len(handles)-i)
+		}
+		line = next
+	}
+	return line
 }
 
 // holdsAFloor is whether a seat of this role is demoted for a model below its floor.

@@ -1,6 +1,7 @@
 package health
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -61,6 +62,36 @@ func TestSeveralSeatsAreOneLineWithTheirHandlesInOrder(t *testing.T) {
 	}
 	if n != 1 {
 		t.Fatalf("%d lines, want one per team per tick: %v", n, whats(rec.Problems))
+	}
+}
+
+// A problem is one line of at most 512 bytes, and a record with one longer is refused whole, so a
+// team with many seats without a reading must not turn into a team with no status at all: the
+// line names as many seats as fit and counts the rest.
+func TestManySeatsWithoutAReadingAreOneLineThatFitsTheRecord(t *testing.T) {
+	w := newWorld(t, "alpha")
+	words := map[string]string{}
+	for i := 10; i < 70; i++ {
+		h := fmt.Sprintf("web.%d+box.lxc", i)
+		w.viewer.view.Members = append(w.viewer.view.Members,
+			status.Member{Handle: h, Kind: status.KindLXC, Role: proto.RoleWorker, State: "enrolled", Rooms: map[string]string{"main": "join"}})
+		words[h] = proto.ModelVerdictStale
+	}
+	w.viewer.view.Verdicts = words
+	if out := w.run(t); len(out) != 1 || out[0].Result != ResultWritten {
+		t.Fatalf("outcomes %+v: sixty seats with no reading must not stop the team's status", out)
+	}
+	rec := w.record(t, "alpha")
+	i := indexOfProblem(rec, verdictLine)
+	if i < 0 {
+		t.Fatalf("problems %v, want the verdict line", whats(rec.Problems))
+	}
+	p := rec.Problems[i]
+	if _, err := status.NewProblem(p.What, p.Fix); err != nil {
+		t.Fatalf("the line is not two lines of text: %v (%d bytes)", err, len(p.What))
+	}
+	if !strings.Contains(p.What, "web.10+box.lxc") || !strings.Contains(p.What, " more") {
+		t.Errorf("line %q: want the first handles named and the rest counted", p.What)
 	}
 }
 
