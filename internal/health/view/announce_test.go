@@ -77,6 +77,25 @@ func TestNoAnnounceIsReadWithoutAStandby(t *testing.T) {
 	}
 }
 
+// Plan 00003 Task 3.3: a model verdict event of a declared seat is no kit announce, and a kit announce
+// is no verdict; each read gives the answer it gave with the other's events in the room, and a seat
+// that posted only a verdict has no announce.
+func TestAVerdictEventBetweenOtherMetaEventsChangesNoAnswer(t *testing.T) {
+	w := newWorldOf(t, nil, withStandby)
+	w.verdict(t, worker, "below")
+	if got := w.read(t).Announced; len(got) != 0 {
+		t.Fatalf("a verdict event was read as a kit announce: %v", got)
+	}
+	w.announce(t, worker)
+	v := w.read(t)
+	if !slices.Equal(v.Announced, []string{worker}) {
+		t.Fatalf("announced = %v, want the worker alone", v.Announced)
+	}
+	if len(v.Verdicts) != 1 || v.Verdicts[worker] != "below" {
+		t.Fatalf("verdicts = %v, want the worker's below, whatever announce follows it", v.Verdicts)
+	}
+}
+
 // A seat that is not declared, though it announced, counts for nothing.
 func TestAnAnnounceOfAnUndeclaredSeatIsNotRead(t *testing.T) {
 	const third = "myrepo.3+desk.podman"

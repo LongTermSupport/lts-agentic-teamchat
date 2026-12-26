@@ -52,3 +52,24 @@ func TestARestartReceiptIsReadFromTheNamedSenderOnly(t *testing.T) {
 		t.Error("a receipt counted from a team record that names no receipt sender")
 	}
 }
+
+// Plan 00003 Task 3.3: a model verdict event among the meta room's events is no restart receipt, even
+// from the sender a receipt would be read from, and changes the answer for no event around it.
+func TestAVerdictEventBetweenOtherMetaEventsChangesNoAnswer(t *testing.T) {
+	host := "@desk-receipts:" + server
+	roster := baseRoster()
+	m := roster.Members[user(peer)]
+	m.ReceiptSender = host
+	roster.Members[user(peer)] = m
+	judge := proto.Judge{Server: server, Self: user(me), Roster: roster}
+	content, err := proto.ModelVerdictContent("below")
+	check(t, err)
+	for _, sender := range []string{host, user(peer), user(coord)} {
+		v, err := proto.Parse([]byte(`{"type":"m.room.message","event_id":"$eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","sender":"` + sender +
+			`","origin_server_ts":1234,"content":` + string(content.Compact()) + `}`))
+		check(t, err)
+		if got, ok := restartHeardOf(judge, v); ok {
+			t.Errorf("a verdict event of %s was read as a restart receipt: %+v", sender, got)
+		}
+	}
+}
