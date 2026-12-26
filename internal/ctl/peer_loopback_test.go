@@ -39,6 +39,35 @@ func TestPeerRefusesAnIPv4ConnectionThatIsNotLoopback(t *testing.T) {
 	}
 }
 
+// The accepting side is the whole loopback block, and an IPv4 address written in its mapped form:
+// both are the team's own server when the table and the unit say so, so a check narrowed to the
+// one address 127.0.0.1 is seen.
+func TestPeerAcceptsEveryIPv4LoopbackFormTheTeamsServerHas(t *testing.T) {
+	for name, c := range map[string]struct {
+		local, remote  netip.AddrPort // the connection's own two ends
+		server, client netip.AddrPort // the table's row for it
+	}{
+		"another address in the loopback block": {
+			local: netip.MustParseAddrPort("127.0.0.3:51000"), remote: netip.MustParseAddrPort("127.0.0.2:8448"),
+			server: netip.MustParseAddrPort("127.0.0.2:8448"), client: netip.MustParseAddrPort("127.0.0.3:51000"),
+		},
+		"the mapped form of 127.0.0.1": {
+			local: netip.MustParseAddrPort("[::ffff:127.0.0.1]:51000"), remote: netip.MustParseAddrPort("[::ffff:127.0.0.1]:8448"),
+			server: hsAddr, client: clientAddr,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newProc(t)
+			p.socket(c.server, c.client, "61200")
+			p.process("812", unitCgroup, "61200")
+			err := ProcPeer{Proc: p.root, Sleep: (&sleeps{}).sleep}.Check(t.Context(), mustTeamID("alpha"), fakeConn{local: c.local, remote: c.remote})
+			if err != nil {
+				t.Fatalf("the team's own server was refused: %v", err)
+			}
+		})
+	}
+}
+
 // onlyLocalNotTCP is a connection whose remote end is a TCP address and whose local end is not.
 type onlyLocalNotTCP struct{ fakeConn }
 
