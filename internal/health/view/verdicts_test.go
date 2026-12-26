@@ -91,8 +91,7 @@ func TestAVerdictIsTheNewestEventsWordByTheHomeserversTimestamp(t *testing.T) {
 	}
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
-			events := row.events
-			got, refused := verdictsIn(events, vAccepted, nil, oldest)
+			got, refused := verdictsIn(row.events, vAccepted, nil, oldest)
 			if !maps.Equal(got, row.want) || refused != 0 {
 				t.Fatalf("verdicts %v, refused %d, want %v, none refused", got, refused, row.want)
 			}

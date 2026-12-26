@@ -3,6 +3,8 @@ package proto
 import (
 	"fmt"
 	"regexp"
+	"slices"
+	"time"
 )
 
 // KeyModelVerdict is `teamchat.model_verdict` (Plan 00003 Task 3.3): a seat's link posts the model
@@ -17,6 +19,42 @@ const MaxModelVerdictWord = 20
 // ModelVerdictFresh is how long a verdict event is believed, by the homeserver's own timestamp on the
 // event: three announce periods. An older one decides nothing.
 const ModelVerdictFresh = 3 * KitAnnouncePeriod
+
+// ModelVerdictPoll is how often a seat's keeper judges the model. The link believes a verdict stamped
+// ahead of its own clock by no more than this, the one poll between the keeper's stamp and the
+// link's reading of it.
+const ModelVerdictPoll = 5 * time.Second
+
+// The words a model verdict event carries (Plan 00003 Task 3.3 unit 3b): the first three are the
+// keeper's own judgement, the last two the link's word of its own sight of the keeper's file. They are
+// the one closed set: the link, the poster and the host take every word from here.
+const (
+	ModelVerdictOK         = "ok"
+	ModelVerdictUnverified = "unverified"
+	ModelVerdictBelow      = "below"
+	// ModelVerdictUnreadable is a verdict file that is there and cannot be read.
+	ModelVerdictUnreadable = "unreadable"
+	// ModelVerdictStale is a verdict file older than ModelVerdictFresh, or further ahead than the
+	// slack allows: a keeper that stopped refreshing it.
+	ModelVerdictStale = "stale"
+)
+
+// ModelVerdictWords is the closed set of words, in a stable order.
+func ModelVerdictWords() []string {
+	return []string{ModelVerdictOK, ModelVerdictUnverified, ModelVerdictBelow, ModelVerdictUnreadable, ModelVerdictStale}
+}
+
+// ModelVerdictKnown is whether word is one of the closed set. A word outside it is a valid event that
+// decides nothing.
+func ModelVerdictKnown(word string) bool {
+	return slices.Contains(ModelVerdictWords(), word)
+}
+
+// ModelVerdictIsProblem is whether word is one the host says a problem for: a verdict it cannot rely
+// on, said by the link of its own sight.
+func ModelVerdictIsProblem(word string) bool {
+	return word == ModelVerdictUnreadable || word == ModelVerdictStale
+}
 
 // modelVerdictWordRe is a verdict's word: lower-case words joined by hyphens, never prose. A word the
 // reader does not know is still a valid event; the decision that reads it treats it as no verdict.

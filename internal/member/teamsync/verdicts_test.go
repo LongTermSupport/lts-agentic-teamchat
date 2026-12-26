@@ -11,6 +11,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // Plan 00003 Task 3.3 unit 3a: a link with a verdict source posts the keeper's verdict to the meta
@@ -87,7 +88,9 @@ func (w *world) startVerdictTeam(t *testing.T, source func() (*state.Verdict, er
 
 func TestALinkPostsItsSeatsVerdictAtStart(t *testing.T) {
 	w := newWorld(t)
-	w.startVerdictTeam(t, func() (*state.Verdict, error) { return &state.Verdict{State: state.VerdictOK}, nil })
+	w.startVerdictTeam(t, func() (*state.Verdict, error) {
+		return &state.Verdict{State: state.VerdictOK, AtMS: w.clk.WallMS()}, nil
+	})
 	if got := w.verdictsLand(t, 1); !slices.Equal(got, []string{state.VerdictOK}) {
 		t.Fatalf("verdict events = %v, want one ok", got)
 	}
@@ -97,7 +100,9 @@ func TestALinkPostsItsSeatsVerdictAtStart(t *testing.T) {
 // the event is in the room at the look that completes the settle and not before.
 func TestALinkPostsABelowOnlyAfterTheSettle(t *testing.T) {
 	w := newWorld(t)
-	w.startVerdictTeam(t, func() (*state.Verdict, error) { return &state.Verdict{State: state.VerdictBelow}, nil })
+	w.startVerdictTeam(t, func() (*state.Verdict, error) {
+		return &state.Verdict{State: state.VerdictBelow, AtMS: w.clk.WallMS()}, nil
+	})
 	for elapsed := time.Duration(0); elapsed < verdictSettle; elapsed += verdictLook {
 		w.awaitDue(verdictLook, "verdicts")
 		if got := w.verdictWords(); len(got) != 0 {
@@ -110,8 +115,38 @@ func TestALinkPostsABelowOnlyAfterTheSettle(t *testing.T) {
 	}
 }
 
+// looks moves the clock on n looks of the verdict loop, one after the other.
+func (w *world) looks(n int) {
+	w.t.Helper()
+	for range n {
+		w.awaitDue(verdictLook, "verdicts")
+		w.clk.Advance(verdictLook)
+	}
+}
+
+// A file that stays unreadable for the full hold is posted as the word unreadable, so the team is
+// told and not only the log.
+func TestAFileThatStaysUnreadableIsPostedAsUnreadable(t *testing.T) {
+	w := newWorld(t)
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Log(w.log.String())
+		}
+	})
+	w.startVerdictTeam(t, func() (*state.Verdict, error) { return nil, errors.New("the verdict file could not be read") })
+	w.looks(int(verdictSettle/verdictLook) - 1)
+	w.awaitDue(verdictLook, "verdicts")
+	if got := w.verdictWords(); len(got) != 0 {
+		t.Fatalf("inside the hold the room holds %v", got)
+	}
+	w.clk.Advance(verdictLook)
+	if got := w.verdictsLand(t, 1); !slices.Equal(got, []string{proto.ModelVerdictUnreadable}) {
+		t.Fatalf("verdict events = %v, want one unreadable", got)
+	}
+}
+
 // A seat with no reading yet posts nothing, never a null, and a verdict that cannot be read posts
-// nothing either.
+// nothing inside the hold.
 func TestALinkWithNoReadingPostsNothing(t *testing.T) {
 	for name, source := range map[string]func() (*state.Verdict, error){
 		"none yet":   func() (*state.Verdict, error) { return nil, state.ErrNoVerdict },
