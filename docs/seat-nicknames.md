@@ -3,7 +3,7 @@
 A seat is named by its handle, which ends in a number, so a person reading chat cannot tell seats
 apart without a table. A team may declare a short label for a seat, its nickname. This page is for a
 team's owners; the plan behind it is
-[Plan 00023](../CLAUDE/Plan/00023-seat-nicknames/PLAN.md).
+[Plan 00023](../CLAUDE/Plan/Completed/00023-seat-nicknames/PLAN.md).
 
 ## Declaring one
 

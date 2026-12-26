@@ -169,13 +169,13 @@ func TestAsideKeyReadsTimeAndCounterAndRefusesTheRest(t *testing.T) {
 		ms, n int64
 		ok    bool
 	}{
-		"time only":            {"f.aside-5", 5, 0, true},
-		"time and counter":     {"f.aside-5-3", 5, 3, true},
-		"no marker":            {"f.jsonl", 0, 0, false},
-		"time is not a number": {"f.aside-x", 0, 0, false},
-		"counter is not":       {"f.aside-5-y", 0, 0, false},
-		"time is empty":        {"f.aside-", 0, 0, false},
-		"time is negative":     {"f.aside--5", 0, 0, false},
+		"time only":                      {"f.aside-5", 5, 0, true},
+		"time and counter":               {"f.aside-5-3", 5, 3, true},
+		"no marker":                      {"f.jsonl", 0, 0, false},
+		"time is not a number":           {"f.aside-x", 0, 0, false},
+		"counter is not":                 {"f.aside-5-y", 0, 0, false},
+		"time is empty":                  {"f.aside-", 0, 0, false},
+		"time is empty before a counter": {"f.aside--5", 0, 0, false},
 	} {
 		ms, n, ok := asideKey(c.in)
 		if ms != c.ms || n != c.n || ok != c.ok {

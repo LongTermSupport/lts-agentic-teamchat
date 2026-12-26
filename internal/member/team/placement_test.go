@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 // A part-written refusal says how many items and drops were written, and is the refusal it wraps.
@@ -34,10 +36,30 @@ func TestPlacementOfPlacesAQuestionAndAThreadPostAndNothingElse(t *testing.T) {
 	if !ok || th.Txn != "t2" || th.Thread == nil || th.Thread.N != 3 || !th.Thread.Close || th.Question != nil {
 		t.Errorf("a thread post: got %+v, %v", th, ok)
 	}
+	// A link-back is a top-level reply (no thread relation) whose thread object names the answer
+	// it links to: it decodes, so only the placement refuses it.
+	linkBack := `{"body":"ok","m.relates_to":{"m.in_reply_to":{"event_id":"` + ev + `"}},"teamchat.thread":{"v":1,"n":3,"link":"` + ev + `"}}`
+	v, err := proto.Parse(json.RawMessage(linkBack))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dc, reason := proto.DecodeContent(v, proto.QuestionKeys); reason != "" || dc.Key != proto.KeyThread || dc.Thread.Link != ev {
+		t.Fatalf("the link-back does not decode as one: %+v, reason %q", dc, reason)
+	}
+	// A question whose number is not a number is refused by the decode, not by the placement.
+	notNumber := `{"body":"Q3 Which?","teamchat.question":{"v":1,"n":"three"}}`
+	v, err = proto.Parse(json.RawMessage(notNumber))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dc, reason := proto.DecodeContent(v, proto.QuestionKeys); reason == "" || dc.Key != "" {
+		t.Fatalf("content that does not decode came back as %+v with reason %q, want a reason and empty content", dc, reason)
+	}
 	for name, content := range map[string]string{
 		"not json":               `not json`,
-		"does not decode":        `{"body":"Q3 Which?","teamchat.question":{"v":1,"n":"three"}}`,
-		"a link-back":            thread(`{"v":1,"n":3,"link":"` + ev + `"}`),
+		"does not decode":        notNumber,
+		"a link-back":            linkBack,
+		"a link in a thread":     thread(`{"v":1,"n":3,"link":"` + ev + `"}`),
 		"not a questions post":   `{"body":"hi","teamchat.text":{"v":1}}`,
 		"neither question nor t": `{"body":"hi"}`,
 	} {
