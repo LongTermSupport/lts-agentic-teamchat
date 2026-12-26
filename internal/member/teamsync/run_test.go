@@ -264,7 +264,7 @@ func TestABackTeamIsShownUpAtItsFirstLongPoll(t *testing.T) {
 	w.batch()
 	r.poll(t)
 	sideRoomsSettled(t, tm, reports, meta)
-	check(t, w.clk.AwaitDue(t.Context(), longPoll))
+	w.awaitDue(longPoll, "")
 	w.srv.Inject(fakehs.Fault{Method: http.MethodGet, Path: "/sync", Status: http.StatusBadGateway, Body: []byte(`{}`), Times: 6})
 	w.clk.Advance(longPoll)
 	r.poll(t)
@@ -279,7 +279,7 @@ func TestABackTeamIsShownUpAtItsFirstLongPoll(t *testing.T) {
 		t.Fatal("the session after the outage has no stored position")
 	}
 	retried := w.clk.WallMS()
-	check(t, w.clk.AwaitDue(t.Context(), longPoll))
+	w.awaitDue(longPoll, "")
 	if h := w.eng.lastHealth(); !h.Down || h.LastSyncOKMS != down.LastSyncOKMS {
 		t.Fatalf("shown up before the first long-poll answered: %+v", h)
 	}

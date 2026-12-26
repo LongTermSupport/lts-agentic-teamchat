@@ -29,7 +29,7 @@ func (w *world) fencedTeam(t *testing.T, asCoordinator bool, times int) *running
 	} else {
 		w.waitHealth(func(h team.Health) bool { return h.Role == proto.RoleWorker && h.Verified })
 	}
-	check(t, w.clk.AwaitDue(t.Context(), longPoll))
+	w.awaitDue(longPoll, "")
 	w.srv.Inject(fakehs.Fault{Method: http.MethodGet, Path: "/sync", Status: http.StatusBadGateway, Body: []byte(`{}`), Times: times})
 	w.clk.Advance(longPoll)
 	r.poll(t)
@@ -71,7 +71,7 @@ func TestAFenceEndsWhenSyncAnswers(t *testing.T) {
 		t.Fatal("not fenced before the sync answered")
 	}
 	r.poll(t)
-	check(t, w.clk.AwaitDue(t.Context(), longPoll))
+	w.awaitDue(longPoll, "")
 	w.clk.Advance(longPoll)
 	w.waitHealth(func(h team.Health) bool { return !h.Fenced && !h.Down })
 }
