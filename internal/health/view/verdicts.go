@@ -15,8 +15,10 @@ import (
 // only while that event is no older than proto.ModelVerdictFresh of the view's clock and only for a
 // seat the roster accepts as a coordinator or a worker. A seat with none, or only an older one, is
 // left out, and the decision made on the view then decides nothing for it. A read the homeserver
-// fails is the view's error; a read that stops at its bound, or a room that holds a verdict event of a
-// seat the roster does not accept, is a problem the view says.
+// fails is the view's error; a read that stops at its bound is a problem the view says and carries no
+// word at all, whatever it read before the bound, since a read that could not reach every seat has no
+// verdict it can tell from one it left behind; and a room that holds a verdict event of a sender the
+// roster does not know is a problem the view says.
 func (r *reader) verdicts(ctx context.Context) error {
 	if r.in.Rooms.Meta == "" {
 		return nil
@@ -25,7 +27,7 @@ func (r *reader) verdicts(ctx context.Context) error {
 	if roster == nil {
 		return nil
 	}
-	accepted := map[string]string{}
+	accepted, quiet := map[string]string{}, map[string]bool{}
 	for id := range roster.Members {
 		switch roster.Sender(id, r.server) {
 		case proto.SenderCoordinator, proto.SenderWorker:
@@ -35,6 +37,7 @@ func (r *reader) verdicts(ctx context.Context) error {
 			}
 			accepted[id] = h.String()
 		case proto.SenderNone, proto.SenderAdmin, proto.SenderHuman, proto.SenderProbe, proto.SenderLiaison:
+			quiet[id] = true
 		}
 	}
 	oldest := r.in.Now().Add(-proto.ModelVerdictFresh).UnixMilli()
@@ -56,10 +59,11 @@ func (r *reader) verdicts(ctx context.Context) error {
 	if capped, ok := errors.AsType[*matrix.PageCapError](err); ok {
 		r.problem(fmt.Sprintf("the meta room holds more than %d events newer than a fresh model verdict, so a seat's may not be read", capped.Events),
 			"teamchat-admin health "+r.in.Team.ID.String())
+		return nil
 	} else if err != nil {
 		return fmt.Errorf("view: the model verdicts in the meta room: %w", err)
 	}
-	words, refused := verdictsIn(events, accepted, oldest)
+	words, refused := verdictsIn(events, accepted, quiet, oldest)
 	if len(words) > 0 {
 		r.view.Verdicts = words
 	}
@@ -72,9 +76,11 @@ func (r *reader) verdicts(ctx context.Context) error {
 
 // verdictsIn is the verdict word by handle of each accepted sender (user id to handle) in events, the
 // meta room's events in any order, for events at or after oldest (a millisecond timestamp), and the
-// number of verdict events a sender that is not accepted posted. A sender whose newest event shares its
-// timestamp with another verdict event of its own has no word: the order of the two is not known.
-func verdictsIn(events []json.RawMessage, accepted map[string]string, oldest int64) (map[string]string, int) {
+// number of verdict events a sender that is not accepted posted. A sender in quiet is a roster member
+// the roster does not accept (a suspended or a parked seat, whose link goes on posting): its events
+// decide nothing and are not counted. A sender whose newest event shares its timestamp with another
+// verdict event of its own has no word: the order of the two is not known.
+func verdictsIn(events []json.RawMessage, accepted map[string]string, quiet map[string]bool, oldest int64) (map[string]string, int) {
 	type newest struct {
 		ts   int64
 		word string
@@ -92,7 +98,9 @@ func verdictsIn(events []json.RawMessage, accepted map[string]string, oldest int
 			continue
 		}
 		if _, isAccepted := accepted[sender]; !isAccepted {
-			refused++
+			if !quiet[sender] {
+				refused++
+			}
 			continue
 		}
 		cur, seen := best[sender]

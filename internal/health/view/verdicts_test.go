@@ -90,7 +90,9 @@ func TestAVerdictIsTheNewestEventsWordByTheHomeserversTimestamp(t *testing.T) {
 		{"other meta events between verdicts change no answer", []func(*testing.T) json.RawMessage{
 			func(t *testing.T) json.RawMessage { return verdictEvent(t, 3, vSeatA, 4_000, "") },
 			func(t *testing.T) json.RawMessage { return verdictEvent(t, 2, vSeatA, 3_000, "below") },
-			func(t *testing.T) json.RawMessage { return json.RawMessage(`{"type":"m.room.message","content":{"msgtype":"m.text"}}`) },
+			func(t *testing.T) json.RawMessage {
+				return json.RawMessage(`{"type":"m.room.message","content":{"msgtype":"m.text"}}`)
+			},
 		}, map[string]string{"seat-a": "below"}},
 		{"each seat has its own", []func(*testing.T) json.RawMessage{
 			func(t *testing.T) json.RawMessage { return verdictEvent(t, 2, vSeatB, 3_000, "ok") },
@@ -103,7 +105,7 @@ func TestAVerdictIsTheNewestEventsWordByTheHomeserversTimestamp(t *testing.T) {
 			for _, e := range row.events {
 				events = append(events, e(t))
 			}
-			got, refused := verdictsIn(events, vAccepted, oldest)
+			got, refused := verdictsIn(events, vAccepted, nil, oldest)
 			if !maps.Equal(got, row.want) || refused != 0 {
 				t.Fatalf("verdicts %v, refused %d, want %v, none refused", got, refused, row.want)
 			}
@@ -137,12 +139,14 @@ func TestTheViewCarriesAFreshVerdictOfAnEnrolledSeat(t *testing.T) {
 	}
 }
 
-// busyMeta serves a meta room that only ever holds fresh events of no verdict: every page is full and
-// there is always one more behind it.
+// busyMeta serves a meta room that only ever holds fresh events that are no verdict, but for the
+// worker's one verdict on its first page: every page is full and there is always one more behind it, so
+// the coordinator's verdict, which would lie further back, is never reached.
 type busyMeta struct {
 	Admin
-	meta string
-	n    int
+	meta   string
+	worker json.RawMessage
+	n      int
 }
 
 func (b *busyMeta) Messages(ctx context.Context, room string, req matrix.MessagesRequest) (matrix.MessagesPage, error) {
@@ -155,19 +159,24 @@ func (b *busyMeta) Messages(ctx context.Context, room string, req matrix.Message
 		chunk[i] = json.RawMessage(fmt.Sprintf(`{"type":%q,"origin_server_ts":%d,"sender":%q,"content":{"msgtype":"m.notice","body":"x"}}`,
 			proto.MessageType, fixedNow().UnixMilli(), vOther))
 	}
+	if b.n == 1 {
+		chunk[0] = b.worker
+	}
 	return matrix.MessagesPage{Chunk: chunk, Start: fmt.Sprintf("s%d", b.n), End: fmt.Sprintf("s%d", b.n+1)}, nil
 }
 
-func TestAReadThatStopsAtItsBoundIsSaidAsAProblemAndDecidesNothing(t *testing.T) {
+// A read that stops at its bound is a read that could not reach a verdict for every seat: it says a
+// problem and carries no word at all, though a seat's verdict lies in the pages it did read.
+func TestAReadThatStopsAtItsBoundIsSaidAsAProblemAndCarriesNoVerdict(t *testing.T) {
 	w := newWorld(t)
-	w.verdict(t, worker, "below")
 	in := w.input(t)
-	r := &reader{a: &busyMeta{Admin: w.admin, meta: in.Rooms.Meta}, in: in, server: in.Team.ServerName}
+	workerID := proto.UserID(worker, in.Team.ServerName)
+	r := &reader{a: &busyMeta{Admin: w.admin, meta: in.Rooms.Meta, worker: verdictEvent(t, 1, workerID, fixedNow().UnixMilli(), "below")}, in: in, server: in.Team.ServerName}
 	if err := r.verdicts(t.Context()); err != nil {
 		t.Fatalf("a capped read is a problem, not an error: %v", err)
 	}
 	if len(r.view.Verdicts) != 0 {
-		t.Fatalf("verdicts of a read that did not reach them = %v, want none", r.view.Verdicts)
+		t.Fatalf("verdicts of a read that stopped at its bound = %v, want none", r.view.Verdicts)
 	}
 	if len(r.view.Problems) != 1 || !strings.Contains(r.view.Problems[0].What, "may not be read") {
 		t.Fatalf("problems = %+v, want the one that says the verdicts may not be read", r.view.Problems)
@@ -193,8 +202,22 @@ func TestAVerdictEventOfASeatTheRosterDoesNotAcceptIsCountedAndDecidesNothing(t 
 		verdictEvent(t, 2, vOther, 3_000, "below"),
 		verdictEvent(t, 1, vSeatA, 2_000, "ok"),
 	}
-	got, refused := verdictsIn(events, vAccepted, 1_000)
+	got, refused := verdictsIn(events, vAccepted, nil, 1_000)
 	if !maps.Equal(got, map[string]string{"seat-a": "ok"}) || refused != 1 {
 		t.Fatalf("verdicts %v, refused %d, want seat-a ok and one refused", got, refused)
+	}
+}
+
+// A roster member the roster does not accept as a coordinator or a worker (a suspended seat, whose link
+// goes on posting, or a parked one) decides nothing and is not counted as a sender the roster does not
+// know: counting it would keep a problem on the view for as long as that seat runs.
+func TestAVerdictEventOfARosterMemberThatIsNotAcceptedIsQuietAndDecidesNothing(t *testing.T) {
+	events := []json.RawMessage{
+		verdictEvent(t, 2, vOther, 3_000, "below"),
+		verdictEvent(t, 1, vSeatA, 2_000, "ok"),
+	}
+	got, refused := verdictsIn(events, vAccepted, map[string]bool{vOther: true}, 1_000)
+	if !maps.Equal(got, map[string]string{"seat-a": "ok"}) || refused != 0 {
+		t.Fatalf("verdicts %v, refused %d, want seat-a ok and none refused", got, refused)
 	}
 }

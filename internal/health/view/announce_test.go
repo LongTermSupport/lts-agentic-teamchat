@@ -96,6 +96,30 @@ func TestAVerdictEventBetweenOtherMetaEventsChangesNoAnswer(t *testing.T) {
 	}
 }
 
+// A reader that predates the kind sees a verdict event as an event of a kind it does not know. Its
+// answers about the other meta events do not change when the room holds one between two announces:
+// the same announces, the same problems, and no verdict.
+func TestAReaderThatPredatesTheKindAnswersTheSameWithAVerdictEventInTheRoom(t *testing.T) {
+	w := newWorldOf(t, nil, withStandby)
+	w.announce(t, coord)
+	before := w.read(t)
+	w.verdict(t, worker, "below")
+	w.announce(t, coord)
+	old := proto.MetaKeys
+	proto.MetaKeys = slices.DeleteFunc(slices.Clone(old), func(k string) bool { return k == proto.KeyModelVerdict })
+	t.Cleanup(func() { proto.MetaKeys = old })
+	after := w.read(t)
+	if !slices.Equal(before.Announced, after.Announced) || !slices.Equal(after.Announced, []string{coord}) {
+		t.Fatalf("announced %v before the verdict event and %v after it, want the coordinator alone both times", before.Announced, after.Announced)
+	}
+	if len(before.Problems) != len(after.Problems) {
+		t.Fatalf("problems %v before the verdict event and %v after it, want the same", before.Problems, after.Problems)
+	}
+	if len(after.Verdicts) != 0 {
+		t.Fatalf("a reader that predates the kind carried verdicts %v", after.Verdicts)
+	}
+}
+
 // A seat that is not declared, though it announced, counts for nothing.
 func TestAnAnnounceOfAnUndeclaredSeatIsNotRead(t *testing.T) {
 	const third = "myrepo.3+desk.podman"
