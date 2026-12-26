@@ -48,8 +48,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00022-a-queued-post-is-not-a-settled-one](00022-a-queued-post-is-not-a-settled-one/PLAN.md) — In Progress: a retry of a close or reopen whose post is still queued answers queued, never settled (issue 98)
 
-- [00023-seat-nicknames](00023-seat-nicknames/PLAN.md) — In Progress: a team declares a short label for a seat, shown wherever a human sees it; the handle stays the identity (issue 160)
-
 - [00024-teamchat-email-channel](00024-teamchat-email-channel/PLAN.md) — In Progress: design draft for a team address and shared inboxes, mail as data never instruction, with a sourced prompt-injection defence and the questions for the mail side
 
 - [00025-second-claude-loud](00025-second-claude-loud/PLAN.md) — Not Started: a refused second Claude Code is recorded in the run, logged once, shown in status and the status line, and named in the delivery the first conversation receives (issue 183)
@@ -74,6 +72,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00015-a-post-notifies-a-human-only-by-choice](Completed/00015-a-post-notifies-a-human-only-by-choice/PLAN.md) — Complete: whether a post notifies a human is chosen per message, `--quiet` (issue 117)
 
+- [00023-seat-nicknames](Completed/00023-seat-nicknames/PLAN.md) — Complete: a team declares a short label for a seat, shown wherever a human sees it; the handle stays the identity (issue 160)
+
 - [00030-a-list-in-one-line-is-banned-in-a-post-for-a-human](Completed/00030-a-list-in-one-line-is-banned-in-a-post-for-a-human/PLAN.md) — Complete: the coordinator skill bans a list of items run together in one line in a post for a human, and the check a question passes before it is sent refuses it (issue 198)
 
 - [00033-a-test-waits-on-an-event-and-never-on-a-count-of-yields](Completed/00033-a-test-waits-on-an-event-and-never-on-a-count-of-yields/PLAN.md) — Complete: a test waits on an event or a real deadline and never on a count of scheduler yields, with a detector for the class and one counted-signal helper (issue 201)
@@ -81,5 +81,5 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 ## Statistics
 
 - **Total**: 33
-- **Active**: 28
-- **Completed**: 5
+- **Active**: 27
+- **Completed**: 6

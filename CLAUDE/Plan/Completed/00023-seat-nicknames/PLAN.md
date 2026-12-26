@@ -1,6 +1,6 @@
 # Plan 00023: seat nicknames
 
-**Status**: In Progress
+**Status**: Complete (delivered in c5101f9d and d9726221)
 **Created**: 2026-12-19
 **Owner**: dev
 **Priority**: Medium
@@ -61,7 +61,7 @@ so a reader of a roster needs no second source.
   output), so the seat's member record gains `nickname` beside the handle, absent for none; every
   other record and message keeps the handle. Test first.
 - [x] ✅ **Task 3.2**: A page for team owners
-  ([docs/seat-nicknames.md](../../../docs/seat-nicknames.md)), and an independent review of the
+  ([docs/seat-nicknames.md](../../../../docs/seat-nicknames.md)), and an independent review of the
   whole diff: no blocking finding; a bad label no longer fails a roster, and one case fold serves
   the declaration and the roster. Left, minor: look-alike letters (only the declaration's author
   writes a label), a removed label staying on the account, an adopted account's label waiting for
@@ -69,10 +69,12 @@ so a reader of a roster needs no second source.
 
 ## Success Criteria
 
-- [ ] A declared nickname shows in chat display names and in `teamchat status`.
-- [ ] A team that declares none is byte-identical in its roster and output.
-- [ ] Every new test was seen red before its code; the go-qa gate is green.
+- [x] A declared nickname shows in chat display names and in `teamchat status`.
+- [x] A team that declares none is byte-identical in its roster and output.
+- [x] Every new test was seen red before its code; the go-qa gate is green.
 
 ## Delivery & Milestones
 
-- Not started: design settled on the issue and corrected once (a map by handle, not a member key).
+- Design settled on the issue and corrected once (a map by handle, not a member key).
+- Phases 1 to 3 landed in c5101f9d; the real-server check of the display-name write (Task 2.3) in
+  d9726221.
