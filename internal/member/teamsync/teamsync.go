@@ -72,6 +72,9 @@ type Config struct {
 	// Builder is QX1's builder of the question index; nil builds none, so a coordinator whose
 	// store holds no index at the position never has its questions room at the head.
 	Builder IndexBuilder
+	// Verdict is the keeper's model verdict for this run, nil with no error for none yet; the link
+	// posts it to the meta room (Plan 00003 Task 3.3). A nil Verdict posts none.
+	Verdict func() (*state.Verdict, error)
 }
 
 // Watcher is a source of seat directory changes.

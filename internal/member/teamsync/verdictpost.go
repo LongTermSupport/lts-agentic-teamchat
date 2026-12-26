@@ -23,7 +23,7 @@ type verdictPoster struct {
 	// last is the word last posted and lastAt when, in milliseconds; posted is whether any was.
 	last   string
 	lastAt int64
-	posted bool
+	sent   bool
 	// belowSince is when the below now read began, while one is being read.
 	belowSince int64
 	belowing   bool
@@ -53,9 +53,14 @@ func (p *verdictPoster) step(nowMS int64, v *state.Verdict) (string, bool) {
 		return "", false
 	}
 	period := proto.KitAnnouncePeriod.Milliseconds()
-	if p.posted && nowMS-p.lastAt < period {
+	if p.sent && nowMS-p.lastAt < period {
 		return "", false
 	}
-	p.last, p.lastAt, p.posted = word, nowMS, true
 	return word, true
+}
+
+// posted records that the word was posted at nowMS. A post that failed is not recorded, so the word
+// is offered again at the next look.
+func (p *verdictPoster) posted(nowMS int64, word string) {
+	p.last, p.lastAt, p.sent = word, nowMS, true
 }

@@ -23,7 +23,24 @@ func step(p *verdictPoster, at time.Duration, v *state.Verdict) string {
 	if !post {
 		return ""
 	}
+	p.posted(ms(at), word)
 	return word
+}
+
+// A post that failed is not a post: the word is offered again at the next look, and the period's
+// limit does not hold it back.
+func TestAPostThatFailedIsOfferedAgain(t *testing.T) {
+	p := newVerdictPoster()
+	ok := verdictOf(state.VerdictOK)
+	for _, at := range []time.Duration{0, 5 * time.Second, 10 * time.Second} {
+		if word, post := p.step(ms(at), ok); !post || word != state.VerdictOK {
+			t.Fatalf("at %v offered %q, %v", at, word, post)
+		}
+	}
+	p.posted(ms(15*time.Second), state.VerdictOK)
+	if _, post := p.step(ms(20*time.Second), ok); post {
+		t.Fatal("offered again right after a post")
+	}
 }
 
 func TestAFirstReadingThatIsNotBelowIsPostedAtOnce(t *testing.T) {
