@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/fifotest"
 )
 
 // fatalSeen is a test that records the failure it was ended with instead of ending, so the helpers'
@@ -44,6 +46,27 @@ func TestTheHelpersEndTheTestWithTheReasonTheyCannotRead(t *testing.T) {
 		if seen.msg == "" {
 			t.Errorf("%s: a name that leads out did not end the test", name)
 		}
+	}
+}
+
+// The reason a helper ends the test with names what it could not read and why: a name that leads
+// out says the path leaves the directory, and a name that is no regular file says so with its full
+// path under the directory.
+func TestTheReasonNamesTheFileAndWhy(t *testing.T) {
+	w := newWorld(t)
+	seen := &fatalSeen{TB: t}
+	Read(seen, w.dir, "outlink")
+	if !strings.Contains(seen.msg, "outlink") || !strings.Contains(seen.msg, "escapes") {
+		t.Errorf("Read of a link that leads out ended the test with %q, want the name and that it escapes", seen.msg)
+	}
+	opened := fifotest.Plant(t, filepath.Join(w.dir, "pipe"))
+	seen = &fatalSeen{TB: t}
+	Read(seen, w.dir, "pipe")
+	if want := filepath.Join(w.dir, "pipe") + ": not a regular file"; seen.msg != want {
+		t.Errorf("Read of a named pipe ended the test with %q, want %q", seen.msg, want)
+	}
+	if opened() {
+		t.Fatal("a named pipe was opened")
 	}
 }
 
