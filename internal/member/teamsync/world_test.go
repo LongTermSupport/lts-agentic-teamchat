@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -32,6 +33,22 @@ import (
 // the run: the longest test takes seconds, and a loaded arm64 runner under the race detector a
 // few times that.
 const testBudget = 5 * time.Minute
+
+// watchdogReport is what the watchdog ends a hung run with: the test and its budget, the cpus the run
+// had and the host's load (or why it could not be read), and the stack of every goroutine, so the
+// failure names the wait the run was in and shows whether the runner was starved.
+func watchdogReport(name string, budget time.Duration) string {
+	var load string
+	if raw, err := os.ReadFile("/proc/loadavg"); err != nil {
+		load = fmt.Sprintf("unreadable: %v", err)
+	} else {
+		load = strings.TrimSpace(string(raw))
+	}
+	stacks := make([]byte, 4<<20)
+	stacks = stacks[:runtime.Stack(stacks, true)]
+	return fmt.Sprintf("%s: still running after %s, a wait for an event that did not come\ncpus: %d (GOMAXPROCS %d)\nload: %s\n\n%s",
+		name, budget, runtime.NumCPU(), runtime.GOMAXPROCS(0), load, stacks)
+}
 
 type noWait struct{}
 
@@ -107,7 +124,7 @@ func buildWorld(t *testing.T, comms bool) *world {
 	// never comes holds the test to the package timeout. The watchdog ends the run at once, naming
 	// the test, when a test outlasts its budget (issue 104).
 	dog := time.AfterFunc(testBudget, func() {
-		panic(fmt.Sprintf("%s: still running after %s, a wait for an event that did not come", t.Name(), testBudget))
+		panic(watchdogReport(t.Name(), testBudget))
 	})
 	t.Cleanup(func() {
 		dog.Stop()
