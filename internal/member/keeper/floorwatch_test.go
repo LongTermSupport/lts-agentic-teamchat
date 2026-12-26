@@ -133,6 +133,36 @@ func TestAFailedEvaluationDoesNotRefreshTheVerdict(t *testing.T) {
 	exitOf(t, res, term.ExitOK)
 }
 
+// An observation that stops reading is not a reading: a verdict that stands, ok or below, is left as
+// it is, with the stamp it had, so it ages out to stale at the link and the team is told, and a
+// below is never released as a recovery by a read that failed.
+func TestAStandingVerdictIsLeftAloneWhenTheObservationStopsReading(t *testing.T) {
+	for name, observation := range map[string]string{
+		"ok":    `{"v":1,"model":"claude-opus-5-5","effort":"high","at_ms":1}`,
+		"below": `{"v":1,"model":"claude-sonnet-5-5","effort":"high","at_ms":2}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, floorLaunch...)
+			l, c, res := w.running(0)
+			w.awaitVerdict("unverified")
+			w.observe(observation)
+			w.advance(floorPoll)
+			standing := w.awaitVerdict(name)
+			w.observe(`{"v":1,"SECRET":1}`)
+			w.polls(3)
+			w.logged("the observation could not be read")
+			w.eventually("a verdict that stands is left as it is", func() bool {
+				v, there := w.verdictNow()
+				return there && v.State == name && v.AtMS == standing.AtMS
+			})
+			c.code(0)
+			l.expect(t, wire.KindEnd)
+			l.code(0)
+			exitOf(t, res, term.ExitOK)
+		})
+	}
+}
+
 // A verdict refreshed each announce period is read as fresh by the link, with a poll to spare.
 func TestTheHeartbeatPeriodAndOnePollAreWithinTheVerdictBound(t *testing.T) {
 	if proto.KitAnnouncePeriod+floorPoll >= proto.ModelVerdictFresh {
