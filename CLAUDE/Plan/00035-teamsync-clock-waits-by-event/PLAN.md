@@ -373,11 +373,13 @@ message of this work say "suspected" for it and say "shown" only after that.
   which the test holds across its second wait, for the line the join goroutine writes after the
   callback returns. A separate cause from Task 2.1's, with no clock in it. Test first: a test
   that forces the order (the callback blocked before the line is written) and is red on today's
-  test; then the order in the test is fixed, the line waited for first and the lock taken only to
-  read what was seen, and the plant is that order reversed. No bound is added to hide it. Then
-  the count of tests that hold a lock across a wait for the product, by call shape over the whole
-  tree, per function, no allowlist: a lock whose unlock is deferred, one whose unlock comes later
-  without a defer, and one taken in a helper called before the wait. The 317 lines of a deferred
+  test, and its red is a failure by name from a wait with its own bound below the watchdog, so
+  the red does not itself run to the watchdog; then the order in the test is fixed, the line
+  waited for first and the lock taken only to read what was seen, and the plant is that order
+  reversed. No bound is added to hide it. Then the count of tests that hold a lock across a
+  wait for the product, by call shape over the whole tree, per function, no allowlist: a lock
+  whose unlock is deferred, one whose unlock comes later without a defer, and one taken in a
+  helper called before the wait. The 317 lines of a deferred
   unlock in test files are no evidence of the class, since nearly all are short methods of fakes
   that wait for nothing. A detector is written only if that count shows a class, and it is red on
   the instances first.
