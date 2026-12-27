@@ -98,8 +98,21 @@ func (w *world) awaitDue(d time.Duration, fn string) {
 // the fake's own record, which name each timer by its due time.
 func clockWaitFailure(err error, clk *clock.Fake, tm *Team, d time.Duration) string {
 	armed, aerr := clk.Armed(d)
-	return fmt.Sprintf("%v; the world stood: one due %v from now: %v (%v), the fake at %v; %s;\nthe fake's own record, last %d, oldest first:\n  %s",
-		err, d, armed, aerr, clk.Mono(), teamState(tm), clockRecordLines, strings.Join(clk.Trace(clockRecordLines), "\n  "))
+	return fmt.Sprintf("%v; the world stood: one due %v from now: %v (%v), the fake at %v; %s; %s;\nthe fake's own record, last %d, oldest first:\n  %s",
+		err, d, armed, aerr, clk.Mono(), teamState(tm), sessionEnd(tm), clockRecordLines, strings.Join(clk.Trace(clockRecordLines), "\n  "))
+}
+
+// sessionEnd is the last error that ended a session and its wall time, read from the health, which
+// has its own lock and so is read without blocking on the team's mutex.
+func sessionEnd(tm *Team) string {
+	if tm == nil {
+		return "the last session error: no team under test"
+	}
+	h := tm.healthNow()
+	if h.SessionErr == "" {
+		return "the last session error: none"
+	}
+	return fmt.Sprintf("the last session error: %q at wall %d ms", h.SessionErr, h.SessionErrAtMS)
 }
 
 // deadlineLines says, for each request deadline the client armed on the fake clock (the timers armed
@@ -471,6 +484,8 @@ func TestAFailedClockWaitSaysTheStateItSaw(t *testing.T) {
 	noMeta := &Team{}
 	idle := &Team{meta: &sideRoom{}}
 	waiting := &Team{meta: &sideRoom{}, joinedWake: make(chan struct{})}
+	ended := &Team{meta: &sideRoom{}}
+	ended.health.SessionErr, ended.health.SessionErrAtMS = "planted session failure", 77
 	for name, tc := range map[string]struct {
 		tm   *Team
 		want []string
@@ -479,7 +494,8 @@ func TestAFailedClockWaitSaysTheStateItSaw(t *testing.T) {
 		"mutex held":    {held, []string{"mutex is held by another goroutine", "without blocking"}},
 		"no meta room":  {noMeta, []string{"the team has no meta room"}},
 		"no loop waits": {idle, []string{"no loop holds a join channel: true"}},
-		"a loop waits":  {waiting, []string{"no loop holds a join channel: false"}},
+		"a loop waits":  {waiting, []string{"no loop holds a join channel: false", "the last session error: none"}},
+		"a session end": {ended, []string{`the last session error: "planted session failure" at wall 77 ms`}},
 	} {
 		got := clockWaitFailure(err, clk, tc.tm, time.Second)
 		if strings.Contains(got, "timers armed") {

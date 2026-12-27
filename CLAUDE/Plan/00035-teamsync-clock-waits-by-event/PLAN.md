@@ -101,6 +101,33 @@ deadline is right, which a reader of the product code, not of the test, must say
   down by the keeper's cause), and the rule test lives in another package, so the whole gate is
   the proof and not the package touched.
 
+  The forge runs that failed, by run id: 52082800110 (head 201f193e): the report-field rule test
+  on both jobs, the flake on the arm job; 52084789274 (head 18e5eaa7): the flake on one job and
+  the wiring end-to-end test of an absent session on the other (its wait is a poll bounded by a
+  real 30 s timer; the sender's status showed the receipt in state none; no cause is named for
+  it, and it is not touched by this plan). Earlier heads of the two branches were red at the
+  analyzers step, the sampler's findings, and on three at golangci.
+
+  The 200-run on a build with the failed-wait print carrying the session error: 183 pass, 17
+  fail. In 17 of 17 failures the session error is the same text, the sync request timing out. The
+  fake clock stood at 1h0m45s in 3 failures, 1h0m50s in 8 and 1h0m55s in 6, and in each the
+  backoff's 1 s timer was armed at that instant: the session had ended and the verdict loop, which
+  belongs to it, with it. The request deadline of 45 s (the sync's) fired in all 17 failures and
+  in 180 of the 183 passes, and one of 15 s fired in 12 of the 17: the fire does not separate a
+  failure from a pass and is not the cause. Not read: what a pass does after that fire. A pass
+  prints no record, so whether its session also ends, and what follows the end, is unread; the
+  next repeat prints the record and the session error for every run, aid code only, on the
+  coordinator's word. The class is not named from this. The three passes where the 45 s deadline
+  did not fire are no control (their session never ended); the control is a pass in which it
+  fired, beside a failure, at the same step. The hypothesis the next record can contradict: the
+  verdict loop dies with the session, the session ends at the 45 s fire, and the test's wait for the
+  next verdict timer comes after that end, with the backoff held until the test moves the clock,
+  which it only does after the wait. It predicts that in a failure the order is session end, the
+  backoff's 1 s timer armed, then the wait for the verdict timer; and that in a pass in which the
+  deadline fired the wait for the verdict timer was met before the end, or the next session's
+  verdict timer was armed before the wait. A pass whose record shows the failure's order falsifies
+  it.
+
   Root problem and what stops it coming back are written after this task, from its result.
 
 ### Phase 2: the class and the fix
