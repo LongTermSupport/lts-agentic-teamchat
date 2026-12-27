@@ -165,8 +165,9 @@ deadline is right, which a reader of the product code, not of the test, must say
   instant; then the fake is advanced, the backoff fires, and the next session arms the verdict
   timer. So the session end is in 180 of the 185 passes too and is not by itself the failure. The
   end is at the fake's 1h0m55s in all 180 passes that have a backoff; in the failures it is at
-  1h0m45s in 1, 1h0m50s in 5 and 1h0m55s in 9. The failure's order (end, backoff armed, no verdict timer, no fire) occurred
-  in no pass, so the hypothesis above is not falsified. The 180 passes with a backoff are 179 whose
+  1h0m45s in 1, 1h0m50s in 5 and 1h0m55s in 9. The failure's order (end, backoff armed, no
+  verdict timer, no fire) occurred in no pass, so the hypothesis above is not falsified. The 180
+  passes with a backoff are 179 whose
   session error is the sync timing out and one whose error is a different request timing out (the
   read of the room's roster state, the same kind of timeout); the other five passes show no
   session error and no backoff.
@@ -180,11 +181,13 @@ deadline is right, which a reader of the product code, not of the test, must say
   starts the receipt loops, the verdict loop among them (only when a verdict source is configured;
   with no receipts it returns a no-op), and returns a stop that cancels their context and waits
   for them; the test's verdict team is built with both (verdicts_test.go, `startVerdictTeam`).
-  Second: the session defers that stop at its start of the poll (session.go, `defer s.startReceipts(ctx)()`), so the stop runs when the session's poll returns, which is the end of
-  the session that `Run` then takes to the backoff. Not read: why the end lands at 45 or 50 s in 6
-  of 15 failures and at 55 s in every pass that has a backoff (180); and whether a session can end
-  by a request timing out on a return before that line, where no verdict loop has started. No
-  class is named before that is read.
+  Second: the session function defers that stop just before its poll (session.go,
+  `defer s.startReceipts(ctx)()`), so the stop runs when the session function returns, which is
+  the end of the session that `Run` takes to the backoff (read in teamsync.go, in `Run`'s loop:
+  `t.session` returns, then the switch's default case calls `t.backoff`). Not read: why the end
+  lands at 45 or 50 s in 6 of 15 failures and at 55 s in every pass that has a backoff (180); and
+  whether a session can end by a request timing out on a return before that line, where no
+  verdict loop has started. No class is named before that is read.
 
   Dispatched on the forge by workflow_dispatch of the existing CI workflow, by run id, side by
   side (the dispatch ref of the topic: head 1c77791b for run 52100708445 and 0f960899 for every
