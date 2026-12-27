@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
 	"os"
 	"runtime/pprof"
 	"slices"
@@ -13,6 +15,7 @@ import (
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 )
 
 // A wait for a timer nobody armed fails inside its bound and says which wait it was and the due time it
@@ -93,7 +96,7 @@ func (w *world) awaitDue(d time.Duration, fn string) {
 	if err := awaitDueWithin(w.clk, clockWaitBound, d, fn); err != nil {
 		msg := clockWaitFailure(err, w.clk, w.verdictTeam, d, lines(12))
 		if os.Getenv("TEAMSYNC_CLOCK_DUMP") != "" {
-			msg += "\n" + goroutineFrames()
+			msg += "\n" + requestLines(w.srv.Requests(), 12) + goroutineFrames()
 		}
 		check(w.t, errors.New(msg))
 	}
@@ -108,6 +111,28 @@ func clockWaitFailure(err error, clk *clock.Fake, tm *Team, d time.Duration, tra
 		err, clk.Waiters(), d, armed, aerr, clk.Mono(), teamState(tm), clockRecordLines, strings.Join(clk.Trace(clockRecordLines), "\n  "), sampled(trace))
 }
 
+// requestLines is the last n of the requests the fake homeserver received, oldest first, as method,
+// path and the names of the query keys; a header and a query value can carry a token and are never
+// printed. A repro aid of Plan 00035, removed in the fix commit.
+func requestLines(reqs []fakehs.Request, n int) string {
+	reqs = reqs[max(0, len(reqs)-n):]
+	var b strings.Builder
+	b.WriteString("the last requests the fake homeserver saw, oldest first:\n")
+	for _, r := range reqs {
+		keys := make([]string, 0, len(r.Query))
+		for k := range r.Query {
+			keys = append(keys, k)
+		}
+		slices.Sort(keys)
+		line := r.Method + " " + r.Path
+		if len(keys) > 0 {
+			line += " ?" + strings.Join(keys, "&")
+		}
+		b.WriteString("  " + line + "\n")
+	}
+	return b.String()
+}
+
 // goroutineFrames is where every goroutine of the test process stands, as function names and file and
 // line only (the goroutine profile at debug level 1 carries no argument values and no environment), so
 // a clock wait that never ends shows what each goroutine of the code under test waits on. It is a repro
@@ -118,6 +143,27 @@ func goroutineFrames() string {
 		return fmt.Sprintf("the goroutine profile could not be written: %v", err)
 	}
 	return "goroutines at the failed wait:\n" + b.String()
+}
+
+// The request record keeps the last requests' method, path and query key names, and never a header
+// or a query value.
+func TestTheRequestRecordNamesNoHeaderAndNoQueryValue(t *testing.T) {
+	reqs := []fakehs.Request{
+		{Method: "GET", Path: "/old", Query: url.Values{"k": {"v"}}},
+		{Method: "GET", Path: "/_matrix/sync", Query: url.Values{"timeout": {"30000"}, "since": {"s1"}}, Header: http.Header{"Authorization": {"Bearer sekrit"}}},
+		{Method: "PUT", Path: "/send", Header: http.Header{"X-Other": {"hdrval"}}},
+	}
+	got := requestLines(reqs, 2)
+	for _, want := range []string{"GET /_matrix/sync ?since&timeout", "PUT /send"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the record does not say %q: %s", want, got)
+		}
+	}
+	for _, not := range []string{"/old", "sekrit", "hdrval", "30000", "s1", "Authorization"} {
+		if strings.Contains(got, not) {
+			t.Errorf("the record carries %q: %s", not, got)
+		}
+	}
 }
 
 // The goroutine dump names the function a goroutine stands in and its file, and carries no argument

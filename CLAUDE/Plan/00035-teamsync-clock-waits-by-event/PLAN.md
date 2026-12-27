@@ -94,6 +94,15 @@ deadline is right, which a reader of the product code, not of the test, must say
   with the event's name and the state it saw, not after a wall bound; and the detector reads for a
   wall bound on a fake-clock wait, since a detector for elapsed time with no such definition is a
   list of names.
+- [ ] ⬜ **Task 2.2**: A session that ends says why. The connection loop keeps the last session
+  error and its time in the member's health, so a test and an operator can read why a session ended;
+  there is no new log line for every transient failure. Its own test first: a session that ends on a
+  planted error shows that error and its time, and a quiet run shows none. It is its own unit after
+  the request record and the repeat that names the error.
+- [ ] ⬜ **Task 2.3**: A later failure of the same test: after the wait for the timer passes, the
+  one unreadable verdict is not in the meta room within the test's own wait (one of seventeen in the
+  repeat with the goroutine dump). Whether it is the same ended session is read from the request
+  record before it is judged; it is not taken to be the same until then.
 
 ## Success Criteria
 
