@@ -298,7 +298,7 @@ func TestTheRunLineSaysWhatBecameOfTheFirstDeadlineOfALength(t *testing.T) {
 	for i := range full {
 		full[i] = "fired due 1h5m0s, the fake at 1h5m0s"
 	}
-	if rolled := runLine("TestZ", full, "45s", "30s"); !strings.Contains(rolled, "ring full") || strings.Contains(rolled, "no deadline of 45s armed") {
+	if rolled := runLine("TestZ", full, "45s", "30s"); !strings.Contains(rolled, "ring full") || !strings.Contains(rolled, "none in the last 256 events") {
 		t.Errorf("a full record is read as a run with no deadline: %s", rolled)
 	}
 }
