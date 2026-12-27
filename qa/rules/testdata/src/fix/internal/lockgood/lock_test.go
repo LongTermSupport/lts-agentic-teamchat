@@ -134,6 +134,19 @@ func TestLockAcrossACounterAdd(t *testing.T) {
 	c.Add()
 }
 
+// A lock taken in a branch that returns while holding it: the code after the branch is not
+// reached with the lock held.
+func TestLockInABranchThatReturns(t *testing.T) {
+	var mu sync.Mutex
+	ready := make(chan int)
+	if len(ready) > 0 {
+		mu.Lock()
+		defer mu.Unlock()
+		return
+	}
+	<-ready
+}
+
 type world struct{ mu sync.Mutex }
 
 func (w *world) lock()   { w.mu.Lock() }
