@@ -59,27 +59,25 @@ deadline is right, which a reader of the product code, not of the test, must say
 
 ### Phase 1: the reproduction
 
-- [ ] ⬜ **Task 1.1**: Separate the two hypotheses and name the earlier announce red. Two test-side
-  aids are in the test files: the failure of a clock wait prints the state it saw (timers armed,
-  whether one is due, where the fake stands, the meta room's state and whether any loop holds a join
-  channel, read without blocking so a held mutex is itself the state), which stays in the fix, as the
-  rule says a test fails with the event's name and the state it saw; a trace of the changes seen
-  since the wait began (the last twelve lines), sampled only when an environment variable is set,
-  since it takes the very mutex the race is about; and the bound read from an environment variable.
-  A goroutine dump (function names and file and line only, no values) is printed at the failed wait
-  when a third variable is set, to name where the loop stands: whether its goroutine exists at all
-  (a session that ended takes its verdict loop with it, and the next waits for the clock to move),
-  or waits on a lock or a channel, and who holds it. The trace, the dump and all three variables
-  are repro aids only, removed in the fix commit (a bound any
-  environment can shorten makes a flaky suite; the fix is an event wait, no shortened or raised
-  bound). The baseline stands: 9 of 200. The traced repeats wait for the kit fake's own record (each
-  arm with its due time, each cancel, each advance, in order under the fake's lock, printed on a
-  failed wait), released and taken in, since a sampler cannot see an arm and a move a few
-  microseconds apart. Then repeat the one test with a 5 second bound, one job at a time on the
-  coordinator's word: 200 with the state print alone, then 200 with the record, and write both rates
-  here. Write which hypothesis the printed state and the record separate, from the order of arms and
-  moves. To do in the fix commit: remove the sampler, the dump and the three repro variables, since the kit's
-  record replaces the sampler (ticked here when done). If a plant of a late arm is the only red, it shows the wait-and-move pair can be pulled
+- [ ] ⬜ **Task 1.1**: Separate the two hypotheses and name the earlier announce red. Test-side
+  aids are in the test files: the failure of a clock wait prints the state it saw (whether a timer
+  is due, where the fake stands, the meta room's state and whether any loop holds a join channel,
+  read without blocking so a held mutex is itself the state, and the fake's own record), which stays
+  in the fix, as the rule says a test fails with the event's name and the state it saw; and the
+  bound read from an environment variable. A goroutine dump (function names and file and line only,
+  no values) is printed at the failed wait when a second variable is set, to name where the loop
+  stands: whether its goroutine exists at all (a session that ended takes its verdict loop with it,
+  and the next waits for the clock to move), or waits on a lock or a channel, and who holds it. A
+  sampler of the changes since the wait began was taken out: the project's rules refuse a count of
+  the fake's waiters and a wall-clock read in a test, and the kit's record replaces it. The dump and
+  both variables are repro aids only, removed in the fix commit (a bound any environment can
+  shorten makes a flaky suite; the fix is an event wait, no shortened or raised bound). The
+  baseline stands: 9 of 200. The repeats wait for the kit fake's own record (each arm with its due
+  time, each cancel, each advance, in order under the fake's lock, printed on a failed wait). Then
+  repeat the one test with a 5 second bound, one job at a time on the coordinator's word, and write
+  the rates here. Write which hypothesis the printed state and the record separate, from the order
+  of arms and moves. To do in the fix commit: remove the dump and the repro variables. If a plant
+  of a late arm is the only red, it shows the wait-and-move pair can be pulled
   apart, not that hypothesis (2) is false: the class and the fix stand either way and (2), if not
   excluded, is written down as open and not dropped by the non-goal. The earlier announce test's red
   is named by run id and head, or the claim is dropped. Root problem and what stops it coming back are written after this task, from
