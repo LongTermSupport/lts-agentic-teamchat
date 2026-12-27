@@ -148,7 +148,8 @@ func deadlineLines(trace []string) string {
 // runLine is one line for a run, pass or fail: what became of the first request deadline of length
 // span, and the timers of length hold the fake held, from its own record. A repro aid of Plan 00035,
 // removed in the fix commit.
-func runLine(name string, trace []string, span, hold string) string {
+func runLine(name string, trace []string) string {
+	const span, hold = "45s", "30s"
 	ring := fmt.Sprintf("ring: %d events, oldest at %s", len(trace), oldestAt(trace))
 	if len(trace) >= traceRing {
 		ring = "ring full (" + ring + "): the run's start may be lost"
@@ -274,7 +275,7 @@ func TestTheRunLineSaysWhatBecameOfTheFirstDeadlineOfALength(t *testing.T) {
 		"cancelled due 1h0m45s, the fake at 1h0m31s",
 		"armed due 1h1m30s (in 45s) at client.go:425, the fake at 1h0m45s",
 	}
-	got := runLine("TestX", trace, "45s", "30s")
+	got := runLine("TestX", trace)
 	for _, want := range []string{
 		"RUN TestX: first 45s deadline: deadline of 45s armed at 1h0m0s: cancelled at 1h0m31s",
 		"timers of 30s: armed due 1h0m30s (in 30s) at hold.go:77, the fake at 1h0m0s",
@@ -289,7 +290,7 @@ func TestTheRunLineSaysWhatBecameOfTheFirstDeadlineOfALength(t *testing.T) {
 	if !strings.Contains(got, "ring: 5 events, oldest at 1h0m0s") {
 		t.Errorf("the run line does not say how much of the run the record holds: %s", got)
 	}
-	if none := runLine("TestY", nil, "45s", "30s"); !strings.Contains(none, "none in the last 0 events") {
+	if none := runLine("TestY", nil); !strings.Contains(none, "none in the last 0 events") {
 		t.Errorf("a run with no such deadline does not say so: %s", none)
 	}
 	// A run that made more events than the record keeps has lost its start: the line says so and does
@@ -298,7 +299,7 @@ func TestTheRunLineSaysWhatBecameOfTheFirstDeadlineOfALength(t *testing.T) {
 	for i := range full {
 		full[i] = "fired due 1h5m0s, the fake at 1h5m0s"
 	}
-	if rolled := runLine("TestZ", full, "45s", "30s"); !strings.Contains(rolled, "ring full") || !strings.Contains(rolled, "none in the last 256 events") {
+	if rolled := runLine("TestZ", full); !strings.Contains(rolled, "ring full") || !strings.Contains(rolled, "none in the last 256 events") {
 		t.Errorf("a full record is read as a run with no deadline: %s", rolled)
 	}
 }
