@@ -1,0 +1,21 @@
+package rules
+
+import (
+	"testing"
+
+	"golang.org/x/tools/go/analysis/analysistest"
+)
+
+// A test that holds a lock across a wait for something the code under test does after it calls
+// back into the test, where the callback needs the same lock, waits for ever: a deadlock between
+// the waiter and the thing it waits for, with no clock in it (Plan 00035, the mail-in room test).
+// The fixtures are the forms of the hold (a deferred unlock, an unlock later without a defer, a
+// read lock, a field's lock, a lock taken in a helper that returns with it held, a lock in a
+// function literal) across each form of wait (a poll, a receive, a select, a wait group's Wait, a
+// bounded receive), and the clean forms beside them: the wait first and the lock after, a lock
+// released before the wait, a held span with no wait in it, a wait in a goroutine started while
+// the lock is held, a helper that releases its own lock, and a file that is not a test file.
+func TestLockAcrossWait(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), LockAcrossWait,
+		"fix/internal/lockbad", "fix/internal/lockgood")
+}
