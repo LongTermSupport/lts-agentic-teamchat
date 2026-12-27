@@ -246,6 +246,21 @@ deadline is right, which a reader of the product code, not of the test, must say
   are wait tests under the forge's timing; no timing was measured. The next fact is the second
   control, C2a, main with only the kit bump.
 
+  The second control, C2a (branch ci/ctl-main-kit-27, head da3c4b71, parent main c14db636), is
+  main with only go.mod's kit line (v0.18.0 to v0.19.0) and go.sum's two lines, the same lines
+  as the topic's. Its six dispatched runs, by id and kind: 52138163016 pass; 52138167165 pass;
+  52141797308 pass; 52139851717 the flaky test, an assertion at 90.12 s, arm job;
+  52139855208 the flaky test, an assertion at 90.14 s, arm job; 52141800722 a hang, the
+  package's watchdog ending TestABacklogDeeperThanOnePassReadsStillDrainsInOrder after 5
+  minutes, amd64 job. The push run of the same head, 52138012438, passed (extra, unpaired).
+  Per branch, six dispatches each: main red 2 of 6, the flaky test 0 of 6; the topic red 3 of 6,
+  the flaky test 3 of 6; C1 red 5 of 6, the flaky test 3 of 6, one hang; C2a red 3 of 6, the
+  flaky test 2 of 6, one hang. What the counts show: main with only the kit bump fails the flaky
+  test and shows the hang, so Task 2.2's product change is not needed for either, and the kit's
+  v0.19.0 is the one difference that C2a, C1 and the topic share. What they do not show: that the
+  kit is the cause. Six runs a side, no timing measured, and main's 0 of 6 may be luck; the cause
+  stays suspected.
+
   Root problem and what stops it coming back are written after this task, from its result.
 
 ### Phase 2: the class and the fix
