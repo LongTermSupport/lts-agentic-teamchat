@@ -116,6 +116,18 @@ deadline is right, which a reader of the product code, not of the test, must say
   the 30 s and 15 s timers cancelled: the session ended in the instant after the loop armed its
   timer. It is one more failing instance of that order; the passes' side is the owed run.
 
+  The flake by job, from the forge's job list of each run (the latest attempt of a re-run shows):
+  the arm job on 201f193e (the amd64 job there failed the report-field rule test, not the flake);
+  the amd64 job on the re-run of 18e5eaa7, on 91a6ea04 and on 38650edf, the arm job passing on
+  those three; the first attempt of 18e5eaa7 had the flake on one job and the end-to-end test of an
+  absent session on the other, and which is not kept here. So it is not one architecture. The
+  main branch, read by name: of 28 CI runs from the day the test arrived (the 26th), 4 failed and
+  24 passed, and the log of no failed run names this test: the four failures name the watchdog
+  report test (one) or no failing test at all in the log (three); the end-to-end test of an absent
+  session failed once on main on the 24th, before the test arrived. The hour the test arrived on the
+  26th is not read, so the earliest of the 28 may predate it. Main does not carry this red in those
+  runs.
+
   The 200-run on a build with the failed-wait print carrying the session error: 183 pass, 17
   fail. In 17 of 17 failures the session error is the same text, the sync request timing out. The
   fake clock stood at 1h0m45s in 3 failures, 1h0m50s in 8 and 1h0m55s in 6, and in each the
