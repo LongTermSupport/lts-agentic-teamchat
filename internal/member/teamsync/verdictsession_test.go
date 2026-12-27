@@ -1,0 +1,57 @@
+package teamsync
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
+)
+
+const (
+	// probeNoTimerWithin is how long the probe waits, in real time, for a verdicts timer that the
+	// reading says nobody arms: a timer that comes is the reading being wrong, and it comes at
+	// once, so a few seconds is long enough for it and short enough to name the wait.
+	probeNoTimerWithin = 3 * time.Second
+	// probeSessionEndWithin is how long the probe waits for the session's end to show in the
+	// health: far below the world's watchdog, so a session that never ends fails by name.
+	probeSessionEndWithin = 2 * time.Minute
+)
+
+// awaitSessionError waits, for at most probeSessionEndWithin, until a health with a session error
+// has been reported, and fails by name when none comes.
+func (w *world) awaitSessionError(t *testing.T) {
+	t.Helper()
+	over := testwait.DoneWithin(t, probeSessionEndWithin)
+	for {
+		hs := w.eng.healths()
+		for _, h := range hs {
+			if h.SessionErr != "" {
+				return
+			}
+		}
+		select {
+		case <-over:
+			t.Fatalf("no session error in %+v within %v", hs, probeSessionEndWithin)
+		case <-w.eng.healthed:
+		}
+	}
+}
+
+// Plan 00035 Task 2.6, a reading held by a test (suspected, shown reachable): when the sync
+// request's deadline has fired and the session has ended, the verdict loop that lived under it is
+// gone and no verdicts timer is armed until the backoff hold has elapsed and a new session has
+// started. A test that waits for the verdicts timer in that state, before it advances the clock
+// past the hold, waits for an event only its own next advance releases.
+func TestAVerdictsTimerAfterTheSessionEndedIsArmedOnlyOnceTheBackoffHasElapsed(t *testing.T) {
+	w := newWorld(t)
+	w.startVerdictTeam(t, func() (*state.Verdict, error) { return nil, errors.New("the verdict file could not be read") })
+	w.looks(int(requestDeadline / verdictLook))
+	w.awaitSessionError(t)
+	if err := awaitDueWithin(w.clk, probeNoTimerWithin, verdictLook, "verdicts"); err == nil {
+		t.Fatal("a verdicts timer was armed after the session ended, before the backoff had elapsed")
+	}
+	w.clk.Advance(firstBackoff)
+	w.awaitDue(verdictLook, "verdicts")
+}
