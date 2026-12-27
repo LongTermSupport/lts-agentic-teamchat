@@ -320,11 +320,15 @@ deadline is right, which a reader of the product code, not of the test, must say
   their bound; the three direct uses of the Budget are all in teamsync tests. `leakcheck.Poll`
   has 27 uses and no time bound; it gives up only when every other goroutine is blocked, and
   the kit says a world with a goroutine in the network poller, as the teamsync world has, is
-  never idle, so there a Poll can end only at the watchdog: a second shape, which the
-  power-levels test's Poll has. Which hang has which shape is read from the test's code and
-  not from the failure text: the power-levels test's waits are two `leakcheck.Poll` calls, the
-  announce test's the Budget wait of `announceLands`, the backlog test's the drain loop bounded
-  by `mailDrainBudget`. In the
+  never idle, so there a Poll can end only at the watchdog: a second shape of wait. Which hang
+  has which shape is read from the test's code and the dump of its run, not from the failure
+  text. The announce test's wait is the Budget wait of `announceLands`, and its dump shows the
+  team in its backoff hold while the test waits with the clock still: the shape suspected for
+  the flaky test, not shown. The backlog test's is the drain loop bounded by `mailDrainBudget`,
+  which advances the clock every round, so it is not that shape, and why its drain stopped is
+  not shown. The power-levels test's two `leakcheck.Poll` calls are a wait the dump shows is a
+  deadlock in the test, a lock the test holds across its wait while the callback the product
+  makes needs it: a separate cause with no clock in it, which no bound would explain. In the
   records of the 200-run, a failure ends with the verdict loop cancelled with its session, the
   1 s backoff hold armed, no verdict timer and no fire, and the test in its wait; a pass has the
   session end at 55 s, where the next 5 s advance carries the backoff hold with it. That matches
@@ -354,7 +358,7 @@ message of this work say "suspected" for it and say "shown" only after that.
   first), and the cost is named: a real hang shows a margin later. The claim is the teamsync
   world's, not the 56 sites'. (b) The 27 uses of `leakcheck.Poll` (no use of `PollSeen` in
   this repository), 10 of them in teamsync tests, whose world has a listener and so is never
-  idle: the other 17 are counted by world, listener or none, before the kit's row is written.
+  idle: the other 17 are counted by world, listener or none, before the kit's default is fixed.
   The bound they lack is given in the kit, in `Poll` and `PollSeen`, where the give-up test
   cannot fire: the kit gives a named default with its own stated reason and a parameter form,
   and this repository passes a bound derived from `testwait.Budget`; that the bound is below the
