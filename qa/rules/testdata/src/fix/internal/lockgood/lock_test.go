@@ -3,6 +3,7 @@ package lockgood
 import (
 	"sync"
 	"testing"
+	"time"
 
 	"fix/internal/testwait"
 	"fix/testkit/leakcheck"
@@ -89,6 +90,62 @@ func TestLockAndUnlockInANestedBlockThenAWait(t *testing.T) {
 		mu.Lock()
 		mu.Unlock()
 	}
+	<-ready
+}
+
+// A lock taken in a clause of a select: the select's own wait is over when the clause runs, and
+// nothing waits after the lock.
+func TestLockInASelectClauseAfterItsWait(t *testing.T) {
+	var mu sync.Mutex
+	events := make(chan int)
+	select {
+	case <-events:
+		mu.Lock()
+		defer mu.Unlock()
+	case <-testwait.Done(t):
+	}
+}
+
+// A lock taken in the body of an if whose header waited: the header ran before the body.
+func TestLockInAnIfAfterAWaitInItsHeader(t *testing.T) {
+	var mu sync.Mutex
+	ready := make(chan int)
+	if v := <-ready; v > 0 {
+		mu.Lock()
+		defer mu.Unlock()
+	}
+}
+
+// DoneWithin returns the bounded channel and does not wait: the call under the lock is not a wait.
+func TestLockAcrossACallThatOnlyReturnsAChannel(t *testing.T) {
+	var mu sync.Mutex
+	mu.Lock()
+	defer mu.Unlock()
+	over := testwait.DoneWithin(t, time.Second)
+	_ = over
+}
+
+// A counter's Add raises it and returns: not a wait either.
+func TestLockAcrossACounterAdd(t *testing.T) {
+	var mu sync.Mutex
+	c := testwait.NewCounter("event")
+	mu.Lock()
+	defer mu.Unlock()
+	c.Add()
+}
+
+type world struct{ mu sync.Mutex }
+
+func (w *world) lock()   { w.mu.Lock() }
+func (w *world) unlock() { w.mu.Unlock() }
+
+// A pair of helpers: one takes the lock and returns with it held, the other releases it, so the
+// wait after the pair is made with nothing held.
+func TestLockAndUnlockHelpersThenAWait(t *testing.T) {
+	w := &world{}
+	ready := make(chan int)
+	w.lock()
+	w.unlock()
 	<-ready
 }
 

@@ -3,6 +3,7 @@ package lockbad
 import (
 	"sync"
 	"testing"
+	"time"
 
 	"fix/internal/testwait"
 	"fix/testkit/leakcheck"
@@ -58,6 +59,16 @@ func TestLockAcrossAGroupWait(t *testing.T) {
 	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
 	defer mu.Unlock()
 	wg.Wait()
+}
+
+// A counter's Await blocks: it is a wait by the body of the call, not by a channel the caller
+// reads.
+func TestLockAcrossACounterWait(t *testing.T) {
+	var mu sync.Mutex
+	c := testwait.NewCounter("event")
+	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	defer mu.Unlock()
+	c.Await(t, 1, time.Second)
 }
 
 // A field's lock is a lock, and the wait is a bounded one, which still holds the lock for as long

@@ -20,3 +20,25 @@ func TestLockAcrossAWaitInAnotherPackage(t *testing.T) {
 	defer mu.Unlock()
 	waithelp.WaitFor(ready)
 }
+
+// A send is not judged: whether it waits depends on the channel's capacity, which the rule does
+// not know.
+func TestLockAcrossASend(t *testing.T) {
+	var mu sync.Mutex
+	ch := make(chan int)
+	mu.Lock()
+	defer mu.Unlock()
+	ch <- 1
+}
+
+// A lock taken in a loop's body and never released holds into the next iteration's wait, which the
+// rule does not follow: the hold ends at the end of the body.
+func TestLockHeldIntoTheNextIteration(t *testing.T) {
+	var mu sync.Mutex
+	ch := make(chan int)
+	for i := 0; i < 3; i++ {
+		<-ch
+		mu.Lock()
+		_ = i
+	}
+}
