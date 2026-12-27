@@ -145,6 +145,26 @@ func deadlineLines(trace []string) string {
 	return b.String()
 }
 
+// runLine is one line for a run, pass or fail: what became of the first request deadline of length
+// span, and the timers of length hold the fake held, from its own record. A repro aid of Plan 00035,
+// removed in the fix commit.
+func runLine(name string, trace []string, span, hold string) string {
+	first := "no deadline of " + span + " armed"
+	for _, line := range strings.Split(deadlineLines(trace), "\n") {
+		if strings.Contains(line, "deadline of "+span+" armed") {
+			first = strings.TrimSpace(line)
+			break
+		}
+	}
+	var held []string
+	for _, line := range trace {
+		if strings.HasPrefix(line, "armed ") && strings.Contains(line, "(in "+hold+")") {
+			held = append(held, line)
+		}
+	}
+	return fmt.Sprintf("RUN %s: first %s deadline: %s; timers of %s: %s", name, span, first, hold, strings.Join(held, " | "))
+}
+
 // requestLines is the last n of the requests the fake homeserver received, oldest first, as method,
 // path and the names of the query keys; a header and a query value can carry a token and are never
 // printed. A repro aid of Plan 00035, removed in the fix commit.
@@ -224,6 +244,31 @@ func TestTheDeadlineRecordSaysWhatBecameOfEachRequestDeadline(t *testing.T) {
 	}
 	if n := strings.Count(got, "  deadline of "); n != 3 {
 		t.Errorf("the record has %d deadlines, want the 3 of the client and no other timer (the 5s one is the verdict loop's): %s", n, got)
+	}
+}
+
+// The run line says, for one run pass or fail, what became of the first request deadline of a given
+// length and which timers of that length the fake held, so the failures of a repeat read against the
+// passes.
+func TestTheRunLineSaysWhatBecameOfTheFirstDeadlineOfALength(t *testing.T) {
+	trace := []string{
+		"armed due 1h0m30s (in 30s) at hold.go:77, the fake at 1h0m0s",
+		"armed due 1h0m45s (in 45s) at client.go:425, the fake at 1h0m0s",
+		"fired due 1h0m30s, the fake at 1h0m30s",
+		"cancelled due 1h0m45s, the fake at 1h0m31s",
+		"armed due 1h1m30s (in 45s) at client.go:425, the fake at 1h0m45s",
+	}
+	got := runLine("TestX", trace, "45s", "30s")
+	for _, want := range []string{
+		"RUN TestX: first 45s deadline: deadline of 45s armed at 1h0m0s: cancelled at 1h0m31s",
+		"timers of 30s: armed due 1h0m30s (in 30s) at hold.go:77, the fake at 1h0m0s",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the run line does not say %q: %s", want, got)
+		}
+	}
+	if none := runLine("TestY", nil, "45s", "30s"); !strings.Contains(none, "no deadline of 45s armed") {
+		t.Errorf("a run with no such deadline does not say so: %s", none)
 	}
 }
 

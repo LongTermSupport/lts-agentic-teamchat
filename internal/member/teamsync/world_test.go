@@ -137,6 +137,10 @@ func buildWorld(t *testing.T, comms bool) *world {
 			t.Errorf("close: %v", err)
 		}
 	})
+	if os.Getenv("TEAMSYNC_CLOCK_DUMP") != "" {
+		// A repro aid of Plan 00035, removed in the fix commit: one line per run, pass or fail.
+		t.Cleanup(func() { fmt.Fprintln(os.Stderr, runLine(t.Name(), clk.Trace(256), "45s", "30s")) })
+	}
 	w := emptyWorld(t, srv.URL())
 	w.clk, w.srv, w.puts, w.comms = clk, srv, puts, comms
 	srv.AddUser(proto.AdminLocalpart, "pw", true)
