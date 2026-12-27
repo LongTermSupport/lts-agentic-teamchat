@@ -293,17 +293,20 @@ deadline is right, which a reader of the product code, not of the test, must say
   (90.11 s and 90.16 s) and TestClaudeStopBlocks (2.31 s), 52145612848 the flaky test (90.15 s,
   arm); pairs 4, 5 and 6: 52146298559, 52146301821, 52147230477, 52147234278, 52148160582 and
   52148163995 all pass. Over twelve a side: F(main) 2, F(C2a) 3, a gap of 1: not told apart,
-  which may mean main's 0 of 6 was luck, and the bump is not shown to matter. Beside it, outside
-  the rule: red totals main 4 of 12 and C2a 5 of 12; hangs main 0 and C2a 2 (the backlog test,
-  and the broken-power-levels test); the other reds of main are two in its first six, a
-  health-fault test and the announce test; C2a's other red is TestClaudeStopBlocks once. What
+  which may mean main's first six showing 0 was luck, and the bump is not shown to matter.
+  Beside it, outside the rule: red totals main 4 of 12 and C2a 5 of 12; hangs main 0 and C2a
+  2 (the backlog test, and the broken-power-levels test); the other reds of main are two in its
+  first six, a health-fault test and the announce test; C2a's other red is TestClaudeStopBlocks
+  once. What
   this shows: the flaky test fails on main's own head, so the kit bump and Task 2.2 are not
-  what carries it. What stays suspected, not shown: that teamsync wait tests fail on the
-  forge's timing on every head at a rate near 1 in 6.
+  needed for it, and are not shown to add to it. What stays suspected, not shown: that teamsync
+  wait tests fail on the forge's timing on every head. The flaky test's counts by head are main
+  2 of 12, C2a 3 of 12, the topic 3 of 6 and C1 3 of 6; at these sizes the heads are not told
+  apart.
 
   Two rates are named apart and one does not stand for the other: the flaky test alone failed
-  2 of 12 dispatches of main (1 in 6) and 3 of 12 of C2a; any red failed 4 of 12 of main (1 in
-  3\) and 5 of 12 of C2a. A scheduled run, a third kind of sample outside the rule and outside
+  2 of 12 dispatches of main and 3 of 12 of C2a; any red failed 4 of 12 of main and 5 of 12 of
+  C2a. A scheduled run, a third kind of sample outside the rule and outside
   these counts, 51938241869 on main at e3e2c216, failed on a hang: the watchdog ending
   TestTheAnnounceIsPostedAgainEachPeriod after 5 minutes, amd64 job.
 
