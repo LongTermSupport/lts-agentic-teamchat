@@ -80,8 +80,28 @@ deadline is right, which a reader of the product code, not of the test, must say
   of a late arm is the only red, it shows the wait-and-move pair can be pulled
   apart, not that hypothesis (2) is false: the class and the fix stand either way and (2), if not
   excluded, is written down as open and not dropped by the non-goal. The earlier announce test's red
-  is named by run id and head, or the claim is dropped. Root problem and what stops it coming back are written after this task, from
-  its result.
+  is named by run id and head, or the claim is dropped.
+
+  One sample from the forge, run 52082800110 on head 201f193e, the arm job, the test failing at its
+  wait for a timer due 5s from now by the verdict loop, after 1m30s. The failed-wait print says:
+  no such timer armed, the meta room in state joined, no loop holding a join channel, the fake at
+  1h0m55s. The fake's record ends: at 1h0m55s a 30s timer armed at the sync call and cancelled, a
+  5s timer armed by the verdict loop and cancelled, two timers due 1h1m0s and one due 1h1m5s
+  cancelled, then a 1s timer armed at the backoff (teamsync.go, due 1h0m56s). That is the shape
+  of a session that ended: its timers are cancelled and the backoff is armed in the same instant,
+  and the test waits for a timer only the next session arms. What it does not show: the error
+  that ended the session (the product kept none, which Task 2.2 adds). The team's own log in the
+  same print says the kit announce was kept and posted again after a backoff with the meta room
+  not joined yet; that is the announce's retry and not shown to be the error that ended the
+  session. So this sample fits the shape and does not name the cause: the flake is not called
+  explained or fixed from it. The same run's second failure,
+  TestEveryHealthFieldReachesTheReportOrSaysWhyNot, was Task 2.2's own gap: the two new Health
+  fields were in neither the report nor the table of fields with a reason; the table now says
+  why not for each (a diagnosis for a failing test to read; a team that stays unreached is
+  already down with its cause), and the rule test lives in another package, so the whole gate is
+  the proof and not the package touched.
+
+  Root problem and what stops it coming back are written after this task, from its result.
 
 ### Phase 2: the class and the fix
 
