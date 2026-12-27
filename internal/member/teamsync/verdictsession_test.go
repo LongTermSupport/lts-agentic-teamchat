@@ -39,15 +39,28 @@ func (w *world) awaitSessionError(t *testing.T) {
 	}
 }
 
-// Plan 00035 Task 2.6, a reading held by a test (suspected, shown reachable): when the sync
-// request's deadline has fired and the session has ended, the verdict loop that lived under it is
-// gone and no verdicts timer is armed until the backoff hold has elapsed and a new session has
+// Plan 00035 Task 2.1's evidence, a reading held by a test (suspected, shown reachable): when the
+// sync request's deadline has fired and the session has ended, the verdict loop that lived under it
+// is gone and no verdicts timer is armed until the backoff hold has elapsed and a new session has
 // started. A test that waits for the verdicts timer in that state, before it advances the clock
-// past the hold, waits for an event only its own next advance releases.
+// past the hold, waits for an event only its own next advance releases. The probe is run, its
+// result written in the plan, and it is then dropped or becomes the flaky test's fixed form: it is
+// not kept.
 func TestAVerdictsTimerAfterTheSessionEndedIsArmedOnlyOnceTheBackoffHasElapsed(t *testing.T) {
 	w := newWorld(t)
-	w.startVerdictTeam(t, func() (*state.Verdict, error) { return nil, errors.New("the verdict file could not be read") })
-	w.looks(int(requestDeadline / verdictLook))
+	unreadable := func() (*state.Verdict, error) {
+		return nil, errors.New("the verdict file could not be read")
+	}
+	w.startVerdictTeam(t, unreadable)
+	// The last look is the one that reaches the deadline: no session error is in the health before
+	// it, so the error the wait finds is the deadline's.
+	w.looks(int(requestDeadline/verdictLook) - 1)
+	for _, h := range w.eng.healths() {
+		if h.SessionErr != "" {
+			t.Fatalf("a session error before the deadline: %q", h.SessionErr)
+		}
+	}
+	w.looks(1)
 	w.awaitSessionError(t)
 	if err := awaitDueWithin(w.clk, probeNoTimerWithin, verdictLook, "verdicts"); err == nil {
 		t.Fatal("a verdicts timer was armed after the session ended, before the backoff had elapsed")
