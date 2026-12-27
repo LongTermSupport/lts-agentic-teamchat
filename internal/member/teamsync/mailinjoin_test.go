@@ -68,9 +68,13 @@ func TestAMailInRoomWhosePowerLevelsAreBrokenIsNeverFoundJoined(t *testing.T) {
 	check(t, err)
 	var mu sync.Mutex
 	var seen []string
+	// The callback is held at the gate until the check is under way, so the order the race could
+	// take is the order the test takes: the check first, then the callback.
+	gate := make(chan struct{})
 	tm := w.newTeam()
 	tm.onSideRoom = func(purpose string, rr team.ReportsRoom) {
 		if purpose == proto.PurposeMailIn {
+			<-gate
 			mu.Lock()
 			seen = append(seen, rr.State)
 			mu.Unlock()
@@ -80,6 +84,7 @@ func TestAMailInRoomWhosePowerLevelsAreBrokenIsNeverFoundJoined(t *testing.T) {
 	leakcheck.Poll(t, func() bool { return tm.MailInRoom().State == team.ReportsUntrusted })
 	mu.Lock()
 	defer mu.Unlock()
+	close(gate)
 	if slices.Contains(seen, team.ReportsJoined) {
 		t.Errorf("the room was found joined on the way to untrusted: %v", seen)
 	}
