@@ -238,9 +238,26 @@ func TestRolesOfIsTheRostersOwnRolePerAgentHandle(t *testing.T) {
 	if !maps.Equal(got, want) {
 		t.Fatalf("roles = %v, want %v", got, want)
 	}
+	roster.Members["@probe:"+server] = proto.RosterMember{Role: proto.RoleProbe}
+	if got, err := rolesOf(roster, server); err != nil || !maps.Equal(got, want) {
+		t.Fatalf("a probe that is no agent handle changed the roles to %v (%v): classify passes it over, and so does this", got, err)
+	}
 	roster.Members["@not-a-handle:"+server] = proto.RosterMember{Role: proto.RoleWorker}
 	if _, err := rolesOf(roster, server); err == nil {
-		t.Fatal("a member that is no agent handle was passed over: a roster that cannot be read is no reading")
+		t.Fatal("a worker that is no agent handle was passed over: a roster that cannot be read is no reading")
+	}
+	if _, _, err := classify(roster, server); err == nil {
+		t.Fatal("classify passed over the same member: the two readers must fail on the same domain")
+	}
+}
+
+// After a read the view holds the roster's own role of each agent member, the same roster the verdicts
+// are read against: were it left out, every seat would read no role and the team would be told of none.
+func TestTheViewCarriesTheRostersRolesAfterARead(t *testing.T) {
+	w := newWorld(t)
+	got := w.read(t).Roles
+	if got[worker] != proto.RoleWorker || got[coord] != proto.RoleCoordinator {
+		t.Fatalf("roles = %v, want the worker %s a worker and the coordinator %s a coordinator", got, worker, coord)
 	}
 }
 
