@@ -10,6 +10,15 @@ import (
 	"golang.org/x/tools/go/types/typeutil"
 )
 
+// waitsFact marks a function whose body waits. It is a struct with an exported field because a
+// fact crosses packages gob-encoded, and gob refuses a type with nothing exported.
+type waitsFact struct{ Waits bool }
+
+// AFact marks waitsFact as an analysis fact.
+func (*waitsFact) AFact() {}
+
+func (f *waitsFact) String() string { return "waits" }
+
 // LockAcrossWait forbids a test holding a lock across a wait.
 var LockAcrossWait = &analysis.Analyzer{
 	Name: "project_lock_across_wait",
@@ -21,37 +30,46 @@ waiter and the thing it waits for, with no clock in it.
 
 A lock is a call of Lock or RLock of the sync package (a Mutex, an RWMutex, an embedded one, a
 sync.Locker) made as a statement, or a call of a function of the package whose body locks and
-never unlocks. A wait is a receive, a select with no default, a range over a channel, a wait
-group's Wait, a call of a leakcheck Poll function, a call of a testwait function other than Done,
-or a call of a function of the package that waits, one or two calls down. A hold ends only at an
-Unlock of the same lock as a statement in the Lock's block or an enclosing block; when the Lock's
-block ends with none, the hold goes on into the enclosing block (and into the other branches of
-the statement the block belongs to), and a deferred Unlock holds to the end of the function. A
-function literal is judged as a function of its own; a wait in a literal that is started, not
-called, is not a wait of the function that starts it. A wait is reported once, at the earliest
-Lock still held across it.
+never unlocks. An unlock is a call of Unlock or RUnlock the same way, or of a function whose body
+unlocks and never locks. A wait is a receive, a select with no default, a range over a channel, a
+wait group's Wait (named, since the standard library's body is not read), or a call of a function
+whose body waits. What a function's body waits for is read from its body, and carried across
+packages as an analysis fact, so a new waiting helper is a wait with no list to edit: the fact is
+the same wait test the package's own functions are judged by, run to a fixed point.
+
+A hold ends only at an Unlock of the same lock as a statement in the Lock's block or an enclosing
+block; when the Lock's block ends with none, the hold goes on into the enclosing block and into
+the bodies of the other branches of the statement the block belongs to (not into the statement's
+own head, which ran before), unless the block ends in a return; a deferred Unlock holds to the end
+of the function. A function literal is judged as a function of its own; a wait in a literal that
+is started, not called, is not a wait of the function that starts it. A wait is reported once, at
+the earliest Lock still held across it.
 
 The rule flags the hold, not the deadlock: a hold with a callback that never takes the lock is
 reported too, since the fix (wait first, lock after) is always right. It errs towards a false
 positive: a lock and a wait on different branches are reported when the unlock is in a later
-block. It does not see a wait in a function of another package, so a count of its reports is a
-lower bound.
+block. It does not see a send (whether it waits depends on a capacity it does not know), a lock
+held into the next iteration of a loop, a block that ends in a panic, a wait through a function
+value or an interface method, or a wait in a package the run does not analyse, so a count of its
+reports is a lower bound.
 
 How to fix: wait first and take the lock only to read what was seen, or release the lock before
 the wait.`,
-	Run:        perPass(runLockAcrossWait),
+	Run:        runLockAcrossWait,
+	FactTypes:  []analysis.Fact{(*waitsFact)(nil)},
 	ResultType: noResultType,
 }
 
 const lockAcrossWaitMessage = "lock held across a wait (project_lock_across_wait)"
 
 // lockJudge holds what one package's judgement needs: the functions that wait, the helpers that
-// return with a lock held, and the waits already reported.
+// return with a lock held or release one, and the waits already reported.
 type lockJudge struct {
-	pass     *analysis.Pass
-	waiters  map[*types.Func]bool
-	lockers  map[*types.Func]bool
-	reported map[token.Pos]bool
+	pass      *analysis.Pass
+	waiters   map[*types.Func]bool
+	lockers   map[*types.Func]bool
+	unlockers map[*types.Func]bool
+	reported  map[token.Pos]bool
 }
 
 // lockFrame is one level of the walk: the statement list, the index of the statement the walk is
@@ -68,12 +86,13 @@ type lockChild struct {
 	node ast.Node
 }
 
-func runLockAcrossWait(pass *analysis.Pass) {
+func runLockAcrossWait(pass *analysis.Pass) (any, error) {
 	j := &lockJudge{
-		pass:     pass,
-		waiters:  map[*types.Func]bool{},
-		lockers:  map[*types.Func]bool{},
-		reported: map[token.Pos]bool{},
+		pass:      pass,
+		waiters:   map[*types.Func]bool{},
+		lockers:   map[*types.Func]bool{},
+		unlockers: map[*types.Func]bool{},
+		reported:  map[token.Pos]bool{},
 	}
 	j.classify()
 	for _, f := range pass.Files {
@@ -92,10 +111,11 @@ func runLockAcrossWait(pass *analysis.Pass) {
 			return true
 		})
 	}
+	return noResult{}, nil
 }
 
-// classify finds the package's functions that wait (directly, then one call further down) and
-// those that return with a lock held.
+// classify finds the package's functions that wait (to a fixed point, so a helper of a helper
+// counts), exports a fact for each, and finds those that return with a lock held or release one.
 func (j *lockJudge) classify() {
 	decls := map[*types.Func]*ast.FuncDecl{}
 	for _, f := range j.pass.Files {
@@ -109,20 +129,27 @@ func (j *lockJudge) classify() {
 			}
 		}
 	}
-	for range 2 {
-		next := map[*types.Func]bool{}
+	for changed := true; changed; {
+		changed = false
 		for fn, fd := range decls {
-			if _, found := j.findWait(fd.Body, nil); found {
-				next[fn] = true
+			if j.waiters[fn] {
+				continue
 			}
-		}
-		for fn := range next {
-			j.waiters[fn] = true
+			if _, found := j.findWait(fd.Body, nil); found {
+				j.waiters[fn] = true
+				j.pass.ExportObjectFact(fn, &waitsFact{Waits: true})
+				changed = true
+			}
 		}
 	}
 	for fn, fd := range decls {
-		if j.callsSync(fd.Body, "Lock", "RLock") && !j.callsSync(fd.Body, "Unlock", "RUnlock") {
+		locks := j.callsSync(fd.Body, "Lock", "RLock")
+		unlocks := j.callsSync(fd.Body, "Unlock", "RUnlock")
+		switch {
+		case locks && !unlocks:
 			j.lockers[fn] = true
+		case unlocks && !locks:
+			j.unlockers[fn] = true
 		}
 	}
 }
@@ -164,7 +191,7 @@ func (j *lockJudge) callee(call *ast.CallExpr) *types.Func {
 	if !ok {
 		return nil
 	}
-	return fn
+	return fn.Origin()
 }
 
 // walk finds the Locks of one function's statement lists and judges the hold of each.
@@ -200,19 +227,23 @@ func (j *lockJudge) lockStmt(s ast.Stmt) (string, token.Pos, bool) {
 	return "", 0, false
 }
 
-// unlocks is whether the call is an Unlock of the lock the key names (any lock for an empty key).
+// unlocks is whether the call is an Unlock of the lock the key names (any lock for an empty key),
+// or a call of a helper that releases one.
 func (j *lockJudge) unlocks(call *ast.CallExpr, key string) bool {
-	recv, ok := j.syncMethod(call, "Unlock", "RUnlock")
-	return ok && (key == "" || types.ExprString(recv) == key)
+	if recv, ok := j.syncMethod(call, "Unlock", "RUnlock"); ok {
+		return key == "" || types.ExprString(recv) == key
+	}
+	fn := j.callee(call)
+	return fn != nil && j.unlockers[fn]
 }
 
 // hold follows a lock from its statement to the end of the function, reporting the first wait it
-// is held across.
+// is held across. It goes outward frame by frame; a list that ends in a return does not go on.
 func (j *lockJudge) hold(key string, pos token.Pos, stack []lockFrame) {
 	for k := len(stack) - 1; k >= 0; k-- {
 		f := stack[k]
 		if k < len(stack)-1 {
-			if p, found := j.findWait(f.list[f.idx], f.from); found {
+			if p, found := j.siblingWait(f.list[f.idx], f.from); found {
 				j.report(pos, p)
 				return
 			}
@@ -229,7 +260,65 @@ func (j *lockJudge) hold(key string, pos token.Pos, stack []lockFrame) {
 				return
 			}
 		}
+		if endsInReturn(f.list) {
+			return
+		}
 	}
+}
+
+// endsInReturn is whether the list's last statement is a return.
+func endsInReturn(list []ast.Stmt) bool {
+	if len(list) == 0 {
+		return false
+	}
+	_, ok := list[len(list)-1].(*ast.ReturnStmt)
+	return ok
+}
+
+// siblingWait is the first wait in what the statement s runs after or beside its child block from
+// has run: the else of an if whose body it came from, the bodies of the other clauses of a switch
+// or select. The statement's own head (an if's init and condition, a switch's tag, a select's
+// waiting) ran before the child and is not looked at.
+func (j *lockJudge) siblingWait(s ast.Stmt, from ast.Node) (token.Pos, bool) {
+	switch s := s.(type) {
+	case *ast.IfStmt:
+		if s.Else != nil && from == ast.Node(s.Body) {
+			return j.findWait(s.Else, nil)
+		}
+	case *ast.SwitchStmt:
+		return j.otherClauses(s.Body, from)
+	case *ast.TypeSwitchStmt:
+		return j.otherClauses(s.Body, from)
+	case *ast.SelectStmt:
+		return j.otherClauses(s.Body, from)
+	}
+	return 0, false
+}
+
+// otherClauses is the first wait in the bodies of the clauses of a switch or select other than
+// the one the walk came from; a clause's own condition or receive is not looked at.
+func (j *lockJudge) otherClauses(body *ast.BlockStmt, from ast.Node) (token.Pos, bool) {
+	for _, c := range body.List {
+		if ast.Node(c) == from {
+			continue
+		}
+		for _, st := range clauseBody(c) {
+			if p, found := j.findWait(st, nil); found {
+				return p, true
+			}
+		}
+	}
+	return 0, false
+}
+
+func clauseBody(c ast.Stmt) []ast.Stmt {
+	switch c := c.(type) {
+	case *ast.CaseClause:
+		return c.Body
+	case *ast.CommClause:
+		return c.Body
+	}
+	return nil
 }
 
 func (j *lockJudge) report(lockPos, waitPos token.Pos) {
@@ -267,7 +356,8 @@ func (j *lockJudge) findWait(n ast.Node, skip ast.Node) (token.Pos, bool) {
 		case *ast.FuncLit, *ast.GoStmt, *ast.DeferStmt:
 			return false
 		case *ast.SelectStmt:
-			return j.selectWait(x, skip, &at, &found)
+			at, found = j.selectWait(x, skip)
+			return false
 		case *ast.UnaryExpr:
 			if x.Op == token.ARROW {
 				at, found = x.Pos(), true
@@ -287,42 +377,42 @@ func (j *lockJudge) findWait(n ast.Node, skip ast.Node) (token.Pos, bool) {
 }
 
 // selectWait judges a select: one with no default is a wait; one with a default waits only in the
-// bodies of its clauses. It returns whether the inspection goes on into the select.
-func (j *lockJudge) selectWait(s *ast.SelectStmt, skip ast.Node, at *token.Pos, found *bool) bool {
+// bodies of its clauses.
+func (j *lockJudge) selectWait(s *ast.SelectStmt, skip ast.Node) (token.Pos, bool) {
+	hasDefault := false
 	for _, c := range s.Body.List {
 		if cc, ok := c.(*ast.CommClause); ok && cc.Comm == nil {
-			for _, other := range s.Body.List {
-				for _, st := range other.(*ast.CommClause).Body {
-					if p, ok := j.findWait(st, skip); ok {
-						*at, *found = p, true
-						return false
-					}
-				}
-			}
-			return false
+			hasDefault = true
 		}
 	}
-	*at, *found = s.Pos(), true
-	return false
+	if !hasDefault {
+		return s.Pos(), true
+	}
+	for _, c := range s.Body.List {
+		for _, st := range clauseBody(c) {
+			if p, found := j.findWait(st, skip); found {
+				return p, true
+			}
+		}
+	}
+	return 0, false
 }
 
-// callWaits is whether a call is a wait: a wait group's Wait, a poll, a testwait call other than
-// Done, or a call of a function of the package that waits.
+// callWaits is whether a call is a wait: a wait group's Wait, or a call of a function whose body
+// waits (of this package, or of another that carries the fact).
 func (j *lockJudge) callWaits(call *ast.CallExpr) bool {
 	fn := j.callee(call)
 	if fn == nil || fn.Pkg() == nil {
 		return false
 	}
-	path := fn.Pkg().Path()
-	switch {
-	case path == "sync":
+	if fn.Pkg().Path() == "sync" {
 		return fn.Name() == "Wait" && isWaitGroupMethod(fn)
-	case path == "leakcheck" || strings.HasSuffix(path, "/leakcheck"):
-		return strings.HasPrefix(fn.Name(), "Poll")
-	case path == "testwait" || strings.HasSuffix(path, "/testwait"):
-		return fn.Name() != "Done"
 	}
-	return j.waiters[fn]
+	if j.waiters[fn] {
+		return true
+	}
+	var fact waitsFact
+	return fn.Pkg() != j.pass.Pkg && j.pass.ImportObjectFact(fn, &fact) && fact.Waits
 }
 
 func isWaitGroupMethod(fn *types.Func) bool {
