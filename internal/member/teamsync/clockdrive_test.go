@@ -26,6 +26,7 @@ func TestALookNamesTheRequestDeadlineItWouldFire(t *testing.T) {
 		verdictOne = "armed due 1h0m55s (in 5s) at verdicts.go:60, the fake at 1h0m50s"
 		late       = 1*time.Hour + 50*time.Second
 		early      = 1*time.Hour + 45*time.Second
+		sameDue    = 1*time.Hour + 55*time.Second
 	)
 	cases := []struct {
 		name  string
@@ -46,6 +47,14 @@ func TestALookNamesTheRequestDeadlineItWouldFire(t *testing.T) {
 			late, "",
 		},
 		{"a timer of the verdict loop is not a request deadline", []string{verdictOne}, late, ""},
+		{
+			// The record says only which due time fired, never which timer: when two are armed at
+			// one due and one line fires it, the deadline is named, since a hidden deadline is the
+			// defect and a needless wait is harmless.
+			"a verdict timer and a sync deadline share a due and one fire is recorded",
+			[]string{syncArmed, verdictOne, "fired due 1h0m55s, the fake at 1h0m55s"},
+			sameDue, "1h0m55s",
+		},
 	}
 	for _, c := range cases {
 		if got := deadlineAhead(c.trace, c.now, 5*time.Second); got != c.want {
