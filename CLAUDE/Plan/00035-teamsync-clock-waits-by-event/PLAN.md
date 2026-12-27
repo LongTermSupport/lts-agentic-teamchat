@@ -158,6 +158,38 @@ deadline is right, which a reader of the product code, not of the test, must say
   verdict timer was armed before the wait. A pass whose record shows the failure's order falsifies
   it.
 
+  The dump-on 200-run on head 0f960899, one niced process: 185 pass, 15 fail; every run printed its
+  record. Read by counts, as data. In every failure the session error is the sync timing out. In 179
+  of the 185 passes the record has the same session error and the same shape up to the end: the
+  1 s backoff armed (teamsync.go:454), the verdict loop's timer armed and cancelled in that
+  instant; then the fake is advanced, the backoff fires, and the next session arms the verdict
+  timer. So the session end is in the passes too and is not the failure. The end is at the fake's
+  1h0m55s in all 180 passes that have a backoff; in the failures it is at 1h0m45s in 1, 1h0m50s in
+  5 and 1h0m55s in 9. The failure's order (end, backoff armed, no verdict timer, no fire) occurred
+  in no pass, so the hypothesis above is not falsified. Five passes show no session error and no
+  backoff. What the code read so far says, from the test and the loop and no more: the test
+  advances the fake clock to the 55 s of its settle in steps of one look (5 s), waiting before each
+  step for the verdict loop's timer; the request deadline of 45 s lies inside that span; so the
+  session whose sync the test's fake server does not answer ends inside the test, at the fake's
+  45 s fire or after it as the goroutine runs, and each wait of the test after that is a race
+  against the end. Not read: the line that ties the verdict loop's life to the session, and why
+  the end lands at 45 or 50 s in 6 of 15 failures and at 55 s in every pass. No class is named
+  before those are read.
+
+  Dispatched on the forge by workflow_dispatch of the existing CI workflow, by run id, side by
+  side (topic head 1c77791b for the first, 0f960899 after); failing test and job named: pair 1,
+  main 52100704818 pass, topic 52100708445 the flaky test, amd64 job; pair 2, main 52103335067
+  TestAFloorThatCannotBeFoundIsAHealthFaultUntilItIs, amd64 job, its log naming the same sync
+  timeout, topic 52103338411 pass; pair 3, main 52105103047 pass, topic 52105106313 the flaky
+  test, arm job; pair 4, main 52110217379 TestTheAnnounceIsPostedAgainEachPeriod, arm job, its log
+  with no sync-timeout line, topic 52110220647 pass. The flaky test failed on 0 of 4 dispatched
+  runs of main and 2 of 4 of the topic; another teamsync test failed on 2 of 4 of main. Sides
+  are run to 6 each before this is read as more than "main fails too": the class is not the
+  topic's change alone.
+
+  Owed on the aid code: the two planted faults (the tail unbounded, the session error dropped),
+  each seen red by its row name and reverted, one test each, after the host slot ends.
+
   Root problem and what stops it coming back are written after this task, from its result.
 
 ### Phase 2: the class and the fix
