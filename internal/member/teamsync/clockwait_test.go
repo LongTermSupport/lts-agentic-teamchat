@@ -199,33 +199,45 @@ func dueGroups(trace []string, length string) string {
 	}
 	groups := make([]string, 0, len(order))
 	for _, due := range order {
-		fired, cancelled := 0, 0
-		for _, line := range trace {
-			if strings.HasPrefix(line, "fired due "+due+",") {
-				fired++
-			}
-			if strings.HasPrefix(line, "cancelled due "+due+",") {
-				cancelled++
-			}
-		}
+		fired, cancelled := endedAt(trace, due)
 		sites := armedBy[due]
-		var counted []string
-		seen := map[string]int{}
-		for _, s := range sites {
-			if seen[s] == 0 {
-				counted = append(counted, s)
-			}
-			seen[s]++
-		}
-		for i, s := range counted {
-			if seen[s] > 1 {
-				counted[i] = fmt.Sprintf("%s x%d", s, seen[s])
-			}
-		}
 		groups = append(groups, fmt.Sprintf("due %s: %d armed (%s), fired %d, cancelled %d, still armed %d",
-			due, len(sites), strings.Join(counted, ", "), fired, cancelled, len(sites)-fired-cancelled))
+			due, len(sites), siteCounts(sites), fired, cancelled, len(sites)-fired-cancelled))
 	}
 	return strings.Join(groups, " | ")
+}
+
+// endedAt counts the events of the record that say a timer of the due time fired, and those that say
+// one was cancelled.
+func endedAt(trace []string, due string) (fired, cancelled int) {
+	for _, line := range trace {
+		if strings.HasPrefix(line, "fired due "+due+",") {
+			fired++
+		}
+		if strings.HasPrefix(line, "cancelled due "+due+",") {
+			cancelled++
+		}
+	}
+	return fired, cancelled
+}
+
+// siteCounts lists each file:line once, in order of first sight, with " xN" after one that armed more
+// than one timer.
+func siteCounts(sites []string) string {
+	var order []string
+	count := map[string]int{}
+	for _, s := range sites {
+		if count[s] == 0 {
+			order = append(order, s)
+		}
+		count[s]++
+	}
+	for i, s := range order {
+		if count[s] > 1 {
+			order[i] = fmt.Sprintf("%s x%d", s, count[s])
+		}
+	}
+	return strings.Join(order, ", ")
 }
 
 // traceRing is how many events the fake's record keeps (kit clock.Fake).
