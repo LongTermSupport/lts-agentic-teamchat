@@ -55,7 +55,9 @@ held into the next iteration of a loop, a block that ends in a panic, a wait thr
 value or an interface method, or a wait in a package the run does not analyse, so a count of its
 reports is a lower bound. The standard library's bodies are not read (a test's Fatal reaches a
 receive deep inside it and is no wait a lock is held across), so its calls are waits only by the
-one list in standardWaits (a wait group's Wait, a command's Wait, a test's and a benchmark's Run),
+one list in standardWaits (a wait group's Wait, a command's Wait, a test's and a benchmark's Run,
+a sleep), and a for loop that calls runtime.Gosched is a wait too: a yield or a sleep in a loop is
+polling, a wait by what its body does, which is how the kit's poll carries the fact,
 matched by the type-checked callee, never by spelling; nothing is added to it without a fixture.
 A fact is exported for a function of a non-test file only, since only those are imported.
 Whether a package of another module (the kit's poll) carries the fact is decided by the
@@ -401,6 +403,10 @@ func (j *lockJudge) findWait(n ast.Node, skip ast.Node) (token.Pos, bool) {
 			if _, ok := j.pass.TypesInfo.TypeOf(x.X).Underlying().(*types.Chan); ok {
 				at, found = x.Pos(), true
 			}
+		case *ast.ForStmt:
+			if j.yieldsInLoop(x) {
+				at, found = x.Pos(), true
+			}
 		case *ast.CallExpr:
 			if j.callWaits(x) {
 				at, found = x.Pos(), true
@@ -457,6 +463,29 @@ var standardWaits = map[string]map[string][]string{
 	"sync":    {"WaitGroup": {"Wait"}},
 	"os/exec": {"Cmd": {"Wait"}},
 	"testing": {"T": {"Run"}, "B": {"Run"}},
+	"time":    {"": {"Sleep"}},
+}
+
+// loopMarkers are the calls that make a for loop a polling loop: a loop that yields is a wait by
+// what its body does. A sleep is a wait on its own, so it is in standardWaits above, the same one
+// list, and a yield is a wait only inside a loop, so it is here, for the loop test.
+var loopMarkers = map[string]string{"runtime": "Gosched"}
+
+// yieldsInLoop is whether a for loop's body (not a literal in it) calls a loop marker.
+func (j *lockJudge) yieldsInLoop(loop *ast.ForStmt) bool {
+	found := false
+	ast.Inspect(loop.Body, func(n ast.Node) bool {
+		switch c := n.(type) {
+		case *ast.FuncLit:
+			return false
+		case *ast.CallExpr:
+			if fn := j.callee(c); fn != nil && fn.Pkg() != nil && loopMarkers[fn.Pkg().Path()] == fn.Name() {
+				found = true
+			}
+		}
+		return !found
+	})
+	return found
 }
 
 // inStandardPackage is whether the path is one the list names.
@@ -468,7 +497,15 @@ func inStandardPackage(path string) bool {
 // isStandardWait is whether the type-checked callee is a method in the list.
 func isStandardWait(fn *types.Func) bool {
 	sig, ok := fn.Type().(*types.Signature)
-	if !ok || sig.Recv() == nil {
+	if !ok {
+		return false
+	}
+	if sig.Recv() == nil {
+		for _, m := range standardWaits[fn.Pkg().Path()][""] {
+			if m == fn.Name() {
+				return true
+			}
+		}
 		return false
 	}
 	recv := sig.Recv().Type()
