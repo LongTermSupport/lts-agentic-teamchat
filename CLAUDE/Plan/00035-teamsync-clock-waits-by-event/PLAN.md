@@ -368,21 +368,8 @@ message of this work say "suspected" for it and say "shown" only after that.
   version. Until then nothing here is built for it, and no allowlist or per-site opt-out is
   written. A bound only names a hang; no hang counts as fixed when it becomes a named failure,
   and why the event did not come stays Task 2.1's.
-- [ ] ⬜ **Task 2.7**: The mail-in room test that deadlocks on its own lock. Shown by the dump of
-  a hanging run: the product's join goroutine is blocked on the mutex the test's callback takes,
-  which the test holds across its second wait, for the line the join goroutine writes after the
-  callback returns. A separate cause from Task 2.1's, with no clock in it. Test first: a test
-  that forces the order (the callback blocked before the line is written) and is red on today's
-  test, and its red is a failure by name from a wait with its own bound below the watchdog, so
-  the red does not itself run to the watchdog; then the order in the test is fixed, the line
-  waited for first and the lock taken only to read what was seen, and the plant is that order
-  reversed. No bound is added to hide it. Then the count of tests that hold a lock across a
-  wait for the product, by call shape over the whole tree, per function, no allowlist: a lock
-  whose unlock is deferred, one whose unlock comes later without a defer, and one taken in a
-  helper called before the wait. The 317 lines of a deferred
-  unlock in test files are no evidence of the class, since nearly all are short methods of fakes
-  that wait for nothing. A detector is written only if that count shows a class, and it is red on
-  the instances first.
+- [ ] ⬜ **Task 2.7**: The mail-in room test that deadlocks on its own lock is Plan 00037's
+  (Tasks 2.2 and 3.1); it has no text here.
 - [ ] ⬜ **Task 2.8**: The backlog test that was still running at the watchdog. Read from the
   dump of a hanging run, not explained: the drain loop advances the clock every round and was
   still in it at the end, and the team's loop was in a long poll, not in a hold. It gets a
