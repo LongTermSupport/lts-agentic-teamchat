@@ -232,7 +232,12 @@ deadline is right, which a reader of the product code, not of the test, must say
   52132088340 TestTheAnnounceIsPostedAgainEachPeriod, amd64; 52133903042 the flaky test, amd64;
   52133906388 the package's watchdog ending TestABacklogDeeperThanOnePassReadsStillDrainsInOrder
   after 5 minutes, amd64. So C1 failed on 5 of 6 runs and the flaky test on 3 of 6; main failed on
-  2 of 6, another test and never the flaky one; the topic on 3 of 6. Extra runs, named so and not
+  2 of 6, another test and not the flaky one in these six; the topic on 3 of 6. Kind of each red,
+  read from the logs: 52120495655, 52132084612, 52133903042 and 52132088340 each fail an
+  assertion, the named test's own refusal at its 90 s bound (90.1 to 90.3 s); 52133906388 is a
+  hang: no test failed, the package's watchdog ended the run after 5 minutes. That test is
+  mailintake_test.go:523 on main, so it runs in every run of every branch; it is not folded into
+  "wait tests" until its code is read. Extra runs, named so and not
   counted in the six: the push runs of the same head, 52120364532 pass and 52120364628 pass
   (unpaired, no main run beside them), and two dispatches made beyond the six by mistake,
   52135668313 pass and 52135672293 the flaky test, amd64. Six runs a side cannot tell these
