@@ -313,13 +313,18 @@ deadline is right, which a reader of the product code, not of the test, must say
   `project_test_wait_unbounded` exists and flags only a call of Done on `t.Context()`; the
   package `testwait` bounds a wait at its `Budget` (300 s), and the teamsync world's watchdog is
   also 300 s and starts with the test, so a wait that takes its whole Budget can end only at the
-  watchdog and never by its own name: the shape of the three hangs, a bound not shorter than the
-  limit above it. That equality is a fact of the teamsync world: of the 53 uses of
+  watchdog and never by its own name: a bound not shorter than the limit above it. That is the
+  shape of the announce test, whose wait takes the Budget, and of the backlog test, whose drain
+  takes it too. That equality is a fact of the teamsync world: of the 53 uses of
   `testwait.Done`, 42 are in teamsync tests, and the 11 elsewhere have a package limit above
   their bound; the three direct uses of the Budget are all in teamsync tests. `leakcheck.Poll`
-  has 27 uses and no time bound; it gives up only when every other
-  goroutine is blocked, and the kit says a world with a goroutine in the network poller, as the
-  teamsync world has, is never idle, so there a Poll can end only at the watchdog. In the
+  has 27 uses and no time bound; it gives up only when every other goroutine is blocked, and
+  the kit says a world with a goroutine in the network poller, as the teamsync world has, is
+  never idle, so there a Poll can end only at the watchdog: a second shape, which the
+  power-levels test's Poll has. Which hang has which shape is read from the test's code and
+  not from the failure text: the power-levels test's waits are two `leakcheck.Poll` calls, the
+  announce test's the Budget wait of `announceLands`, the backlog test's the drain loop bounded
+  by `mailDrainBudget`. In the
   records of the 200-run, a failure ends with the verdict loop cancelled with its session, the
   1 s backoff hold armed, no verdict timer and no fire, and the test in its wait; a pass has the
   session end at 55 s, where the next 5 s advance carries the backoff hold with it. That matches
@@ -349,14 +354,16 @@ message of this work say "suspected" for it and say "shown" only after that.
   first), and the cost is named: a real hang shows a margin later. The claim is the teamsync
   world's, not the 56 sites'. (b) The 27 uses of `leakcheck.Poll` (no use of `PollSeen` in
   this repository), 10 of them in teamsync tests, whose world has a listener and so is never
-  idle (the other 17 are not yet read for a listener): the bound they lack is given in the kit,
-  in `Poll` and `PollSeen`, where the give-up test cannot fire, as a named constant with a
-  parameter form and strictly below the world's watchdog; it is the kit's own task, test first
-  with a planted never-true condition on a world with a goroutine in the network poller, and
-  this repository takes it only through a released version. Until then nothing here is built
-  for it, and no allowlist or per-site opt-out is written. A bound only names a hang; no hang
-  counts as fixed when it becomes a named failure, and why the event did not come stays
-  Task 2.1's.
+  idle: the other 17 are counted by world, listener or none, before the kit's row is written.
+  The bound they lack is given in the kit, in `Poll` and `PollSeen`, where the give-up test
+  cannot fire: the kit gives a named default with its own stated reason and a parameter form,
+  and this repository passes a bound derived from `testwait.Budget`; that the bound is below the
+  watchdog is held by part (a)'s test on this side, since the kit cannot read this repository's
+  constants. It is the kit's own task, test first with a planted never-true condition on a world
+  with a goroutine in the network poller, and this repository takes it only through a released
+  version. Until then nothing here is built for it, and no allowlist or per-site opt-out is
+  written. A bound only names a hang; no hang counts as fixed when it becomes a named failure,
+  and why the event did not come stays Task 2.1's.
 - [ ] ⬜ **Task 2.2**: A session that ends says why. The connection loop keeps the last session
   error and its time in the member's health, so a test can read why a session ended; an operator's
   surface for it (the status or the report) is not built here and is a named open task, Task 2.4,
