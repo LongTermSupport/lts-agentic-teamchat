@@ -16,10 +16,12 @@ import (
 // released before the wait, a held span with no wait in it, a wait in a goroutine started while
 // the lock is held, a helper that releases its own lock, and a file that is not a test file. A
 // wait made by a call of a function of the package, one or two calls down, is a wait, and an
-// embedded mutex and a sync.Locker are locks; a hold is read in source order, so a lock and a wait
-// on different branches are flagged (pinned, a known false positive). What the rule does not see
-// is pinned too, in lockblind: a wait in a function of another package, and an unlock on one
-// branch only, with or without an early return, so a count is a lower bound.
+// embedded mutex and a sync.Locker are locks; a hold is read by block, from the Lock to the first
+// Unlock in the same block or the end of its own block, and a deferred Unlock holds to the end of
+// the function, so an unlock on one branch, in a loop or in a switch case does not end the hold,
+// and a lock and a wait on different branches are not a hold. What the rule does not see is pinned
+// in lockblind: a wait in a function of another package, so a count is a lower bound. The rule
+// flags the hold, not the deadlock: an instance is not a hang that was seen.
 func TestLockAcrossWait(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), LockAcrossWait,
 		"fix/internal/lockbad", "fix/internal/lockgood", "fix/internal/lockblind")

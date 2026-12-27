@@ -146,19 +146,55 @@ func TestLockerAcrossAWait(t *testing.T) {
 	<-ready
 }
 
-// A known false positive, pinned: the lock and the wait are on different branches and are never
-// held together, but the hold is read in source order from the Lock to the Unlock, which spans the
-// wait. The fix is the same order and always right, so the rule does not try to follow branches.
-func TestLockAndWaitOnDifferentBranches(t *testing.T) {
+// A hold is read by block: from the Lock to the first Unlock in the same block, or to the end of
+// the Lock's own block, and a deferred Unlock holds to the function's end. An Unlock inside a
+// nested block does not end the hold of the outer block, since on the path where that block is not
+// taken the lock is still held: the wait after it is a hold across a wait.
+func TestUnlockOnOneBranchOnly(t *testing.T) {
 	var mu sync.Mutex
 	ready := make(chan int)
-	locked := len(ready) == 0
-	if locked {
-		mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
-	} else {
-		<-ready
-	}
-	if locked {
+	skip := len(ready) == 0
+	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	if skip {
 		mu.Unlock()
 	}
+	<-ready
+}
+
+// The same with an early return on the branch that unlocks.
+func TestUnlockBeforeAnEarlyReturn(t *testing.T) {
+	var mu sync.Mutex
+	ready := make(chan int)
+	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	if len(ready) > 0 {
+		mu.Unlock()
+		return
+	}
+	<-ready
+	mu.Unlock()
+}
+
+// An Unlock in a loop's body is in a nested block too.
+func TestUnlockInALoopBody(t *testing.T) {
+	var mu sync.Mutex
+	ready := make(chan int)
+	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	for range 3 {
+		mu.Unlock()
+		mu.Lock()
+	}
+	<-ready
+	mu.Unlock()
+}
+
+// And an Unlock in a switch case.
+func TestUnlockInASwitchCase(t *testing.T) {
+	var mu sync.Mutex
+	ready := make(chan int)
+	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	switch len(ready) {
+	case 0:
+		mu.Unlock()
+	}
+	<-ready
 }
