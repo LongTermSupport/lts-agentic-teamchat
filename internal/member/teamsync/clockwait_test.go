@@ -113,7 +113,11 @@ func clockWaitFailure(err error, clk *clock.Fake, tm *Team, d time.Duration, tra
 
 // deadlineLines says, for each request deadline the client armed on the fake clock (the timers armed
 // at client.go), whether it fired, was cancelled by the request finishing, or is still armed, read
-// from the fake's own record by its due time. A repro aid of Plan 00035, removed in the fix commit.
+// from the fake's own record by its due time. The fake records the base name of the file only, so any
+// file named client.go matches; the length tells a sync deadline (hold plus grace, 45s for a 30s hold)
+// from another. A fate is matched by the due time alone: two timers armed with the same due time take
+// the first matching line each, so the first can show the other's fate. A repro aid of Plan 00035,
+// removed in the fix commit.
 func deadlineLines(trace []string) string {
 	var b strings.Builder
 	b.WriteString("the request deadlines the client armed, and what became of each:\n")
@@ -218,8 +222,8 @@ func TestTheDeadlineRecordSaysWhatBecameOfEachRequestDeadline(t *testing.T) {
 			t.Errorf("the record does not say %q: %s", want, got)
 		}
 	}
-	if strings.Contains(got, "verdicts.go") {
-		t.Errorf("the record carries a timer that is not a request deadline: %s", got)
+	if n := strings.Count(got, "  deadline of "); n != 3 {
+		t.Errorf("the record has %d deadlines, want the 3 of the client and no other timer (the 5s one is the verdict loop's): %s", n, got)
 	}
 }
 
