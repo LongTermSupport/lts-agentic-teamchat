@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -44,7 +45,25 @@ func TestAClockWaitIsReleasedByTheTimerItNames(t *testing.T) {
 // clockWaitBound is how long a clock wait of the world's tests may last: far past the work of any of them,
 // and past a loaded runner, but short of the world's watchdog, so one stuck wait fails by name before the
 // package is ended.
-const clockWaitBound = 90 * time.Second
+//
+// It is a variable only so that a repeat run of one test can read a short bound from the environment
+// (TEAMSYNC_CLOCK_WAIT_BOUND, a duration): a repro aid of Plan 00035 Task 1.1, not the fix, and not a
+// bound any run of the suite sets.
+var clockWaitBound = clockWaitBoundFromEnv(90 * time.Second)
+
+// clockWaitBoundFromEnv is the bound the environment names, else def. A value that is no duration
+// stops the test run by name.
+func clockWaitBoundFromEnv(def time.Duration) time.Duration {
+	v := os.Getenv("TEAMSYNC_CLOCK_WAIT_BOUND")
+	if v == "" {
+		return def
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil {
+		panic(fmt.Sprintf("TEAMSYNC_CLOCK_WAIT_BOUND %q is no duration: %v", v, err))
+	}
+	return d
+}
 
 // awaitDueWithin waits until a timer is armed due d from now (by the function named fn, "" for any), for
 // at most bound. A wait that ran out says which wait it was, the due time it waited for and its bound.
@@ -60,5 +79,22 @@ func awaitDueWithin(clk *clock.Fake, bound, d time.Duration, fn string) error {
 // awaitDue is awaitDueWithin for a test of the world, at the world's bound, failing the test by name.
 func (w *world) awaitDue(d time.Duration, fn string) {
 	w.t.Helper()
-	check(w.t, awaitDueWithin(w.clk, clockWaitBound, d, fn))
+	if err := awaitDueWithin(w.clk, clockWaitBound, d, fn); err != nil {
+		check(w.t, fmt.Errorf("%w; the world stood: %s", err, w.clockState(d)))
+	}
+}
+
+// clockState is what the failure of a clock wait says of the world, so that the failure names the
+// event and the state it saw: how many timers the fake holds, whether one is due d from now, where the
+// fake stands, the meta room's state and whether a join of a side room has been told since.
+func (w *world) clockState(d time.Duration) string {
+	armed, err := w.clk.Armed(d)
+	s := fmt.Sprintf("%d timers armed, one due %v from now: %v (%v), the fake at %v", w.clk.Waiters(), d, armed, err, w.clk.Mono())
+	if w.verdictTeam != nil {
+		w.verdictTeam.mu.Lock()
+		nobodyWaits := w.verdictTeam.joinedWake == nil
+		w.verdictTeam.mu.Unlock()
+		s += fmt.Sprintf(", the meta room %q, no loop holds a join channel: %v", w.verdictTeam.MetaRoom().State, nobodyWaits)
+	}
+	return s
 }

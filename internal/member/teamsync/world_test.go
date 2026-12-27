@@ -93,6 +93,8 @@ type world struct {
 	comms bool
 	// seatRun is the run the last seatReadingPages started.
 	seatRun *running
+	// verdictTeam is the team startVerdictTeam started, for the state a failed clock wait reports.
+	verdictTeam *Team
 }
 
 func newWorld(t *testing.T) *world {

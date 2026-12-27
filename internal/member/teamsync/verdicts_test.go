@@ -70,6 +70,7 @@ func (w *world) verdictsLand(t *testing.T, n int) []string {
 func (w *world) startVerdictTeam(t *testing.T, source func() (*state.Verdict, error)) {
 	t.Helper()
 	tm := w.newTeam(withReceipts(newFakeReceipts()), withVerdict(source))
+	w.verdictTeam = tm
 	r := w.startTeam(tm)
 	w.batch()
 	r.poll(t)
