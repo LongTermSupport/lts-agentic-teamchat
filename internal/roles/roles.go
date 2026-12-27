@@ -74,12 +74,6 @@ var contracts = []Contract{
 	},
 }
 
-// IsRole is whether s spells a role of the closed set.
-func IsRole(s string) bool {
-	_, ok := Parse(s)
-	return ok
-}
-
 // ContractOf is the contract of r, and whether r is a role.
 func ContractOf(r Role) (Contract, bool) {
 	for _, c := range contracts {

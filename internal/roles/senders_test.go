@@ -68,7 +68,7 @@ func TestTheContractsVerdictSendersAreTheRostersSenderClasses(t *testing.T) {
 		}
 	}
 	for _, other := range []string{proto.RoleProbe, proto.RoleSuspended} {
-		if roles.IsRole(other) {
+		if _, isRole := roles.Parse(other); isRole {
 			t.Errorf("%q is a role of the contract: this test names it as one the contract leaves out", other)
 		}
 		if sends(other) {
@@ -80,6 +80,8 @@ func TestTheContractsVerdictSendersAreTheRostersSenderClasses(t *testing.T) {
 // The tripwire: a role that holds a floor and whose verdict is not accepted is quiet, never judged and
 // never told, so it must be a role not on the wire yet. The day the roster carries such a role the test
 // fails until its verdict is accepted, and the way to make it pass is to accept it, never to edit a set.
+// OnWire is kept by hand in the contract and flips with the Phase 4 writers (Task 4.3 of the plan names
+// that as the moment this test goes live for a role).
 func TestAFloorHoldingRoleWhoseVerdictIsNotAcceptedIsNotOnTheWire(t *testing.T) {
 	for _, r := range roles.All {
 		c := contractOf(t, r)
