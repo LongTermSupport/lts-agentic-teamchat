@@ -163,23 +163,28 @@ deadline is right, which a reader of the product code, not of the test, must say
   of the 185 passes the record has the same session error and the same shape up to the end: the
   1 s backoff armed (teamsync.go:454), the verdict loop's timer armed and cancelled in that
   instant; then the fake is advanced, the backoff fires, and the next session arms the verdict
-  timer. So the session end is in 180 of the 185 passes too and is not by itself the failure. The end is at the fake's
-  1h0m55s in all 180 passes that have a backoff; in the failures it is at 1h0m45s in 1, 1h0m50s in
-  5 and 1h0m55s in 9. The failure's order (end, backoff armed, no verdict timer, no fire) occurred
+  timer. So the session end is in 180 of the 185 passes too and is not by itself the failure. The
+  end is at the fake's 1h0m55s in all 180 passes that have a backoff; in the failures it is at
+  1h0m45s in 1, 1h0m50s in 5 and 1h0m55s in 9. The failure's order (end, backoff armed, no verdict timer, no fire) occurred
   in no pass, so the hypothesis above is not falsified. The 180 passes with a backoff are 179 whose
   session error is the sync timing out and one whose error is a different request timing out (the
   read of the room's roster state, the same kind of timeout); the other five passes show no
-  session error and no backoff. What the code read so far says, from the test and the loop and no more: the test
-  advances the fake clock to the 55 s of its settle in steps of one look (5 s), waiting before each
-  step for the verdict loop's timer; the request deadline of 45 s lies inside that span; so the
-  session whose sync the test's fake server does not answer ends inside the test, at the fake's
-  45 s fire or after it as the goroutine runs, and each wait of the test after that is a race
-  against the end. Read since: the tie. The verdict loop is started with the session's other
-  receipt loops by `startReceipts` (receipts.go, the `s.verdicts(ctx)` call), whose stop func
-  cancels their context and waits for them, so the loop ends when the session's stop is called;
-  that the stop is called when the sync ends the session is the reading of `Run` above, not
-  re-read here. Not read: why the end lands at 45 or 50 s in 6 of 15 failures and at 55 s in
-  every pass that has a backoff (180). No class is named before that is read.
+  session error and no backoff.
+
+  What the code read says, labelled as a reading of the test and the loop. The test advances the
+  fake clock to the 55 s of its settle in steps of one look (5 s), waiting before each step for the
+  verdict loop's timer; the request deadline of 45 s lies inside that span; so the session whose
+  sync the test's fake server does not answer ends inside the test, at the fake's 45 s fire or
+  after it as the goroutine runs, and each wait of the test after that is a race against the end.
+  The tie of the loop to the session is read in two links. First: `startReceipts` (receipts.go)
+  starts the receipt loops, the verdict loop among them (only when a verdict source is configured;
+  with no receipts it returns a no-op), and returns a stop that cancels their context and waits
+  for them; the test's verdict team is built with both (verdicts_test.go, `startVerdictTeam`).
+  Second: the session defers that stop at its start of the poll (session.go, `defer s.startReceipts(ctx)()`), so the stop runs when the session's poll returns, which is the end of
+  the session that `Run` then takes to the backoff. Not read: why the end lands at 45 or 50 s in 6
+  of 15 failures and at 55 s in every pass that has a backoff (180); and whether a session can end
+  by a request timing out on a return before that line, where no verdict loop has started. No
+  class is named before that is read.
 
   Dispatched on the forge by workflow_dispatch of the existing CI workflow, by run id, side by
   side (the dispatch ref of the topic: head 1c77791b for run 52100708445 and 0f960899 for every
@@ -200,6 +205,9 @@ deadline is right, which a reader of the product code, not of the test, must say
   Root problem and what stops it coming back are written after this task, from its result.
 
 ### Phase 2: the class and the fix
+
+A cause is called suspected until the detector for it is red on the defect; the plan and every
+message of this work say "suspected" for it and say "shown" only after that.
 
 - [ ] ⬜ **Task 2.1**: The class and its hazard named from Task 1.1; a detector red on the instances
   (the plan 00033 shape) over the whole repository's tests, the sweep of every instance (the end-to-end
