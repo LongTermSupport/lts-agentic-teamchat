@@ -51,13 +51,16 @@ what a join does to the loop's timer. The failure is reproduced first, then the 
 - [ ] ⬜ **Task 1.1**: Separate the two hypotheses and name the earlier announce red. Two test-side
   aids are in the test files: the failure of a clock wait prints the state it saw (timers armed,
   whether one is due, where the fake stands, the meta room's state and whether any loop holds a join
-  channel, read without blocking so a held mutex is itself the state) and a trace of the changes seen
-  since the wait began, the last twelve lines (both stay in the fix, as the rule says a test fails
-  with the event's name and the state it saw); and the bound can be read from an environment
-  variable for repeat runs, a repro aid only, removed in the fix commit (a bound any environment can
-  shorten makes a flaky suite; the fix is an event wait, no shortened or raised bound). Then repeat
-  the one test with a 5 second bound, one job at a time on the coordinator's word, and write here
-  which hypothesis the trace separates, from the order of arms and moves. If a plant of a late arm is
+  channel, read without blocking so a held mutex is itself the state), which stays in the fix, as the
+  rule says a test fails with the event's name and the state it saw; a trace of the changes seen
+  since the wait began (the last twelve lines), sampled only when an environment variable is set,
+  since it takes the very mutex the race is about; and the bound read from an environment variable.
+  The trace and both variables are repro aids only, removed in the fix commit (a bound any
+  environment can shorten makes a flaky suite; the fix is an event wait, no shortened or raised
+  bound). Then repeat the one test with a 5 second bound, one job at a time on the coordinator's
+  word: 200 with the state print alone, then 200 with the trace on, and write both rates here; if
+  they differ the trace changed the race, which is itself a datum for hypothesis (1) or (2). Write
+  which hypothesis the printed state and trace separate, from the order of arms and moves. If a plant of a late arm is
   the only red, it shows the wait-and-move pair can be pulled apart, not that hypothesis (2) is
   false: the class and the fix stand either way and (2), if not excluded, is written down as open and
   not dropped by the non-goal. The earlier announce test's red is named by run id and head, or the

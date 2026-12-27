@@ -81,10 +81,16 @@ func awaitDueWithin(clk *clock.Fake, bound, d time.Duration, fn string) error {
 // awaitDue is awaitDueWithin for a test of the world, at the world's bound, failing the test by name.
 func (w *world) awaitDue(d time.Duration, fn string) {
 	w.t.Helper()
-	trace := newClockTrace(w.clk, w.verdictTeam)
-	defer trace.stop()
+	var lines func(int) []string = func(int) []string { return []string{"(no trace: TEAMSYNC_CLOCK_TRACE is not set)"} }
+	if os.Getenv("TEAMSYNC_CLOCK_TRACE") != "" {
+		// The sampler takes the team's mutex, the one the race is read for: a repro aid only, removed with
+		// the bound variable in the fix commit, and never on in a suite run.
+		trace := newClockTrace(w.clk, w.verdictTeam)
+		defer trace.stop()
+		lines = trace.last
+	}
 	if err := awaitDueWithin(w.clk, clockWaitBound, d, fn); err != nil {
-		check(w.t, errors.New(clockWaitFailure(err, w.clk, w.verdictTeam, d, trace.last(12))))
+		check(w.t, errors.New(clockWaitFailure(err, w.clk, w.verdictTeam, d, lines(12))))
 	}
 }
 
@@ -176,14 +182,18 @@ func TestAFailedClockWaitSaysTheStateItSaw(t *testing.T) {
 	held := &Team{}
 	held.mu.Lock()
 	defer held.mu.Unlock()
-	free := &Team{meta: &sideRoom{}}
+	noMeta := &Team{}
+	idle := &Team{meta: &sideRoom{}}
+	waiting := &Team{meta: &sideRoom{}, joinedWake: make(chan struct{})}
 	for name, tc := range map[string]struct {
 		tm   *Team
 		want []string
 	}{
-		"no team":      {nil, []string{"0 timers armed", "due 1s from now: false", "no team under test", "step one"}},
-		"mutex held":   {held, []string{"mutex is held by another goroutine", "without blocking"}},
-		"meta not set": {free, []string{"no loop holds a join channel: true"}},
+		"no team":       {nil, []string{"0 timers armed", "due 1s from now: false", "no team under test", "step one"}},
+		"mutex held":    {held, []string{"mutex is held by another goroutine", "without blocking"}},
+		"no meta room":  {noMeta, []string{"the team has no meta room"}},
+		"no loop waits": {idle, []string{"no loop holds a join channel: true"}},
+		"a loop waits":  {waiting, []string{"no loop holds a join channel: false"}},
 	} {
 		got := clockWaitFailure(err, clk, tc.tm, time.Second, []string{"step one"})
 		for _, want := range tc.want {
