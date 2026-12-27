@@ -103,10 +103,11 @@ deadline is right, which a reader of the product code, not of the test, must say
   session error to read. Written on `ci/clockwait-session-error-27`: `Health.SessionErr` and
   `SessionErrAtMS`, set by `Team.noteSessionEnd` after each session that ends on an error, and left
   as they were by a session that ends with no error, a cancelled run, a removed team or an asked
-  restart. Shown so far: red without the call, green with it, and the package green, for a failed
-  session and a quiet run. A table test over the four sessions that set nothing is written and its
-  rows are not yet seen red one by one. Still to do: that, then one 200-run that reads the error by
-  name at the failed wait.
+  restart. Shown: red without the call, green with it, for a failed session and a quiet run; a
+  table test over the four sessions that set nothing, green, and red on its own row alone when
+  that row's condition is dropped from `noteSessionEnd` (four plants, each reverted); the package
+  green and the scoped lint passed. Still to do: one 200-run that reads the error by name at the
+  failed wait.
 - [ ] ⬜ **Task 2.3**: A later failure of the same test: after the wait for the timer passes, the
   one unreadable verdict is not in the meta room within the test's own wait (one of seventeen in the
   repeat with the goroutine dump). Whether it is the same ended session is read from the request
