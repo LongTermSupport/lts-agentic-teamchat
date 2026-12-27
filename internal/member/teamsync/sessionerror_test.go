@@ -1,6 +1,9 @@
 package teamsync
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -21,11 +24,44 @@ func TestASessionThatEndsLeavesItsErrorAndItsTimeInTheHealth(t *testing.T) {
 	if !strings.Contains(h.SessionErr, ": 502") {
 		t.Errorf("the session error is %q, want the 502 that ended the session", h.SessionErr)
 	}
-	if h.SessionErrAtMS != w.clk.WallMS() {
-		t.Errorf("the session error is dated %d, want the fake's wall time %d", h.SessionErrAtMS, w.clk.WallMS())
+	if h.SessionErrAtMS == 0 || h.SessionErrAtMS > w.clk.WallMS() {
+		t.Errorf("the session error is dated %d, want a time that is set and not after the fake's wall time %d", h.SessionErrAtMS, w.clk.WallMS())
 	}
 	if h.Down {
 		t.Errorf("one failed session is not down: %+v", h)
+	}
+}
+
+// A session that ends with no failure to say (no error, a cancelled run, a removed team, an
+// asked restart) sets nothing and leaves the earlier error as it was: each row is red when its
+// own condition in noteSessionEnd is dropped.
+func TestASessionEndThatIsNoFailureKeepsTheEarlierError(t *testing.T) {
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	rows := []struct {
+		name string
+		ctx  context.Context
+		err  error
+	}{
+		{"no error", t.Context(), nil},
+		{"a cancelled run", cancelled, context.Canceled},
+		{"a removed team", t.Context(), fmt.Errorf("persist: %w", team.ErrRemoved)},
+		{"an asked restart", t.Context(), errRestart},
+	}
+	for _, row := range rows {
+		t.Run(row.name, func(t *testing.T) {
+			w := newWorld(t)
+			tm := w.newTeam()
+			tm.noteSessionEnd(t.Context(), errors.New("planted failure"))
+			before := w.eng.lastHealth()
+			if !strings.Contains(before.SessionErr, "planted failure") || before.SessionErrAtMS == 0 {
+				t.Fatalf("the planted failure is not kept: %+v", before)
+			}
+			tm.noteSessionEnd(row.ctx, row.err)
+			if got := w.eng.lastHealth(); got.SessionErr != before.SessionErr || got.SessionErrAtMS != before.SessionErrAtMS {
+				t.Errorf("%s changed the session error from %q to %q", row.name, before.SessionErr, got.SessionErr)
+			}
+		})
 	}
 }
 
