@@ -37,11 +37,13 @@ func TestALookNamesTheRequestDeadlineItWouldFire(t *testing.T) {
 		{"a sync in flight whose limit the look does not reach", []string{syncArmed}, early, ""},
 		{
 			"a request that finished before the look",
-			[]string{syncArmed, "cancelled due 1h0m55s, the fake at 1h0m52s"}, late, "",
+			[]string{syncArmed, "cancelled due 1h0m55s, the fake at 1h0m52s"},
+			late, "",
 		},
 		{
 			"a deadline that already fired",
-			[]string{syncArmed, "fired due 1h0m55s, the fake at 1h0m55s"}, late, "",
+			[]string{syncArmed, "fired due 1h0m55s, the fake at 1h0m55s"},
+			late, "",
 		},
 		{"a timer of the verdict loop is not a request deadline", []string{verdictOne}, late, ""},
 	}
