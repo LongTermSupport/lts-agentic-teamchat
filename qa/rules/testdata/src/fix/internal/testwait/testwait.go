@@ -34,12 +34,14 @@ func (c *Counter) Add() { c.n++ }
 // Await blocks until the count is at least n, for at most bound.
 func (c *Counter) Await(tb testing.TB, n int, bound time.Duration) bool {
 	tb.Helper()
-	_ = bound
-	return c.n >= n
+	return c.Within(n, bound)
 }
 
 // Within blocks until the count is at least n, for at most d.
 func (c *Counter) Within(n int, d time.Duration) bool {
-	_ = d
+	if c.n >= n {
+		return true
+	}
+	<-time.After(d)
 	return c.n >= n
 }

@@ -2,10 +2,15 @@
 // condition, with no bound of its own.
 package leakcheck
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
-// Poll stands in for the kit's Poll.
+// Poll stands in for the kit's Poll: it waits for the condition by sleeping between looks.
 func Poll(tb testing.TB, cond func() bool) {
 	tb.Helper()
-	cond()
+	for !cond() {
+		<-time.After(time.Millisecond)
+	}
 }
