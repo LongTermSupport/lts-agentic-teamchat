@@ -30,7 +30,11 @@ loop did not return to its clock for five real seconds after a look that fired o
 and the only timer armed was the connection loop's one second backoff; in five the loop's own timer
 had been armed and cancelled at the same instant. So the loop is held after a look, or its session
 ended and the next one waits for the clock to move: a possible defect of the product or of how the
-test moves the clock, not of the bound, and no longer or earlier move is the fix.
+test moves the clock, not of the bound, and no longer or earlier move is the fix. If the dump shows
+the session ended and the next one waiting for a move of the clock, the question is why the session
+ended (a request deadline on the fake clock passing during a real round trip is made by the test, but
+only if the log says so); the fix is then in the test only if the product's own behaviour on a
+deadline is right, which a reader of the product code, not of the test, must say.
 
 ## Goals
 
