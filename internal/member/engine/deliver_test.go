@@ -423,12 +423,20 @@ func TestTheAwaitingEntryIsPersistedBeforeTheUserLine(t *testing.T) {
 		s := dw.e.teams[a].store
 		return len(s.Awaiting) == 1 && s.Awaiting[0].Written == state.WrittenYes
 	})
-	mu.Lock()
-	defer mu.Unlock()
-	checkPhases(t, got, state.Awaiting{
-		Nonce: nonce, IDs: []string{evID(1)}, Transcript: state.TranscriptMark{Path: dw.transcript, Offset: size},
-		AtMS: dw.clk.Boot().Milliseconds(), Written: state.WrittenUnknown,
-	})
+	// The lock guards the map the callback fills, and is held for the check alone: the store and
+	// the status are read after it, since reading them waits on the engine's goroutine, which is
+	// the one that runs the callback and takes the same lock.
+	func() {
+		mu.Lock()
+		defer mu.Unlock()
+		checkPhases(t, got, state.Awaiting{
+			Nonce:      nonce,
+			IDs:        []string{evID(1)},
+			Transcript: state.TranscriptMark{Path: dw.transcript, Offset: size},
+			AtMS:       dw.clk.Boot().Milliseconds(),
+			Written:    state.WrittenUnknown,
+		})
+	}()
 	s := dw.store(a)
 	if len(s.Ledger) != 1 || s.Ledger[0].ID != evID(1) || s.Ledger[0].From != alice(a) || s.Ledger[0].Item != records.KindHuman {
 		t.Fatalf("the ledger: %+v", s.Ledger)
