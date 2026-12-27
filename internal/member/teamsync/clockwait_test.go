@@ -96,7 +96,7 @@ func (w *world) awaitDue(d time.Duration, fn string) {
 	if err := awaitDueWithin(w.clk, clockWaitBound, d, fn); err != nil {
 		msg := clockWaitFailure(err, w.clk, w.verdictTeam, d, lines(12))
 		if os.Getenv("TEAMSYNC_CLOCK_DUMP") != "" {
-			msg += "\n" + requestLines(w.srv.Requests(), 12) + goroutineFrames()
+			msg += "\n" + deadlineLines(w.clk.Trace(256)) + requestLines(w.srv.Requests(), 12) + goroutineFrames()
 		}
 		check(w.t, errors.New(msg))
 	}
@@ -109,6 +109,36 @@ func clockWaitFailure(err error, clk *clock.Fake, tm *Team, d time.Duration, tra
 	armed, aerr := clk.Armed(d)
 	return fmt.Sprintf("%v; the world stood: %d timers armed, one due %v from now: %v (%v), the fake at %v; %s;\nthe fake's own record, last %d, oldest first:\n  %s%s",
 		err, clk.Waiters(), d, armed, aerr, clk.Mono(), teamState(tm), clockRecordLines, strings.Join(clk.Trace(clockRecordLines), "\n  "), sampled(trace))
+}
+
+// deadlineLines says, for each request deadline the client armed on the fake clock (the timers armed
+// at client.go), whether it fired, was cancelled by the request finishing, or is still armed, read
+// from the fake's own record by its due time. A repro aid of Plan 00035, removed in the fix commit.
+func deadlineLines(trace []string) string {
+	var b strings.Builder
+	b.WriteString("the request deadlines the client armed, and what became of each:\n")
+	for i, line := range trace {
+		if !strings.Contains(line, " at client.go:") {
+			continue
+		}
+		due, _, _ := strings.Cut(strings.TrimPrefix(line, "armed due "), " ")
+		_, afterIn, _ := strings.Cut(line, "(in ")
+		span, _, _ := strings.Cut(afterIn, ")")
+		_, at, _ := strings.Cut(line, "the fake at ")
+		fate := "still armed"
+		for _, later := range trace[i+1:] {
+			if rest, ok := strings.CutPrefix(later, "fired due "+due+","); ok {
+				fate = "fired at " + strings.TrimPrefix(rest, " the fake at ")
+				break
+			}
+			if rest, ok := strings.CutPrefix(later, "cancelled due "+due+","); ok {
+				fate = "cancelled at " + strings.TrimPrefix(rest, " the fake at ")
+				break
+			}
+		}
+		fmt.Fprintf(&b, "  deadline of %s armed at %s: %s\n", span, at, fate)
+	}
+	return b.String()
 }
 
 // requestLines is the last n of the requests the fake homeserver received, oldest first, as method,
@@ -163,6 +193,33 @@ func TestTheRequestRecordNamesNoHeaderAndNoQueryValue(t *testing.T) {
 		if strings.Contains(got, not) {
 			t.Errorf("the record carries %q: %s", not, got)
 		}
+	}
+}
+
+// The deadline record names each request deadline the client armed on the fake clock, and what became
+// of it: fired, cancelled by the request finishing, or still armed.
+func TestTheDeadlineRecordSaysWhatBecameOfEachRequestDeadline(t *testing.T) {
+	trace := []string{
+		"armed due 1h0m45s (in 45s) at client.go:425, the fake at 1h0m0s",
+		"armed due 1h0m5s (in 5s) at verdicts.go:60, the fake at 1h0m0s",
+		"fired due 1h0m5s, the fake at 1h0m5s",
+		"armed due 1h0m20s (in 15s) at client.go:425, the fake at 1h0m5s",
+		"cancelled due 1h0m20s, the fake at 1h0m6s",
+		"fired due 1h0m45s, the fake at 1h0m45s",
+		"armed due 1h1m10s (in 15s) at client.go:425, the fake at 1h0m55s",
+	}
+	got := deadlineLines(trace)
+	for _, want := range []string{
+		"deadline of 45s armed at 1h0m0s: fired at 1h0m45s",
+		"deadline of 15s armed at 1h0m5s: cancelled at 1h0m6s",
+		"deadline of 15s armed at 1h0m55s: still armed",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the record does not say %q: %s", want, got)
+		}
+	}
+	if strings.Contains(got, "verdicts.go") {
+		t.Errorf("the record carries a timer that is not a request deadline: %s", got)
 	}
 }
 
