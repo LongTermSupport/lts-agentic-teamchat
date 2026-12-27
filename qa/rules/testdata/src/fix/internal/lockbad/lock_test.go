@@ -251,3 +251,20 @@ func TestUnlockInASwitchCase(t *testing.T) {
 	}
 	<-ready
 }
+
+func receiveOne(ch chan int) int { return <-ch }
+
+func viaOne(ch chan int) int { return receiveOne(ch) }
+
+func viaTwo(ch chan int) int { return viaOne(ch) }
+
+func viaThree(ch chan int) int { return viaTwo(ch) }
+
+// A wait three calls down: a pass that follows two levels does not see it, a fixed point does.
+func TestLockAcrossAWaitThreeCallsDown(t *testing.T) {
+	var mu sync.Mutex
+	ready := make(chan int)
+	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	defer mu.Unlock()
+	viaThree(ready)
+}

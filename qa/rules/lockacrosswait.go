@@ -2,8 +2,10 @@ package rules
 
 import (
 	"go/ast"
+	"go/build"
 	"go/token"
 	"go/types"
+	"path/filepath"
 	"strings"
 
 	"golang.org/x/tools/go/analysis"
@@ -51,7 +53,12 @@ positive: a lock and a wait on different branches are reported when the unlock i
 block. It does not see a send (whether it waits depends on a capacity it does not know), a lock
 held into the next iteration of a loop, a block that ends in a panic, a wait through a function
 value or an interface method, or a wait in a package the run does not analyse, so a count of its
-reports is a lower bound.
+reports is a lower bound. The standard library's bodies are not read (a test's Fatal reaches a
+receive deep inside it and is no wait a lock is held across), so its calls are waits only by name
+(a wait group's Wait); a subtest run or a command's Wait is not seen. A fact is exported for a
+function of a non-test file only, since only those are imported. Whether a package of another
+module (the kit's poll) carries the fact is decided by the whole-tree run, not by the fixtures:
+the fixtures' stand-in is a model of it.
 
 How to fix: wait first and take the lock only to read what was seen, or release the lock before
 the wait.`,
@@ -93,6 +100,9 @@ func runLockAcrossWait(pass *analysis.Pass) (any, error) {
 		lockers:   map[*types.Func]bool{},
 		unlockers: map[*types.Func]bool{},
 		reported:  map[token.Pos]bool{},
+	}
+	if inStandardLibrary(pass) {
+		return noResult{}, nil
 	}
 	j.classify()
 	for _, f := range pass.Files {
@@ -137,7 +147,9 @@ func (j *lockJudge) classify() {
 			}
 			if _, found := j.findWait(fd.Body, nil); found {
 				j.waiters[fn] = true
-				j.pass.ExportObjectFact(fn, &waitsFact{Waits: true})
+				if !isTestFile(j.pass, j.fileOf(fd)) {
+					j.pass.ExportObjectFact(fn, &waitsFact{Waits: true})
+				}
 				changed = true
 			}
 		}
@@ -152,6 +164,28 @@ func (j *lockJudge) classify() {
 			j.unlockers[fn] = true
 		}
 	}
+}
+
+// fileOf is the file a declaration is in.
+func (j *lockJudge) fileOf(fd *ast.FuncDecl) *ast.File {
+	for _, f := range j.pass.Files {
+		if f.Pos() <= fd.Pos() && fd.End() <= f.End() {
+			return f
+		}
+	}
+	return nil
+}
+
+// inStandardLibrary is whether the package is one of the standard library's: its bodies are not
+// read, since a call such as a test's Fatal reaches a receive deep inside it and is not a wait
+// anyone holds a lock across; the wait group's Wait is the one standard wait known by name.
+func inStandardLibrary(pass *analysis.Pass) bool {
+	if len(pass.Files) == 0 {
+		return false
+	}
+	name := pass.Fset.File(pass.Files[0].Pos()).Name()
+	root := filepath.Join(build.Default.GOROOT, "src") + string(filepath.Separator)
+	return strings.HasPrefix(name, root)
 }
 
 // callsSync is whether the body calls a method of the sync package with one of the names.
