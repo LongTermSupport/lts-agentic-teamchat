@@ -55,6 +55,18 @@ func TestALookNamesTheRequestDeadlineItWouldFire(t *testing.T) {
 			[]string{syncArmed, verdictOne, "fired due 1h0m55s, the fake at 1h0m55s"},
 			sameDue, "1h0m55s",
 		},
+		{
+			// The same direction for a cancel: one cancel of two timers at one due.
+			"a verdict timer and a sync deadline share a due and one cancel is recorded",
+			[]string{syncArmed, verdictOne, "cancelled due 1h0m55s, the fake at 1h0m52s"},
+			sameDue, "1h0m55s",
+		},
+		{
+			// A shared due is named only when the look reaches it.
+			"a verdict timer and a sync deadline share a due the look does not reach",
+			[]string{syncArmed, verdictOne, "fired due 1h0m55s, the fake at 1h0m55s"},
+			early, "",
+		},
 	}
 	for _, c := range cases {
 		if got := deadlineAhead(c.trace, c.now, 5*time.Second); got != c.want {
