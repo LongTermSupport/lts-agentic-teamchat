@@ -93,3 +93,72 @@ func TestLockInAFunctionLiteral(t *testing.T) {
 	}
 	check()
 }
+
+// waitReady waits for the channel; it is the wait of the next tests, one call down.
+func waitReady(ch chan int) {
+	<-ch
+}
+
+// waitViaHelper waits by calling waitReady: two calls down.
+func waitViaHelper(ch chan int) {
+	waitReady(ch)
+}
+
+// The same hang spelled with a helper: a lock held across a call of a function of this package
+// whose body waits, one call down.
+func TestLockAcrossAHelperThatWaits(t *testing.T) {
+	var mu sync.Mutex
+	ready := make(chan int)
+	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	defer mu.Unlock()
+	waitReady(ready)
+}
+
+// And two calls down.
+func TestLockAcrossAHelperOfAHelperThatWaits(t *testing.T) {
+	var mu sync.Mutex
+	ready := make(chan int)
+	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	defer mu.Unlock()
+	waitViaHelper(ready)
+}
+
+type guarded struct {
+	sync.Mutex
+	n int
+}
+
+// An embedded mutex is a lock: the call is of the promoted method.
+func TestEmbeddedMutexAcrossAWait(t *testing.T) {
+	g := &guarded{}
+	ready := make(chan int)
+	g.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	defer g.Unlock()
+	<-ready
+}
+
+// A lock held through the sync.Locker interface is a lock.
+func TestLockerAcrossAWait(t *testing.T) {
+	var l sync.Locker = &sync.Mutex{}
+	ready := make(chan int)
+	l.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	defer l.Unlock()
+	<-ready
+}
+
+// A known false positive, pinned: the lock and the wait are on different branches and are never
+// held together, but the hold is read in source order from the Lock to the Unlock, which spans the
+// wait. The fix is the same order and always right, so the rule does not try to follow branches.
+func TestLockAndWaitOnDifferentBranches(t *testing.T) {
+	var mu sync.Mutex
+	ready := make(chan int)
+	locked := len(ready) == 0
+	if locked {
+		mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	} else {
+		<-ready
+	}
+	if locked {
+		mu.Unlock()
+	}
+}
