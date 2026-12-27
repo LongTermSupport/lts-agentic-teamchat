@@ -108,9 +108,13 @@ deadline is right, which a reader of the product code, not of the test, must say
   it, and it is not touched by this plan). Earlier heads of the two branches were red at the
   analyzers step, the sampler's findings, and on three at golangci. The flake, failed over total of
   the forge's attempts on the heads that reached the test step: 201f193e 1 of 1, 18e5eaa7 2 of 2
-  (the first attempt and its re-run), 29b771d2 0 of 1, fa2cf13e 0 of 1. Locally it fails about 1
-  run in 10, so a green run is the likelier outcome: nothing is called fixed or rarer from a
-  green run.
+  (the first attempt and its re-run), 29b771d2 0 of 1, fa2cf13e 0 of 1, 4843526a 0 of 1, 91a6ea04
+  1 of 1. Locally it fails about 1 run in 10, so a green run is the likelier outcome: nothing is
+  called fixed or rarer from a green run. The failure on 91a6ea04 (run 52096975544) printed the
+  session error: the same sync timeout text, the fake at 1h0m50s; the record ends with the verdict
+  loop's 5 s timer armed and cancelled in the same fake instant, the 1 s backoff timer armed, and
+  the 30 s and 15 s timers cancelled: the session ended in the instant after the loop armed its
+  timer. It is one more failing instance of that order; the passes' side is the owed run.
 
   The 200-run on a build with the failed-wait print carrying the session error: 183 pass, 17
   fail. In 17 of 17 failures the session error is the same text, the sync request timing out. The
@@ -126,10 +130,12 @@ deadline is right, which a reader of the product code, not of the test, must say
   aid code only, on the coordinator's word, with its test written first and the whole gate on its
   head before a reader reads it. The new record's test was seen red only as a compile error (the
   record did not exist): its green and three planted faults (the tail unbounded, the session error
-  dropped, the record printed without the variable) are owed after the local gate, and the last
-  is held by a test of the variable check itself. The class is not named from this. The three
-  passes where the 45 s deadline did not fire are no control (their session never ended); the control is a pass in which it
-  fired, beside a failure, at the same step. The hypothesis the next record can contradict: the
+  dropped, the record printed without the variable) are owed after the local gate. For the last,
+  the variable check is held by a test; the two callers' use of it is read in the diff and not
+  tested, since a caller that registered the cleanup unconditionally would not fail that test.
+  The class is not named from this. The three passes where the 45 s deadline did not fire are no
+  control (their session never ended); the control is a pass in which it fired, beside a failure,
+  at the same step. The hypothesis the next record can contradict: the
   verdict loop dies with the session, the session ends at the 45 s fire, and the test's wait for the
   next verdict timer comes after that end, with the backoff held until the test moves the clock,
   which it only does after the wait. It predicts that in a failure the order is session end, the
