@@ -2,13 +2,16 @@ package teamsync
 
 import (
 	"encoding/json"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
@@ -68,9 +71,13 @@ func TestAMailInRoomWhosePowerLevelsAreBrokenIsNeverFoundJoined(t *testing.T) {
 	check(t, err)
 	var mu sync.Mutex
 	var seen []string
+	// The callback is held at the gate until the check is under way, so the order the race could
+	// take is the order the test takes: the check first, then the callback.
+	gate := make(chan struct{})
 	tm := w.newTeam()
 	tm.onSideRoom = func(purpose string, rr team.ReportsRoom) {
 		if purpose == proto.PurposeMailIn {
+			<-gate
 			mu.Lock()
 			seen = append(seen, rr.State)
 			mu.Unlock()
@@ -80,11 +87,39 @@ func TestAMailInRoomWhosePowerLevelsAreBrokenIsNeverFoundJoined(t *testing.T) {
 	leakcheck.Poll(t, func() bool { return tm.MailInRoom().State == team.ReportsUntrusted })
 	mu.Lock()
 	defer mu.Unlock()
+	close(gate)
 	if slices.Contains(seen, team.ReportsJoined) {
 		t.Errorf("the room was found joined on the way to untrusted: %v", seen)
 	}
-	// The state is set before the line is written, so the line is waited for.
-	leakcheck.Poll(t, func() bool { return strings.Contains(w.log.String(), "the mail-in room fails its") })
+	// The state is set before the line is written, and the line only after the callback returns, so
+	// the line is waited for, within a bound that ends in a named failure.
+	if !logWritten(t, w, "the mail-in room fails its", 30*time.Second) {
+		t.Fatal("the mail-in room's check line was not written within the bound")
+	}
+}
+
+// logWritten waits, within d, for the world's log to hold text, and says whether it did. It looks
+// from a goroutine of its own, so that the bound is a channel the test selects on.
+func logWritten(t *testing.T, w *world, text string, d time.Duration) bool {
+	t.Helper()
+	found := make(chan struct{})
+	go func() {
+		for !strings.Contains(w.log.String(), text) {
+			select {
+			case <-t.Context().Done():
+				return
+			default:
+				runtime.Gosched()
+			}
+		}
+		close(found)
+	}()
+	select {
+	case <-found:
+		return true
+	case <-testwait.DoneWithin(t, d):
+		return false
+	}
 }
 
 // The room seat's sync names mail-in only after the room is found joined and verified, and then
