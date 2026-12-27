@@ -411,6 +411,31 @@ message of this work say "suspected" for it and say "shown" only after that.
   Open, its own small unit, not this plan's fix; the failed-wait print prints that text. Its
   trigger: the next change to the matrix package's tests, or the removal of this plan's print.
 
+### Phase 3: wait-tests that stall on the gate
+
+Two teamsync tests fail the gate on a sha that no change of ours touched, and they are two
+defects until a run shows one cause. Neither fix is claimed to cover the other. Each task is its
+own fixture first, seen red by run id, its cause suspected until a dump or a record shows it,
+then the fix, then a plant. The rule of Plan 00037 passed its analyzers step in every job run of
+the tree that carried these two failures (run 52181481703, both attempts, both architectures);
+that is all this plan says of it.
+
+- [ ] ⬜ **Task 3.1**: `TestAFileThatStaysUnreadableIsPostedAsUnreadable` fails at 90 s. Red on
+  main's own sha: runs 52145612848 (arm job) and 52144485084 (amd64 job); green on the same sha:
+  52148163995, 52147234278, 52143910774; red on both architectures in the first attempt of
+  52181481703, in a tree that does not touch this test. A failed assertion, not a hang, so it has
+  no goroutine dump: the record to look for is the failed-wait print's own lines in those logs.
+  Cause suspected, not shown. Fixture first, then the fix; the unit is this test alone.
+- [ ] ⬜ **Task 3.2**: `TestTheAnnounceIsPostedAgainEachPeriod` stalls to the five-minute
+  watchdog. Seen in the second attempt of run 52181481703 (amd64 job 161365506514, passed on the
+  arm job) and in Task 2.9's earlier runs. The watchdog's dump of that run, read as lines and not
+  as a cause: the test goroutine waits in `announceLands`'s wait (`announce_test.go:86`, called
+  from `:160`) and the test's own reader goroutine of waits and polls (`:145`) is in its select; the team's loop
+  is in its select at `teamsync.go:444`, the hold that follows a session's end, called from
+  `teamsync.go:351`. That matches Task 2.9's reading and is not a cause: cause suspected until a
+  fixture is red on it. Fixture first, then the fix; the unit is this test alone, and it does not
+  claim to cover Task 3.1.
+
 ## Success Criteria
 
 - [ ] The failure is reproduced and explained before any fix.
