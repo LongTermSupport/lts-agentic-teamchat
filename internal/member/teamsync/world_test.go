@@ -137,12 +137,13 @@ func buildWorld(t *testing.T, comms bool) *world {
 			t.Errorf("close: %v", err)
 		}
 	})
-	if os.Getenv("TEAMSYNC_CLOCK_DUMP") != "" {
-		// A repro aid of Plan 00035, removed in the fix commit: one line per run, pass or fail.
-		t.Cleanup(func() { fmt.Fprintln(os.Stderr, runLine(t.Name(), clk.Trace(256))) })
-	}
 	w := emptyWorld(t, srv.URL())
 	w.clk, w.srv, w.puts, w.comms = clk, srv, puts, comms
+	if os.Getenv("TEAMSYNC_CLOCK_DUMP") != "" {
+		// A repro aid of Plan 00035, removed in the fix commit: the record of every run, pass or
+		// fail, and only with the variable set.
+		t.Cleanup(func() { fmt.Fprint(os.Stderr, runRecord(t.Name(), clk.Trace(256), w.verdictTeam)) })
+	}
 	srv.AddUser(proto.AdminLocalpart, "pw", true)
 	for _, local := range accounts {
 		srv.AddUser(local, "pw", false)

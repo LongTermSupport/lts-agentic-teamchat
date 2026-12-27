@@ -106,19 +106,25 @@ deadline is right, which a reader of the product code, not of the test, must say
   the wiring end-to-end test of an absent session on the other (its wait is a poll bounded by a
   real 30 s timer; the sender's status showed the receipt in state none; no cause is named for
   it, and it is not touched by this plan). Earlier heads of the two branches were red at the
-  analyzers step, the sampler's findings, and on three at golangci.
+  analyzers step, the sampler's findings, and on three at golangci. The flake, failed over total of
+  the forge's attempts on the heads that reached the test step: 201f193e 1 of 1, 18e5eaa7 2 of 2
+  (the first attempt and its re-run), 29b771d2 0 of 1, fa2cf13e 0 of 1. Locally it fails about 1
+  run in 10, so a green run is the likelier outcome: nothing is called fixed or rarer from a
+  green run.
 
   The 200-run on a build with the failed-wait print carrying the session error: 183 pass, 17
   fail. In 17 of 17 failures the session error is the same text, the sync request timing out. The
   fake clock stood at 1h0m45s in 3 failures, 1h0m50s in 8 and 1h0m55s in 6, and in each the
   backoff's 1 s timer was armed at that instant: the session had ended; that the verdict loop,
   which is taken to belong to the session, ended with it is the hypothesis below, and no line of
-  code is cited here that ties the loop's life to the session. The request deadline of 45 s (the sync's) fired in all 17 failures and
-  in 180 of the 183 passes, and one of 15 s fired in 12 of the 17: the fire does not separate a
-  failure from a pass and is not the cause. Not read: what a pass does after that fire. A pass
-  prints no record, so whether its session also ends, and what follows the end, is unread; the
-  next repeat prints the record and the session error for every run, aid code only, on the
-  coordinator's word. The class is not named from this. The three passes where the 45 s deadline
+  code is cited here that ties the loop's life to the session. The request deadline of 45 s (the
+  sync's) fired in all 17 failures and in 180 of the 183 passes, and one of 15 s fired in 12 of
+  the 17: the fire does not separate a failure from a pass and is not the cause. Not read: what a
+  pass does after that fire. A pass printed no record, so whether its session also ends, and what
+  follows the end, is unread; the next repeat prints, for every run and only with the dump
+  variable set, the run line, at most 40 events from the first 45 s fire, and the session error,
+  aid code only, on the coordinator's word, with its test written first and the whole gate on its
+  head before a reader reads it. The class is not named from this. The three passes where the 45 s deadline
   did not fire are no control (their session never ended); the control is a pass in which it
   fired, beside a failure, at the same step. The hypothesis the next record can contradict: the
   verdict loop dies with the session, the session ends at the 45 s fire, and the test's wait for the
@@ -164,6 +170,10 @@ deadline is right, which a reader of the product code, not of the test, must say
   no value, token or header), with its own test first and the report's field table updated to carry
   it instead of saying why not. Open, and decided by the owner of the report's shape before it is
   built; until then only a test reads the field.
+- [ ] ⬜ **Task 2.5**: The matrix error text carries no query value by construction (its type has
+  no query field and its doc says the path is as sent, never the query); a row of the matrix
+  package's tests that plants a query value and shows it absent from the error's text holds that.
+  Open, its own small unit, not this plan's fix; the failed-wait print prints that text.
 
 ## Success Criteria
 

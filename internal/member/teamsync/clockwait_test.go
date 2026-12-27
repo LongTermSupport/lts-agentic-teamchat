@@ -163,6 +163,17 @@ func tailFromFirstFire(trace []string, n int) string {
 	return fmt.Sprintf("the last %d of %d events from the first 45s deadline fire:\n  %s\n", len(shown), len(events), strings.Join(shown, "\n  "))
 }
 
+// runRecord is what the dump prints for every run, pass or fail, once the variable is set: the run
+// line, the last events of the record from the first 45 s deadline fire (at most runTailLines) and the
+// session error the team held, so a pass is read beside a failure. A repro aid of Plan 00035,
+// removed in the fix commit.
+func runRecord(name string, trace []string, tm *Team) string {
+	return runLine(name, trace) + "\n" + tailFromFirstFire(trace, runTailLines) + sessionEnd(tm) + "\n"
+}
+
+// runTailLines bounds the tail runRecord prints for a run.
+const runTailLines = 40
+
 // runLine is one line for a run, pass or fail: what became of the first 45 s request deadline,
 // and the 30 s timers the fake held, from its own record. A repro aid of Plan 00035,
 // removed in the fix commit.
@@ -433,6 +444,45 @@ func TestTheTailNamesTheEventsFromTheFirstDeadlineFire(t *testing.T) {
 	}
 	if none := tailFromFirstFire(trace[:3], 3); !strings.Contains(none, "no 45s deadline fired in the record") {
 		t.Errorf("a record with no fire does not say so: %s", none)
+	}
+}
+
+// The record of every run, pass or fail, says the run line, the last events from the first 45 s
+// deadline fire, bounded, and the session error the team held at its end, so a pass can be set
+// beside a failure at the same step.
+func TestTheRunRecordHoldsTheRunLineTheTailAndTheSessionErrorForEveryRun(t *testing.T) {
+	trace := []string{
+		"armed due 1h0m45s (in 45s) at client.go:425, the fake at 1h0m0s",
+		"fired due 1h0m45s, the fake at 1h0m45s",
+		"armed due 1h0m46s (in 1s) at teamsync.go:454, the fake at 1h0m45s",
+		"advance by 5s, the fake at 1h0m50s",
+	}
+	ended := &Team{}
+	ended.health.SessionErr, ended.health.SessionErrAtMS = "planted session failure", 77
+	got := runRecord("TestX", trace, ended)
+	for _, want := range []string{
+		"RUN TestX",
+		"the last 3 of 3 events from the first 45s deadline fire",
+		"armed due 1h0m46s (in 1s) at teamsync.go:454",
+		`the last session error: "planted session failure" at wall 77 ms`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the run record does not say %q: %s", want, got)
+		}
+	}
+	quiet := runRecord("TestY", trace[:1], &Team{})
+	for _, want := range []string{"RUN TestY", "no 45s deadline fired in the record", "the last session error: none"} {
+		if !strings.Contains(quiet, want) {
+			t.Errorf("the record of a quiet run does not say %q: %s", want, quiet)
+		}
+	}
+	long := make([]string, 0, 200)
+	long = append(long, trace[0], trace[1])
+	for range 150 {
+		long = append(long, "advance by 5s, the fake at 1h0m50s")
+	}
+	if lines := strings.Count(runRecord("TestZ", long, nil), "\n"); lines > 60 {
+		t.Errorf("a record of %d lines is not bounded to a few dozen", lines)
 	}
 }
 
