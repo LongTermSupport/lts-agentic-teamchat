@@ -80,6 +80,18 @@ func TestHelperThatReleases(t *testing.T) {
 	leakcheck.Poll(t, func() bool { return r.count() > 0 })
 }
 
+// A Lock and its Unlock in a nested block, with a wait after the block: the Unlock is in the Lock's
+// own block, so the hold ends there and does not go on into the enclosing block.
+func TestLockAndUnlockInANestedBlockThenAWait(t *testing.T) {
+	var mu sync.Mutex
+	ready := make(chan int)
+	if len(ready) == 0 {
+		mu.Lock()
+		mu.Unlock()
+	}
+	<-ready
+}
+
 // A lock in a file that is not a test file is not judged: see lockother.go in this package.
 func TestAnotherWaitGroupUse(t *testing.T) {
 	var wg sync.WaitGroup
