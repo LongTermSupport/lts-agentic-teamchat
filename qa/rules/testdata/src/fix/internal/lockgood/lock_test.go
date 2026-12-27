@@ -5,9 +5,19 @@ import (
 	"testing"
 	"time"
 
+	"fix/internal/nowait"
 	"fix/internal/testwait"
 	"fix/testkit/leakcheck"
 )
+
+// A helper of another package whose body does not wait is not a wait, whatever it is called.
+func TestLockAcrossAHelperOfAnotherPackageThatDoesNotWait(t *testing.T) {
+	var mu sync.Mutex
+	ch := make(chan int, 1)
+	mu.Lock()
+	defer mu.Unlock()
+	nowait.Note(ch, 1)
+}
 
 type recorder struct {
 	mu   sync.Mutex

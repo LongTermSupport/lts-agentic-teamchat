@@ -11,14 +11,29 @@ import (
 // reported, so a count by the rule is a lower bound. A later rule that sees it fails this fixture,
 // and its want is written then.
 
-// A wait made by a function of another package: the rule follows calls to the functions of the
-// package it is judging only.
-func TestLockAcrossAWaitInAnotherPackage(t *testing.T) {
+// A wait made through a function value: the callee is not known by name, so the call is not
+// followed.
+func TestLockAcrossAWaitThroughAFunctionValue(t *testing.T) {
 	var mu sync.Mutex
+	ready := make(chan int)
+	wait := waithelp.WaitFor
+	mu.Lock()
+	defer mu.Unlock()
+	wait(ready)
+}
+
+type waiter interface{ Wait(ch chan int) }
+
+// A wait made through an interface method: the dynamic callee is not known.
+func TestLockAcrossAWaitThroughAnInterface(t *testing.T) {
+	var mu sync.Mutex
+	var w waiter
 	ready := make(chan int)
 	mu.Lock()
 	defer mu.Unlock()
-	waithelp.WaitFor(ready)
+	if w != nil {
+		w.Wait(ready)
+	}
 }
 
 // A send is not judged: whether it waits depends on the channel's capacity, which the rule does

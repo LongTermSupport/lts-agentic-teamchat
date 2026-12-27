@@ -6,8 +6,19 @@ import (
 	"time"
 
 	"fix/internal/testwait"
+	"fix/internal/waithelp"
 	"fix/testkit/leakcheck"
 )
+
+// A wait made by a function of another package, known by what its body does (an analysis fact),
+// not by a name.
+func TestLockAcrossAWaitInAnotherPackage(t *testing.T) {
+	var mu sync.Mutex
+	ready := make(chan int)
+	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	defer mu.Unlock()
+	waithelp.WaitFor(ready)
+}
 
 type recorder struct {
 	mu   sync.Mutex
