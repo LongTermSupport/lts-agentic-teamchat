@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime/pprof"
 	"slices"
 	"strings"
 	"sync"
@@ -90,7 +91,11 @@ func (w *world) awaitDue(d time.Duration, fn string) {
 		lines = trace.last
 	}
 	if err := awaitDueWithin(w.clk, clockWaitBound, d, fn); err != nil {
-		check(w.t, errors.New(clockWaitFailure(err, w.clk, w.verdictTeam, d, lines(12))))
+		msg := clockWaitFailure(err, w.clk, w.verdictTeam, d, lines(12))
+		if os.Getenv("TEAMSYNC_CLOCK_DUMP") != "" {
+			msg += "\n" + goroutineFrames()
+		}
+		check(w.t, errors.New(msg))
 	}
 }
 
@@ -101,6 +106,32 @@ func clockWaitFailure(err error, clk *clock.Fake, tm *Team, d time.Duration, tra
 	armed, aerr := clk.Armed(d)
 	return fmt.Sprintf("%v; the world stood: %d timers armed, one due %v from now: %v (%v), the fake at %v; %s;\nthe fake's own record, last %d, oldest first:\n  %s%s",
 		err, clk.Waiters(), d, armed, aerr, clk.Mono(), teamState(tm), clockRecordLines, strings.Join(clk.Trace(clockRecordLines), "\n  "), sampled(trace))
+}
+
+// goroutineFrames is where every goroutine of the test process stands, as function names and file and
+// line only (the goroutine profile at debug level 1 carries no argument values and no environment), so
+// a clock wait that never ends shows what each goroutine of the code under test waits on. It is a repro
+// aid of Plan 00035, printed only when TEAMSYNC_CLOCK_DUMP is set, and removed in the fix commit.
+func goroutineFrames() string {
+	var b strings.Builder
+	if err := pprof.Lookup("goroutine").WriteTo(&b, 1); err != nil {
+		return fmt.Sprintf("the goroutine profile could not be written: %v", err)
+	}
+	return "goroutines at the failed wait:\n" + b.String()
+}
+
+// The goroutine dump names the function a goroutine stands in and its file, and carries no argument
+// values.
+func TestTheGoroutineDumpNamesWhereGoroutinesStand(t *testing.T) {
+	got := goroutineFrames()
+	for _, want := range []string{"goroutines at the failed wait", "TestTheGoroutineDumpNamesWhereGoroutinesStand", "clockwait_test.go"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the dump does not say %q", want)
+		}
+	}
+	if strings.Contains(got, "(0x") {
+		t.Error("the dump carries argument values")
+	}
 }
 
 // clockRecordLines is how many of the fake's own recorded events a failed clock wait prints.

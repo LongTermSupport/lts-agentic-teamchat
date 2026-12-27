@@ -25,6 +25,13 @@ late, or never armed, because the loop was held up by the join, not by the clock
 of the product, not only of the test. Task 1.1 separates them: whether the timer was late or never armed, and
 what a join does to the loop's timer. The failure is reproduced first, then the class and the fix.
 
+What the repeats show so far (5 second bound, 10 failures of 200, load 8 to 14, alone): in each, the
+loop did not return to its clock for five real seconds after a look that fired or was released early,
+and the only timer armed was the connection loop's one second backoff; in five the loop's own timer
+had been armed and cancelled at the same instant. So the loop is held after a look, or its session
+ended and the next one waits for the clock to move: a possible defect of the product or of how the
+test moves the clock, not of the bound, and no longer or earlier move is the fix.
+
 ## Goals
 
 - The failure reproduced by the one test repeated under load, seen red with a planted late arm.
@@ -55,7 +62,11 @@ what a join does to the loop's timer. The failure is reproduced first, then the 
   rule says a test fails with the event's name and the state it saw; a trace of the changes seen
   since the wait began (the last twelve lines), sampled only when an environment variable is set,
   since it takes the very mutex the race is about; and the bound read from an environment variable.
-  The trace and both variables are repro aids only, removed in the fix commit (a bound any
+  A goroutine dump (function names and file and line only, no values) is printed at the failed wait
+  when a third variable is set, to name where the loop stands: whether its goroutine exists at all
+  (a session that ended takes its verdict loop with it, and the next waits for the clock to move),
+  or waits on a lock or a channel, and who holds it. The trace, the dump and all three variables
+  are repro aids only, removed in the fix commit (a bound any
   environment can shorten makes a flaky suite; the fix is an event wait, no shortened or raised
   bound). The baseline stands: 9 of 200. The traced repeats wait for the kit fake's own record (each
   arm with its due time, each cancel, each advance, in order under the fake's lock, printed on a
@@ -63,7 +74,7 @@ what a join does to the loop's timer. The failure is reproduced first, then the 
   microseconds apart. Then repeat the one test with a 5 second bound, one job at a time on the
   coordinator's word: 200 with the state print alone, then 200 with the record, and write both rates
   here. Write which hypothesis the printed state and the record separate, from the order of arms and
-  moves. To do in the fix commit: remove the sampler and both repro variables, since the kit's
+  moves. To do in the fix commit: remove the sampler, the dump and the three repro variables, since the kit's
   record replaces the sampler (ticked here when done). If a plant of a late arm is the only red, it shows the wait-and-move pair can be pulled
   apart, not that hypothesis (2) is false: the class and the fix stand either way and (2), if not
   excluded, is written down as open and not dropped by the non-goal. The earlier announce test's red
