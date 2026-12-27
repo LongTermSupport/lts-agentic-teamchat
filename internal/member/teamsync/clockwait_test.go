@@ -87,7 +87,7 @@ func (w *world) awaitDue(d time.Duration, fn string) {
 	if err := awaitDueWithin(w.clk, clockWaitBound, d, fn); err != nil {
 		msg := clockWaitFailure(err, w.clk, w.verdictTeam, d)
 		if dumpAsked(os.LookupEnv) {
-			msg +="\n" + deadlineLines(w.clk.Trace(256)) + tailFromFirstFire(w.clk.Trace(256), 40) + requestLines(w.srv.Requests(), 12) + goroutineFrames()
+			msg += "\n" + deadlineLines(w.clk.Trace(256)) + tailFromFirstFire(w.clk.Trace(256), 40) + requestLines(w.srv.Requests(), 12) + goroutineFrames()
 		}
 		check(w.t, errors.New(msg))
 	}
