@@ -216,6 +216,31 @@ deadline is right, which a reader of the product code, not of the test, must say
   (the record registered without the variable) is held by the dumpAsked test; its two callers'
   use is read in the diff, not tested.
 
+  The topic differs from main in three things: the kit's v0.19.0 (go.mod, go.sum), Task 2.2's
+  product change and its tests, and the aid code. The first control, C1 (branch
+  ci/ctl-topic-noaid-27, head 8f66fc03, parent 6ee978ef), is the topic with three test files
+  restored to main's blobs, byte for byte: the aid code is gone and the kit bump and Task 2.2 stay.
+  The cut removes only print and repro code: the wait helper `awaitDueWithin` has the same body
+  on both, `awaitDue` differs only in what it prints on a failure, and the bound is 90 s on both
+  when the environment variable is unset. Two limits, read from the cut and not shown to matter: C1
+  also removes 8 tests of the package, so its run has fewer tests and another timing; and the
+  topic's change of `clockWaitBound` from a constant to a variable read from the environment is
+  part of what C1 reverts.
+
+  C1's six dispatched runs of the existing CI workflow, by run id and test: 52120492134 pass;
+  52120495655 the flaky test, amd64; 52132084612 the flaky test, both jobs;
+  52132088340 TestTheAnnounceIsPostedAgainEachPeriod, amd64; 52133903042 the flaky test, amd64;
+  52133906388 the package's watchdog ending TestABacklogDeeperThanOnePassReadsStillDrainsInOrder
+  after 5 minutes, amd64. So C1 failed on 5 of 6 runs and the flaky test on 3 of 6; main failed on
+  2 of 6, another test and never the flaky one; the topic on 3 of 6. Extra runs, named so and not
+  counted in the six: the push runs of the same head, 52120364532 pass and 52120364628 pass
+  (unpaired, no main run beside them), and two dispatches made beyond the six by mistake,
+  52135668313 pass and 52135672293 the flaky test, amd64. Six runs a side cannot tell these
+  apart or together. What the counts do show: dropping the aid code does not make the topic green,
+  so the aid code is not the cause of the flaky test. What is suspected and not shown: that these
+  are wait tests under the forge's timing; no timing was measured. The next fact is the second
+  control, C2a, main with only the kit bump.
+
   Root problem and what stops it coming back are written after this task, from its result.
 
 ### Phase 2: the class and the fix
