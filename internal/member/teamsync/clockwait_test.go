@@ -99,8 +99,19 @@ func (w *world) awaitDue(d time.Duration, fn string) {
 // and the last lines of the trace of changes seen since the wait began.
 func clockWaitFailure(err error, clk *clock.Fake, tm *Team, d time.Duration, trace []string) string {
 	armed, aerr := clk.Armed(d)
-	return fmt.Sprintf("%v; the world stood: %d timers armed, one due %v from now: %v (%v), the fake at %v; %s; trace of changes:\n  %s",
-		err, clk.Waiters(), d, armed, aerr, clk.Mono(), teamState(tm), strings.Join(trace, "\n  "))
+	return fmt.Sprintf("%v; the world stood: %d timers armed, one due %v from now: %v (%v), the fake at %v; %s;\nthe fake's own record, last %d, oldest first:\n  %s%s",
+		err, clk.Waiters(), d, armed, aerr, clk.Mono(), teamState(tm), clockRecordLines, strings.Join(clk.Trace(clockRecordLines), "\n  "), sampled(trace))
+}
+
+// clockRecordLines is how many of the fake's own recorded events a failed clock wait prints.
+const clockRecordLines = 40
+
+// sampled is the sampled trace, when the repro variable asked for one, as the lines to append.
+func sampled(trace []string) string {
+	if len(trace) == 0 {
+		return ""
+	}
+	return "\nsampled changes:\n  " + strings.Join(trace, "\n  ")
 }
 
 // teamState is the meta room's state and whether a loop holds a join channel, read without blocking: a
