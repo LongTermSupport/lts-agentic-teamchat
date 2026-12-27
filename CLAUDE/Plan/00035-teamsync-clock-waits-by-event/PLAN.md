@@ -9,14 +9,19 @@
 
 One test of the member sync package waits for a timer of the verdict loop to be armed and, on a slow
 arm runner, was not seen armed within its 90 second bound: it failed once on the main branch's CI and
-passed on the rerun of the same commit. It is the second red of one family: a test whose wait on the
-fake clock depends on how fast the runner is (the first is the announce test). The test waits for a
-timer due at a given time and then moves the clock; any step of that pair that the runner delays by
-more than the loop's own steps reads as a missing timer.
+passed on the rerun of the same commit. The family it may belong to is a test whose wait on the fake
+clock depends on how fast the runner is; an earlier red of the announce test is the other member
+claimed, and that claim has no run named yet: Task 1.1 names the run (id and head) or the claim is
+dropped. The test waits for a timer due at a given time and then moves the clock; any step of that
+pair that the runner delays reads as a missing timer.
 
-The root is not yet known. What the failed log shows is that the loop had made eleven of its looks and
-the twelfth timer was not seen armed; what the code allows is a look released early by a join of any
-side room (`sideWake`), which re-arms the timer between the test's wait and its move. This plan
+The root is not yet known, and two hypotheses stand. What the failed log shows is that the loop had
+made eleven of its looks and the twelfth timer was not seen armed, and that the same log says the
+kit announce was kept and posted again after a backoff because the meta room was not yet joined.
+(1) A look released early by a join of any side room (`sideWake`) re-arms the loop's timer between the
+test's wait and its move. (2) The runner was slow to join the meta room, so the loop's timer was late,
+or never armed, because the loop was held up by the join, not by the clock. Task 1.1 separates them:
+whether the timer was late or never armed, and what a join does to the loop's timer. This plan
 reproduces the failure first, under load, then fixes the class, not the instance.
 
 ## Goals
@@ -25,6 +30,7 @@ reproduces the failure first, under load, then fixes the class, not the instance
 - The class named from the reproduction, with a detector proved red on every instance in the package.
 - Every wait of the package's tests on the fake clock goes through one wait that names what it waits
   for and does not depend on the runner's speed.
+- A reproduction that stands even when luck does not give a failure.
 
 ## Non-Goals
 
@@ -38,7 +44,12 @@ reproduces the failure first, under load, then fixes the class, not the instance
 
 - [ ] ⬜ **Task 1.1**: Repeat the one test under load, in the one package, and say whether it fails and
   at which wait; with a planted late arm of the loop's timer the failure is seen red for the right
-  reason. Root problem and what stops it coming back are written after this task, from its result.
+  reason. The repeats are one job at a time, on the coordinator's word and, overnight, on the
+  operator's (heavy host work). If the test does not fail in 200 repeats under load, the planted late
+  arm seen red stands as the reproduction, and the class is named from the plant: a wait on a
+  fake-clock timer whose wait-and-move pair a delay can pull apart; not from luck. The earlier run of
+  the announce test's red is named here too. Root problem and what stops it coming back are written
+  after this task, from its result.
 
 ### Phase 2: the class and the fix
 
