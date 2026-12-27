@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -79,22 +81,115 @@ func awaitDueWithin(clk *clock.Fake, bound, d time.Duration, fn string) error {
 // awaitDue is awaitDueWithin for a test of the world, at the world's bound, failing the test by name.
 func (w *world) awaitDue(d time.Duration, fn string) {
 	w.t.Helper()
+	trace := newClockTrace(w.clk, w.verdictTeam)
+	defer trace.stop()
 	if err := awaitDueWithin(w.clk, clockWaitBound, d, fn); err != nil {
-		check(w.t, fmt.Errorf("%w; the world stood: %s", err, w.clockState(d)))
+		check(w.t, errors.New(clockWaitFailure(err, w.clk, w.verdictTeam, d, trace.last(12))))
 	}
 }
 
-// clockState is what the failure of a clock wait says of the world, so that the failure names the
-// event and the state it saw: how many timers the fake holds, whether one is due d from now, where the
-// fake stands, the meta room's state and whether a join of a side room has been told since.
-func (w *world) clockState(d time.Duration) string {
-	armed, err := w.clk.Armed(d)
-	s := fmt.Sprintf("%d timers armed, one due %v from now: %v (%v), the fake at %v", w.clk.Waiters(), d, armed, err, w.clk.Mono())
-	if w.verdictTeam != nil {
-		w.verdictTeam.mu.Lock()
-		nobodyWaits := w.verdictTeam.joinedWake == nil
-		w.verdictTeam.mu.Unlock()
-		s += fmt.Sprintf(", the meta room %q, no loop holds a join channel: %v", w.verdictTeam.MetaRoom().State, nobodyWaits)
+// clockWaitFailure is what a failed clock wait says: the wait's own error, then the state it saw, how
+// many timers the fake holds, whether one is due d from now, where the fake stands, the team's state,
+// and the last lines of the trace of changes seen since the wait began.
+func clockWaitFailure(err error, clk *clock.Fake, tm *Team, d time.Duration, trace []string) string {
+	armed, aerr := clk.Armed(d)
+	return fmt.Sprintf("%v; the world stood: %d timers armed, one due %v from now: %v (%v), the fake at %v; %s; trace of changes:\n  %s",
+		err, clk.Waiters(), d, armed, aerr, clk.Mono(), teamState(tm), strings.Join(trace, "\n  "))
+}
+
+// teamState is the meta room's state and whether a loop holds a join channel, read without blocking: a
+// team whose mutex another goroutine holds says so, since that is itself the state of a loop held up in
+// its own handling.
+func teamState(tm *Team) string {
+	if tm == nil {
+		return "no team under test"
 	}
-	return s
+	if !tm.mu.TryLock() {
+		return "the team's mutex is held by another goroutine, so the meta room and the join channel could not be read without blocking"
+	}
+	defer tm.mu.Unlock()
+	if tm.meta == nil {
+		return "the team has no meta room"
+	}
+	return fmt.Sprintf("the meta room found state %q, no loop holds a join channel: %v", tm.meta.found.state, tm.joinedWake == nil)
+}
+
+// clockTrace keeps the changes of the fake's timer count and reading, and of the team's state, seen
+// from the start of a wait, so a failure shows the order of arms and moves and not only the end.
+type clockTrace struct {
+	mu    sync.Mutex
+	lines []string
+	done  chan struct{}
+	ended chan struct{}
+}
+
+// newClockTrace starts sampling clk and tm until stop. The sampling is the diagnosis's, never a wait
+// of the test.
+func newClockTrace(clk *clock.Fake, tm *Team) *clockTrace {
+	c := &clockTrace{done: make(chan struct{}), ended: make(chan struct{})}
+	start := time.Now()
+	go func() {
+		defer close(c.ended)
+		prev := ""
+		for {
+			cur := fmt.Sprintf("%d timers, fake at %v, %s", clk.Waiters(), clk.Mono(), teamState(tm))
+			if cur != prev {
+				c.mu.Lock()
+				c.lines = append(c.lines, fmt.Sprintf("+%v: %s", time.Since(start).Round(time.Millisecond), cur))
+				c.mu.Unlock()
+				prev = cur
+			}
+			select {
+			case <-c.done:
+				return
+			case <-time.After(2 * time.Millisecond):
+			}
+		}
+	}()
+	return c
+}
+
+// stop ends the sampling and waits for it to end.
+func (c *clockTrace) stop() {
+	close(c.done)
+	<-c.ended
+}
+
+// last is the last n lines seen.
+func (c *clockTrace) last(n int) []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.lines) <= n {
+		return slices.Clone(c.lines)
+	}
+	return slices.Clone(c.lines[len(c.lines)-n:])
+}
+
+// A failed clock wait says the state it saw: the timer count, the due time, the join state, and the
+// trace; a team whose mutex is held says so and is not waited for.
+func TestAFailedClockWaitSaysTheStateItSaw(t *testing.T) {
+	clk := clock.NewFake(time.Hour, startMS)
+	err := awaitDueWithin(clk, 20*time.Millisecond, time.Second, "(*team).verdicts")
+	if err == nil {
+		t.Fatal("a wait for a timer nobody armed returned nil")
+	}
+	held := &Team{}
+	held.mu.Lock()
+	defer held.mu.Unlock()
+	free := &Team{meta: &sideRoom{}}
+	for name, tc := range map[string]struct {
+		tm   *Team
+		want []string
+	}{
+		"no team":      {nil, []string{"0 timers armed", "due 1s from now: false", "no team under test", "step one"}},
+		"mutex held":   {held, []string{"mutex is held by another goroutine", "without blocking"}},
+		"meta not set": {free, []string{"no loop holds a join channel: true"}},
+	} {
+		got := clockWaitFailure(err, clk, tc.tm, time.Second, []string{"step one"})
+		for _, want := range tc.want {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: the failure %q does not say %q", name, got, want)
+			}
+		}
+	}
 }
