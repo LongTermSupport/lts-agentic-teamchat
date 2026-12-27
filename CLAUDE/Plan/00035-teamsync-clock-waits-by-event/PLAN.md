@@ -297,18 +297,35 @@ deadline is right, which a reader of the product code, not of the test, must say
   Beside it, outside the rule: red totals main 4 of 12 and C2a 5 of 12; hangs main 0 and C2a
   2 (the backlog test, and the broken-power-levels test); the other reds of main are two in its
   first six, a health-fault test and the announce test; C2a's other red is TestClaudeStopBlocks
-  once. What
-  this shows: the flaky test fails on main's own head, so the kit bump and Task 2.2 are not
-  needed for it, and are not shown to add to it. What stays suspected, not shown: that teamsync
-  wait tests fail on the forge's timing on every head. The flaky test's counts by head are main
-  2 of 12, C2a 3 of 12, the topic 3 of 6 and C1 3 of 6; at these sizes the heads are not told
-  apart.
+  once. What this shows: the flaky test fails on main's own head, so the kit bump and Task 2.2
+  are not needed for it, and are not shown to add to it. What stays suspected, not shown: that
+  teamsync wait tests fail on the forge's timing on every head. The flaky test's counts by head
+  are main 2 of 12, C2a 3 of 12, the topic 3 of 6 and C1 3 of 6; at these sizes the heads are
+  not told apart.
 
   Two rates are named apart and one does not stand for the other: the flaky test alone failed
   2 of 12 dispatches of main and 3 of 12 of C2a; any red failed 4 of 12 of main and 5 of 12 of
-  C2a. A scheduled run, a third kind of sample outside the rule and outside
-  these counts, 51938241869 on main at e3e2c216, failed on a hang: the watchdog ending
-  TestTheAnnounceIsPostedAgainEachPeriod after 5 minutes, amd64 job.
+  C2a. A scheduled run, a third kind of sample outside the rule and outside these counts,
+  51938241869 on an earlier main (e3e2c216, many commits behind main now), failed on a hang: the
+  watchdog ending TestTheAnnounceIsPostedAgainEachPeriod at 300 s, amd64 job.
+
+  What the code read adds, read and not run, as readings: the project rule
+  `project_test_wait_unbounded` exists and flags only a call of Done on `t.Context()`; the
+  package `testwait` bounds a wait at its `Budget` (300 s), and the teamsync world's watchdog is
+  also 300 s and starts with the test, so a wait that takes its whole Budget can end only at the
+  watchdog and never by its own name: the shape of the three hangs, a bound not shorter than the
+  limit above it. That equality is a fact of the teamsync world: of the 53 uses of
+  `testwait.Done`, 42 are in teamsync tests, and the 11 elsewhere have a package limit above
+  their bound; the three direct uses of the Budget are all in teamsync tests. `leakcheck.Poll`
+  has 27 uses and no time bound; it gives up only when every other
+  goroutine is blocked, and the kit says a world with a goroutine in the network poller, as the
+  teamsync world has, is never idle, so there a Poll can end only at the watchdog. In the
+  records of the 200-run, a failure ends with the verdict loop cancelled with its session, the
+  1 s backoff hold armed, no verdict timer and no fire, and the test in its wait; a pass has the
+  session end at 55 s, where the next 5 s advance carries the backoff hold with it. That matches
+  a wait whose event needs an advance of the clock that only the waiting test makes. It is
+  suspected, not shown: why the session ends at 45 s or 50 s in some runs and at 55 s in others
+  is a race in real time that is not read.
 
   Root problem and what stops it coming back are written after this task, from its result.
 
@@ -324,6 +341,22 @@ message of this work say "suspected" for it and say "shown" only after that.
   with the event's name and the state it saw, not after a wall bound; and the detector reads for a
   wall bound on a fake-clock wait, since a detector for elapsed time with no such definition is a
   list of names.
+- [ ] ⬜ **Task 2.6**: A wait's bound is shorter than the limit above it. Two parts, each test
+  first, nothing built before both readers read this text. (a) The teamsync world's watchdog is
+  derived from `testwait.Budget`, the one definition in the lower package, as `Budget` plus a
+  margin, and a test reads both values and is red on a plant that makes them equal; the margin
+  is any value above zero (a wait starts after its test, so any margin puts the named failure
+  first), and the cost is named: a real hang shows a margin later. The claim is the teamsync
+  world's, not the 56 sites'. (b) The 27 uses of `leakcheck.Poll` (no use of `PollSeen` in
+  this repository), 10 of them in teamsync tests, whose world has a listener and so is never
+  idle (the other 17 are not yet read for a listener): the bound they lack is given in the kit,
+  in `Poll` and `PollSeen`, where the give-up test cannot fire, as a named constant with a
+  parameter form and strictly below the world's watchdog; it is the kit's own task, test first
+  with a planted never-true condition on a world with a goroutine in the network poller, and
+  this repository takes it only through a released version. Until then nothing here is built
+  for it, and no allowlist or per-site opt-out is written. A bound only names a hang; no hang
+  counts as fixed when it becomes a named failure, and why the event did not come stays
+  Task 2.1's.
 - [ ] ⬜ **Task 2.2**: A session that ends says why. The connection loop keeps the last session
   error and its time in the member's health, so a test can read why a session ended; an operator's
   surface for it (the status or the report) is not built here and is a named open task, Task 2.4,
