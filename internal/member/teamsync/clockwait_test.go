@@ -81,7 +81,7 @@ func awaitDueWithin(clk *clock.Fake, bound, d time.Duration, fn string) error {
 // awaitDue is awaitDueWithin for a test of the world, at the world's bound, failing the test by name.
 func (w *world) awaitDue(d time.Duration, fn string) {
 	w.t.Helper()
-	var lines func(int) []string = func(int) []string { return []string{"(no trace: TEAMSYNC_CLOCK_TRACE is not set)"} }
+	lines := func(int) []string { return []string{"(no trace: TEAMSYNC_CLOCK_TRACE is not set)"} }
 	if os.Getenv("TEAMSYNC_CLOCK_TRACE") != "" {
 		// The sampler takes the team's mutex, the one the race is read for: a repro aid only, removed with
 		// the bound variable in the fix commit, and never on in a suite run.
