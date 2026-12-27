@@ -98,7 +98,12 @@ deadline is right, which a reader of the product code, not of the test, must say
   error and its time in the member's health, so a test and an operator can read why a session ended;
   there is no new log line for every transient failure. Its own test first: a session that ends on a
   planted error shows that error and its time, and a quiet run shows none. It is its own unit after
-  the request record and the repeat that names the error.
+  the request record and the repeat that names the error, which named none: the 200-run on 509102e7
+  failed 19 times and the product kept no session error to read. Written on
+  `ci/clockwait-session-error-27`: `Health.SessionErr` and `SessionErrAtMS`, set by
+  `Team.noteSessionEnd` after each session that ends on an error (not on a cancelled run, a removed
+  team or an asked restart). Seen red without the call, green with it, the package green. Still to
+  do: one 200-run that reads the error by name at the failed wait.
 - [ ] ⬜ **Task 2.3**: A later failure of the same test: after the wait for the timer passes, the
   one unreadable verdict is not in the meta room within the test's own wait (one of seventeen in the
   repeat with the goroutine dump). Whether it is the same ended session is read from the request
