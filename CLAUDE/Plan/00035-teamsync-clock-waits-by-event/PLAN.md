@@ -111,8 +111,9 @@ deadline is right, which a reader of the product code, not of the test, must say
   The 200-run on a build with the failed-wait print carrying the session error: 183 pass, 17
   fail. In 17 of 17 failures the session error is the same text, the sync request timing out. The
   fake clock stood at 1h0m45s in 3 failures, 1h0m50s in 8 and 1h0m55s in 6, and in each the
-  backoff's 1 s timer was armed at that instant: the session had ended and the verdict loop, which
-  belongs to it, with it. The request deadline of 45 s (the sync's) fired in all 17 failures and
+  backoff's 1 s timer was armed at that instant: the session had ended; that the verdict loop,
+  which is taken to belong to the session, ended with it is the hypothesis below, and no line of
+  code is cited here that ties the loop's life to the session. The request deadline of 45 s (the sync's) fired in all 17 failures and
   in 180 of the 183 passes, and one of 15 s fired in 12 of the 17: the fire does not separate a
   failure from a pass and is not the cause. Not read: what a pass does after that fire. A pass
   prints no record, so whether its session also ends, and what follows the end, is unread; the
