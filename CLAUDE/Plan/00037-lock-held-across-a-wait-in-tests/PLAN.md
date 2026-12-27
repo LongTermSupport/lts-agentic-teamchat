@@ -38,6 +38,7 @@ instances the detector finds in the tree, and records the earlier unforced hang 
   carried between packages by the driver). The wait test is one test, shared by the in-package
   pass and the fact. A hold ends at the same lock's unlock, at a helper that only unlocks, or at
   a block ending in `return`; a deferred unlock keeps the hold to the end of the function.
+
   - A polling loop is a wait by its body: a `for` loop that yields the processor with
     `runtime.Gosched` and has no other exit than its condition. This is how the kit's `Poll`
     carries the fact, with no kit name on any list.
@@ -49,15 +50,34 @@ instances the detector finds in the tree, and records the earlier unforced hang 
   - Shown by id: the fixtures red, then the rule's own tests green, then the tree swept: the
     rule reports exactly two lines on the tree (the two instances of Tasks 2.1 and 2.2), on
     both architectures. An empty fact set is red on six fixtures (a plant, then reverted).
-- [ ] ⬜ **Task 1.2**: The holes the rule pins, each a row with its fixture first. A hole is a
-  shape the rule does not see; each is pinned by a fixture in `lockblind` that records today's
-  blindness, so that closing it turns that fixture red and forces the row's work.
-  - (a) A wait that is a channel send.
-  - (b) A wait reached by the back edge of a loop.
-  - (c) A call through a function value.
-  - (d) A call through an interface method.
-  - (e) A call into a package the pass did not analyse.
-  - (f) A block that ends in a panic: the hold is not ended by it today.
+
+Tasks 1.2 to 1.7 are the holes: each is a shape the rule does not see. For holes (a) to (d) the
+fixture already exists in `lockblind` and records today's blindness, so closing a hole turns
+that fixture red; the work of each row is the rule change that turns the fixture into a
+positive case. Holes (e) and (f) are named in the rule's documentation only: their row's first
+step is to write the fixture and see it record the blindness.
+
+- [ ] ⬜ **Task 1.2**: Hole (a): a wait that is a channel send. Fixture first: the send fixture
+  in `lockblind`, red when the rule reports it; then the rule counts a send as a wait.
+
+- [ ] ⬜ **Task 1.3**: Hole (b): a wait reached by the back edge of a loop (the wait is above
+  the lock in the loop body and runs on the next turn with the lock held). Fixture first: the
+  loop fixture in `lockblind`; then the hold is followed round the back edge.
+
+- [ ] ⬜ **Task 1.4**: Hole (c): a call through a function value. Fixture first: the function
+  value fixture in `lockblind`; then a call of a value with a known single target is read as
+  that target, and a value with no known target is named by the rule, not passed over.
+
+- [ ] ⬜ **Task 1.5**: Hole (d): a call through an interface method. Fixture first: the interface
+  fixture in `lockblind`; then the rule reads the methods of the implementations it can see,
+  and names an interface it cannot resolve.
+
+- [ ] ⬜ **Task 1.6**: Hole (e): a call into a package the pass did not analyse. Fixture first:
+  a fixture with a callee in an unanalysed package; then that is a named report, not a pass.
+
+- [ ] ⬜ **Task 1.7**: Hole (f): a block that ends in a panic does not end the hold today.
+  Fixture first: a fixture that holds, panics and is followed by a wait; then a block ending in
+  a panic stops the hold as a block ending in `return` does.
 
 ### Phase 2: the instances
 
@@ -88,9 +108,10 @@ the tree the rule arrives in.
   took it. There is no reproduction and no record of it: the record to look for is a CI log or
   a goroutine dump of that earlier run. The row closes when such a record shows the cause, or is
   dropped when the fixed test has run clean on a record of runs and the owner agrees.
-- [ ] ⬜ **Task 3.2**: The count of lock-across-wait shapes outside tests, if any. The rule runs
-  on test files only; a lock held across a wait in code under test is a different hazard, with
-  its own reading before any rule.
+- [ ] ⬜ **Task 3.2**: Read a lock held across a wait in code under test, before any rule. The
+  rule runs on test files only; a lock held across a wait in product code is a different
+  hazard. The row closes with that reading: what the code does, whether the hold is a defect,
+  and whether a rule is wanted.
 
 ## Success Criteria
 
