@@ -60,7 +60,7 @@ func SeatsWithAProblemVerdict(seats []SeatFacts) []string {
 func verdictProblems(v View) []status.Problem {
 	seats := make([]SeatFacts, 0, len(v.Members))
 	for _, m := range v.Members {
-		f := SeatFacts{Handle: m.Handle, Role: m.Role}
+		f := SeatFacts{Handle: m.Handle, Role: v.Roles[m.Handle]}
 		if word, ok := v.Verdicts[m.Handle]; ok {
 			f.Verdict = &word
 		}

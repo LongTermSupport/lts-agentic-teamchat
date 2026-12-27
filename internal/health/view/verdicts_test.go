@@ -217,6 +217,33 @@ func TestOnlyARosterMemberWithNoClassIsQuiet(t *testing.T) {
 	}
 }
 
+// The view carries the roster's own role of each agent member by handle, so a consumer that must tell
+// a suspended seat from a worker (the record's role says worker for both) can; a human is no member
+// and the roster's own spelling is kept, known or not.
+func TestRolesOfIsTheRostersOwnRolePerAgentHandle(t *testing.T) {
+	const server = "host.example"
+	roster := proto.Roster{
+		Humans: []string{"@ann:" + server},
+		Members: map[string]proto.RosterMember{
+			"@web.2+box.lxc:" + server: {Role: proto.RoleWorker},
+			"@web.3+box.lxc:" + server: {Role: proto.RoleSuspended},
+			"@web.4+box.lxc:" + server: {Role: proto.RoleReviewer, Parked: true},
+		},
+	}
+	got, err := rolesOf(roster, server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"web.2+box.lxc": proto.RoleWorker, "web.3+box.lxc": proto.RoleSuspended, "web.4+box.lxc": proto.RoleReviewer}
+	if !maps.Equal(got, want) {
+		t.Fatalf("roles = %v, want %v", got, want)
+	}
+	roster.Members["@not-a-handle:"+server] = proto.RosterMember{Role: proto.RoleWorker}
+	if _, err := rolesOf(roster, server); err == nil {
+		t.Fatal("a member that is no agent handle was passed over: a roster that cannot be read is no reading")
+	}
+}
+
 // A roster member the roster gives no class (a suspended seat, whose link goes on posting, or a parked
 // one) decides nothing and is not counted as a sender the roster does not know: counting it would keep
 // a problem on the view for as long as that seat runs.
