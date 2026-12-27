@@ -376,7 +376,10 @@ message of this work say "suspected" for it and say "shown" only after that.
   test; then the order in the test is fixed, the line waited for first and the lock taken only to
   read what was seen, and the plant is that order reversed. No bound is added to hide it. Then
   the count of tests that hold a lock across a wait for the product, by call shape over the whole
-  tree, no allowlist; a detector is written only if that count shows a class, and it is red on
+  tree, per function, no allowlist: a lock whose unlock is deferred, one whose unlock comes later
+  without a defer, and one taken in a helper called before the wait. The 317 lines of a deferred
+  unlock in test files are no evidence of the class, since nearly all are short methods of fakes
+  that wait for nothing. A detector is written only if that count shows a class, and it is red on
   the instances first.
 - [ ] ⬜ **Task 2.8**: The backlog test that was still running at the watchdog. Read from the
   dump of a hanging run, not explained: the drain loop advances the clock every round and was
