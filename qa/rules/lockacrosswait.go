@@ -56,9 +56,9 @@ value or an interface method, or a wait in a package the run does not analyse, s
 reports is a lower bound. The standard library's bodies are not read (a test's Fatal reaches a
 receive deep inside it and is no wait a lock is held across), so its calls are waits only by the
 one list in standardWaits (a wait group's Wait, a command's Wait, a test's and a benchmark's Run,
-a sleep), and a for loop that calls runtime.Gosched is a wait too: a yield or a sleep in a loop is
-polling, a wait by what its body does, which is how the kit's poll carries the fact,
-matched by the type-checked callee, never by spelling; nothing is added to it without a fixture.
+a sleep), matched by the type-checked callee, never by spelling; nothing is added to it without a
+fixture. A for loop that calls runtime.Gosched is a wait too: a yield or a sleep in a loop is
+polling, a wait by what its body does, which is how the kit's poll carries the fact.
 A fact is exported for a function of a non-test file only, since only those are imported.
 Whether a package of another module (the kit's poll) carries the fact is decided by the
 whole-tree run, not by the fixtures: the fixtures' stand-in is a model of it.
@@ -153,7 +153,7 @@ func (j *lockJudge) classify() {
 				if !isTestFile(j.pass, j.fileOf(fd)) {
 					j.pass.ExportObjectFact(fn, &waitsFact{Waits: true})
 				}
-				changed = false
+				changed = true
 			}
 		}
 	}
