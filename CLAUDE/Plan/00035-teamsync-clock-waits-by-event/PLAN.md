@@ -97,8 +97,8 @@ deadline is right, which a reader of the product code, not of the test, must say
   explained or fixed from it. The same run's second failure,
   TestEveryHealthFieldReachesTheReportOrSaysWhyNot, was Task 2.2's own gap: the two new Health
   fields were in neither the report nor the table of fields with a reason; the table now says
-  why not for each (a diagnosis for a failing test to read; a team that stays unreached is
-  already down with its cause), and the rule test lives in another package, so the whole gate is
+  why not for each (kept in the health for a test to read; a team that stays unreached is shown
+  down by the keeper's cause), and the rule test lives in another package, so the whole gate is
   the proof and not the package touched.
 
   Root problem and what stops it coming back are written after this task, from its result.
@@ -113,8 +113,9 @@ deadline is right, which a reader of the product code, not of the test, must say
   wall bound on a fake-clock wait, since a detector for elapsed time with no such definition is a
   list of names.
 - [ ] ⬜ **Task 2.2**: A session that ends says why. The connection loop keeps the last session
-  error and its time in the member's health, so a test and an operator can read why a session ended;
-  there is no new log line for every transient failure. Its own test first: a session that ends on a
+  error and its time in the member's health, so a test can read why a session ended; an operator's
+  surface for it (the status or the report) is not built here and is a named open task, Task 2.4,
+  since the report's field table now says why not; there is no new log line for every transient failure. Its own test first: a session that ends on a
   planted error shows that error and its time, and a quiet run shows none. It is its own unit after
   the request record and the repeat that names the error, which named none: a 200-run on 509102e7
   failed in 19 of its 200 runs (the count of that run's log, not committed) and the product kept no
@@ -130,6 +131,11 @@ deadline is right, which a reader of the product code, not of the test, must say
   one unreadable verdict is not in the meta room within the test's own wait (one of seventeen in the
   repeat with the goroutine dump). Whether it is the same ended session is read from the request
   record before it is judged; it is not taken to be the same until then.
+- [ ] ⬜ **Task 2.4**: An operator reads why a session ended. A surface carries the last session
+  error and its time (the status, or a field of the keeper's report with its cause text names only,
+  no value, token or header), with its own test first and the report's field table updated to carry
+  it instead of saying why not. Open, and decided by the owner of the report's shape before it is
+  built; until then only a test reads the field.
 
 ## Success Criteria
 
