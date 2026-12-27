@@ -286,6 +286,21 @@ deadline is right, which a reader of the product code, not of the test, must say
   main to the absolute gap, and the paragraph reflowed, before any result of the six new runs
   was read. The push run of each head stays an extra, outside these counts.
 
+  The six new runs a side, dispatched one a side per pair together, by run id (C2a, main):
+  pair 1 52143906547 pass, 52143910774 pass; pair 2 52144481285 a hang (the watchdog ending
+  TestAMailInRoomWhosePowerLevelsAreBrokenIsNeverFoundJoined after 5 minutes, arm job),
+  52144485084 the flaky test (90.10 s, amd64); pair 3 52145609152 the flaky test on both jobs
+  (90.11 s and 90.16 s) and TestClaudeStopBlocks (2.31 s), 52145612848 the flaky test (90.15 s,
+  arm); pairs 4, 5 and 6: 52146298559, 52146301821, 52147230477, 52147234278, 52148160582 and
+  52148163995 all pass. Over twelve a side: F(main) 2, F(C2a) 3, a gap of 1: not told apart,
+  which may mean main's 0 of 6 was luck, and the bump is not shown to matter. Beside it, outside
+  the rule: red totals main 4 of 12 and C2a 5 of 12; hangs main 0 and C2a 2 (the backlog test,
+  and the broken-power-levels test); the other reds of main are two in its first six, a
+  health-fault test and the announce test; C2a's other red is TestClaudeStopBlocks once. What
+  this shows: the flaky test fails on main's own head, so the kit bump and Task 2.2 are not
+  what carries it. What stays suspected, not shown: that teamsync wait tests fail on the
+  forge's timing on every head at a rate near 1 in 6.
+
   Root problem and what stops it coming back are written after this task, from its result.
 
 ### Phase 2: the class and the fix
