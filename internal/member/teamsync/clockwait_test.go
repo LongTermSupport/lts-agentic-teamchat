@@ -175,13 +175,57 @@ func runLine(name string, trace []string) string {
 			break
 		}
 	}
-	var held []string
+	return fmt.Sprintf("RUN %s: %s; first %s deadline: %s; timers of %s: %s", name, ring, span, first, hold, dueGroups(trace, hold))
+}
+
+// dueGroups says, for the timers of one length the record holds, one entry per due time: how many were
+// armed and by which file:line, and how many of that due fired, were cancelled or are still armed.
+// Timers that share a due time cannot be told apart in the record, so the entry counts them together
+// and does not give the fate of one to all.
+func dueGroups(trace []string, length string) string {
+	var order []string
+	armedBy := map[string][]string{}
 	for _, line := range trace {
-		if strings.HasPrefix(line, "armed ") && strings.Contains(line, "(in "+hold+")") {
-			held = append(held, line+": "+fateOf(trace, line))
+		if !strings.HasPrefix(line, "armed ") || !strings.Contains(line, "(in "+length+")") {
+			continue
 		}
+		due, _, _ := strings.Cut(strings.TrimPrefix(line, "armed due "), " ")
+		_, afterAt, _ := strings.Cut(line, ") at ")
+		site, _, _ := strings.Cut(afterAt, ",")
+		if _, seen := armedBy[due]; !seen {
+			order = append(order, due)
+		}
+		armedBy[due] = append(armedBy[due], site)
 	}
-	return fmt.Sprintf("RUN %s: %s; first %s deadline: %s; timers of %s: %s", name, ring, span, first, hold, strings.Join(held, " | "))
+	groups := make([]string, 0, len(order))
+	for _, due := range order {
+		fired, cancelled := 0, 0
+		for _, line := range trace {
+			if strings.HasPrefix(line, "fired due "+due+",") {
+				fired++
+			}
+			if strings.HasPrefix(line, "cancelled due "+due+",") {
+				cancelled++
+			}
+		}
+		sites := armedBy[due]
+		var counted []string
+		seen := map[string]int{}
+		for _, s := range sites {
+			if seen[s] == 0 {
+				counted = append(counted, s)
+			}
+			seen[s]++
+		}
+		for i, s := range counted {
+			if seen[s] > 1 {
+				counted[i] = fmt.Sprintf("%s x%d", s, seen[s])
+			}
+		}
+		groups = append(groups, fmt.Sprintf("due %s: %d armed (%s), fired %d, cancelled %d, still armed %d",
+			due, len(sites), strings.Join(counted, ", "), fired, cancelled, len(sites)-fired-cancelled))
+	}
+	return strings.Join(groups, " | ")
 }
 
 // traceRing is how many events the fake's record keeps (kit clock.Fake).
@@ -307,14 +351,27 @@ func TestTheRunLineSaysWhatBecameOfTheFirstDeadlineOfALength(t *testing.T) {
 	got := runLine("TestX", trace)
 	for _, want := range []string{
 		"RUN TestX: ring: 5 events, oldest at 1h0m0s; first 45s deadline: deadline of 45s armed at 1h0m0s: cancelled at 1h0m31s",
-		"timers of 30s: armed due 1h0m30s (in 30s) at hold.go:77, the fake at 1h0m0s: fired at 1h0m30s",
+		"timers of 30s: due 1h0m30s: 1 armed (hold.go:77), fired 1, cancelled 0, still armed 0",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the run line does not say %q: %s", want, got)
 		}
 	}
-	if n := strings.Count(got, "armed due"); n != 1 {
-		t.Errorf("the run line lists %d armed timers, want the one of 30s: %s", n, got)
+	if n := strings.Count(got, "still armed "); n != 1 {
+		t.Errorf("the run line has %d timer groups, want the one of 30s: %s", n, got)
+	}
+	// Timers that share a due time are one group: the line counts how each ended and does not give the
+	// fate of one to all.
+	mixed := []string{
+		"armed due 1h0m30s (in 30s) at hold.go:77, the fake at 1h0m0s",
+		"armed due 1h0m30s (in 30s) at rooms.go:262, the fake at 1h0m0s",
+		"armed due 1h0m30s (in 30s) at rooms.go:262, the fake at 1h0m0s",
+		"fired due 1h0m30s, the fake at 1h0m30s",
+		"cancelled due 1h0m30s, the fake at 1h0m30s",
+		"cancelled due 1h0m30s, the fake at 1h0m30s",
+	}
+	if grouped := runLine("TestM", mixed); !strings.Contains(grouped, "due 1h0m30s: 3 armed (hold.go:77, rooms.go:262 x2), fired 1, cancelled 2, still armed 0") {
+		t.Errorf("three timers of one due do not read as one group with their counts: %s", grouped)
 	}
 	if !strings.Contains(got, "ring: 5 events, oldest at 1h0m0s") {
 		t.Errorf("the run line does not say how much of the run the record holds: %s", got)
