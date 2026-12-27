@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"fix/internal/pollhelp"
 	"fix/internal/testwait"
 	"fix/internal/waithelp"
 	"fix/testkit/leakcheck"
@@ -294,4 +295,27 @@ func BenchmarkLockAcrossASubbenchmarkRun(b *testing.B) {
 	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
 	defer mu.Unlock()
 	b.Run("sub", func(b *testing.B) {})
+}
+
+// A polling loop is a wait by what its body does: a for loop that sleeps or yields until a
+// condition holds, here in another package, and a sleep itself.
+func TestLockAcrossASleepPoll(t *testing.T) {
+	var mu sync.Mutex
+	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	defer mu.Unlock()
+	pollhelp.SleepUntil(func() bool { return true })
+}
+
+func TestLockAcrossAYieldPoll(t *testing.T) {
+	var mu sync.Mutex
+	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	defer mu.Unlock()
+	pollhelp.YieldUntil(func() bool { return true })
+}
+
+func TestLockAcrossASleep(t *testing.T) {
+	var mu sync.Mutex
+	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	defer mu.Unlock()
+	time.Sleep(time.Millisecond)
 }

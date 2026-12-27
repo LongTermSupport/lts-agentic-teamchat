@@ -8,3 +8,12 @@ func Note(ch chan int, v int) {
 	default:
 	}
 }
+
+// Sum does bounded work in a loop, with no sleep and no yield: it is no wait.
+func Sum(n int) int {
+	total := 0
+	for i := 0; i < n; i++ {
+		total += i
+	}
+	return total
+}

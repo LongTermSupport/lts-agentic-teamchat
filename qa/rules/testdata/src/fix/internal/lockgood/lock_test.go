@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"fix/internal/nowait"
+	"fix/internal/pollhelp"
 	"fix/internal/testwait"
 	"fix/testkit/leakcheck"
 )
@@ -214,4 +215,24 @@ func TestLookalikeWaitAndRunUnderALock(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.Run("sub")
+}
+
+// A loop of bounded work with no sleep and no yield is no wait; the polls with the lock released
+// first are no hold.
+func TestLockAcrossBoundedWork(t *testing.T) {
+	var mu sync.Mutex
+	mu.Lock()
+	defer mu.Unlock()
+	if nowait.Sum(10) != 45 {
+		t.Fatal("sum")
+	}
+}
+
+func TestPollsAfterUnlock(t *testing.T) {
+	var mu sync.Mutex
+	mu.Lock()
+	mu.Unlock()
+	pollhelp.SleepUntil(func() bool { return true })
+	pollhelp.YieldUntil(func() bool { return true })
+	time.Sleep(time.Millisecond)
 }
