@@ -153,7 +153,7 @@ func (j *lockJudge) classify() {
 				if !isTestFile(j.pass, j.fileOf(fd)) {
 					j.pass.ExportObjectFact(fn, &waitsFact{Waits: true})
 				}
-				changed = true
+				changed = false
 			}
 		}
 	}
