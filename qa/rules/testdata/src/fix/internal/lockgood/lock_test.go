@@ -1,6 +1,7 @@
 package lockgood
 
 import (
+	"os/exec"
 	"sync"
 	"testing"
 	"time"
@@ -176,4 +177,41 @@ func TestLockAndUnlockHelpersThenAWait(t *testing.T) {
 func TestAnotherWaitGroupUse(t *testing.T) {
 	var wg sync.WaitGroup
 	wg.Wait()
+}
+
+// The same calls with the lock released before them are no hold, and a method of the same name on
+// a type of the test's own is no wait.
+func TestCommandWaitAndSubtestRunAfterUnlock(t *testing.T) {
+	var mu sync.Mutex
+	cmd := exec.Command("true")
+	mu.Lock()
+	mu.Unlock()
+	if err := cmd.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("sub", func(t *testing.T) {})
+}
+
+func BenchmarkSubbenchmarkRunAfterUnlock(b *testing.B) {
+	var mu sync.Mutex
+	mu.Lock()
+	mu.Unlock()
+	b.Run("sub", func(b *testing.B) {})
+}
+
+type lookalike struct{}
+
+func (lookalike) Wait() error { return nil }
+
+func (lookalike) Run(string) {}
+
+func TestLookalikeWaitAndRunUnderALock(t *testing.T) {
+	var mu sync.Mutex
+	var l lookalike
+	mu.Lock()
+	defer mu.Unlock()
+	if err := l.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	l.Run("sub")
 }

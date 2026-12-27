@@ -1,6 +1,7 @@
 package lockbad
 
 import (
+	"os/exec"
 	"sync"
 	"testing"
 	"time"
@@ -267,4 +268,30 @@ func TestLockAcrossAWaitThreeCallsDown(t *testing.T) {
 	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
 	defer mu.Unlock()
 	viaThree(ready)
+}
+
+// The standard library's waits known by name, the one list: a command's Wait and a test's or a
+// benchmark's Run.
+func TestLockAcrossACommandWait(t *testing.T) {
+	var mu sync.Mutex
+	cmd := exec.Command("true")
+	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	defer mu.Unlock()
+	if err := cmd.Wait(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLockAcrossASubtestRun(t *testing.T) {
+	var mu sync.Mutex
+	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	defer mu.Unlock()
+	t.Run("sub", func(t *testing.T) {})
+}
+
+func BenchmarkLockAcrossASubbenchmarkRun(b *testing.B) {
+	var mu sync.Mutex
+	mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	defer mu.Unlock()
+	b.Run("sub", func(b *testing.B) {})
 }
