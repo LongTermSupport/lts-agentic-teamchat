@@ -52,7 +52,11 @@ reproduces the failure first, under load, then fixes the class, not the instance
   operator's (heavy host work). If the test does not fail in 200 repeats under load, the planted late
   arm seen red stands as the reproduction, and the class is named from the plant: a wait on a
   fake-clock timer whose wait-and-move pair a delay can pull apart; not from luck. The earlier run of
-  the announce test's red is named here too. Root problem and what stops it coming back are written
+  the announce test's red is named here too. If only the plant is red, it shows the wait-and-move
+  pair can be pulled apart, not that hypothesis (2) is false: the class and the fix (wait on the
+  event) stand either way, and hypothesis (2), if it cannot be excluded, is written down as open, a
+  possible defect of the loop's own join and not of the test, and not dropped by the non-goal on the
+  code under test. Root problem and what stops it coming back are written
   after this task, from its result.
 
 ### Phase 2: the class and the fix
@@ -60,7 +64,10 @@ reproduces the failure first, under load, then fixes the class, not the instance
 - [ ] ⬜ **Task 2.1**: The class and its hazard named from Task 1.1; a detector red on the instances
   (the plan 00033 shape) over the whole repository's tests, the sweep of every instance (the end-to-end
   and mail tests of the same job that ran for a minute are looked at first), then the fix, each test
-  first.
+  first. The rule is written to say what a test does when the event never comes: it fails at once
+  with the event's name and the state it saw, not after a wall bound; and the detector reads for a
+  wall bound on a fake-clock wait, since a detector for elapsed time with no such definition is a
+  list of names.
 
 ## Success Criteria
 
