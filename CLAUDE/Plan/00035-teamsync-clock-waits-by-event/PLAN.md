@@ -301,6 +301,12 @@ deadline is right, which a reader of the product code, not of the test, must say
   what carries it. What stays suspected, not shown: that teamsync wait tests fail on the
   forge's timing on every head at a rate near 1 in 6.
 
+  Two rates are named apart and one does not stand for the other: the flaky test alone failed
+  2 of 12 dispatches of main (1 in 6) and 3 of 12 of C2a; any red failed 4 of 12 of main (1 in
+  3\) and 5 of 12 of C2a. A scheduled run, a third kind of sample outside the rule and outside
+  these counts, 51938241869 on main at e3e2c216, failed on a hang: the watchdog ending
+  TestTheAnnounceIsPostedAgainEachPeriod after 5 minutes, amd64 job.
+
   Root problem and what stops it coming back are written after this task, from its result.
 
 ### Phase 2: the class and the fix
