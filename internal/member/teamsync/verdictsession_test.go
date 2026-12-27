@@ -39,6 +39,34 @@ func (w *world) awaitSessionError(t *testing.T) {
 	}
 }
 
+// looksAcrossTheEnd moves the clock through the looks of the verdict loop up to the sync request's
+// deadline, where the session ends and the loop that lived under it with it, and returns once the
+// next session's verdicts timer is armed. DECLARED STUB: it is the looks alone, which is what the
+// tests do today, so the test below is red by its own assertion and not by a compile error.
+func (w *world) looksAcrossTheEnd(t *testing.T) {
+	t.Helper()
+	w.looks(int(requestDeadline / verdictLook))
+}
+
+// A verdict loop's looks that cross the session's end carry on into the next session: after the
+// look that reaches the deadline, the next verdicts timer is armed once the backoff hold has been
+// moved through, and it is waited for on the session's end, which the health shows, and not on a
+// timer that lives for the instant the end takes.
+func TestTheLooksOfTheVerdictLoopCarryOnIntoTheNextSession(t *testing.T) {
+	w := newWorld(t)
+	unreadable := func() (*state.Verdict, error) {
+		return nil, errors.New("the verdict file could not be read")
+	}
+	w.startVerdictTeam(t, unreadable)
+	w.looksAcrossTheEnd(t)
+	// The end is read from the health first, so the look below is at a state that stays: the
+	// session is over and the next one's timer is there or it is not.
+	w.awaitSessionError(t)
+	if err := awaitDueWithin(w.clk, probeNoTimerWithin, verdictLook, "verdicts"); err != nil {
+		t.Fatalf("the looks across the session's end left no verdicts timer to look at: %v", err)
+	}
+}
+
 // Plan 00035 Task 2.1's evidence, a reading held by a test (suspected, shown reachable): when the
 // sync request's deadline has fired and the session has ended, the verdict loop that lived under it
 // is gone and no verdicts timer is armed until the backoff hold has elapsed and a new session has
