@@ -28,8 +28,12 @@ reproduces the failure first, under load, then fixes the class, not the instance
 
 - The failure reproduced by the one test repeated under load, seen red with a planted late arm.
 - The class named from the reproduction, with a detector proved red on every instance in the package.
-- Every wait of the package's tests on the fake clock goes through one wait that names what it waits
-  for and does not depend on the runner's speed.
+- Every wait of any test of the repository on a fake clock goes through one wait that names what it
+  waits for and does not depend on the runner's speed. The rule: a wait is on an event (a timer armed
+  for a stated time, or a join's release), never on elapsed time. The detector runs over the whole
+  repository's tests, so the sweep and the fix are repository-wide, not one package's.
+- The announce test, the first red of the family if a run is named for it, is reopened as an instance
+  of the class and fixed with it, or the claim is dropped.
 - A reproduction that stands even when luck does not give a failure.
 
 ## Non-Goals
@@ -54,12 +58,14 @@ reproduces the failure first, under load, then fixes the class, not the instance
 ### Phase 2: the class and the fix
 
 - [ ] ⬜ **Task 2.1**: The class and its hazard named from Task 1.1; a detector red on the instances
-  (the plan 00033 shape), the sweep of every instance, then the fix, each test first.
+  (the plan 00033 shape) over the whole repository's tests, the sweep of every instance (the end-to-end
+  and mail tests of the same job that ran for a minute are looked at first), then the fix, each test
+  first.
 
 ## Success Criteria
 
 - [ ] The failure is reproduced and explained before any fix.
-- [ ] No test of the package waits for a timer by a pair that the runner's speed can pull apart.
+- [ ] No test of the repository waits for a timer by a pair that the runner's speed can pull apart.
 
 ## Delivery & Milestones
 
