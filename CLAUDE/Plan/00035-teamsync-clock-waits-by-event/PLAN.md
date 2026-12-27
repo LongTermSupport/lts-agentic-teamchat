@@ -63,7 +63,8 @@ what a join does to the loop's timer. The failure is reproduced first, then the 
   microseconds apart. Then repeat the one test with a 5 second bound, one job at a time on the
   coordinator's word: 200 with the state print alone, then 200 with the record, and write both rates
   here. Write which hypothesis the printed state and the record separate, from the order of arms and
-  moves. If a plant of a late arm is the only red, it shows the wait-and-move pair can be pulled
+  moves. To do in the fix commit: remove the sampler and both repro variables, since the kit's
+  record replaces the sampler (ticked here when done). If a plant of a late arm is the only red, it shows the wait-and-move pair can be pulled
   apart, not that hypothesis (2) is false: the class and the fix stand either way and (2), if not
   excluded, is written down as open and not dropped by the non-goal. The earlier announce test's red
   is named by run id and head, or the claim is dropped. Root problem and what stops it coming back are written after this task, from

@@ -96,7 +96,7 @@ func (w *world) awaitDue(d time.Duration, fn string) {
 
 // clockWaitFailure is what a failed clock wait says: the wait's own error, then the state it saw, how
 // many timers the fake holds, whether one is due d from now, where the fake stands, the team's state,
-// and the last lines of the trace of changes seen since the wait began.
+// the last events of the fake's own record, and the sampled changes when the repro variable gave any.
 func clockWaitFailure(err error, clk *clock.Fake, tm *Team, d time.Duration, trace []string) string {
 	armed, aerr := clk.Armed(d)
 	return fmt.Sprintf("%v; the world stood: %d timers armed, one due %v from now: %v (%v), the fake at %v; %s;\nthe fake's own record, last %d, oldest first:\n  %s%s",
