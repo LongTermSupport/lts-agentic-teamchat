@@ -261,18 +261,26 @@ deadline is right, which a reader of the product code, not of the test, must say
   kit is the cause. Six runs a side, no timing measured, and main's 0 of 6 may be luck; the cause
   stays suspected.
 
-  A read of the kit's change, v0.18.0 to v0.19.0, by the kit's own seat: in the fake clock it only
+  A read of the kit's diff, v0.18.0 to v0.19.0: in the fake clock it only
   adds a record of the last 256 events, written under locks the fake already held; which timer
   fires next, the order of timers, the lock order and when a timer function runs are unchanged.
-  That makes the clock itself a less likely cause. Not read: two test-support packages' source
-  diffs, and whether this repository's tests reach them. So the live alternatives are luck in
-  main's 0 of 6, or another file of the bump.
+  That makes the clock itself a less likely cause. The kit's two test-support packages changed
+  only in how errors are reported and in one read seam, with no wait, sleep, signal or process
+  end different; by a search, not a trace, the teamsync tests that were opened do not import
+  them. So the live alternatives are luck in main's 0 of 6, or a path of the bump that this
+  search did not find.
 
   What the next runs would mean, written after the first of them was dispatched and before any
   was read: six more runs of main and six more of C2a, one each side per pair so both run alike
-  in time. If main and C2a come out near the same rate, main's 0 of 6 was luck and the bump is
-  not the cause. If main stays near 0 and C2a stays near 2 of 6, the bump or its source matters,
-  and the other changed kit files that this repository uses are read next.
+  in time; the first of the six more of C2a is run 52143906547 and of main 52143910774. Over
+  the 12 runs a side (the six read and the six new), F(main) and F(C2a) are the counts of runs
+  that failed the flaky test. If F(C2a) minus F(main) is 1 or less, either way, the two are not
+  told apart: main's 0 of 6 was luck and the bump is not shown to matter. If the difference is 4
+  or more, the bump or its source matters, and the other changed kit files that this repository
+  uses are read next. At 2 or 3 the sides are not separated and more runs are made. These
+  thresholds are a choice made before the runs, not a test with a stated power: twelve runs a
+  side cannot tell a rate of 0 from 1 in 6 with confidence. The counts are written as read. The
+  push run of each head stays an extra, outside these counts.
 
   Root problem and what stops it coming back are written after this task, from its result.
 
