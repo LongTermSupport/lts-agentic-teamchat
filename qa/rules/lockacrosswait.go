@@ -54,11 +54,12 @@ block. It does not see a send (whether it waits depends on a capacity it does no
 held into the next iteration of a loop, a block that ends in a panic, a wait through a function
 value or an interface method, or a wait in a package the run does not analyse, so a count of its
 reports is a lower bound. The standard library's bodies are not read (a test's Fatal reaches a
-receive deep inside it and is no wait a lock is held across), so its calls are waits only by name
-(a wait group's Wait); a subtest run or a command's Wait is not seen. A fact is exported for a
-function of a non-test file only, since only those are imported. Whether a package of another
-module (the kit's poll) carries the fact is decided by the whole-tree run, not by the fixtures:
-the fixtures' stand-in is a model of it.
+receive deep inside it and is no wait a lock is held across), so its calls are waits only by the
+one list in standardWaits (a wait group's Wait, a command's Wait, a test's and a benchmark's Run),
+matched by the type-checked callee, never by spelling; nothing is added to it without a fixture.
+A fact is exported for a function of a non-test file only, since only those are imported.
+Whether a package of another module (the kit's poll) carries the fact is decided by the
+whole-tree run, not by the fixtures: the fixtures' stand-in is a model of it.
 
 How to fix: wait first and take the lock only to read what was seen, or release the lock before
 the wait.`,
@@ -439,8 +440,8 @@ func (j *lockJudge) callWaits(call *ast.CallExpr) bool {
 	if fn == nil || fn.Pkg() == nil {
 		return false
 	}
-	if fn.Pkg().Path() == "sync" {
-		return fn.Name() == "Wait" && isWaitGroupMethod(fn)
+	if inStandardPackage(fn.Pkg().Path()) {
+		return isStandardWait(fn)
 	}
 	if j.waiters[fn] {
 		return true
@@ -449,12 +450,41 @@ func (j *lockJudge) callWaits(call *ast.CallExpr) bool {
 	return fn.Pkg() != j.pass.Pkg && j.pass.ImportObjectFact(fn, &fact) && fact.Waits
 }
 
-func isWaitGroupMethod(fn *types.Func) bool {
+// standardWaits is the one list of the standard library's waits known by name, as package path,
+// receiver type and method: a wait group's Wait, a command's Wait, a test's and a benchmark's Run.
+// The standard library's bodies are not read, so a wait is in this list or it is not seen.
+var standardWaits = map[string]map[string][]string{
+	"sync":    {"WaitGroup": {"Wait"}},
+	"os/exec": {"Cmd": {"Wait"}},
+	"testing": {"T": {"Run"}, "B": {"Run"}},
+}
+
+// inStandardPackage is whether the path is one the list names.
+func inStandardPackage(path string) bool {
+	_, ok := standardWaits[path]
+	return ok
+}
+
+// isStandardWait is whether the type-checked callee is a method in the list.
+func isStandardWait(fn *types.Func) bool {
 	sig, ok := fn.Type().(*types.Signature)
 	if !ok || sig.Recv() == nil {
 		return false
 	}
-	return strings.HasSuffix(types.TypeString(sig.Recv().Type(), nil), "sync.WaitGroup")
+	recv := sig.Recv().Type()
+	if p, ok := recv.(*types.Pointer); ok {
+		recv = p.Elem()
+	}
+	named, ok := recv.(*types.Named)
+	if !ok {
+		return false
+	}
+	for _, m := range standardWaits[fn.Pkg().Path()][named.Obj().Name()] {
+		if m == fn.Name() {
+			return true
+		}
+	}
+	return false
 }
 
 // lockChildren are the blocks nested directly in a statement.
