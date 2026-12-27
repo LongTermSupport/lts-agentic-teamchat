@@ -151,7 +151,7 @@ func (j *lockJudge) classify() {
 			if _, found := j.findWait(fd.Body, nil); found {
 				j.waiters[fn] = true
 				if !isTestFile(j.pass, j.fileOf(fd)) {
-					j.pass.ExportObjectFact(fn, &waitsFact{Waits: true})
+					_ = waitsFact{}
 				}
 				changed = true
 			}
