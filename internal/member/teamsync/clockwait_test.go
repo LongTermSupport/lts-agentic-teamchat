@@ -145,8 +145,8 @@ func deadlineLines(trace []string) string {
 	return b.String()
 }
 
-// runLine is one line for a run, pass or fail: what became of the first request deadline of length
-// span, and the timers of length hold the fake held, from its own record. A repro aid of Plan 00035,
+// runLine is one line for a run, pass or fail: what became of the first 45 s request deadline,
+// and the 30 s timers the fake held, from its own record. A repro aid of Plan 00035,
 // removed in the fix commit.
 func runLine(name string, trace []string) string {
 	const span, hold = "45s", "30s"
@@ -277,7 +277,7 @@ func TestTheRunLineSaysWhatBecameOfTheFirstDeadlineOfALength(t *testing.T) {
 	}
 	got := runLine("TestX", trace)
 	for _, want := range []string{
-		"RUN TestX: first 45s deadline: deadline of 45s armed at 1h0m0s: cancelled at 1h0m31s",
+		"RUN TestX: ring: 5 events, oldest at 1h0m0s; first 45s deadline: deadline of 45s armed at 1h0m0s: cancelled at 1h0m31s",
 		"timers of 30s: armed due 1h0m30s (in 30s) at hold.go:77, the fake at 1h0m0s",
 	} {
 		if !strings.Contains(got, want) {
