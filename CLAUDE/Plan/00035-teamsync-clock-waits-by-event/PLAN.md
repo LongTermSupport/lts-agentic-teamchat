@@ -202,8 +202,19 @@ deadline is right, which a reader of the product code, not of the test, must say
   are run to 6 each before this is read as more than "main fails too": the class is not the
   topic's change alone.
 
-  Owed on the aid code: the two planted faults (the tail unbounded, the session error dropped),
-  each seen red by its row name and reverted, one test each, after the host slot ends.
+  Pairs 5 and 6, the same way: pair 5, main 52113313392 pass, topic 52113317016 pass; pair 6, main
+  52117383703 pass, topic 52117387259 the flaky test on both jobs (amd64 and arm), a sync timeout
+  in the log. Over the six pairs the flaky test failed on 0 of 6 runs of main and 3 of 6 of the
+  topic (52100708445, 52105106313, 52117387259); another teamsync test failed on 2 of 6 of main
+  (52103335067, 52110217379). Six runs a side is a hint of a difference, not a rate; the control
+  with only the aid code reverted is still owed, and no cause is named from these counts.
+
+  The aid code's checks, in a scratch clone of 0f960899 with one niced process at a time: the two
+  record tests pass; with the tail unbounded the record test fails on its 150-event row
+  (clockwait_test.go:493); with the session error text dropped it fails on its planted-error row
+  (clockwait_test.go:478); each fault was reverted and the clone equals the commit. The third fault
+  (the record registered without the variable) is held by the dumpAsked test; its two callers'
+  use is read in the diff, not tested.
 
   Root problem and what stops it coming back are written after this task, from its result.
 
