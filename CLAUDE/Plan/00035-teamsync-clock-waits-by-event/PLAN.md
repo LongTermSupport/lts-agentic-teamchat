@@ -57,10 +57,13 @@ what a join does to the loop's timer. The failure is reproduced first, then the 
   since it takes the very mutex the race is about; and the bound read from an environment variable.
   The trace and both variables are repro aids only, removed in the fix commit (a bound any
   environment can shorten makes a flaky suite; the fix is an event wait, no shortened or raised
-  bound). Then repeat the one test with a 5 second bound, one job at a time on the coordinator's
-  word: 200 with the state print alone, then 200 with the trace on, and write both rates here; if
-  they differ the trace changed the race, which is itself a datum for hypothesis (1) or (2). Write
-  which hypothesis the printed state and trace separate, from the order of arms and moves. If a plant of a late arm is
+  bound). The baseline stands: 9 of 200. The traced repeats wait for the kit fake's own record (each
+  arm with its due time, each cancel, each advance, in order under the fake's lock, printed on a
+  failed wait), released and taken in, since a sampler cannot see an arm and a move a few
+  microseconds apart. Then repeat the one test with a 5 second bound, one job at a time on the
+  coordinator's word: 200 with the state print alone, then 200 with the record, and write both rates
+  here. Write which hypothesis the printed state and the record separate, from the order of arms and
+  moves. If a plant of a late arm is
   the only red, it shows the wait-and-move pair can be pulled apart, not that hypothesis (2) is
   false: the class and the fix stand either way and (2), if not excluded, is written down as open and
   not dropped by the non-goal. The earlier announce test's red is named by run id and head, or the
