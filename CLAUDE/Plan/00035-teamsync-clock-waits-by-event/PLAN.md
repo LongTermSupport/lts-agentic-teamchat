@@ -124,8 +124,11 @@ deadline is right, which a reader of the product code, not of the test, must say
   follows the end, is unread; the next repeat prints, for every run and only with the dump
   variable set, the run line, at most 40 events from the first 45 s fire, and the session error,
   aid code only, on the coordinator's word, with its test written first and the whole gate on its
-  head before a reader reads it. The class is not named from this. The three passes where the 45 s deadline
-  did not fire are no control (their session never ended); the control is a pass in which it
+  head before a reader reads it. The new record's test was seen red only as a compile error (the
+  record did not exist): its green and three planted faults (the tail unbounded, the session error
+  dropped, the record printed without the variable) are owed after the local gate, and the last
+  is held by a test of the variable check itself. The class is not named from this. The three
+  passes where the 45 s deadline did not fire are no control (their session never ended); the control is a pass in which it
   fired, beside a failure, at the same step. The hypothesis the next record can contradict: the
   verdict loop dies with the session, the session ends at the 45 s fire, and the test's wait for the
   next verdict timer comes after that end, with the backoff held until the test moves the clock,
@@ -173,7 +176,8 @@ deadline is right, which a reader of the product code, not of the test, must say
 - [ ] ⬜ **Task 2.5**: The matrix error text carries no query value by construction (its type has
   no query field and its doc says the path is as sent, never the query); a row of the matrix
   package's tests that plants a query value and shows it absent from the error's text holds that.
-  Open, its own small unit, not this plan's fix; the failed-wait print prints that text.
+  Open, its own small unit, not this plan's fix; the failed-wait print prints that text. Its
+  trigger: the next change to the matrix package's tests, or the removal of this plan's print.
 
 ## Success Criteria
 

@@ -86,8 +86,8 @@ func (w *world) awaitDue(d time.Duration, fn string) {
 	w.t.Helper()
 	if err := awaitDueWithin(w.clk, clockWaitBound, d, fn); err != nil {
 		msg := clockWaitFailure(err, w.clk, w.verdictTeam, d)
-		if os.Getenv("TEAMSYNC_CLOCK_DUMP") != "" {
-			msg += "\n" + deadlineLines(w.clk.Trace(256)) + tailFromFirstFire(w.clk.Trace(256), 40) + requestLines(w.srv.Requests(), 12) + goroutineFrames()
+		if dumpAsked(os.LookupEnv) {
+			msg +="\n" + deadlineLines(w.clk.Trace(256)) + tailFromFirstFire(w.clk.Trace(256), 40) + requestLines(w.srv.Requests(), 12) + goroutineFrames()
 		}
 		check(w.t, errors.New(msg))
 	}
@@ -169,6 +169,14 @@ func tailFromFirstFire(trace []string, n int) string {
 // removed in the fix commit.
 func runRecord(name string, trace []string, tm *Team) string {
 	return runLine(name, trace) + "\n" + tailFromFirstFire(trace, runTailLines) + sessionEnd(tm) + "\n"
+}
+
+// dumpAsked says whether the dump variable is set to a value, read through lookup so a test can
+// hold the check without writing the environment. Every run's record and the failed-wait dump are
+// asked for by it alone. A repro aid of Plan 00035, removed in the fix commit.
+func dumpAsked(lookup func(string) (string, bool)) bool {
+	v, ok := lookup("TEAMSYNC_CLOCK_DUMP")
+	return ok && v != ""
 }
 
 // runTailLines bounds the tail runRecord prints for a run.
@@ -483,6 +491,26 @@ func TestTheRunRecordHoldsTheRunLineTheTailAndTheSessionErrorForEveryRun(t *test
 	}
 	if lines := strings.Count(runRecord("TestZ", long, nil), "\n"); lines > 60 {
 		t.Errorf("a record of %d lines is not bounded to a few dozen", lines)
+	}
+}
+
+// The run record is asked for by the dump variable alone: with it unset or empty no run registers
+// one, so no run prints and a suite or CI run is silent.
+func TestTheRunRecordIsAskedForByTheDumpVariableAlone(t *testing.T) {
+	for name, tc := range map[string]struct {
+		value string
+		set   bool
+		want  bool
+	}{
+		"unset":   {"", false, false},
+		"empty":   {"", true, false},
+		"set":     {"1", true, true},
+		"any one": {"yes", true, true},
+	} {
+		lookup := func(string) (string, bool) { return tc.value, tc.set }
+		if got := dumpAsked(lookup); got != tc.want {
+			t.Errorf("%s: dumpAsked = %v, want %v", name, got, tc.want)
+		}
 	}
 }
 

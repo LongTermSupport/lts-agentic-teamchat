@@ -139,7 +139,7 @@ func buildWorld(t *testing.T, comms bool) *world {
 	})
 	w := emptyWorld(t, srv.URL())
 	w.clk, w.srv, w.puts, w.comms = clk, srv, puts, comms
-	if os.Getenv("TEAMSYNC_CLOCK_DUMP") != "" {
+	if dumpAsked(os.LookupEnv) {
 		// A repro aid of Plan 00035, removed in the fix commit: the record of every run, pass or
 		// fail, and only with the variable set.
 		t.Cleanup(func() { fmt.Fprint(os.Stderr, runRecord(t.Name(), clk.Trace(256), w.verdictTeam)) })
