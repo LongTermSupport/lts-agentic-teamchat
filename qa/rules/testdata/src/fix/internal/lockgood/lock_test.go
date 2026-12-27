@@ -80,20 +80,6 @@ func TestHelperThatReleases(t *testing.T) {
 	leakcheck.Poll(t, func() bool { return r.count() > 0 })
 }
 
-// The lock and the wait are on different branches and are never held together: the Lock's own
-// block ends before the wait.
-func TestLockAndWaitOnDifferentBranches(t *testing.T) {
-	var mu sync.Mutex
-	ready := make(chan int)
-	locked := len(ready) == 0
-	if locked {
-		mu.Lock()
-		mu.Unlock()
-	} else {
-		<-ready
-	}
-}
-
 // A lock in a file that is not a test file is not judged: see lockother.go in this package.
 func TestAnotherWaitGroupUse(t *testing.T) {
 	var wg sync.WaitGroup

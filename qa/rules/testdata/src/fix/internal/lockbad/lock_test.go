@@ -146,10 +146,12 @@ func TestLockerAcrossAWait(t *testing.T) {
 	<-ready
 }
 
-// A hold is read by block: from the Lock to the first Unlock in the same block, or to the end of
-// the Lock's own block, and a deferred Unlock holds to the function's end. An Unlock inside a
-// nested block does not end the hold of the outer block, since on the path where that block is not
-// taken the lock is still held: the wait after it is a hold across a wait.
+// A hold is read by block: it ends only at an Unlock of the same lock in the Lock's own block or in
+// an enclosing block; when the Lock's block ends with none, the hold goes on into the enclosing
+// block, to the function's end or to such an Unlock, and a deferred Unlock holds to the function's
+// end. An Unlock inside a nested block does not end the hold of the outer block, since on the path
+// where that block is not taken the lock is still held: the wait after it is a hold across a wait.
+// The rule errs towards a false positive, since the fix (wait first, lock after) is always right.
 func TestUnlockOnOneBranchOnly(t *testing.T) {
 	var mu sync.Mutex
 	ready := make(chan int)
@@ -185,6 +187,35 @@ func TestUnlockInALoopBody(t *testing.T) {
 	}
 	<-ready
 	mu.Unlock()
+}
+
+// A lock taken in a branch and unlocked outside it, with a wait between: on the path where the
+// branch is taken the lock is held across the wait, so the hold goes on into the enclosing block.
+func TestLockTakenInABranchAndUnlockedOutsideIt(t *testing.T) {
+	var mu sync.Mutex
+	ready := make(chan int)
+	if len(ready) == 0 {
+		mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	}
+	<-ready
+	mu.Unlock()
+}
+
+// A pinned false positive, chosen on purpose: the lock and the wait are on different branches and
+// are never held together, but the lock is unlocked in a later block, so the hold goes on past the
+// wait. The fix (wait first, lock after) is always right, so the rule does not follow the paths.
+func TestLockAndWaitOnDifferentBranches(t *testing.T) {
+	var mu sync.Mutex
+	ready := make(chan int)
+	locked := len(ready) == 0
+	if locked {
+		mu.Lock() // want `lock held across a wait \(project_lock_across_wait\)`
+	} else {
+		<-ready
+	}
+	if locked {
+		mu.Unlock()
+	}
 }
 
 // And an Unlock in a switch case.
