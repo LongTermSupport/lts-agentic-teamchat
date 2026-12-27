@@ -261,6 +261,19 @@ deadline is right, which a reader of the product code, not of the test, must say
   kit is the cause. Six runs a side, no timing measured, and main's 0 of 6 may be luck; the cause
   stays suspected.
 
+  A read of the kit's change, v0.18.0 to v0.19.0, by the kit's own seat: in the fake clock it only
+  adds a record of the last 256 events, written under locks the fake already held; which timer
+  fires next, the order of timers, the lock order and when a timer function runs are unchanged.
+  That makes the clock itself a less likely cause. Not read: two test-support packages' source
+  diffs, and whether this repository's tests reach them. So the live alternatives are luck in
+  main's 0 of 6, or another file of the bump.
+
+  What the next runs would mean, written after the first of them was dispatched and before any
+  was read: six more runs of main and six more of C2a, one each side per pair so both run alike
+  in time. If main and C2a come out near the same rate, main's 0 of 6 was luck and the bump is
+  not the cause. If main stays near 0 and C2a stays near 2 of 6, the bump or its source matters,
+  and the other changed kit files that this repository uses are read next.
+
   Root problem and what stops it coming back are written after this task, from its result.
 
 ### Phase 2: the class and the fix
