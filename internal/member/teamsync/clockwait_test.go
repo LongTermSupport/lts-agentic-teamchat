@@ -149,7 +149,11 @@ func deadlineLines(trace []string) string {
 // span, and the timers of length hold the fake held, from its own record. A repro aid of Plan 00035,
 // removed in the fix commit.
 func runLine(name string, trace []string, span, hold string) string {
-	first := "no deadline of " + span + " armed"
+	ring := fmt.Sprintf("ring: %d events, oldest at %s", len(trace), oldestAt(trace))
+	if len(trace) >= traceRing {
+		ring = "ring full (" + ring + "): the run's start may be lost"
+	}
+	first := fmt.Sprintf("none in the last %d events", len(trace))
 	for _, line := range strings.Split(deadlineLines(trace), "\n") {
 		if strings.Contains(line, "deadline of "+span+" armed") {
 			first = strings.TrimSpace(line)
@@ -162,7 +166,19 @@ func runLine(name string, trace []string, span, hold string) string {
 			held = append(held, line)
 		}
 	}
-	return fmt.Sprintf("RUN %s: first %s deadline: %s; timers of %s: %s", name, span, first, hold, strings.Join(held, " | "))
+	return fmt.Sprintf("RUN %s: %s; first %s deadline: %s; timers of %s: %s", name, ring, span, first, hold, strings.Join(held, " | "))
+}
+
+// traceRing is how many events the fake's record keeps (kit clock.Fake).
+const traceRing = 256
+
+// oldestAt is the fake time of the oldest event in a record, or "none" for an empty one.
+func oldestAt(trace []string) string {
+	if len(trace) == 0 {
+		return "none"
+	}
+	_, at, _ := strings.Cut(trace[0], "the fake at ")
+	return at
 }
 
 // requestLines is the last n of the requests the fake homeserver received, oldest first, as method,
@@ -267,8 +283,23 @@ func TestTheRunLineSaysWhatBecameOfTheFirstDeadlineOfALength(t *testing.T) {
 			t.Errorf("the run line does not say %q: %s", want, got)
 		}
 	}
-	if none := runLine("TestY", nil, "45s", "30s"); !strings.Contains(none, "no deadline of 45s armed") {
+	if n := strings.Count(got, "armed due"); n != 1 {
+		t.Errorf("the run line lists %d armed timers, want the one of 30s: %s", n, got)
+	}
+	if !strings.Contains(got, "ring: 5 events, oldest at 1h0m0s") {
+		t.Errorf("the run line does not say how much of the run the record holds: %s", got)
+	}
+	if none := runLine("TestY", nil, "45s", "30s"); !strings.Contains(none, "none in the last 0 events") {
 		t.Errorf("a run with no such deadline does not say so: %s", none)
+	}
+	// A run that made more events than the record keeps has lost its start: the line says so and does
+	// not read a missing arm as no arm.
+	full := make([]string, traceRing)
+	for i := range full {
+		full[i] = "fired due 1h5m0s, the fake at 1h5m0s"
+	}
+	if rolled := runLine("TestZ", full, "45s", "30s"); !strings.Contains(rolled, "ring full") || strings.Contains(rolled, "no deadline of 45s armed") {
+		t.Errorf("a full record is read as a run with no deadline: %s", rolled)
 	}
 }
 
