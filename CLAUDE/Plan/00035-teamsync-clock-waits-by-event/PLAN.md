@@ -427,6 +427,35 @@ that is all this plan says of it.
   ended, not a stall to the watchdog, so there is no goroutine dump: the record to look for is
   the failed-wait lines in those logs.
   Cause suspected, not shown. Fixture first, then the fix; the unit is this test alone.
+
+  What is shown: in the red runs the session ended on the sync request's own limit (45 s on the
+  fake clock: a 30 s hold plus 15 s of grace, `matrix/client.go:473-485`), and the test's looks
+  had moved the fake clock past it. The join was read and is closed as a cause: the meta room
+  was joined in those runs. Not shown: why the sync had no answer by then (the runner's speed
+  against the looks of 5 s is suspected only).
+
+  The defect is read on the driver's side: the limit ends the session by the code's own rule,
+  and the test moved the clock past a request in flight. A held-sync run on the real server was
+  tried and dropped: it was red on one architecture and green on the other, so it proved
+  nothing. The unit is: one function, `deadlineAhead`, that names the request deadline a look
+  would fire, tested on synthetic records (`clockdrive_test.go`); the helper that moves the
+  clock by looks waits for that request or fails by name inside a bound of its own, and is the
+  one place a test moves the clock by looks. When the record cannot tell which of two timers
+  armed at one due fired or was cancelled, the deadline is named: a needless wait is harmless,
+  a hidden deadline is the defect.
+
+  The check that no test moves the clock another way is a test of the package's test files
+  (parsed, not run): an advance of the fake clock inside a loop, outside the helper, fails by
+  naming file and line. It is written before the helper and seen red by run id; the sites it
+  names are the same class, each its own unit and unticked, Task 3.2's loop among them.
+
+  Expected red lines in this branch's runs, so a reader does not take them for this task's:
+  `TestTheLooksOfTheVerdictLoopCarryOnIntoTheNextSession` and
+  `TestAVerdictsTimerAfterTheSessionEndedIsArmedOnlyOnceTheBackoffHasElapsed` (Tasks 2.1 and 2.2,
+  red by design), the 90 s test above and Task 3.2's test. Only
+  `TestALookNamesTheRequestDeadlineItWouldFire` belongs to this unit, red on both architectures
+  in run 52189363680 until the function is written.
+
 - [ ] ⬜ **Task 3.2**: `TestTheAnnounceIsPostedAgainEachPeriod` stalls to the five-minute
   watchdog. Seen in the second attempt of run 52181481703 (amd64 job 161365506514, passed on the
   arm job) and in Task 2.9's earlier runs. The watchdog's dump of that run, read as lines and not
