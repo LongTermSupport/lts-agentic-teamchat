@@ -96,7 +96,7 @@ func (w *world) awaitDue(d time.Duration, fn string) {
 	if err := awaitDueWithin(w.clk, clockWaitBound, d, fn); err != nil {
 		msg := clockWaitFailure(err, w.clk, w.verdictTeam, d, lines(12))
 		if os.Getenv("TEAMSYNC_CLOCK_DUMP") != "" {
-			msg += "\n" + deadlineLines(w.clk.Trace(256)) + requestLines(w.srv.Requests(), 12) + goroutineFrames()
+			msg += "\n" + deadlineLines(w.clk.Trace(256)) + tailFromFirstFire(w.clk.Trace(256), 40) + requestLines(w.srv.Requests(), 12) + goroutineFrames()
 		}
 		check(w.t, errors.New(msg))
 	}
@@ -125,24 +125,38 @@ func deadlineLines(trace []string) string {
 		if !strings.Contains(line, " at client.go:") {
 			continue
 		}
-		due, _, _ := strings.Cut(strings.TrimPrefix(line, "armed due "), " ")
 		_, afterIn, _ := strings.Cut(line, "(in ")
 		span, _, _ := strings.Cut(afterIn, ")")
 		_, at, _ := strings.Cut(line, "the fake at ")
-		fate := "still armed"
-		for _, later := range trace[i+1:] {
-			if rest, ok := strings.CutPrefix(later, "fired due "+due+","); ok {
-				fate = "fired at " + strings.TrimPrefix(rest, " the fake at ")
-				break
-			}
-			if rest, ok := strings.CutPrefix(later, "cancelled due "+due+","); ok {
-				fate = "cancelled at " + strings.TrimPrefix(rest, " the fake at ")
-				break
-			}
-		}
-		fmt.Fprintf(&b, "  deadline of %s armed at %s: %s\n", span, at, fate)
+		fmt.Fprintf(&b, "  deadline of %s armed at %s: %s\n", span, at, fateOf(trace[i+1:], line))
 	}
 	return b.String()
+}
+
+// tailFromFirstFire is the last n events of the fake's record from the moment the first 45 s request
+// deadline fired, so the restart that follows (its arms, the clock's moves) reads in order. A repro aid
+// of Plan 00035, removed in the fix commit.
+func tailFromFirstFire(trace []string, n int) string {
+	due := ""
+	for _, line := range trace {
+		if strings.Contains(line, " at client.go:") && strings.Contains(line, "(in 45s)") {
+			due, _, _ = strings.Cut(strings.TrimPrefix(line, "armed due "), " ")
+			break
+		}
+	}
+	from := -1
+	for i, line := range trace {
+		if due != "" && strings.HasPrefix(line, "fired due "+due+",") {
+			from = i
+			break
+		}
+	}
+	if from < 0 {
+		return "no 45s deadline fired in the record\n"
+	}
+	events := trace[from:]
+	shown := events[max(0, len(events)-n):]
+	return fmt.Sprintf("the last %d of %d events from the first 45s deadline fire:\n  %s\n", len(shown), len(events), strings.Join(shown, "\n  "))
 }
 
 // runLine is one line for a run, pass or fail: what became of the first 45 s request deadline,
@@ -164,7 +178,7 @@ func runLine(name string, trace []string) string {
 	var held []string
 	for _, line := range trace {
 		if strings.HasPrefix(line, "armed ") && strings.Contains(line, "(in "+hold+")") {
-			held = append(held, line)
+			held = append(held, line+": "+fateOf(trace, line))
 		}
 	}
 	return fmt.Sprintf("RUN %s: %s; first %s deadline: %s; timers of %s: %s", name, ring, span, first, hold, strings.Join(held, " | "))
@@ -172,6 +186,21 @@ func runLine(name string, trace []string) string {
 
 // traceRing is how many events the fake's record keeps (kit clock.Fake).
 const traceRing = 256
+
+// fateOf is what the record says became of the timer an armed line names, by its due time alone (two
+// timers of one due time take the first matching line each): fired at, cancelled at, or still armed.
+func fateOf(trace []string, armed string) string {
+	due, _, _ := strings.Cut(strings.TrimPrefix(armed, "armed due "), " ")
+	for _, line := range trace {
+		if rest, ok := strings.CutPrefix(line, "fired due "+due+","); ok {
+			return "fired at " + strings.TrimPrefix(rest, " the fake at ")
+		}
+		if rest, ok := strings.CutPrefix(line, "cancelled due "+due+","); ok {
+			return "cancelled at " + strings.TrimPrefix(rest, " the fake at ")
+		}
+	}
+	return "still armed"
+}
 
 // oldestAt is the fake time of the oldest event in a record, or "none" for an empty one.
 func oldestAt(trace []string) string {
@@ -278,7 +307,7 @@ func TestTheRunLineSaysWhatBecameOfTheFirstDeadlineOfALength(t *testing.T) {
 	got := runLine("TestX", trace)
 	for _, want := range []string{
 		"RUN TestX: ring: 5 events, oldest at 1h0m0s; first 45s deadline: deadline of 45s armed at 1h0m0s: cancelled at 1h0m31s",
-		"timers of 30s: armed due 1h0m30s (in 30s) at hold.go:77, the fake at 1h0m0s",
+		"timers of 30s: armed due 1h0m30s (in 30s) at hold.go:77, the fake at 1h0m0s: fired at 1h0m30s",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the run line does not say %q: %s", want, got)
@@ -301,6 +330,36 @@ func TestTheRunLineSaysWhatBecameOfTheFirstDeadlineOfALength(t *testing.T) {
 	}
 	if rolled := runLine("TestZ", full); !strings.Contains(rolled, "ring full") || !strings.Contains(rolled, "none in the last 256 events") {
 		t.Errorf("a full record is read as a run with no deadline: %s", rolled)
+	}
+}
+
+// The tail says what the fake recorded from the moment the first 45 s deadline fired: the restart's
+// arms and the clock's moves, in order, and nothing before it.
+func TestTheTailNamesTheEventsFromTheFirstDeadlineFire(t *testing.T) {
+	trace := []string{
+		"armed due 1h0m30s (in 30s) at hold.go:77, the fake at 1h0m0s",
+		"armed due 1h0m45s (in 45s) at client.go:425, the fake at 1h0m0s",
+		"advance by 5s, the fake at 1h0m5s",
+		"fired due 1h0m45s, the fake at 1h0m45s",
+		"armed due 1h0m46s (in 1s) at teamsync.go:441, the fake at 1h0m45s",
+		"advance by 5s, the fake at 1h0m50s",
+		"fired due 1h0m46s, the fake at 1h0m50s",
+	}
+	got := tailFromFirstFire(trace, 3)
+	for _, want := range []string{
+		"the last 3 of 4 events from the first 45s deadline fire",
+		"armed due 1h0m46s (in 1s) at teamsync.go:441",
+		"fired due 1h0m46s, the fake at 1h0m50s",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the tail does not say %q: %s", want, got)
+		}
+	}
+	if strings.Contains(got, "hold.go") || strings.Contains(got, "advance by 5s, the fake at 1h0m5s") {
+		t.Errorf("the tail holds an event from before the fire or past its length: %s", got)
+	}
+	if none := tailFromFirstFire(trace[:3], 3); !strings.Contains(none, "no 45s deadline fired in the record") {
+		t.Errorf("a record with no fire does not say so: %s", none)
 	}
 }
 
