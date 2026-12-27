@@ -368,6 +368,27 @@ message of this work say "suspected" for it and say "shown" only after that.
   version. Until then nothing here is built for it, and no allowlist or per-site opt-out is
   written. A bound only names a hang; no hang counts as fixed when it becomes a named failure,
   and why the event did not come stays Task 2.1's.
+- [ ] ⬜ **Task 2.7**: The mail-in room test that deadlocks on its own lock. Shown by the dump of
+  a hanging run: the product's join goroutine is blocked on the mutex the test's callback takes,
+  which the test holds across its second wait, for the line the join goroutine writes after the
+  callback returns. A separate cause from Task 2.1's, with no clock in it. Test first: a test
+  that forces the order (the callback blocked before the line is written) and is red on today's
+  test; then the order in the test is fixed, the line waited for first and the lock taken only to
+  read what was seen, and the plant is that order reversed. No bound is added to hide it. Then
+  the count of tests that hold a lock across a wait for the product, by call shape over the whole
+  tree, no allowlist; a detector is written only if that count shows a class, and it is red on
+  the instances first.
+- [ ] ⬜ **Task 2.8**: The backlog test that was still running at the watchdog. Read from the
+  dump of a hanging run, not explained: the drain loop advances the clock every round and was
+  still in it at the end, and the team's loop was in a long poll, not in a hold. It gets a
+  record, not a guess: the next failing run's dump, with the drain's progress counters named
+  here, read on the forge only; no cause and no fix is claimed until a dump or a test shows one.
+  Task 2.6(a)'s bound would name this hang and not explain it.
+- [ ] ⬜ **Task 2.9**: The announce test's hang. Read from the dump of a hanging run: the team's
+  session had ended and its loop was in its backoff hold while the test waited with the clock
+  still, the end state of the flaky test's records. It joins that class's reading, suspected,
+  and becomes one unit with Task 2.1 only if the probe's run shows the shape; until then it is
+  a separate reading with its own dump lines.
 - [ ] ⬜ **Task 2.2**: A session that ends says why. The connection loop keeps the last session
   error and its time in the member's health, so a test can read why a session ended; an operator's
   surface for it (the status or the report) is not built here and is a named open task, Task 2.4,
