@@ -19,11 +19,50 @@ const verdictLine = "a seat's model verdict has no reading of its keeper"
 
 const lxcB = "web.3+box.lxc"
 
-// withVerdicts gives the world's view a second worker and the verdict words by handle.
+// withVerdicts gives the world's view a second worker, the verdict words by handle and, for each
+// member, the roster's own role (the one the record's role is a projection of).
 func withVerdicts(w *world, words map[string]string) {
 	w.viewer.view.Members = append(w.viewer.view.Members,
 		status.Member{Handle: lxcB, Kind: status.KindLXC, Role: proto.RoleWorker, State: "enrolled", Rooms: map[string]string{"main": "join"}})
 	w.viewer.view.Verdicts = words
+	w.viewer.view.Roles = map[string]string{}
+	for _, m := range w.viewer.view.Members {
+		w.viewer.view.Roles[m.Handle] = m.Role
+	}
+}
+
+// The record's role of a member is a projection (a suspended seat reads as a worker there), so the
+// line takes the roster's own role: a suspended seat whose word is stale raises none, a reviewer, a
+// collaborator and a deployer do, and a member the roster has no role for raises none.
+func TestTheVerdictLineTakesTheRostersOwnRole(t *testing.T) {
+	cases := []struct {
+		name string
+		role string
+		want bool
+	}{
+		{"suspended", proto.RoleSuspended, false},
+		{"reviewer", proto.RoleReviewer, true},
+		{"collaborator", proto.RoleCollaborator, true},
+		{"deployer", proto.RoleDeployer, true},
+		{"worker", proto.RoleWorker, true},
+		{"no role", "", false},
+		{"a role not known", "SECRET", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWorld(t, "alpha")
+			withVerdicts(w, map[string]string{lxcB: proto.ModelVerdictStale})
+			if c.role == "" {
+				delete(w.viewer.view.Roles, lxcB)
+			} else {
+				w.viewer.view.Roles[lxcB] = c.role
+			}
+			w.run(t)
+			if got := hasProblem(w.record(t, "alpha"), verdictLine); got != c.want {
+				t.Fatalf("verdict line raised = %v for roster role %q, want %v", got, c.role, c.want)
+			}
+		})
+	}
 }
 
 func TestAStaleVerdictOfAFloorHoldingSeatIsAProblemLine(t *testing.T) {
@@ -70,14 +109,15 @@ func TestSeveralSeatsAreOneLineWithTheirHandlesInOrder(t *testing.T) {
 // line names as many seats as fit and counts the rest.
 func TestManySeatsWithoutAReadingAreOneLineThatFitsTheRecord(t *testing.T) {
 	w := newWorld(t, "alpha")
-	words := map[string]string{}
+	words, roles := map[string]string{}, map[string]string{}
 	for i := 10; i < 70; i++ {
 		h := fmt.Sprintf("web.%d+box.lxc", i)
+		roles[h] = proto.RoleWorker
 		w.viewer.view.Members = append(w.viewer.view.Members,
 			status.Member{Handle: h, Kind: status.KindLXC, Role: proto.RoleWorker, State: "enrolled", Rooms: map[string]string{"main": "join"}})
 		words[h] = proto.ModelVerdictStale
 	}
-	w.viewer.view.Verdicts = words
+	w.viewer.view.Verdicts, w.viewer.view.Roles = words, roles
 	if out := w.run(t); len(out) != 1 || out[0].Result != ResultWritten {
 		t.Fatalf("outcomes %+v: sixty seats with no reading must not stop the team's status", out)
 	}

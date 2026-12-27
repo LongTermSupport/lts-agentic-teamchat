@@ -70,6 +70,9 @@ type View struct {
 	// says, by handle, only for a seat whose newest event is no older than proto.ModelVerdictFresh
 	// (Plan 00003 Task 3.3). A seat with none, or only an older one, is left out and decides nothing.
 	Verdicts map[string]string
+	// Roles is the roster's own role of each enrolled member, by handle: the record's role of a member
+	// (Members) is a projection of its duty and says worker for a suspended seat.
+	Roles map[string]string
 	// Standby is the declared pair and who acts, nil for a team that declares no standby.
 	Standby *StandbyFacts
 }

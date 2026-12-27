@@ -217,6 +217,50 @@ func TestOnlyARosterMemberWithNoClassIsQuiet(t *testing.T) {
 	}
 }
 
+// The view carries the roster's own role of each agent member by handle, so a consumer that must tell
+// a suspended seat from a worker (the record's role says worker for both) can; a human is no member
+// and the roster's own spelling is kept, known or not.
+func TestRolesOfIsTheRostersOwnRolePerAgentHandle(t *testing.T) {
+	const server = "host.example"
+	roster := proto.Roster{
+		Humans: []string{"@ann:" + server},
+		Members: map[string]proto.RosterMember{
+			"@web.2+box.lxc:" + server: {Role: proto.RoleWorker},
+			"@web.3+box.lxc:" + server: {Role: proto.RoleSuspended},
+			"@web.4+box.lxc:" + server: {Role: proto.RoleReviewer, Parked: true},
+		},
+	}
+	got, err := rolesOf(roster, server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"web.2+box.lxc": proto.RoleWorker, "web.3+box.lxc": proto.RoleSuspended, "web.4+box.lxc": proto.RoleReviewer}
+	if !maps.Equal(got, want) {
+		t.Fatalf("roles = %v, want %v", got, want)
+	}
+	roster.Members["@probe:"+server] = proto.RosterMember{Role: proto.RoleProbe}
+	if got, err := rolesOf(roster, server); err != nil || !maps.Equal(got, want) {
+		t.Fatalf("a probe that is no agent handle changed the roles to %v (%v): classify passes it over, and so does this", got, err)
+	}
+	roster.Members["@not-a-handle:"+server] = proto.RosterMember{Role: proto.RoleWorker}
+	if _, err := rolesOf(roster, server); err == nil {
+		t.Fatal("a worker that is no agent handle was passed over: a roster that cannot be read is no reading")
+	}
+	if _, _, err := classify(roster, server); err == nil {
+		t.Fatal("classify passed over the same member: the two readers must fail on the same domain")
+	}
+}
+
+// After a read the view holds the roster's own role of each agent member, the same roster the verdicts
+// are read against: were it left out, every seat would read no role and the team would be told of none.
+func TestTheViewCarriesTheRostersRolesAfterARead(t *testing.T) {
+	w := newWorld(t)
+	got := w.read(t).Roles
+	if got[worker] != proto.RoleWorker || got[coord] != proto.RoleCoordinator {
+		t.Fatalf("roles = %v, want the worker %s a worker and the coordinator %s a coordinator", got, worker, coord)
+	}
+}
+
 // A roster member the roster gives no class (a suspended seat, whose link goes on posting, or a parked
 // one) decides nothing and is not counted as a sender the roster does not know: counting it would keep
 // a problem on the view for as long as that seat runs.

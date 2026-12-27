@@ -55,12 +55,14 @@ func SeatsWithAProblemVerdict(seats []SeatFacts) []string {
 
 // verdictProblems is the tick's problem line for the seats whose verdict has no reading of their
 // keeper: one line for the team, its handles in order, the fix naming the keeper's log. A view that
-// did not read has no members and so raises none; a seat with no verdict raises none either, since
+// did not read has no members and so raises none; a member of the record with no entry in the roster's
+// roles reads as no role and raises none, which is the record and the roster disagreeing and decides
+// nothing here; a seat with no verdict raises none either, since
 // the report cannot tell a launch with no floor from a keeper that never judged (Plan 00003 Task 3.5).
 func verdictProblems(v View) []status.Problem {
 	seats := make([]SeatFacts, 0, len(v.Members))
 	for _, m := range v.Members {
-		f := SeatFacts{Handle: m.Handle, Role: m.Role}
+		f := SeatFacts{Handle: m.Handle, Role: v.Roles[m.Handle]}
 		if word, ok := v.Verdicts[m.Handle]; ok {
 			f.Verdict = &word
 		}
@@ -98,19 +100,14 @@ func verdictLineText(handles []string) string {
 	return line
 }
 
-// holdsAFloor is whether a seat of this role is demoted for a model below its floor.
+// holdsAFloor is whether a seat of this role is demoted for a model below its floor: the role's own
+// contract says, and a role that is none holds none. A coordinator or a liaison holds none, so the
+// team is not told of a link with no reading of the keeper for a seat the host never demotes.
 func holdsAFloor(role string) bool {
 	r, known := roles.Parse(role)
 	if !known {
 		return false
 	}
-	switch r {
-	case roles.Worker, roles.Reviewer, roles.Collaborator, roles.Deployer:
-		return true
-	case roles.Coordinator, roles.Liaison:
-		// Neither is demoted for a model below its floor, so neither is judged by this: the team
-		// is not told of a link with no reading of the keeper for a seat the host never demotes.
-		return false
-	}
-	return false
+	c, ok := roles.ContractOf(r)
+	return ok && c.HoldsFloor
 }

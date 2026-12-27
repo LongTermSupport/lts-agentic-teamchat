@@ -31,6 +31,9 @@ func (r *reader) verdicts(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if r.view.Roles, err = rolesOf(*roster, r.server); err != nil {
+		return err
+	}
 	oldest := r.in.Now().Add(-proto.ModelVerdictFresh).UnixMilli()
 	var events []json.RawMessage
 	req := matrix.MessagesRequest{Dir: matrix.Backward, Limit: announcePage, Types: []string{proto.MessageType}}
@@ -63,6 +66,27 @@ func (r *reader) verdicts(ctx context.Context) error {
 			"teamchat-admin health "+r.in.Team.ID.String())
 	}
 	return nil
+}
+
+// rolesOf is the roster's own role of each agent member by handle. The record's role of a member is a
+// projection of its duty (a suspended seat reads as a worker there), so whoever must tell the two
+// apart reads this. It reads the same domain as classify and fails the same way: a coordinator or a
+// worker that is no agent handle makes the roster unreadable, and so an error, while a member of any
+// other class that is none (a probe, a parked or a suspended seat) is passed over, has no entry and
+// so no role.
+func rolesOf(roster proto.Roster, server string) (map[string]string, error) {
+	out := make(map[string]string, len(roster.Members))
+	for id, m := range roster.Members {
+		h, ok := proto.AgentHandle(id, server)
+		if !ok {
+			if c := roster.Sender(id, server); c == proto.SenderCoordinator || c == proto.SenderWorker {
+				return nil, fmt.Errorf("view: the roster member %q is not an agent handle", id)
+			}
+			continue
+		}
+		out[h.String()] = m.Role
+	}
+	return out, nil
 }
 
 // classify is the roster members whose verdicts count (user id to handle: a coordinator or a worker)
