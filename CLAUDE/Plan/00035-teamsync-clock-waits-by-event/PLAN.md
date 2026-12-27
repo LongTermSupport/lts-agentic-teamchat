@@ -121,12 +121,14 @@ deadline is right, which a reader of the product code, not of the test, must say
   the amd64 job on the re-run of 18e5eaa7, on 91a6ea04 and on 38650edf, the arm job passing on
   those three; the first attempt of 18e5eaa7 had the flake on one job and the end-to-end test of an
   absent session on the other, and which is not kept here. So it is not one architecture. The
-  main branch, read by name: of 28 CI runs from the day the test arrived (the 26th), 4 failed and
-  24 passed, and the log of no failed run names this test: the four failures name the watchdog
-  report test (one) or no failing test at all in the log (three); the end-to-end test of an absent
-  session failed once on main on the 24th, before the test arrived. The hour the test arrived on the
-  26th is not read, so the earliest of the 28 may predate it. Main does not carry this red in those
-  runs.
+  main branch, read by name: the test arrived on main in a commit dated the 26th at 21:49Z, and
+  from then main has 3 push runs of CI, all passing: 0 failed of 3 on this test. The runs of the
+  26th and 27th before that commit are no sample of it: four of them failed, none naming this
+  test (one the watchdog report test, three no failing test in the log), and a count of 28 that
+  began at the start of the 26th, which an earlier note of this plan gave, counted runs from before
+  the test existed and is withdrawn. The end-to-end test of an absent session failed once on main
+  on the 24th. So main's own record of this test is 3 runs, a hint and no control; the dispatched
+  control below is the fair one.
 
   The 200-run on a build with the failed-wait print carrying the session error: 183 pass, 17
   fail. In 17 of 17 failures the session error is the same text, the sync request timing out. The
