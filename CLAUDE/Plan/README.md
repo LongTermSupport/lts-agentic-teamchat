@@ -64,6 +64,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00034-coverage-follow-ups](00034-coverage-follow-ups/PLAN.md) — In Progress: the test-only follow-ups to the coverage units, and the notes on checks kept as they are
 
+- [00037-lock-held-across-a-wait-in-tests](00037-lock-held-across-a-wait-in-tests/PLAN.md) — In Progress: a test that holds a lock across a wait is a QA failure, with the rule, its two fixes and the one hang left open
+
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
