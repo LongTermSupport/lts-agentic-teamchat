@@ -423,23 +423,26 @@ that is all this plan says of it.
 - [ ] ⬜ **Task 3.1**: `TestAFileThatStaysUnreadableIsPostedAsUnreadable` fails at 90 s. Red on
   main's own sha: runs 52145612848 (arm job) and 52144485084 (amd64 job); green on the same sha:
   52148163995, 52147234278, 52143910774; red on both architectures in the first attempt of
-  52181481703, in a tree that does not touch this test. A failed assertion, not a hang, so it has
-  no goroutine dump: the record to look for is the failed-wait print's own lines in those logs.
+  52181481703, in a tree that does not touch this test. The 90 s is the budget of a wait that
+  ended, not a stall to the watchdog, so there is no goroutine dump: the record to look for is
+  the failed-wait lines in those logs.
   Cause suspected, not shown. Fixture first, then the fix; the unit is this test alone.
 - [ ] ⬜ **Task 3.2**: `TestTheAnnounceIsPostedAgainEachPeriod` stalls to the five-minute
   watchdog. Seen in the second attempt of run 52181481703 (amd64 job 161365506514, passed on the
   arm job) and in Task 2.9's earlier runs. The watchdog's dump of that run, read as lines and not
   as a cause: the test goroutine waits in `announceLands`'s wait (`announce_test.go:86`, called
-  from `:160`) and the test's own reader goroutine of waits and polls (`:145`) is in its select; the team's loop
-  is in its select at `teamsync.go:444`, the hold that follows a session's end, called from
-  `teamsync.go:351`. That matches Task 2.9's reading and is not a cause: cause suspected until a
-  fixture is red on it. Fixture first, then the fix; the unit is this test alone, and it does not
-  claim to cover Task 3.1.
+  from `:160`) and the test's own reader goroutine of waits and polls (`:145`) is in its
+  select; the team's loop is in its select at `teamsync.go:444`, the hold that follows a
+  session's end, called from `teamsync.go:351`. That matches Task 2.9's reading and is not a
+  cause: cause suspected until a fixture is red on it. Fixture first, then the fix; the unit is
+  this test alone, and it does not claim to cover Task 3.1.
 
 ## Success Criteria
 
 - [ ] The failure is reproduced and explained before any fix.
 - [ ] No test of the repository waits for a timer by a pair that the runner's speed can pull apart.
+- [ ] Phase 3: each of Tasks 3.1 and 3.2 has its fixture red by run id, its fix, and its plant,
+  or is dropped with the run that shows it gone.
 
 ## Delivery & Milestones
 
