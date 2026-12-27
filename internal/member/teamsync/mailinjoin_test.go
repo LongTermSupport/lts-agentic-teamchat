@@ -2,9 +2,9 @@ package teamsync
 
 import (
 	"encoding/json"
-	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
@@ -66,25 +66,29 @@ func TestAMailInRoomWhosePowerLevelsAreBrokenIsNeverFoundJoined(t *testing.T) {
 	check(t, err)
 	_, err = w.admin().PutState(t.Context(), w.ids.MailIn, proto.PowerLevelsType, "", changed)
 	check(t, err)
-	var mu sync.Mutex
-	var seen []string
+	// The callback records into a flag and takes no lock the test could hold, so it never waits on
+	// the test. It is held at a gate until the check is under way, so the order the race could take
+	// is the order the test takes: the check first, then the callback.
+	var sawJoined atomic.Bool
+	gate := make(chan struct{})
 	tm := w.newTeam()
 	tm.onSideRoom = func(purpose string, rr team.ReportsRoom) {
 		if purpose == proto.PurposeMailIn {
-			mu.Lock()
-			seen = append(seen, rr.State)
-			mu.Unlock()
+			<-gate
+			if rr.State == team.ReportsJoined {
+				sawJoined.Store(true)
+			}
 		}
 	}
 	w.startTeam(tm)
 	leakcheck.Poll(t, func() bool { return tm.MailInRoom().State == team.ReportsUntrusted })
-	mu.Lock()
-	defer mu.Unlock()
-	if slices.Contains(seen, team.ReportsJoined) {
-		t.Errorf("the room was found joined on the way to untrusted: %v", seen)
-	}
-	// The state is set before the line is written, so the line is waited for.
+	close(gate)
+	// The state is set before the callback runs and the line is written after it, so the line is
+	// waited for first: every state the room passed through has been recorded by then.
 	leakcheck.Poll(t, func() bool { return strings.Contains(w.log.String(), "the mail-in room fails its") })
+	if sawJoined.Load() {
+		t.Errorf("the room was found joined on the way to untrusted")
+	}
 }
 
 // The room seat's sync names mail-in only after the room is found joined and verified, and then
