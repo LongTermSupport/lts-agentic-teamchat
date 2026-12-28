@@ -84,7 +84,7 @@ const hostProc = "/proc"
 
 // procRoot is the root of the process table the default check reads.
 func (cfg Config) procRoot() string {
-	if cfg.Proc == hostProc {
+	if cfg.Proc == "" {
 		return hostProc
 	}
 	return cfg.Proc
