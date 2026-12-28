@@ -53,7 +53,11 @@ func parseTraceLine(line string) (traceEvent, error) {
 		if !ok || (rest != "" && rest[0] != ' ') {
 			continue
 		}
-		return parseTimerLine(kind, strings.TrimPrefix(rest, " "), line)
+		ev, err := parseTimerLine(kind, strings.TrimPrefix(rest, " "), line)
+		if err != nil && strings.Contains(err.Error(), "no known form") {
+			return traceEvent{Kind: kindOther, Line: line}, nil
+		}
+		return ev, err
 	}
 	_, reading, _ := strings.Cut(line, "the fake at ")
 	return traceEvent{Kind: kindOther, Reading: reading, Line: line}, nil
