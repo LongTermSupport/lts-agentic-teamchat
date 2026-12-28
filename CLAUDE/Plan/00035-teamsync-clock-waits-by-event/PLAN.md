@@ -534,6 +534,12 @@ that is all this plan says of it.
   `TestALookNamesTheRequestDeadlineItWouldFire` belongs to this unit, red on both architectures
   in run 52189363680 until the function is written.
 
+  Data since: `TestAFileThatStaysUnreadableIsPostedAsUnreadable` was green on both architectures
+  in main's push run 52346165468 and in the five attempts of run 52335933093, and red at 90 s on
+  the arm job of run 52349721241 (job 161914042667), on a tree that differs from main only in
+  the 17 files of the lockwait landing branch; the amd job of that run was green. It was red on
+  both architectures in run 52289835775 (jobs 161710469023 and 161710469061). Cause not shown.
+
 - [ ] ⬜ **Task 3.2**: `TestTheAnnounceIsPostedAgainEachPeriod` stalls to the five-minute
   watchdog. Seen in the second attempt of run 52181481703 (amd64 job 161365506514, passed on the
   arm job) and in Task 2.9's earlier runs. The watchdog's dump of that run, read as lines and not

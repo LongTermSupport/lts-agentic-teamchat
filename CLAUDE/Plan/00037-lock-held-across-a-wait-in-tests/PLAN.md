@@ -112,6 +112,27 @@ the tree the rule arrives in.
   rule runs on test files only; a lock held across a wait in product code is a different
   hazard. The row closes with that reading: what the code does, whether the hold is a defect,
   and whether a rule is wanted.
+- [ ] ⬜ **Task 3.3**: `TestQX3AQueuedQuestionWaitsForTheIndexAndIsDroppedWhenItsNumberIsTaken`
+  failed on the arm job in two runs, each time at `questionsend_test.go:160` with "leakcheck:
+  every other goroutine is blocked and the condition does not hold" after 0.03 s: run
+  52152085562 (job 161265183318, whose amd job 161265183183 was green) and run 52349721241 (job
+  161914042667, whose amd job 161914042554 was green). Cause not shown. The first step reads the
+  test's source and the arm log of each run; no change before a fixture is red by run id.
+- [ ] ⬜ **Task 3.4**: `TestAFileThatStaysUnreadableIsPostedAsUnreadable` failed at 90 s on the
+  arm job of run 52349721241 (job 161914042667), on a tree that differs from main only in this
+  branch's 17 files; the amd job of that run was green. It was green on both architectures in
+  main's push run 52346165468 and in the five attempts of run 52335933093, and red on both in
+  run 52289835775 (jobs 161710469023 and 161710469061). The test is Plan 00035 Task 3.1's. Cause
+  not shown; the rule reported nothing on any test of this tree.
+- [ ] ⬜ **Task 3.5**: Other reds met on the way to this landing, each open with its ids and its
+  cause not shown: one attempt of run 52296736907 failed in the mail-in room test (job
+  161763606109, leakcheck at `mailinjoin_test.go:87`, 120 s) while the test under check was
+  another; a catch-up test ran to the world's watchdog on the arm job of run 52271103922
+  (Plan 00035 Task 3.4); the arm-only failure that Plan 00035 names beside it. Data only: runs
+  of the day show a 90-second wait-test failure on the arm job (runs 52289835775 and
+  52349721241), a leakcheck failure on the arm job (runs 52152085562 and 52349721241), and a
+  hang to the world's watchdog on the arm job (run 52271103922); none has a cause shown, and
+  none is said to be the same defect as another.
 
 ## Success Criteria
 
