@@ -3,6 +3,7 @@ package teamsync
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -57,26 +58,23 @@ func (w *world) holdTheNextSync() *fakehs.Gate {
 // not come, or a deadline that is not in reach by then, fails the test by name.
 func (w *world) lookToTheHeldDeadline(t *testing.T, g *fakehs.Gate) {
 	t.Helper()
-	arrived := false
-	for range reachLooksBound {
-		select {
-		case <-g.Arrived():
-			arrived = true
-		default:
+	rec := newLookRecord(t, g)
+	for look := range reachLooksBound {
+		due, err := deadlineAhead(w.clk.Trace(256), w.clk.Mono(), verdictLook)
+		if err != nil {
+			t.Fatalf("the record of the fake clock cannot be read: %v", err)
 		}
-		if arrived {
-			due, err := deadlineAhead(w.clk.Trace(256), w.clk.Mono(), verdictLook)
-			if err != nil {
-				t.Fatalf("the record of the fake clock cannot be read: %v", err)
-			}
-			if due != "" {
-				return
-			}
+		rec.look(look, w.clk.Mono(), w.syncRequests(), due != "")
+		if rec.arrivals() > 0 && due != "" {
+			t.Logf("the held sync's deadline came in reach at look %d; %s", look, rec.text())
+			return
 		}
 		w.looks(1)
 	}
 	t.Fatalf("within %d looks (%v of fake time) no held sync's deadline came in reach; "+
-		"a held sync arrived: %v", reachLooksBound, time.Duration(reachLooksBound)*verdictLook, arrived)
+		"a held sync arrived: %v, the fake at %v; %s;\n%s\nthe fake's own record, last 40, oldest first:\n  %s",
+		reachLooksBound, time.Duration(reachLooksBound)*verdictLook, rec.arrivals() > 0, w.clk.Mono(),
+		sessionEnd(w.verdictTeam), rec.text(), strings.Join(w.clk.Trace(40), "\n  "))
 }
 
 // crossTheHeldDeadline moves the clock the one look that reaches the held sync's deadline, waits
