@@ -598,14 +598,14 @@ that is all this plan says of it.
   52237075849, first attempt) is the other arm-only failure of this kind that is unexplained; the
   two are tracked together here, and neither is called a flake.
 
-- Held-sync helper of the verdict-session tests (`internal/member/teamsync/verdictsession_test.go`),
-  what each test pins, read from plants by run id:
-  `TestTheLooksOfTheVerdictLoopCarryOnIntoTheNextSession` pins that the held sync is reached (run 52271103922, both architectures) and that the gate is
-  opened after the session's end (run 52276332686, both architectures);
-  `TestAVerdictsTimerAfterTheSessionEndedIsArmedOnlyOnceTheBackoffHasElapsed` pins the held sync
+- What each verdict-session test pins, read from plants by run id (the held-sync helper is in
+  `internal/member/teamsync/verdictsession_test.go`). The first test,
+  `TestTheLooksOfTheVerdictLoopCarryOnIntoTheNextSession`, pins the held sync (run 52271103922)
+  and the gate opened after the session's end (run 52276332686), both architectures. The second,
+  `TestAVerdictsTimerAfterTheSessionEndedIsArmedOnlyOnceTheBackoffHasElapsed`, pins the held sync
   (run 52271103922) and does not pin an unopened gate (green in run 52276332686). The wait for the
-  backoff hold before the clock moves through it is a proof by reading only: with the wait dropped
-  both tests stayed green on both architectures (run 52281343861).
+  backoff hold before the clock moves through it is a proof by reading only: with it dropped both
+  tests stayed green on both architectures (run 52281343861).
 
 - Landing order of the Task 3.1 units (read from the branch's history, proposed, no landing branch
   cut before it is read). One landing branch only. No unit lands alone: the parser unit, the unit
@@ -617,7 +617,16 @@ that is all this plan says of it.
   plants and reverts, so that no head of the landing branch before the helper's last commit is
   offered as a landing head. The branch's revert commits are tree-equal to the commit they
   follow, each read by whole-tree difference. The first head offered is the one where both
-  designed-red tests have run green on both architectures.
+  designed-red tests have run green on both architectures. Production code on the branch is in
+  two commits only, `568bd825` (`internal/member/team/team.go` and
+  `internal/member/teamsync/teamsync.go`: the member keeps the error that ended its last session
+  and its time) and `f07f2adb`
+  (`internal/member/team/team.go`); every other commit changes tests, the plan or the journal. What
+  turns the two designed-red tests green is the helper commit `58b5ef70` alone (run 52268235615,
+  both architectures, no production change), so the production commits are not what makes them
+  pass. Risks to the landing run: the arm-only hang of Task 3.4 and the arm-only failure named in
+  Task 2.1 are both unexplained, so a red arm job on the landing head is read by its own lines and
+  is not assumed to be either; neither is called a flake.
 
 - Task 3.4, what is shown and what is not. Shown: one arm job of run 52271103922 (attempt 1)
   ended at the world's five-minute watchdog in that test, with the two goroutine sites above; the
