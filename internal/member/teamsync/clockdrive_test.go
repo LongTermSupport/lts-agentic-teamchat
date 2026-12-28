@@ -59,10 +59,10 @@ func deadlineAhead(trace []string, now, d time.Duration) (string, error) {
 		if !s.request || s.ended >= s.armed {
 			continue
 		}
-		at, perr := time.ParseDuration(due)
-		if perr != nil || at <= now+d {
-			return due, nil
+		if at, perr := time.ParseDuration(due); perr == nil && at > now+d {
+			continue
 		}
+		return due, nil
 	}
 	return "", nil
 }

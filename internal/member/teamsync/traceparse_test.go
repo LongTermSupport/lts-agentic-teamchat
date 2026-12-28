@@ -1,6 +1,7 @@
 package teamsync
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -155,5 +156,26 @@ func TestALookReadsTheEndOfARequestDeadlineInThePrintedForm(t *testing.T) {
 	fired := []string{armed, "fired due 1h0m55s (armed at client.go:425), the fake at 1h0m55s"}
 	if got, err := deadlineAhead(fired, late, 5*time.Second); err != nil || got != "" {
 		t.Errorf("a request deadline fired in the printed form gave %q, %v, want none", got, err)
+	}
+}
+
+// A record with a line of the form before is no record without a deadline: the look's wait fails by
+// name, and says how many requests were in flight.
+func TestARecordOfTheFormBeforeFailsTheLooksWaitByName(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), heldBound)
+	defer cancel()
+	record := func() []string {
+		return []string{heldSync, "cancelled due 1h0m55s, the fake at 1h0m52s"}
+	}
+	now := func() time.Duration { return heldNow }
+	held := func() int { return 1 }
+	err := waitRequestsClear(ctx, time.Millisecond, record, now, held, heldLook)
+	if err == nil {
+		t.Fatal("a record of the form before gave no failure")
+	}
+	for _, want := range []string{"cannot be read", "1 request", "form before", "cancelled due 1h0m55s, the fake at 1h0m52s"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the failure does not say %q: %v", want, err)
+		}
 	}
 }
