@@ -500,8 +500,10 @@ that is all this plan says of it.
   on every poll, so a record that cannot be read fails the look by name. One test outside this
   unit, `TestADMIN1TheDefaultCheckRefusesAServerOutsideTheUnit` (`internal/ctl`, which reads
   the host's connection table and does not import any package this unit changes), failed on
-  both architectures in run 52237075849 and passed on both in its second attempt; its cause is
-  unproven, and the branch is not called clean while it can fail. The acceptance is
+  both architectures in the first attempt of run 52237075849 and on the arm job of runs
+  52240820385 and 52243427293; it passed on both in the second attempt of 52237075849 and on
+  the amd64 job of the other two; its cause is unproven, and the branch is not called clean
+  while it can fail. The acceptance is
   as given below, unchanged: the no-reading test (both subtests) and the unreadable-file test
   go green by the pairing, on both architectures. The pass of the no-reading test on the head
   before the kit bump is not read as evidence that the test was sound: why it passed there is
