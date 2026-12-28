@@ -259,6 +259,12 @@ type Health struct {
 	// DownCause is the cause link.log last named for the team down, "" while it is up: the
 	// keeper's report.json carries it, so the host can say why a joined team is not reached.
 	DownCause string
+	// SessionErr is the last error that ended a session, "" before one has, and SessionErrAtMS the
+	// wall time it was met (Plan 00035 Task 2.2): the first failure of a streak is neither down nor
+	// logged, so this is where a test or an operator reads why a session ended. A session that ends
+	// with no failure to say (cancelled, removed, an asked restart) leaves the earlier error as it was.
+	SessionErr     string
+	SessionErrAtMS int64
 	// Questions is the questions room as this member stands to it (QS2, QS8), the zero value
 	// for a member that is not the coordinator.
 	Questions QuestionsHealth

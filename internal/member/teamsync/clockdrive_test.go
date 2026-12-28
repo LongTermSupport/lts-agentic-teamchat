@@ -1,0 +1,246 @@
+package teamsync
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+)
+
+// Plan 00035 Task 3.1: the looks of a test move the fake clock, and a request of the team's
+// session that is in flight has a limit on that same clock. A look that carries the clock past the
+// limit of a request still in flight ends the session with the request's own timeout, which the
+// code is right to do; the defect is the driver, which had no rule against it. The driver's rule
+// is these functions: before a look of d from now, name the request deadline the look would fire,
+// and wait for that request to finish, inside a bound, or fail by name.
+
+// siteDue names a timer by the site that armed it and its due time: two timers of one site and due
+// are told from a timer of another site at the same due.
+type siteDue struct{ site, due string }
+
+// deadlineAhead is the due time of a request deadline of the client (a timer armed at client.go)
+// that is still armed in the fake's record and that a look of d from now, the fake standing at
+// now, would fire; "" when there is none. Timers are counted per arming site and due as armed
+// minus ended, so the verdict loop's timer, armed at another site, is never a request deadline
+// though it shares a due. A due the record gives in a form that is no duration is named, for the
+// hazard of a hidden deadline. The fake keeps the last 256 events: a fire or a cancel whose arm is
+// not in the record is an error naming the line, never counted as zero, and so is a record the
+// parser refuses (a line of the form before the site was printed, or of no known form).
+func deadlineAhead(trace []string, now, d time.Duration) (string, error) {
+	events, err := parseTrace(trace)
+	if err != nil {
+		return "", err
+	}
+	outstanding := map[siteDue]int{}
+	var order []siteDue
+	for _, ev := range events {
+		key := siteDue{ev.Site, ev.Due}
+		switch ev.Kind {
+		case kindArmed:
+			if _, seen := outstanding[key]; !seen {
+				order = append(order, key)
+			}
+			outstanding[key]++
+		case kindFired, kindCancelled:
+			if outstanding[key] == 0 {
+				return "", fmt.Errorf("the record line %q ends a timer whose arm is not in the record "+
+					"(the fake keeps the last %d events, so the arm may have fallen out of them)", ev.Line, traceRing)
+			}
+			outstanding[key]--
+		}
+	}
+	for _, key := range order {
+		if outstanding[key] == 0 || !strings.HasPrefix(key.site, "client.go:") {
+			continue
+		}
+		if at, perr := time.ParseDuration(key.due); perr == nil && at > now+d {
+			continue
+		}
+		return key.due, nil
+	}
+	return "", nil
+}
+
+// driveLooks moves the clock on n looks of step, the one place a test does so in steps: before each
+// look it waits for the verdict loop's timer, calls between (when set) with the look's number,
+// then waits until no request deadline lies within the look, and only then advances. A request
+// that does not finish inside the world's clock-wait bound fails the test by name.
+func (w *world) driveLooks(t *testing.T, step time.Duration, n int, between func(look int)) {
+	t.Helper()
+	for look := range n {
+		w.awaitDue(step, "verdicts")
+		if between != nil {
+			between(look)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), clockWaitBound)
+		err := waitRequestsClear(
+			ctx, announcePoll, func() []string { return w.clk.Trace(256) }, w.clk.Mono, step)
+		cancel()
+		if err != nil {
+			check(t, fmt.Errorf("look %d: %w; %s;\nthe fake's own record, last 40, oldest first:\n  %s",
+				look, err, sessionEnd(w.verdictTeam), strings.Join(w.clk.Trace(40), "\n  ")))
+		}
+		w.clk.Advance(step)
+	}
+}
+
+func TestALookNamesTheRequestDeadlineItWouldFire(t *testing.T) {
+	const (
+		syncArmed  = "armed due 1h0m55s (in 45s) at client.go:425, the fake at 1h0m10s"
+		verdictOne = "armed due 1h0m55s (in 5s) at verdicts.go:60, the fake at 1h0m50s"
+		late       = 1*time.Hour + 50*time.Second
+		early      = 1*time.Hour + 45*time.Second
+		sameDue    = 1*time.Hour + 55*time.Second
+	)
+	cases := []struct {
+		name  string
+		trace []string
+		now   time.Duration
+		want  string
+	}{
+		{"a sync in flight whose limit the look reaches", []string{syncArmed}, late, "1h0m55s"},
+		{"a sync in flight whose limit the look does not reach", []string{syncArmed}, early, ""},
+		{
+			"a request that finished before the look",
+			[]string{syncArmed, "cancelled due 1h0m55s (armed at client.go:425), the fake at 1h0m52s"},
+			late, "",
+		},
+		{
+			"a deadline that already fired",
+			[]string{syncArmed, "fired due 1h0m55s (armed at client.go:425), the fake at 1h0m55s"},
+			late, "",
+		},
+		{"a timer of the verdict loop is not a request deadline", []string{verdictOne}, late, ""},
+		{
+			// The end names its arming site: the sync's fire ends the sync, and the verdict loop's
+			// timer left at the due is no request deadline.
+			"a verdict timer and a sync deadline share a due and the sync's fire is recorded",
+			[]string{syncArmed, verdictOne, "fired due 1h0m55s (armed at client.go:425), the fake at 1h0m55s"},
+			sameDue, "",
+		},
+		{
+			"a verdict timer and a sync deadline share a due and the sync's cancel is recorded",
+			[]string{syncArmed, verdictOne, "cancelled due 1h0m55s (armed at client.go:425), the fake at 1h0m52s"},
+			sameDue, "",
+		},
+		{
+			"a verdict timer's end at a shared due leaves the sync deadline",
+			[]string{syncArmed, verdictOne, "cancelled due 1h0m55s (armed at verdicts.go:60), the fake at 1h0m52s"},
+			sameDue, "1h0m55s",
+		},
+		{
+			"two syncs at one due and one end leave one",
+			[]string{syncArmed, syncArmed, "cancelled due 1h0m55s (armed at client.go:425), the fake at 1h0m52s"},
+			sameDue, "1h0m55s",
+		},
+		{
+			// A shared due is named only when the look reaches it.
+			"a verdict timer and a sync deadline share a due the look does not reach",
+			[]string{syncArmed, verdictOne, "fired due 1h0m55s (armed at client.go:425), the fake at 1h0m55s"},
+			early, "",
+		},
+		{
+			"both timers at a shared due ended",
+			[]string{
+				syncArmed, verdictOne,
+				"fired due 1h0m55s (armed at client.go:425), the fake at 1h0m55s",
+				"cancelled due 1h0m55s (armed at verdicts.go:60), the fake at 1h0m55s",
+			},
+			sameDue, "",
+		},
+	}
+	for _, c := range cases {
+		got, err := deadlineAhead(c.trace, c.now, 5*time.Second)
+		if err != nil {
+			t.Errorf("%s: the record was refused: %v", c.name, err)
+		}
+		if got != c.want {
+			t.Errorf("%s: the deadline named is %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// waitRequestsClear is nil when no request deadline lies within a look of step, as the record of
+// the fake shows it; else it polls the record until none does, and fails by name, with the
+// deadline and ctx's error, when ctx ends first: the bound is ctx's. A record that cannot be read
+// is a failure by name.
+func waitRequestsClear(
+	ctx context.Context, poll time.Duration, trace func() []string, now func() time.Duration,
+	step time.Duration,
+) error {
+	for {
+		due, err := deadlineAhead(trace(), now(), step)
+		if err != nil {
+			return fmt.Errorf("the record of the fake clock cannot be read: %w", err)
+		}
+		if due == "" {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("a look of %v would fire the request deadline due %s, and the request "+
+				"did not finish within the bound: %w", step, due, ctx.Err())
+		case <-time.After(poll):
+		}
+	}
+}
+
+const (
+	heldSync  = "armed due 1h0m55s (in 45s) at client.go:425, the fake at 1h0m10s"
+	heldNow   = time.Hour + 50*time.Second
+	heldLook  = 5 * time.Second
+	heldBound = 20 * time.Millisecond
+)
+
+// A request with a deadline in reach is waited for, and the wait that ran out names the deadline
+// and the bound.
+func TestAHeldRequestWithItsDeadlineInReachFailsTheWaitByName(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), heldBound)
+	defer cancel()
+	record := func() []string { return []string{heldSync} }
+	now := func() time.Duration { return heldNow }
+	err := waitRequestsClear(ctx, time.Millisecond, record, now, heldLook)
+	if err == nil {
+		t.Fatal("a held request with its deadline in reach gave no failure")
+	}
+	for _, want := range []string{"1h0m55s", "bound"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the failure does not say %q: %v", want, err)
+		}
+	}
+}
+
+// A request whose deadline lies beyond a look is no wait: nothing the look does can reach it, so
+// the look goes at once.
+func TestARequestWithNoDeadlineInReachIsNoWait(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), heldBound)
+	defer cancel()
+	record := func() []string { return []string{heldSync} }
+	early := func() time.Duration { return time.Hour + 10*time.Second }
+	if err := waitRequestsClear(ctx, time.Millisecond, record, early, heldLook); err != nil {
+		t.Errorf("a request whose deadline is 45 s away gave %v, want none", err)
+	}
+}
+
+// A request that finishes during the wait ends it before the bound, which is what makes it a wait
+// and not a sleep.
+func TestARequestThatFinishesDuringTheWaitEndsItEarly(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	now := func() time.Duration { return heldNow }
+	polls := 0
+	record := func() []string {
+		polls++
+		if polls < 3 {
+			return []string{heldSync}
+		}
+		return []string{heldSync, "cancelled due 1h0m55s (armed at client.go:425), the fake at 1h0m52s"}
+	}
+	if err := waitRequestsClear(ctx, time.Millisecond, record, now, heldLook); err != nil {
+		t.Errorf("a request that finished after two polls gave %v, want none", err)
+	}
+	if polls != 3 {
+		t.Errorf("the wait read the record %d times, want 3", polls)
+	}
+}

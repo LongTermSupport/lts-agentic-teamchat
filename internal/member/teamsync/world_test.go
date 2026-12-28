@@ -93,6 +93,8 @@ type world struct {
 	comms bool
 	// seatRun is the run the last seatReadingPages started.
 	seatRun *running
+	// verdictTeam is the team startVerdictTeam started, for the state a failed clock wait reports.
+	verdictTeam *Team
 }
 
 func newWorld(t *testing.T) *world {
@@ -137,6 +139,11 @@ func buildWorld(t *testing.T, comms bool) *world {
 	})
 	w := emptyWorld(t, srv.URL())
 	w.clk, w.srv, w.puts, w.comms = clk, srv, puts, comms
+	if dumpAsked(os.LookupEnv) {
+		// A repro aid of Plan 00035, removed in the fix commit: the record of every run, pass or
+		// fail, and only with the variable set.
+		t.Cleanup(func() { fmt.Fprint(os.Stderr, runRecord(t.Name(), clk.Trace(256), w.verdictTeam)) })
+	}
 	srv.AddUser(proto.AdminLocalpart, "pw", true)
 	for _, local := range accounts {
 		srv.AddUser(local, "pw", false)
