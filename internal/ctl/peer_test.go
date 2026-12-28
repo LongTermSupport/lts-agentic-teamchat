@@ -238,13 +238,15 @@ func TestADMIN1TheDefaultCheckRefusesAServerOutsideTheUnit(t *testing.T) {
 	})
 	server := netip.MustParseAddrPort(ln.Addr().String())
 	accepted := make(chan netip.AddrPort, 1)
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
 	go func() {
 		conn, acceptErr := ln.Accept()
 		if acceptErr != nil {
 			return
 		}
 		accepted <- netip.MustParseAddrPort(conn.RemoteAddr().String())
-		<-t.Context().Done()
+		<-release
 		if closeErr := conn.Close(); closeErr != nil {
 			t.Errorf("close the accepted connection: %v", closeErr)
 		}
