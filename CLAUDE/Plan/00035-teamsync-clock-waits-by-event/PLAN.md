@@ -634,6 +634,62 @@ that is all this plan says of it.
   the cause; that the hang is not a test defect; whether it can occur on the amd64 job; how often
   it occurs. A green second attempt closes nothing about it.
 
+- [ ] ⬜ **Task 3.5**: the held-sync helper waits for a real-time arrival by a count of looks.
+  On the landed head, run 52287441920 failed one test on each architecture with the helper's own
+  message, "within 19 looks (1m35s of fake time) no held sync's deadline came in reach; a held
+  sync arrived: true": the first verdict-session test at `verdictsession_test.go:123` on the arm
+  job (161702750058), the second at `:148` on the amd job (161702750180), 0.12 s and 0.10 s. The
+  same tree had been green on both architectures in two earlier runs (52283420937 and
+  52285572977). What the 19 looks assume, from the code: the held sync is armed within about ten
+  looks of the test's start. The arrival of that sync at the server is a real-time event of the
+  member's goroutine and nothing in the loop waits for it; the long poll before it ends by fake
+  time (`world_test.go:116` gives the fake server the fake clock's hold) but is armed when that
+  sync arrives, also in real time. The record of the looks (fake time and order of events only,
+  no real-time measure) first ran into the analyzers that forbid a real-time clock in a test and
+  an unbounded wait on the test's context (runs 52294034132, 52294243923, 52294297798: the
+  analyzers stage failed and no test ran); a ticker count tried next stood for real time by
+  another route and was stopped before its run (52294618827, not read). Ten attempts of the
+  record's head (run 52296736907) gave nine with both jobs green and one whose red is another
+  test's (job 161763606109); the helper was not seen red. In the logs of failing packages the
+  arrival was counted at looks 0 (the fixture's start), 7, 8, 9 and 10, and the count fails from
+  11, a margin of one look.
+
+  - Fixtures. A late answer by real time (run 52292056678, and the ten attempts above) was green
+    on the helper, so it detected nothing and is removed. A fixture that holds the member's
+    handle of the answer before it for twelve looks of fake time, so the next sync arrives only
+    then, is red on the 19-look count: at look 13 in each of ten jobs over three heads (runs
+    52312108714, 52316859141, 52318192573 attempts 1 and 2, 52321546337 attempts 1 to 5).
+  - The helper now. A look is taken only while a timer is armed within a horizon of the long poll
+    (30 s) plus the longest hold of the handle (12 looks, 60 s), 90 s, the two constants in the
+    helper's file; the verdict loop's own timer is the one structural exclusion, because every
+    look re-arms it. With none armed the wait is on the arrival itself, bounded by the world's
+    wait bound, and the deadline then gets its own 11 looks counted from the arrival. A due that
+    is no duration is an error. At every turn the world's real bound is checked and the test
+    fails by message naming the timers armed within the horizon.
+  - Shown: both go-qa jobs green with the analyzers passed on the head `02063b46`, five attempts
+    of run 52335933093; with the 19-look count put back the fixture is red by message on both
+    architectures (run 52332665090), and the record prints the timers armed per look: only the
+    client's request deadline, the long poll and the fixture's own release ever appear, no
+    announce and no join timer, and nothing re-armed for ever.
+  - Read, not shown: the width of the horizon (with it widened to ten minutes every test is
+    still green, run 52334279830); the check of the real bound at every turn, which no world
+    reaches since a timer re-armed for ever is a failing world.
+  - Named limit: a failing announce or join inside the horizon turns the wait into looks until
+    the arrival, ended by the real bound, by message with the armed timers; phase 2 still counts
+    from the arrival, so a late arrival cannot eat the deadline's looks. The worlds of the four
+    tests have neither: the announce is armed at 1 s and 2 s at the start and then once for ten
+    minutes after a post that succeeded, and the join's timer is armed and cancelled at once.
+  - Not closed: what happens after a timer fires inside the member is still read only; of the
+    loops that count looks in the package's tests, the helper's is the only one added by these
+    units that stands for an arrival, and the others are the sites of Task 3.3, each "in flight:
+    possible, open".
+
+- A revert of the landed units was cut as a branch and its run read, and it is not on main: the
+  returned tree failed `TestAFileThatStaysUnreadableIsPostedAsUnreadable` at 90 s on both
+  architectures (run 52289835775, jobs 161710469023 and 161710469061), the test Task 3.1 was
+  opened for, though the same tree had been green in its own push run (52262470796). A tree is
+  known green only by repeated runs, and the landing's YES rested on one green run per head.
+
 ## Success Criteria
 
 - [ ] The failure is reproduced and explained before any fix.
