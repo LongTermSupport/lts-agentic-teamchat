@@ -33,11 +33,13 @@ func deadlineAhead(trace []string, now, d time.Duration) (string, error) {
 		return "", err
 	}
 	outstanding := map[siteDue]int{}
+	requestDue := map[string]bool{}
 	var order []siteDue
 	for _, ev := range events {
-		key := siteDue{ev.Site, ev.Due}
+		key := siteDue{"", ev.Due}
 		switch ev.Kind {
 		case kindArmed:
+			requestDue[ev.Due] = requestDue[ev.Due] || strings.HasPrefix(ev.Site, "client.go:")
 			if _, seen := outstanding[key]; !seen {
 				order = append(order, key)
 			}
@@ -51,7 +53,7 @@ func deadlineAhead(trace []string, now, d time.Duration) (string, error) {
 		}
 	}
 	for _, key := range order {
-		if outstanding[key] == 0 || !strings.HasPrefix(key.site, "client.go:") {
+		if outstanding[key] == 0 || !requestDue[key.due] {
 			continue
 		}
 		if at, perr := time.ParseDuration(key.due); perr == nil && at > now+d {
