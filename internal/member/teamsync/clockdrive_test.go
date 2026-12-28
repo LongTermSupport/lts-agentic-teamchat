@@ -234,6 +234,19 @@ func TestNothingInFlightMeansNoWait(t *testing.T) {
 	}
 }
 
+// A request in flight whose deadline lies beyond a look is no wait: nothing the look does can reach
+// it, so the look goes at once.
+func TestARequestInFlightWithNoDeadlineInReachIsNoWait(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), heldBound)
+	defer cancel()
+	record := func() []string { return []string{heldSync} }
+	early := func() time.Duration { return time.Hour + 10*time.Second }
+	held := func() int { return 1 }
+	if err := waitRequestsClear(ctx, time.Millisecond, record, early, held, heldLook); err != nil {
+		t.Errorf("a request whose deadline is 45 s away gave %v, want none", err)
+	}
+}
+
 // A request that finishes during the wait ends it before the bound, which is what makes it a wait
 // and not a sleep.
 func TestARequestThatFinishesDuringTheWaitEndsItEarly(t *testing.T) {
