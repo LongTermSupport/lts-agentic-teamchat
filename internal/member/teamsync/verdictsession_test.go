@@ -86,7 +86,7 @@ func (w *world) crossTheHeldDeadline(t *testing.T, g *fakehs.Gate) {
 	w.awaitDue(verdictLook, "verdicts")
 	w.clk.Advance(verdictLook)
 	w.awaitSessionError(t)
-	g.Arrived()
+	g.Open()
 }
 
 // looksAcrossTheEnd moves the clock through the looks of the verdict loop up to the held sync
