@@ -43,9 +43,11 @@ func deadlineAhead(trace []string, now, d time.Duration) (string, error) {
 			}
 			outstanding[key]++
 		case kindFired, kindCancelled:
-			if outstanding[key] > 0 {
-				outstanding[key]--
+			if outstanding[key] == 0 {
+				return "", fmt.Errorf("the record line %q ends a timer whose arm is not in the record "+
+					"(the fake keeps the last %d events, so the arm may have fallen out of them)", ev.Line, traceRing)
 			}
+			outstanding[key]--
 		}
 	}
 	for _, key := range order {
