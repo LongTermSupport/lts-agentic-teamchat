@@ -317,15 +317,18 @@ func TestTheRequestsReceivedAreNamedInOrderWithTheirCount(t *testing.T) {
 func TestOnlyTheLastRequestsReceivedAreNamedWhenThereAreMore(t *testing.T) {
 	var reqs []fakehs.Request
 	reqs = append(reqs, fakehs.Request{Method: "GET", Path: "/the-first-one"})
-	for range 12 {
+	for range 5 {
 		reqs = append(reqs, fakehs.Request{Method: "GET", Path: "/a-later-one"})
 	}
-	got := requestsReceived(reqs, 12)
-	if !strings.Contains(got, "13 received, answered or not") {
-		t.Errorf("the text does not give the count of all 13:\n%s", got)
+	got := requestsReceived(reqs, 5)
+	if !strings.Contains(got, "6 received, answered or not") {
+		t.Errorf("the text does not give the count of all 6:\n%s", got)
+	}
+	if !strings.Contains(got, "the last 5, oldest first") {
+		t.Errorf("the text does not say it names the last 5:\n%s", got)
 	}
 	if strings.Contains(got, "/the-first-one") {
-		t.Errorf("the text names the first of 13 requests with a limit of 12:\n%s", got)
+		t.Errorf("the text names the first of 6 requests with a limit of 5:\n%s", got)
 	}
 }
 
