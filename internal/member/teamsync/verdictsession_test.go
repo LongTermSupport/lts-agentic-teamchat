@@ -55,7 +55,7 @@ const handleHoldMax = 12 * verdictLook
 // arrivalHorizon is how far ahead of now an armed timer can still move the member's next sync: the
 // long poll that ends before the next sync is sent, and the longest hold of the handle after it.
 // A timer due later than that cannot be what the next arrival waits for, by arithmetic.
-const arrivalHorizon = 10 * time.Minute
+const arrivalHorizon = longPoll + handleHoldMax
 
 // holdTheNextSync holds the sync requests the seat sends from now on at the homeserver, so one of
 // them is in flight past its deadline, which a sync answered after the long poll never is.
