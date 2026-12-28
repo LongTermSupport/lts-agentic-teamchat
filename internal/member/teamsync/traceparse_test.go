@@ -189,7 +189,7 @@ func TestALookReadsTheEndOfARequestDeadlineInThePrintedForm(t *testing.T) {
 }
 
 // A record with a line of the form before is no record without a deadline: the look's wait fails by
-// name, and says how many requests were in flight.
+// name.
 func TestARecordOfTheFormBeforeFailsTheLooksWaitByName(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), heldBound)
 	defer cancel()
@@ -197,12 +197,11 @@ func TestARecordOfTheFormBeforeFailsTheLooksWaitByName(t *testing.T) {
 		return []string{heldSync, "cancelled due 1h0m55s, the fake at 1h0m52s"}
 	}
 	now := func() time.Duration { return heldNow }
-	held := func() int { return 1 }
-	err := waitRequestsClear(ctx, time.Millisecond, record, now, held, heldLook)
+	err := waitRequestsClear(ctx, time.Millisecond, record, now, heldLook)
 	if err == nil {
 		t.Fatal("a record of the form before gave no failure")
 	}
-	for _, want := range []string{"cannot be read", "1 request", "form before", "cancelled due 1h0m55s, the fake at 1h0m52s"} {
+	for _, want := range []string{"cannot be read", "form before", "cancelled due 1h0m55s, the fake at 1h0m52s"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the failure does not say %q: %v", want, err)
 		}

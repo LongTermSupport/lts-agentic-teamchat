@@ -31,7 +31,6 @@ import (
 	"regexp"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
@@ -234,8 +233,6 @@ type Server struct {
 	// gates hold requests before they are handled, under gateMu, never mu (Gate).
 	gateMu sync.Mutex
 	gates  []*Gate
-	// inFlight counts the requests process has entered and not left (InFlight).
-	inFlight atomic.Int64
 }
 
 // New is an empty server.
@@ -350,10 +347,6 @@ func (s *Server) Handle(ctx context.Context, method, path string, query url.Valu
 	out := s.process(ctx, method, path, query, body, token)
 	return out.status, out.body
 }
-
-// InFlight is how many requests the server has entered and not yet answered, held by a gate or
-// by a long poll included.
-func (s *Server) InFlight() int { return int(s.inFlight.Load()) }
 
 func randomBytes(n int) []byte {
 	b := make([]byte, n)
@@ -509,8 +502,6 @@ type outcome struct {
 }
 
 func (s *Server) process(ctx context.Context, method, path string, query url.Values, body []byte, token string) outcome {
-	s.inFlight.Add(1)
-	defer s.inFlight.Add(-1)
 	if !s.gated(ctx, method, path) {
 		return outcome{fault: &Fault{Drop: true}}
 	}
