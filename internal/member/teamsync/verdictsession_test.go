@@ -97,8 +97,17 @@ func (w *world) looksAcrossTheEnd(t *testing.T) {
 	g := w.holdTheNextSync()
 	w.lookToTheHeldDeadline(t, g)
 	w.crossTheHeldDeadline(t, g)
-	w.clk.Advance(firstBackoff)
+	w.moveThroughTheBackoff()
 	w.awaitDue(verdictLook, "verdicts")
+}
+
+// moveThroughTheBackoff waits for the backoff hold the session's end starts to be armed, a timer due
+// the first backoff from now (the world's jitter is zero), and only then moves the clock through it,
+// so the advance never comes before the hold it is meant to cross.
+func (w *world) moveThroughTheBackoff() {
+	w.t.Helper()
+	w.awaitDue(firstBackoff, "")
+	w.clk.Advance(firstBackoff)
 }
 
 // A verdict loop's looks that cross the session's end carry on into the next session: after the
@@ -146,6 +155,6 @@ func TestAVerdictsTimerAfterTheSessionEndedIsArmedOnlyOnceTheBackoffHasElapsed(t
 	if err := awaitDueWithin(w.clk, probeNoTimerWithin, verdictLook, "verdicts"); err == nil {
 		t.Fatal("a verdicts timer was armed after the session ended, before the backoff had elapsed")
 	}
-	w.clk.Advance(firstBackoff)
+	w.moveThroughTheBackoff()
 	w.awaitDue(verdictLook, "verdicts")
 }
