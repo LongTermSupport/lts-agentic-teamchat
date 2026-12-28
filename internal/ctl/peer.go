@@ -97,7 +97,7 @@ func acceptedBy(proc string, server, client netip.AddrPort) (int, bool, error) {
 		return 0, false, fmt.Errorf("the connection %s to %s is not IPv4 loopback", client, server)
 	}
 	table := proc + "/net/tcp"
-	raw, found, err := state.ReadFile(table, procCap*64)
+	raw, found, err := state.ReadFile(table, procCap)
 	if err == nil && !found {
 		err = errors.New("it is not there")
 	}
