@@ -197,7 +197,7 @@ func TestARecordOfTheFormBeforeFailsTheLooksWaitByName(t *testing.T) {
 		return []string{heldSync, "cancelled due 1h0m55s, the fake at 1h0m52s"}
 	}
 	now := func() time.Duration { return heldNow }
-	err := waitRequestsClear(ctx, time.Millisecond, record, now, heldLook)
+	err := waitRequestsClear(ctx, time.Millisecond, record, now, heldLook, noRequestsNamed)
 	if err == nil {
 		t.Fatal("a record of the form before gave no failure")
 	}

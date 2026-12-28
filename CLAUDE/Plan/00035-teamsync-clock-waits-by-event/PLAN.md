@@ -747,6 +747,34 @@ that is all this plan says of it.
     this plan's Task 3.3 and in the matching row of Plan 00037 is brought level in the unit
     that lands after this one, on the branch that carries Plan 00037's rows.
 
+- [ ] ⬜ **Task 3.8**: a look that waits on a request does not say which requests had arrived.
+  `TestAFileThatStaysUnreadableIsPostedAsUnreadable` (`internal/member/teamsync`) ended at the
+  world's wait bound of 90 s on three jobs, with two kinds of message: "a look of 5s would fire
+  the request deadline due 1h0m45s, and the request did not finish within the bound" (arm job
+  161914042667 of run 52349721241), and "no timer due 5s from now was armed by "verdicts" within
+  1m30s" (jobs 161710469023 and 161710469061 of run 52289835775). Neither says which request was
+  in the way. The cause of those failures is not shown, and no sentence here says the three share
+  one.
+
+  - What the code does. When a look's wait ends at the bound, the failure now also lists the
+    requests the fake server had received (`requestsReceived` in `clockdrive_test.go`): the
+    last 12, oldest first, with the count of all of them, and the text says that the list is
+    what arrived and not what is in flight, because the fake keeps no mark of an answer. The fake
+    server (`internal/matrix/fakehs`) is unchanged. The next failure of this kind names the
+    kinds of request that had arrived; it does not name the one that is in flight.
+  - Shown. The new and the changed test are red by their wording on both architectures with the
+    naming function empty (run 52402500416, jobs 162094299530 and 162094299544: the same four
+    tests fail in each, and no other). An earlier push of the same tests stopped at the linters
+    before any test ran (run 52402152623, jobs 162093121553 and 162093121555), and the next stopped
+    at them again for a limit that every caller passed alike (run 52403755867, jobs 162098567229
+    and 162098567248). With the function written and the limit tested at two values, both
+    go-qa jobs are green (run 52404114463, jobs 162099843051 and 162099843099).
+  - Not shown. That a failure of the 90 s test is any request's fault. This is a diagnostic, not
+    a reproduction and not a fix. Whether the failure recurs, and with what list, is read from
+    the next red; if no red comes, the row says so and stays open. The step after it, a fixture
+    that holds the meta-room join at the fake server's gate, is not written, and no word here
+    says it will reproduce the failure.
+
 - A revert of the landed units was cut as a branch and its run read, and it is not on main: the
   returned tree failed `TestAFileThatStaysUnreadableIsPostedAsUnreadable` at 90 s on both
   architectures (run 52289835775, jobs 161710469023 and 161710469061), the test Task 3.1 was
