@@ -16,7 +16,6 @@ import (
 func (w *world) advanceThroughTheHold(d time.Duration, release func()) {
 	w.t.Helper()
 	release()
-	w.awaitDue(d)
 	w.clk.Advance(d)
 }
 
