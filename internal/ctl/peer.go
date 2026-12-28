@@ -57,9 +57,6 @@ func (p ProcPeer) Check(ctx context.Context, team paths.TeamID, conn net.Conn) e
 		return fmt.Errorf("the connection to the homeserver: %w", err)
 	}
 	unit := paths.ServerUnit(team)
-	if p.Proc != "" {
-		return nil
-	}
 	for try := 0; ; try++ {
 		uid, found, err := acceptedBy(p.Proc, remote, local)
 		if err != nil {
