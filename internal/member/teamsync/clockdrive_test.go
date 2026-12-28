@@ -28,9 +28,29 @@ type siteDue struct{ site, due string }
 // not in the record is an error naming the line, never counted as zero, and so is a record the
 // parser refuses (a line of the form before the site was printed, or of no known form).
 func deadlineAhead(trace []string, now, d time.Duration) (string, error) {
-	events, err := parseTrace(trace)
+	armed, err := armedTimers(trace)
 	if err != nil {
 		return "", err
+	}
+	for _, key := range armed {
+		if !strings.HasPrefix(key.site, "client.go:") {
+			continue
+		}
+		if at, perr := time.ParseDuration(key.due); perr == nil && at > now+d {
+			continue
+		}
+		return key.due, nil
+	}
+	return "", nil
+}
+
+// armedTimers are the timers the record shows armed and not yet fired or cancelled, in the order
+// they were first armed, by arming site and due. A fire or a cancel whose arm is not in the record
+// is an error naming the line, and so is a record the parser refuses.
+func armedTimers(trace []string) ([]siteDue, error) {
+	events, err := parseTrace(trace)
+	if err != nil {
+		return nil, err
 	}
 	outstanding := map[siteDue]int{}
 	var order []siteDue
@@ -44,22 +64,37 @@ func deadlineAhead(trace []string, now, d time.Duration) (string, error) {
 			outstanding[key]++
 		case kindFired, kindCancelled:
 			if outstanding[key] == 0 {
-				return "", fmt.Errorf("the record line %q ends a timer whose arm is not in the record "+
+				return nil, fmt.Errorf("the record line %q ends a timer whose arm is not in the record "+
 					"(the fake keeps the last %d events, so the arm may have fallen out of them)", ev.Line, traceRing)
 			}
 			outstanding[key]--
 		}
 	}
+	var armed []siteDue
 	for _, key := range order {
-		if outstanding[key] == 0 || !strings.HasPrefix(key.site, "client.go:") {
-			continue
+		if outstanding[key] > 0 {
+			armed = append(armed, key)
 		}
-		if at, perr := time.ParseDuration(key.due); perr == nil && at > now+d {
-			continue
-		}
-		return key.due, nil
 	}
-	return "", nil
+	return armed, nil
+}
+
+// pendingEvents are the armed timers that only a look can fire, named by site and due: every armed
+// timer but the verdict loop's own, which every look re-arms and so is never a pending event, and
+// a request deadline of the client, which the driver already paces by waiting for that request.
+func pendingEvents(trace []string) ([]string, error) {
+	armed, err := armedTimers(trace)
+	if err != nil {
+		return nil, err
+	}
+	var pending []string
+	for _, key := range armed {
+		if strings.HasPrefix(key.site, "verdicts.go:") || strings.HasPrefix(key.site, "client.go:") {
+			continue
+		}
+		pending = append(pending, key.site+" due "+key.due)
+	}
+	return pending, nil
 }
 
 // driveLooks moves the clock on n looks of step, the one place a test does so in steps: before each
