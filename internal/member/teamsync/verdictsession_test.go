@@ -58,14 +58,14 @@ func (w *world) holdTheNextSync() *fakehs.Gate {
 // not come, or a deadline that is not in reach by then, fails the test by name.
 func (w *world) lookToTheHeldDeadline(t *testing.T, g *fakehs.Gate) {
 	t.Helper()
-	rec := newLookRecord(t, g)
+	rec := newLookRecord(g)
 	for look := range reachLooksBound {
 		due, err := deadlineAhead(w.clk.Trace(256), w.clk.Mono(), verdictLook)
 		if err != nil {
 			t.Fatalf("the record of the fake clock cannot be read: %v", err)
 		}
 		rec.look(look, w.clk.Mono(), w.syncRequests(), due != "")
-		if rec.arrivals() > 0 && due != "" {
+		if rec.arrivals > 0 && due != "" {
 			t.Logf("the held sync's deadline came in reach at look %d; %s", look, rec.text())
 			return
 		}
@@ -74,7 +74,7 @@ func (w *world) lookToTheHeldDeadline(t *testing.T, g *fakehs.Gate) {
 	t.Fatalf("within %d looks (%v of fake time) no held sync's deadline came in reach; "+
 		"a held sync arrived: %v, the fake at %v; %s;\n%s\n"+
 		"the fake's own record, last 40, oldest first:\n  %s",
-		reachLooksBound, time.Duration(reachLooksBound)*verdictLook, rec.arrivals() > 0, w.clk.Mono(),
+		reachLooksBound, time.Duration(reachLooksBound)*verdictLook, rec.arrivals > 0, w.clk.Mono(),
 		sessionEnd(w.verdictTeam), rec.text(), strings.Join(w.clk.Trace(40), "\n  "))
 }
 
