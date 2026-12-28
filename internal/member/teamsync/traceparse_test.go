@@ -72,10 +72,6 @@ func parseOtherLine(line string) (traceEvent, error) {
 // otherReading is the reading an advance, a suspend or a wall step line carries, false for a line
 // that is none of the three.
 func otherReading(line string) (string, bool) {
-	if rest, ok := strings.CutPrefix(line, "advance by "); ok {
-		by, reading, ok := strings.Cut(rest, " from ")
-		return reading, ok && by != "" && reading != ""
-	}
 	if rest, ok := strings.CutPrefix(line, "suspend by "); ok {
 		by, reading, ok := strings.Cut(rest, ", the fake at ")
 		return reading, ok && by != "" && reading != ""
