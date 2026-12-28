@@ -192,7 +192,7 @@ func TestQX3AQueuedQuestionWaitsForTheIndexAndIsDroppedWhenItsNumberIsTaken(t *t
 		t.Fatal("a question was posted while the index was not ready")
 	}
 	f.setPostable(&proto.RefusalError{Reason: proto.ReasonTarget, Detail: "Q1 is another question now"})
-	w.clk.Advance(retryHold)
+	w.advanceThroughTheHold(retryHold, func() {})
 	w.until(w.sendsLeft(ops))
 	if len(f.notices.sent()) != 0 || len(w.store(ops).Outbox.Sending) != 0 {
 		t.Errorf("a question whose number is taken: sent %v, sending %d, want none of either", f.notices.sent(), len(w.store(ops).Outbox.Sending))

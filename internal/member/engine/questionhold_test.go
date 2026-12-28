@@ -9,13 +9,15 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
-// advanceThroughTheHold moves the fake clock the d that fires the engine's retry hold, and calls
-// release, which lets the engine go on from a check the test holds, in the order the caller gives
-// it. The advance comes first here and nothing waits for the hold to be armed.
+// advanceThroughTheHold moves the fake clock the d that fires the engine's retry hold. It calls
+// release first, which lets the engine go on from a check the test holds (a no-op when the test
+// holds none), then waits for the hold to be armed, due d from now, and only then advances: an
+// advance that comes before the hold is armed fires nothing.
 func (w *world) advanceThroughTheHold(d time.Duration, release func()) {
 	w.t.Helper()
-	w.clk.Advance(d)
 	release()
+	w.awaitDue(d)
+	w.clk.Advance(d)
 }
 
 // A queued question whose number another question takes is dropped at its retry even when the
