@@ -48,7 +48,7 @@ const reachLooksBound = int((longPoll+requestDeadline)/verdictLook) + 4
 // holdTheNextSync holds the sync requests the seat sends from now on at the homeserver, so one of
 // them is in flight past its deadline, which a sync answered after the long poll never is.
 func (w *world) holdTheNextSync() *fakehs.Gate {
-	return w.srv.Gate(http.MethodGet, "/sync")
+	return w.srv.Gate(http.MethodGet, "/sync-that-is-never-sent")
 }
 
 // lookToTheHeldDeadline moves the clock on the looks of the verdict loop until a held sync has
