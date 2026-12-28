@@ -450,29 +450,37 @@ that is all this plan says of it.
   log). The record carries no site on a cancel or a fire, so timers cannot tell armed-and-ended
   from armed-and-live.
 
-  The helper therefore asks a fact about requests: the fake homeserver counts the requests in
-  flight (handler entered, not returned), and a look that has a client deadline in reach by
-  the record waits, inside the clock-wait bound, until the count is 0, or fails by name with
-  the count and the record. With the count at 0 there is no hazard whatever the record says.
-  The race between the count and the advance is closed by construction: a request that starts
-  after the count was read arms its limit at its own start plus its limit, and every limit the
-  client has is longer than a look (the per-try limit the world configures is 15 s in the
-  record, a sync's 45 s, media a minute), so one step cannot reach it, and the next look reads
-  the count again; the helper refuses by name a step that is not shorter than the shortest
-  limit, which is the test that shows it. Counted: the one fake homeserver the world starts;
-  a request to a server that is not counted is outside this guarantee, and the world starts
-  no other.
+  Also tried and dropped: a count of the requests in flight on the fake homeserver, with the
+  look waiting until the count is 0 while a client deadline lies in reach. The team's own sync
+  is held by the fake homeserver on the fake clock, so a request is in flight all the time and
+  the count is never 0; the wait could end only by the advance it blocked (run 52205183854,
+  arm job 161435968621 and amd64 job 161435968651: the three tests that must pass failed at
+  look 2, the record in the log). Count and record together could not tell a live request
+  deadline from the verdict loop's timer at a shared due.
 
-  Fixtures first, each red by run id on both architectures: a gate holding a request (count
-  above 0, deadline in reach) gives the named failure with the count and the record; nothing
-  held gives no wait; a request that finishes during the bounded wait ends the wait early. The
-  acceptance is the five verdict tests that now fail, green on both architectures with no
-  change to their bodies. This count is the bounded stand-in. The exact fix of the class is a
-  kit row: the kit's fake clock puts the call site on its cancel and fire lines, fixture
-  first (a fake with an armed and cancelled pair at one due: the record names which line ended
-  it), a unit of the kit and not a precondition of this one; once the chat tool has taken that
-  bump, the count may go or stay by its own evidence, and no removal is made in the same unit
-  as a landing.
+  The way that remains is the kit's record with the arming site on each cancel and fire line
+  (kit v0.22.0). Order: first the unit that takes the bump, alone (the pin to v0.22.0, the
+  parsers of the record read the new form only, a line of the old form is refused by name with
+  its own test, the fixtures change to the new form, the new-form fixtures red first by run id
+  on both architectures); then the pairing, as a design ruled on in writing before any helper
+  code, by fixtures red first:
+
+  - A timer armed at a client site and not ended is a request deadline, counted per site and
+    due as armed minus ended, so two requests from one site at one due count two and one
+    cancel leaves one.
+  - The verdict loop's timer is never a request deadline though it shares a due.
+  - A request deadline beyond the look is no hazard; within the look it is; ended, by a
+    cancel or a fire, it is not.
+  - The record holds the last 256 events: a cancel or a fire whose arm is not in the record,
+    or a record whose first event is a cut, is refused by name, never counted as zero.
+  - The held sync's 45 s limit, with its limit beyond the look, gives no wait.
+
+  The in-flight count of the dropped road (the server's counter, its gate fixtures, the wait
+  on it, the refusal of a long look) goes whole in the unit that adds the pairing: nothing of
+  that road lands. The acceptance is the three tests that are not red by design (the 90 s
+  test, the settle test, the no-reading test) green on both architectures with their bodies
+  unchanged; the two tests that want the session to end by the client's own limit go through
+  their own units, each naming the deadline it expects.
 
   The check that no test moves the clock another way is a test of the package's test files
   (parsed, not run): an advance of the fake clock inside a loop, outside the helper, fails by
