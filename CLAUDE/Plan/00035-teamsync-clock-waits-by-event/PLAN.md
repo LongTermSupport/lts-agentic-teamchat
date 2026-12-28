@@ -439,10 +439,40 @@ that is all this plan says of it.
   tried and dropped: it was red on one architecture and green on the other, so it proved
   nothing. The unit is: one function, `deadlineAhead`, that names the request deadline a look
   would fire, tested on synthetic records (`clockdrive_test.go`); the helper that moves the
-  clock by looks waits for that request or fails by name inside a bound of its own, and is the
-  one place a test moves the clock by looks. When the record cannot tell which of two timers
-  armed at one due fired or was cancelled, the deadline is named: a needless wait is harmless,
-  a hidden deadline is the defect.
+  clock by looks, and is the one place a test moves the clock by looks.
+
+  Tried and dropped, so it is not added again: a rule that, when the record cannot tell which
+  of two timers armed at one due fired or was cancelled, names the deadline. It deadlocks. The
+  verdict loop's next timer falls at the same due as an earlier, already cancelled request
+  limit at every look, and only the look ends the verdict timer, so the wait named a deadline
+  that was no request and could not end except by the advance it blocked (runs 52195413248 and
+  52198000357: five verdict tests failed at look 2 on both architectures, the record in the
+  log). The record carries no site on a cancel or a fire, so timers cannot tell armed-and-ended
+  from armed-and-live.
+
+  The helper therefore asks a fact about requests: the fake homeserver counts the requests in
+  flight (handler entered, not returned), and a look that has a client deadline in reach by
+  the record waits, inside the clock-wait bound, until the count is 0, or fails by name with
+  the count and the record. With the count at 0 there is no hazard whatever the record says.
+  The race between the count and the advance is closed by construction: a request that starts
+  after the count was read arms its limit at its own start plus its limit, and every limit the
+  client has is longer than a look (the per-try limit the world configures is 15 s in the
+  record, a sync's 45 s, media a minute), so one step cannot reach it, and the next look reads
+  the count again; the helper refuses by name a step that is not shorter than the shortest
+  limit, which is the test that shows it. Counted: the one fake homeserver the world starts;
+  a request to a server that is not counted is outside this guarantee, and the world starts
+  no other.
+
+  Fixtures first, each red by run id on both architectures: a gate holding a request (count
+  above 0, deadline in reach) gives the named failure with the count and the record; nothing
+  held gives no wait; a request that finishes during the bounded wait ends the wait early. The
+  acceptance is the five verdict tests that now fail, green on both architectures with no
+  change to their bodies. This count is the bounded stand-in. The exact fix of the class is a
+  kit row: the kit's fake clock puts the call site on its cancel and fire lines, fixture
+  first (a fake with an armed and cancelled pair at one due: the record names which line ended
+  it), a unit of the kit and not a precondition of this one; once the chat tool has taken that
+  bump, the count may go or stay by its own evidence, and no removal is made in the same unit
+  as a landing.
 
   The check that no test moves the clock another way is a test of the package's test files
   (parsed, not run): an advance of the fake clock inside a loop, outside the helper, fails by
