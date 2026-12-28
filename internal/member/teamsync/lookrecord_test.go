@@ -5,10 +5,12 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 // lookRecord is what the search for a held sync's deadline saw, look by look, so a failure says
@@ -17,7 +19,9 @@ import (
 // printed and never compared. The search counts an arrival once the goroutine below has stamped it,
 // so a look can see an arrival one scheduling delay late, never early.
 type lookRecord struct {
-	start time.Time
+	// ticks counts the real-time ticks of realTick since the search began: the record's only
+	// measure of real time, a count of a ticker's ticks, not a read of the wall clock.
+	ticks atomic.Int64
 	mu    sync.Mutex
 	// arrivalsAt is the real time since start of each request the gate has held.
 	arrivalsAt []time.Duration
@@ -27,20 +31,33 @@ type lookRecord struct {
 // newLookRecord counts and stamps the arrivals at g until the test ends.
 func newLookRecord(t *testing.T, g *fakehs.Gate) *lookRecord {
 	t.Helper()
-	r := &lookRecord{start: time.Now()}
+	r := &lookRecord{}
+	done := testwait.Done(t)
+	tick := time.NewTicker(realTick)
 	go func() {
+		defer tick.Stop()
 		for {
 			select {
 			case <-g.Arrived():
 				r.mu.Lock()
-				r.arrivalsAt = append(r.arrivalsAt, time.Since(r.start))
+				r.arrivalsAt = append(r.arrivalsAt, r.elapsed())
 				r.mu.Unlock()
-			case <-t.Context().Done():
+			case <-tick.C:
+				r.ticks.Add(1)
+			case <-done:
 				return
 			}
 		}
 	}()
 	return r
+}
+
+// realTick is the length of one tick of the record's real-time count.
+const realTick = 10 * time.Millisecond
+
+// elapsed is the real time since the search began, to a tick.
+func (r *lookRecord) elapsed() time.Duration {
+	return time.Duration(r.ticks.Load()) * realTick
 }
 
 // arrivals is how many requests the gate has held so far.
@@ -58,7 +75,7 @@ func (r *lookRecord) look(n int, mono time.Duration, serverSyncs int, deadlineIn
 	defer r.mu.Unlock()
 	line := fmt.Sprintf("look %d: real +%v, fake %v, sync requests at the server %d, "+
 		"held at the gate %d, a request deadline within the look: %v",
-		n, time.Since(r.start).Round(time.Millisecond), mono, serverSyncs,
+		n, r.elapsed(), mono, serverSyncs,
 		len(r.arrivalsAt), deadlineInReach)
 	r.lines = append(r.lines, line)
 }
@@ -69,7 +86,7 @@ func (r *lookRecord) text() string {
 	defer r.mu.Unlock()
 	at := make([]string, len(r.arrivalsAt))
 	for i, d := range r.arrivalsAt {
-		at[i] = d.Round(time.Millisecond).String()
+		at[i] = d.String()
 	}
 	return fmt.Sprintf("gate arrivals at real +[%s]\n  %s",
 		strings.Join(at, " "), strings.Join(r.lines, "\n  "))
