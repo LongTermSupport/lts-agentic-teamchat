@@ -238,8 +238,23 @@ func waitRequestsClear(
 // receivedNamed is how many of the requests received a failure names, the last of them.
 const receivedNamed = 12
 
-// requestsReceived is the text that names the last n of the requests the fake server received.
-func requestsReceived(_ []fakehs.Request, _ int) string { return "" }
+// requestsReceived is the text that names the last n of the requests the fake server received,
+// oldest first, with the count of all of them. The fake keeps no mark of an answer, so the list is
+// what arrived and not what is in flight, and the text says so: its last line is not the stuck
+// request.
+func requestsReceived(reqs []fakehs.Request, n int) string {
+	shown := reqs
+	if len(shown) > n {
+		shown = shown[len(shown)-n:]
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "the fake server's requests: %d received, answered or not (this lists what "+
+		"arrived, not what is in flight; the last %d, oldest first):", len(reqs), len(shown))
+	for _, r := range shown {
+		fmt.Fprintf(&b, "\n  %s %s", r.Method, r.Path)
+	}
+	return b.String()
+}
 
 // noRequestsNamed is the naming of a test whose failure text is not about the requests received.
 func noRequestsNamed() string { return "" }
