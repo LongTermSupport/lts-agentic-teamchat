@@ -77,8 +77,8 @@ func parseTimerLine(kind, rest, line string) (traceEvent, error) {
 		return ev, nil
 	}
 	if !strings.Contains(head, " ") {
-		return traceEvent{}, fmt.Errorf("the record line %q is of the form before a timer's end named the "+
-			"site that armed it; the kit prints that site now and this parser reads that form only", line)
+		ev.Due = head
+		return ev, nil
 	}
 	due, tail, ok := strings.Cut(head, " (armed at ")
 	site, closed := strings.CutSuffix(tail, ")")
