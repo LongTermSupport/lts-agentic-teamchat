@@ -67,7 +67,7 @@ func (p ProcPeer) Check(ctx context.Context, team paths.TeamID, conn net.Conn) e
 			if err != nil {
 				return err
 			}
-			if !runs && uid < 0 {
+			if !runs {
 				return fmt.Errorf("the listener on %s is not %s (its socket is uid %d's): nothing is sent to it", remote, unit, uid)
 			}
 			return nil
