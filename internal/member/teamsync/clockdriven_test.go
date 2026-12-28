@@ -67,35 +67,44 @@ func TestTheCheckNamesAnAdvanceInALoopOutsideTheDriver(t *testing.T) {
 
 func a() {
 	for i := 0; i < 3; i++ {
-		clk.Advance(5)
+		clk.Advance(verdictLook)
 	}
 }
 
 func b() {
 	for range xs {
-		w.clk.Advance(1)
+		w.clk.Advance(verdictLook)
 	}
 }
 
 func driveLooks() {
 	for i := 0; i < 3; i++ {
-		clk.Advance(5)
+		clk.Advance(verdictLook)
 	}
 }
 
 func c() {
-	clk.Advance(5)
+	clk.Advance(verdictLook)
+}
+
+func d() {
+	for _, x := range xs {
+		clk.Advance(mailRecheck)
+	}
+	for {
+		clk.Advance(step)
+	}
 }
 `
 	got := strings.Join(loopAdvances("x_test.go", bad), " ")
 	for _, want := range []string{"x_test.go:5", "x_test.go:11"} {
 		if !strings.Contains(got, want) {
-			t.Errorf("the advance at %s in a loop is not named: %q", want, got)
+			t.Errorf("the advance by a look at %s in a loop is not named: %q", want, got)
 		}
 	}
-	for _, not := range []string{"x_test.go:17", "x_test.go:23"} {
+	for _, not := range []string{"x_test.go:17", "x_test.go:22", "x_test.go:27", "x_test.go:30"} {
 		if strings.Contains(got, not) {
-			t.Errorf("%s is the driver's own loop or no loop, and is named: %q", not, got)
+			t.Errorf("%s is the driver's own loop, no loop or no look, and is named: %q", not, got)
 		}
 	}
 }

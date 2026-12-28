@@ -446,8 +446,11 @@ that is all this plan says of it.
 
   The check that no test moves the clock another way is a test of the package's test files
   (parsed, not run): an advance of the fake clock inside a loop, outside the helper, fails by
-  naming file and line. It is written before the helper and seen red by run id; the sites it
-  names are the same class, each its own unit and unticked, Task 3.2's loop among them.
+  naming file and line. Its property, in one sentence: a loop that advances the fake clock by the
+  verdict loop's own look, outside the driver, is a look that can pass the limit of a request in
+  flight. It is written before the helper and seen red by run id, then has a plant: a look loop
+  that advances the clock by hand, red by the check's own line on both architectures. Every other
+  advance in a loop is Task 3.3's, which the check does not name.
 
   Expected red lines in this branch's runs, so a reader does not take them for this task's:
   `TestTheLooksOfTheVerdictLoopCarryOnIntoTheNextSession` and
@@ -465,6 +468,23 @@ that is all this plan says of it.
   session's end, called from `teamsync.go:351`. That matches Task 2.9's reading and is not a
   cause: cause suspected until a fixture is red on it. Fixture first, then the fix; the unit is
   this test alone, and it does not claim to cover Task 3.1.
+
+- [ ] ⬜ **Task 3.3**: sweep of the loops that advance the fake clock outside the driver. Order:
+  after Tasks 3.1 and 3.2 are fixed on main and the lock-across-wait landing is on main. The
+  check of Task 3.1, read at its widest (every advance in a loop outside the driver), printed 30
+  sites in run 52192904694 (both architectures): `announce_test.go:96 :114 :159`,
+  `builder_test.go:351`, `fence_test.go:54 :65 :89`, `mailintake_test.go:284 :297 :394 :462`,
+  `mailintake_test.go:483 :678 :852 :860 :862 :864 :929`, `receipts_test.go:392`,
+  `relay_test.go:175`,
+  `reports_test.go:201`, `resend_test.go:32`, `run_test.go:165 :199 :234 :272 :318`,
+  `verdicts_test.go:112 :124 :161`. Task 3.1's check names the sites of its own class only (a
+  look of the verdict loop); the rest are this row's. Each site is classified by reading as
+  "nothing in flight, shown by" what shows it, or "a request can be in flight": its own unit,
+  fixture first. A site not yet read is open, not passed over, and no site is exempted by a
+  list. Read so far (step taken from a wait the code under test recorded): `builder_test.go:351`,
+  `fence_test.go:54`, `receipts_test.go:392`, `relay_test.go:175`, `reports_test.go:201`,
+  `resend_test.go:32`, `run_test.go:165`; what they show about a request in flight is not yet
+  read, so they stay open.
 
 ## Success Criteria
 
