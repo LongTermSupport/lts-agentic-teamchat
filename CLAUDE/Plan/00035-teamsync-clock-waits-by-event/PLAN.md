@@ -586,6 +586,15 @@ that is all this plan says of it.
   So no site is classified "nothing in flight", and the sweep is every site above, as units
   with a fixture first, in the order a run shows one of them red.
 
+- [ ] ⬜ **Task 3.4**: `TestTheCatchUpStopsAtMailTheStoreHolds` ran to the world's watchdog on the
+  arm job of run 52271103922 (job 161648140238): "panic: TestTheCatchUpStopsAtMailTheStoreHolds:
+  still running after 5m0s, a wait for an event that did not come" (log line 1902), the package
+  ending "FAIL ... internal/member/teamsync 307.470s". The dump shows goroutines in
+  `Team.sideLoop` (`siderooms.go:163`, four minutes) and `sess.watchFilter` (`questions.go:778`).
+  The test is in mail code that run's change did not touch, and the package ran green on the arm
+  job of runs 52268235615 and 52269690257. Cause: not shown, and none is named until a dump or a
+  record shows it. It becomes a unit with its fixture red by run id first, then the fix and a plant.
+
 ## Success Criteria
 
 - [ ] The failure is reproduced and explained before any fix.
