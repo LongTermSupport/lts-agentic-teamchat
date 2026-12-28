@@ -104,13 +104,12 @@ func TestALinkPostsABelowOnlyAfterTheSettle(t *testing.T) {
 	w.startVerdictTeam(t, func() (*state.Verdict, error) {
 		return &state.Verdict{State: state.VerdictBelow, AtMS: w.clk.WallMS()}, nil
 	})
-	for elapsed := time.Duration(0); elapsed < verdictSettle; elapsed += verdictLook {
-		w.awaitDue(verdictLook, "verdicts")
+	w.driveLooks(t, verdictLook, int(verdictSettle/verdictLook), func(look int) {
 		if got := w.verdictWords(); len(got) != 0 {
-			t.Fatalf("at %v the room holds %v, a below that has not held", elapsed, got)
+			at := time.Duration(look) * verdictLook
+			t.Fatalf("at %v the room holds %v, a below that has not held", at, got)
 		}
-		w.clk.Advance(verdictLook)
-	}
+	})
 	if got := w.verdictsLand(t, 1); !slices.Equal(got, []string{state.VerdictBelow}) {
 		t.Fatalf("verdict events = %v, want one below", got)
 	}
@@ -119,10 +118,7 @@ func TestALinkPostsABelowOnlyAfterTheSettle(t *testing.T) {
 // looks moves the clock on n looks of the verdict loop, one after the other.
 func (w *world) looks(n int) {
 	w.t.Helper()
-	for range n {
-		w.awaitDue(verdictLook, "verdicts")
-		w.clk.Advance(verdictLook)
-	}
+	w.driveLooks(w.t, verdictLook, n, nil)
 }
 
 // A file that stays unreadable for the full hold is posted as the word unreadable, so the team is
@@ -156,10 +152,7 @@ func TestALinkWithNoReadingPostsNothing(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)
 			w.startVerdictTeam(t, source)
-			for range 3 {
-				w.awaitDue(verdictLook, "verdicts")
-				w.clk.Advance(verdictLook)
-			}
+			w.driveLooks(t, verdictLook, 3, nil)
 			w.awaitDue(verdictLook, "verdicts")
 			if got := w.verdictWords(); len(got) != 0 {
 				t.Fatalf("verdict events = %v, want none", got)
