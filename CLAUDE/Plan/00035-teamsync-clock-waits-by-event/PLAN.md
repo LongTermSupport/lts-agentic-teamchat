@@ -487,9 +487,11 @@ that is all this plan says of it.
   request deadline. The limits of that reading: 43 lines of one run on one architecture, and the
   256 event window is not seen. It is shown only when the fixture of the held sync at its later
   due, balanced client pairs and one verdict loop arm at the due of the look is red and then
-  green by run id on both architectures; the first fixture of the pairing is that one. The
-  wait returns at once when no request is in flight, before the record is read, so a record
-  that cannot be read passes at a count of 0: a stated limit of the design. Its acceptance is
+  green by run id on both architectures; the first fixture of the pairing is that one. It was
+  red on the amd64 job only before the code (run 52234359757; the arm job was cut by the
+  timeout), and green on both after it (run 52237075849). The wait no longer returns early on
+  a count: the count is gone, and the wait reads the record on every poll, so a record that
+  cannot be read fails the look by name. Its acceptance is
   as given below, unchanged: the no-reading test (both subtests) and the unreadable-file test
   go green by the pairing, on both architectures. The pass of the no-reading test on the head
   before the kit bump is not read as evidence that the test was sound: why it passed there is
