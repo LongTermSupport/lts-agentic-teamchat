@@ -2,9 +2,11 @@ package teamsync
 
 import (
 	"errors"
+	"net/http"
 	"testing"
 	"time"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 )
@@ -39,13 +41,64 @@ func (w *world) awaitSessionError(t *testing.T) {
 	}
 }
 
-// looksAcrossTheEnd moves the clock through the looks of the verdict loop up to the sync request's
-// deadline, where the session ends and the loop that lived under it with it, and returns once the
-// next session's verdicts timer is armed. DECLARED STUB: it is the looks alone, which is what the
-// tests do today, so the test below is red by its own assertion and not by a compile error.
+// reachLooksBound is how many looks of fake time the search for a held sync's deadline may use: the
+// long poll the sync before it ends with, the deadline of the held one, and a few looks over.
+const reachLooksBound = int((longPoll+requestDeadline)/verdictLook) + 4
+
+// holdTheNextSync holds the sync requests the seat sends from now on at the homeserver, so one of
+// them is in flight past its deadline, which a sync answered after the long poll never is.
+func (w *world) holdTheNextSync() *fakehs.Gate {
+	return w.srv.Gate(http.MethodGet, "/sync")
+}
+
+// lookToTheHeldDeadline moves the clock on the looks of the verdict loop until a held sync has
+// arrived at g and the record of the fake shows its deadline within the next look, and returns
+// there, before that look. The bound is a number of looks of fake time: a held sync that does
+// not come, or a deadline that is not in reach by then, fails the test by name.
+func (w *world) lookToTheHeldDeadline(t *testing.T, g *fakehs.Gate) {
+	t.Helper()
+	arrived := false
+	for range reachLooksBound {
+		select {
+		case <-g.Arrived():
+			arrived = true
+		default:
+		}
+		if arrived {
+			due, err := deadlineAhead(w.clk.Trace(256), w.clk.Mono(), verdictLook)
+			if err != nil {
+				t.Fatalf("the record of the fake clock cannot be read: %v", err)
+			}
+			if due != "" {
+				return
+			}
+		}
+		w.looks(1)
+	}
+	t.Fatalf("within %d looks (%v of fake time) no held sync's deadline came in reach; a held sync arrived: %v",
+		reachLooksBound, time.Duration(reachLooksBound)*verdictLook, arrived)
+}
+
+// crossTheHeldDeadline moves the clock the one look that reaches the held sync's deadline, waits
+// for the session's end to show in the health, and then lets the later syncs through.
+func (w *world) crossTheHeldDeadline(t *testing.T, g *fakehs.Gate) {
+	t.Helper()
+	w.awaitDue(verdictLook, "verdicts")
+	w.clk.Advance(verdictLook)
+	w.awaitSessionError(t)
+	g.Open()
+}
+
+// looksAcrossTheEnd moves the clock through the looks of the verdict loop up to the held sync
+// request's deadline, where the session ends and the loop that lived under it with it, moves it
+// through the backoff hold, and returns once the next session's verdicts timer is armed.
 func (w *world) looksAcrossTheEnd(t *testing.T) {
 	t.Helper()
-	w.looks(int(requestDeadline / verdictLook))
+	g := w.holdTheNextSync()
+	w.lookToTheHeldDeadline(t, g)
+	w.crossTheHeldDeadline(t, g)
+	w.clk.Advance(firstBackoff)
+	w.awaitDue(verdictLook, "verdicts")
 }
 
 // A verdict loop's looks that cross the session's end carry on into the next session: after the
@@ -82,14 +135,14 @@ func TestAVerdictsTimerAfterTheSessionEndedIsArmedOnlyOnceTheBackoffHasElapsed(t
 	w.startVerdictTeam(t, unreadable)
 	// The last look is the one that reaches the deadline: no session error is in the health before
 	// it, so the error the wait finds is the deadline's.
-	w.looks(int(requestDeadline/verdictLook) - 1)
+	g := w.holdTheNextSync()
+	w.lookToTheHeldDeadline(t, g)
 	for _, h := range w.eng.healths() {
 		if h.SessionErr != "" {
 			t.Fatalf("a session error before the deadline: %q", h.SessionErr)
 		}
 	}
-	w.looks(1)
-	w.awaitSessionError(t)
+	w.crossTheHeldDeadline(t, g)
 	if err := awaitDueWithin(w.clk, probeNoTimerWithin, verdictLook, "verdicts"); err == nil {
 		t.Fatal("a verdicts timer was armed after the session ended, before the backoff had elapsed")
 	}
