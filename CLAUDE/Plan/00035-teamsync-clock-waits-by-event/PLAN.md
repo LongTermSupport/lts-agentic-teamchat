@@ -634,6 +634,31 @@ that is all this plan says of it.
   the cause; that the hang is not a test defect; whether it can occur on the amd64 job; how often
   it occurs. A green second attempt closes nothing about it.
 
+- [ ] ⬜ **Task 3.5**: the held-sync helper waits for a real-time arrival by a count of looks.
+  On the landed head, run 52287441920 failed one test on each architecture with the helper's own
+  message, "within 19 looks (1m35s of fake time) no held sync's deadline came in reach; a held
+  sync arrived: true": the first verdict-session test at `verdictsession_test.go:123` on the arm
+  job (161702750058), the second at `:148` on the amd job (161702750180), 0.12 s and 0.10 s. The
+  same tree had been green on both architectures in two earlier runs (52283420937 and
+  52285572977). What the 19 looks assume, from the code: the held sync is armed within about ten
+  looks of the test's start. The arrival of that sync at the server is a real-time event of the
+  member's goroutine and nothing in the loop waits for it; the long poll before it ends by fake
+  time (`world_test.go:116` gives the fake server the fake clock's hold) but is armed when that
+  sync arrives, also in real time. Cause: suspected until a fixture is red on it. The plants of
+  the helper did not pace either arrival: the first held no sync, and none made one late. Fix
+  order: a fixture for each arrival released late in real time, each red on the present helper by
+  run id on both architectures; then the wait by event for each arrival, bounded by the world's
+  wait bound and failing by name; then a plant that makes each arrival late inside the real test;
+  then five runs of the one head with both jobs green. Of the loops that count looks in the
+  package's tests, the helper's is the only one added by these units that stands for an arrival;
+  the others are the sites of Task 3.3, each "in flight: possible, open".
+
+- A revert of the landed units was cut as a branch and its run read, and it is not on main: the
+  returned tree failed `TestAFileThatStaysUnreadableIsPostedAsUnreadable` at 90 s on both
+  architectures (run 52289835775, jobs 161710469023 and 161710469061), the test Task 3.1 was
+  opened for, though the same tree had been green in its own push run (52262470796). A tree is
+  known green only by repeated runs, and the landing's YES rested on one green run per head.
+
 ## Success Criteria
 
 - [ ] The failure is reproduced and explained before any fix.
