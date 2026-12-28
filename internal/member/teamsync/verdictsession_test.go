@@ -49,6 +49,11 @@ const reachLooksBound = int((longPoll+requestDeadline)/verdictLook) + 4
 // holdTheNextSync holds the sync requests the seat sends from now on at the homeserver, so one of
 // them is in flight past its deadline, which a sync answered after the long poll never is.
 func (w *world) holdTheNextSync() *fakehs.Gate {
+	w.t.Helper()
+	// The sync the member has in flight is the long poll the fake homeserver arms when it
+	// receives it, and only fake time ends it: the gate is put up once that timer is armed, so
+	// the next sync is the one after it and no quick sync of the member's start reaches the gate.
+	w.awaitDue(longPoll, "sync")
 	return w.srv.Gate(http.MethodGet, "/sync")
 }
 

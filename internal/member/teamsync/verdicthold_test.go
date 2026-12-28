@@ -44,8 +44,8 @@ func TestAHeldSyncSentOnlyAfterTheTwelfthLookIsReached(t *testing.T) {
 		return nil, errors.New("the verdict file could not be read")
 	}
 	w.startVerdictTeam(t, unreadable)
-	w.holdTheMembersHandle(t, handleHeldFor)
 	g := w.holdTheNextSync()
+	w.holdTheMembersHandle(t, handleHeldFor)
 	w.lookToTheHeldDeadline(t, g)
 	g.Open()
 }
