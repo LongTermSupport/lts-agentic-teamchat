@@ -62,7 +62,10 @@ func parseTraceLine(line string) (traceEvent, error) {
 // parseOtherLine reads the three lines of the kit that are not a timer's event (clock/fake.go of the
 // kit, event.String: advance at line 382, suspend at 384, wall step at 388) and refuses any other.
 func parseOtherLine(line string) (traceEvent, error) {
-	reading, _ := otherReading(line)
+	reading, ok := otherReading(line)
+	if !ok {
+		return traceEvent{}, fmt.Errorf("the record line %q has no known form", line)
+	}
 	return traceEvent{Kind: kindOther, Reading: reading, Line: line}, nil
 }
 
