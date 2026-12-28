@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -55,8 +56,36 @@ func parseTraceLine(line string) (traceEvent, error) {
 		}
 		return parseTimerLine(kind, strings.TrimPrefix(rest, " "), line)
 	}
-	_, reading, _ := strings.Cut(line, "the fake at ")
+	return parseOtherLine(line)
+}
+
+// parseOtherLine reads the three lines of the kit that are not a timer's event (clock/fake.go of the
+// kit, event.String: advance at line 382, suspend at 384, wall step at 388) and refuses any other.
+func parseOtherLine(line string) (traceEvent, error) {
+	reading, ok := otherReading(line)
+	if !ok {
+		return traceEvent{}, fmt.Errorf("the record line %q has no known form", line)
+	}
 	return traceEvent{Kind: kindOther, Reading: reading, Line: line}, nil
+}
+
+// otherReading is the reading an advance, a suspend or a wall step line carries, false for a line
+// that is none of the three.
+func otherReading(line string) (string, bool) {
+	if rest, ok := strings.CutPrefix(line, "advance by "); ok {
+		by, reading, ok := strings.Cut(rest, " from ")
+		return reading, ok && by != "" && reading != ""
+	}
+	if rest, ok := strings.CutPrefix(line, "suspend by "); ok {
+		by, reading, ok := strings.Cut(rest, ", the fake at ")
+		return reading, ok && by != "" && reading != ""
+	}
+	if rest, ok := strings.CutPrefix(line, "wall step by "); ok {
+		ms, reading, ok := strings.Cut(rest, "ms, the fake at ")
+		_, err := strconv.Atoi(ms)
+		return reading, ok && err == nil && reading != ""
+	}
+	return "", false
 }
 
 // parseTimerLine reads the part of a timer line after "<kind> due ".

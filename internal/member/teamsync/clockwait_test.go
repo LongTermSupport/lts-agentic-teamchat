@@ -442,10 +442,10 @@ func TestTheTailNamesTheEventsFromTheFirstDeadlineFire(t *testing.T) {
 	trace := []string{
 		"armed due 1h0m30s (in 30s) at hold.go:77, the fake at 1h0m0s",
 		"armed due 1h0m45s (in 45s) at client.go:425, the fake at 1h0m0s",
-		"advance by 5s, the fake at 1h0m5s",
+		"advance by 5s from 1h0m0s",
 		"fired due 1h0m45s (armed at client.go:425), the fake at 1h0m45s",
 		"armed due 1h0m46s (in 1s) at teamsync.go:441, the fake at 1h0m45s",
-		"advance by 5s, the fake at 1h0m50s",
+		"advance by 5s from 1h0m45s",
 		"fired due 1h0m46s (armed at teamsync.go:441), the fake at 1h0m50s",
 	}
 	got := tailFromFirstFire(trace, 3)
@@ -458,7 +458,7 @@ func TestTheTailNamesTheEventsFromTheFirstDeadlineFire(t *testing.T) {
 			t.Errorf("the tail does not say %q: %s", want, got)
 		}
 	}
-	if strings.Contains(got, "hold.go") || strings.Contains(got, "advance by 5s, the fake at 1h0m5s") {
+	if strings.Contains(got, "hold.go") || strings.Contains(got, "advance by 5s from 1h0m0s") {
 		t.Errorf("the tail holds an event from before the fire or past its length: %s", got)
 	}
 	if none := tailFromFirstFire(trace[:3], 3); !strings.Contains(none, "no 45s deadline fired in the record") {
@@ -474,7 +474,7 @@ func TestTheRunRecordHoldsTheRunLineTheTailAndTheSessionErrorForEveryRun(t *test
 		"armed due 1h0m45s (in 45s) at client.go:425, the fake at 1h0m0s",
 		"fired due 1h0m45s (armed at client.go:425), the fake at 1h0m45s",
 		"armed due 1h0m46s (in 1s) at teamsync.go:454, the fake at 1h0m45s",
-		"advance by 5s, the fake at 1h0m50s",
+		"advance by 5s from 1h0m45s",
 	}
 	ended := &Team{}
 	ended.health.SessionErr, ended.health.SessionErrAtMS = "planted session failure", 77
@@ -498,7 +498,7 @@ func TestTheRunRecordHoldsTheRunLineTheTailAndTheSessionErrorForEveryRun(t *test
 	long := make([]string, 0, 200)
 	long = append(long, trace[0], trace[1])
 	for range 150 {
-		long = append(long, "advance by 5s, the fake at 1h0m50s")
+		long = append(long, "advance by 5s from 1h0m45s")
 	}
 	if lines := strings.Count(runRecord("TestZ", long, nil), "\n"); lines > 60 {
 		t.Errorf("a record of %d lines is not bounded to a few dozen", lines)
