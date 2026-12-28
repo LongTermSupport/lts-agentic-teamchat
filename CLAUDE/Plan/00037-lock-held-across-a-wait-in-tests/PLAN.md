@@ -116,8 +116,18 @@ the tree the rule arrives in.
   failed on the arm job in two runs, each time at `questionsend_test.go:160` with "leakcheck:
   every other goroutine is blocked and the condition does not hold" after 0.03 s: run
   52152085562 (job 161265183318, whose amd job 161265183183 was green) and run 52349721241 (job
-  161914042667, whose amd job 161914042554 was green). Cause not shown. The first step reads the
-  test's source and the arm log of each run; no change before a fixture is red by run id.
+  161914042667, whose amd job 161914042554 was green). Cause not shown. How often the test fails
+  is not known: two arm-only reds in two runs say nothing about it. The test's source was read:
+  it waits on the count of the engine's check of the questions index and then advances the fake
+  clock, while the engine arms the retry hold only after counting the check, so an advance
+  between the two fires nothing. That reading is a suspect, not a cause. Order: a new test whose
+  fake holds after counting the check, red at the same line by the same message on both
+  architectures by run id, with the present test untouched until that is read; then the wait for
+  the hold to be armed before the advance, the new test green, five runs of one head with both
+  jobs green; then a plant that removes that wait, red by the new test, its own commit and its
+  revert. The class (an advance of the fake clock in a test not preceded by the wait for the
+  timer it fires) is fixed here for this instance ahead of its detector, and the detector row of
+  Plan 00035 Task 3.3 names this test and its new test as the detector's first case.
 - [ ] ⬜ **Task 3.4**: `TestAFileThatStaysUnreadableIsPostedAsUnreadable` failed at 90 s on the
   arm job of run 52349721241 (job 161914042667), on a tree that differs from main only in this
   branch's 17 files; the amd job of that run was green. It was green on both architectures in

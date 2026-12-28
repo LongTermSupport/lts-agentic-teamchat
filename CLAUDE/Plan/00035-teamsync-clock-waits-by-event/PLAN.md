@@ -592,6 +592,15 @@ that is all this plan says of it.
   So no site is classified "nothing in flight", and the sweep is every site above, as units
   with a fixture first, in the order a run shows one of them red.
 
+  A second class belongs to this row's detector: an advance of the fake clock in a test that is
+  not preceded by the wait for the timer it is meant to fire (a single advance, not a loop). Its
+  first known instance is `TestQX3AQueuedQuestionWaitsForTheIndexAndIsDroppedWhenItsNumberIsTaken`
+  (Plan 00037 Task 3.3), which waits on the count of a check and advances before the hold that
+  follows the check is armed; the instance is fixed ahead of the detector, and the detector's
+  first case is that test's shape, flagged before its fix and passing after it, with the new test
+  of Plan 00037 Task 3.3 as its fixture. Not yet written: the detector, and the sweep of the
+  other single advances for the same shape; none is declared clean.
+
 - [ ] ⬜ **Task 3.4**: `TestTheCatchUpStopsAtMailTheStoreHolds` ran to the world's watchdog on the
   arm job of run 52271103922 (job 161648140238): "panic: TestTheCatchUpStopsAtMailTheStoreHolds:
   still running after 5m0s, a wait for an event that did not come" (log line 1902), the package
