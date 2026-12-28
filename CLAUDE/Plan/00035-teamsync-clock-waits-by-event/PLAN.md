@@ -607,6 +607,24 @@ that is all this plan says of it.
   backoff hold before the clock moves through it is a proof by reading only: with the wait dropped
   both tests stayed green on both architectures (run 52281343861).
 
+- Landing order of the Task 3.1 units (read from the branch's history, proposed, no landing branch
+  cut before it is read). One landing branch only. No unit lands alone: the parser unit, the unit
+  of the kit's known lines and the pairing unit each leave the two tests that were red by design
+  (`TestTheLooksOfTheVerdictLoopCarryOnIntoTheNextSession` and
+  `TestAVerdictsTimerAfterTheSessionEndedIsArmedOnlyOnceTheBackoffHasElapsed`, red at the
+  branch's merge of main in run 52264891546) red until the held-sync helper is in. The order is
+  the parser unit, the known-lines unit, the pairing unit, then the helper commits with their
+  plants and reverts, so that no head of the landing branch before the helper's last commit is
+  offered as a landing head. The branch's revert commits are tree-equal to the commit they
+  follow, each read by whole-tree difference. The first head offered is the one where both
+  designed-red tests have run green on both architectures.
+
+- Task 3.4, what is shown and what is not. Shown: one arm job of run 52271103922 (attempt 1)
+  ended at the world's five-minute watchdog in that test, with the two goroutine sites above; the
+  second attempt of the same job did not hang and failed only by the planted fault. Not shown:
+  the cause; that the hang is not a test defect; whether it can occur on the amd64 job; how often
+  it occurs. A green second attempt closes nothing about it.
+
 ## Success Criteria
 
 - [ ] The failure is reproduced and explained before any fix.
