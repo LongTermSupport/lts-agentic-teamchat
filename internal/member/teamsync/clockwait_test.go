@@ -129,7 +129,7 @@ func deadlineLines(trace []string) string {
 	var b strings.Builder
 	b.WriteString("the request deadlines the client armed, and what became of each:\n")
 	for i, line := range trace {
-		if !strings.Contains(line, " at client.go:") {
+		if !strings.HasPrefix(line, "armed due ") || !strings.Contains(line, " at client.go:") {
 			continue
 		}
 		_, afterIn, _ := strings.Cut(line, "(in ")
