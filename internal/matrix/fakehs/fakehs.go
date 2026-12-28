@@ -348,6 +348,10 @@ func (s *Server) Handle(ctx context.Context, method, path string, query url.Valu
 	return out.status, out.body
 }
 
+// InFlight is how many requests the server has entered and not yet answered, held by a gate or
+// by a long poll included. It is a declared stub until its test is red by its assertion.
+func (s *Server) InFlight() int { return 0 }
+
 func randomBytes(n int) []byte {
 	b := make([]byte, n)
 	// crypto/rand.Read does not fail on Linux; it is documented to crash the program instead.

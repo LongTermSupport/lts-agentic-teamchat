@@ -65,3 +65,45 @@ func TestAHeldRequestEndsWithItsCaller(t *testing.T) {
 		t.Fatalf("a request whose caller went was answered %d", s)
 	}
 }
+
+// The server counts the requests it has entered and not answered: one a gate holds is counted,
+// and it is not once it is answered, nor once its caller has gone.
+func TestTheServerCountsTheRequestsInFlight(t *testing.T) {
+	tm := newTeam(t)
+	if n := tm.s.InFlight(); n != 0 {
+		t.Fatalf("a quiet server has %d requests in flight", n)
+	}
+	g := tm.s.Gate(http.MethodGet, "/messages")
+	answered := make(chan int, 2)
+	go tm.ask(t.Context(), answered)
+	if err := g.Held(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := tm.s.InFlight(); n != 1 {
+		t.Fatalf("with one request held %d are in flight, want 1", n)
+	}
+	g.Pass()
+	if s := <-answered; s != http.StatusOK {
+		t.Fatalf("the request let go was answered %d", s)
+	}
+	if n := tm.s.InFlight(); n != 0 {
+		t.Fatalf("with the request answered %d are in flight, want 0", n)
+	}
+	g.Open()
+
+	again := tm.s.Gate(http.MethodGet, "/messages")
+	ctx, cancel := context.WithCancel(t.Context())
+	go tm.ask(ctx, answered)
+	select {
+	case <-again.Arrived():
+	case <-testwait.Done(t):
+		t.Fatal("the second request was never held")
+	}
+	cancel()
+	if s := <-answered; s != 0 {
+		t.Fatalf("a request whose caller went was answered %d", s)
+	}
+	if n := tm.s.InFlight(); n != 0 {
+		t.Fatalf("with the caller gone %d are in flight, want 0", n)
+	}
+}

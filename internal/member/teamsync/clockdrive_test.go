@@ -172,33 +172,102 @@ func TestALookNamesTheRequestDeadlineItWouldFire(t *testing.T) {
 	}
 }
 
-func TestTheWaitForADeadlineEndsWhenTheRequestFinishesAndNamesItWhenItDoesNot(t *testing.T) {
-	const armed = "armed due 1h0m55s (in 45s) at client.go:425, the fake at 1h0m10s"
-	now := func() time.Duration { return time.Hour + 50*time.Second }
+// shortestRequestLimit is the shortest limit the client arms on a request in these worlds (the
+// per-try limit, 15 s in the fake's record); a look not shorter than it could pass the limit of a
+// request that starts after the count was read.
+const shortestRequestLimit = 15 * time.Second
 
-	polls := 0
-	finishes := func() []string {
-		polls++
-		if polls < 3 {
-			return []string{armed}
-		}
-		return []string{armed, "cancelled due 1h0m55s, the fake at 1h0m52s"}
+// stepRefused is an error, naming the step and the limit, when a look of step is not shorter than
+// shortestRequestLimit. It is a declared stub until its test is red by its assertion.
+func stepRefused(_ time.Duration) error { return nil }
+
+// waitRequestsClear is nil at once when no request is in flight, whatever the record shows; else it
+// polls until the count is 0 or no request deadline lies within a look of step, and fails by name,
+// with the count, the deadline and ctx's error, when ctx ends first. It is a declared stub until
+// the tests below are red by their assertions.
+func waitRequestsClear(
+	_ context.Context, _ time.Duration, _ func() []string, _ func() time.Duration,
+	_ func() int, _ time.Duration,
+) error {
+	return fmt.Errorf("not written")
+}
+
+const (
+	heldSync  = "armed due 1h0m55s (in 45s) at client.go:425, the fake at 1h0m10s"
+	heldNow   = time.Hour + 50*time.Second
+	heldLook  = 5 * time.Second
+	heldBound = 20 * time.Millisecond
+)
+
+// A request in flight with a deadline in reach is waited for, and the wait that ran out names the
+// count, the deadline and the bound.
+func TestAHeldRequestWithItsDeadlineInReachFailsTheWaitByName(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), heldBound)
+	defer cancel()
+	record := func() []string { return []string{heldSync} }
+	now := func() time.Duration { return heldNow }
+	held := func() int { return 1 }
+	err := waitRequestsClear(ctx, time.Millisecond, record, now, held, heldLook)
+	if err == nil {
+		t.Fatal("a held request with its deadline in reach gave no failure")
 	}
+	for _, want := range []string{"1 request", "1h0m55s", "bound"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the failure does not say %q: %v", want, err)
+		}
+	}
+}
+
+// With no request in flight there is no wait, whatever the record shows: a timer of the verdict
+// loop and an earlier request's limit at one due is no hazard.
+func TestNothingInFlightMeansNoWait(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), heldBound)
+	defer cancel()
+	shared := "armed due 1h0m55s (in 5s) at verdicts.go:60, the fake at 1h0m50s"
+	record := func() []string {
+		return []string{heldSync, shared, "cancelled due 1h0m55s, the fake at 1h0m52s"}
+	}
+	now := func() time.Duration { return heldNow }
+	none := func() int { return 0 }
+	if err := waitRequestsClear(ctx, time.Millisecond, record, now, none, heldLook); err != nil {
+		t.Errorf("with nothing in flight the wait gave %v, want none", err)
+	}
+}
+
+// A request that finishes during the wait ends it before the bound, which is what makes it a wait
+// and not a sleep.
+func TestARequestThatFinishesDuringTheWaitEndsItEarly(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := waitDeadlineClear(ctx, time.Millisecond, finishes, now, 5*time.Second); err != nil {
+	record := func() []string { return []string{heldSync} }
+	now := func() time.Duration { return heldNow }
+	polls := 0
+	count := func() int {
+		polls++
+		if polls < 3 {
+			return 1
+		}
+		return 0
+	}
+	if err := waitRequestsClear(ctx, time.Millisecond, record, now, count, heldLook); err != nil {
 		t.Errorf("a request that finished after two polls gave %v, want none", err)
 	}
 	if polls != 3 {
-		t.Errorf("the wait polled %d times, want 3", polls)
+		t.Errorf("the wait polled the count %d times, want 3", polls)
 	}
+}
 
-	never := func() []string { return []string{armed} }
-	short, stop := context.WithTimeout(context.Background(), 20*time.Millisecond)
-	defer stop()
-	err := waitDeadlineClear(short, time.Millisecond, never, now, 5*time.Second)
-	if err == nil || !strings.Contains(err.Error(), "1h0m55s") ||
-		!strings.Contains(err.Error(), "did not finish within the bound") {
-		t.Errorf("a request that never finished gave %v, want an error naming its due and the bound", err)
+// A look that is not shorter than the shortest limit is refused by name, because a request that
+// starts after the count was read could then be passed by the one step.
+func TestALookNotShorterThanTheShortestLimitIsRefused(t *testing.T) {
+	if err := stepRefused(heldLook); err != nil {
+		t.Errorf("a look of %v was refused: %v", heldLook, err)
+	}
+	for _, step := range []time.Duration{shortestRequestLimit, 10 * time.Minute} {
+		err := stepRefused(step)
+		if err == nil || !strings.Contains(err.Error(), step.String()) ||
+			!strings.Contains(err.Error(), shortestRequestLimit.String()) {
+			t.Errorf("a look of %v gave %v, want a refusal naming it and the limit", step, err)
+		}
 	}
 }
