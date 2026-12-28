@@ -644,14 +644,45 @@ that is all this plan says of it.
   looks of the test's start. The arrival of that sync at the server is a real-time event of the
   member's goroutine and nothing in the loop waits for it; the long poll before it ends by fake
   time (`world_test.go:116` gives the fake server the fake clock's hold) but is armed when that
-  sync arrives, also in real time. Cause: suspected until a fixture is red on it. The plants of
-  the helper did not pace either arrival: the first held no sync, and none made one late. Fix
-  order: a fixture for each arrival released late in real time, each red on the present helper by
-  run id on both architectures; then the wait by event for each arrival, bounded by the world's
-  wait bound and failing by name; then a plant that makes each arrival late inside the real test;
-  then five runs of the one head with both jobs green. Of the loops that count looks in the
-  package's tests, the helper's is the only one added by these units that stands for an arrival;
-  the others are the sites of Task 3.3, each "in flight: possible, open".
+  sync arrives, also in real time. The record of the looks (fake time and order of events only,
+  no real-time measure) first ran into the analyzers that forbid a real-time clock in a test and
+  an unbounded wait on the test's context (runs 52294034132, 52294243923, 52294297798: the
+  analyzers stage failed and no test ran); a ticker count tried next stood for real time by
+  another route and was stopped before its run (52294618827, not read). Ten attempts of the
+  record's head (run 52296736907) gave nine with both jobs green and one whose red is another
+  test's (job 161763606109); the helper was not seen red. In the logs of failing packages the
+  arrival was counted at looks 0 (the fixture's start), 7, 8, 9 and 10, and the count fails from
+  11, a margin of one look.
+
+  - Fixtures. A late answer by real time (run 52292056678, and the ten attempts above) was green
+    on the helper, so it detected nothing and is removed. A fixture that holds the member's
+    handle of the answer before it for twelve looks of fake time, so the next sync arrives only
+    then, is red on the 19-look count: at look 13 in each of ten jobs over three heads (runs
+    52312108714, 52316859141, 52318192573 attempts 1 and 2, 52321546337 attempts 1 to 5).
+  - The helper now. A look is taken only while a timer is armed within a horizon of the long poll
+    (30 s) plus the longest hold of the handle (12 looks, 60 s), 90 s, the two constants in the
+    helper's file; the verdict loop's own timer is the one structural exclusion, because every
+    look re-arms it. With none armed the wait is on the arrival itself, bounded by the world's
+    wait bound, and the deadline then gets its own 11 looks counted from the arrival. A due that
+    is no duration is an error. At every turn the world's real bound is checked and the test
+    fails by message naming the timers armed within the horizon.
+  - Shown: both go-qa jobs green with the analyzers passed on the head `02063b46`, five attempts
+    of run 52335933093; with the 19-look count put back the fixture is red by message on both
+    architectures (run 52332665090), and the record prints the timers armed per look: only the
+    client's request deadline, the long poll and the fixture's own release ever appear, no
+    announce and no join timer, and nothing re-armed for ever.
+  - Read, not shown: the width of the horizon (with it widened to ten minutes every test is
+    still green, run 52334279830); the check of the real bound at every turn, which no world
+    reaches since a timer re-armed for ever is a failing world.
+  - Named limit: a failing announce or join inside the horizon turns the wait into looks until
+    the arrival, ended by the real bound, by message with the armed timers; phase 2 still counts
+    from the arrival, so a late arrival cannot eat the deadline's looks. The worlds of the four
+    tests have neither: the announce is armed at 1 s and 2 s at the start and then once for ten
+    minutes after a post that succeeded, and the join's timer is armed and cancelled at once.
+  - Not closed: what happens after a timer fires inside the member is still read only; of the
+    loops that count looks in the package's tests, the helper's is the only one added by these
+    units that stands for an arrival, and the others are the sites of Task 3.3, each "in flight:
+    possible, open".
 
 - A revert of the landed units was cut as a branch and its run read, and it is not on main: the
   returned tree failed `TestAFileThatStaysUnreadableIsPostedAsUnreadable` at 90 s on both
