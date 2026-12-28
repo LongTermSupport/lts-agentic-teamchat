@@ -481,10 +481,34 @@ that is all this plan says of it.
   look of the verdict loop); the rest are this row's. Each site is classified by reading as
   "nothing in flight, shown by" what shows it, or "a request can be in flight": its own unit,
   fixture first. A site not yet read is open, not passed over, and no site is exempted by a
-  list. Read so far (step taken from a wait the code under test recorded): `builder_test.go:351`,
-  `fence_test.go:54`, `receipts_test.go:392`, `relay_test.go:175`, `reports_test.go:201`,
-  `resend_test.go:32`, `run_test.go:165`; what they show about a request in flight is not yet
-  read, so they stay open.
+  list.
+
+  Classification by line, read from the code and not shown by a run. What the client does:
+  every request arms a limit on the clock it was built with (`matrix/client.go:425`), a sync's
+  limit being 45 s. What a loop needs to be a hazard: a request of the team in flight while the
+  clock steps, with the steps together reaching that limit. A recorded wait of one loop (the
+  engine's backoff hold) says that loop is parked and says nothing of the team's other loops,
+  which run requests on the same clock, so no site below is shown to have nothing in flight:
+
+  - Step a constant of the test:
+
+    - `announce_test.go:96` (1 s) and `:114` (30 s).
+    - `announce_test.go:159` (10 minutes, a single step past every limit): Task 3.2's loop.
+    - `mailintake_test.go:284 :297 :394 :462 :483 :678` (5 s each).
+    - `mailintake_test.go:852 :860 :862 :864` (1 s each, four steps) and `:929` (30 s).
+    - `verdicts_test.go:112 :124 :161` (5 s): the verdict loop's looks, Task 3.1's.
+
+    In flight: possible at each, open until a fixture is red on it.
+
+  - Step taken from a wait the code under test recorded (at most 30 s, the backoff cap):
+    `builder_test.go:351`, `fence_test.go:54 :65 :89`, `receipts_test.go:392`,
+    `relay_test.go:175`, `reports_test.go:201`, `resend_test.go:32`,
+    `run_test.go:165 :199 :234 :272 :318`. In flight: not shown to be none, open. Each of these
+    advances to the timer the loop armed, not past it; whether another request's limit lies
+    between is the open question.
+
+  So no site is classified "nothing in flight", and the sweep is every site above, as units
+  with a fixture first, in the order a run shows one of them red.
 
 ## Success Criteria
 
