@@ -1,8 +1,12 @@
 package teamsync
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -15,10 +19,47 @@ import (
 const driverFunc = "driveLooks"
 
 // loopAdvances is "file:line" for each call of Advance inside a for or range loop of src, outside
-// the function named driverFunc. It is a declared stub until the tests below are red by their
-// assertions.
-func loopAdvances(_, _ string) []string {
-	return nil
+// the function named driverFunc. A source that does not parse is a failure of the check, so it is
+// returned as a site that names the parse error.
+func loopAdvances(name, src string) []string {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, name, src, 0)
+	if err != nil {
+		return []string{name + ": not parsed: " + err.Error()}
+	}
+	var sites []string
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Body == nil || fn.Name.Name == driverFunc {
+			continue
+		}
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			switch n.(type) {
+			case *ast.ForStmt, *ast.RangeStmt:
+				sites = append(sites, advancesIn(fset, n)...)
+				return false
+			}
+			return true
+		})
+	}
+	return sites
+}
+
+// advancesIn is "file:line" for each call of a method named Advance anywhere under n.
+func advancesIn(fset *token.FileSet, n ast.Node) []string {
+	var sites []string
+	ast.Inspect(n, func(m ast.Node) bool {
+		call, ok := m.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Advance" {
+			pos := fset.Position(call.Pos())
+			sites = append(sites, pos.Filename+":"+strconv.Itoa(pos.Line))
+		}
+		return true
+	})
+	return sites
 }
 
 func TestTheCheckNamesAnAdvanceInALoopOutsideTheDriver(t *testing.T) {
