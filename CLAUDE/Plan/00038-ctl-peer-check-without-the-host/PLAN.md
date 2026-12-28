@@ -34,19 +34,21 @@ back: the test supplies its own table, and a test guards the cap path by name.
 
 ### Phase 1: the cap path and the repaired test
 
-- [x] ✅ **Task 1.1** (`internal/ctl/peer_cap_test.go:19`): a test that a table one byte over the cap is refused naming the table and
-  the cap, with nothing sent to the server. It passes on the present code, so it is held by a
-  plant: the cap removed, the whole file read, red on both architectures; revert equal in tree.
+- [x] ✅ **Task 1.1**: a test that a table one byte over the cap is refused naming the table and
+  the cap, with nothing sent to the server (`internal/ctl/peer_cap_test.go:19`). It passes on the
+  present code, so it is held by a plant: the cap removed, the whole file read, red on both
+  architectures; revert equal in tree.
   The assertion that nothing was sent is the arrival of the registration request at the
   homeserver, which a gate with permits loaded ahead records without holding; it is held by its
   own plant: the check accepts when the table cannot be read, and the test must report the
   arrival, the open that succeeded and a stored token; red on both architectures; revert equal
   in tree.
-- [x] ✅ **Task 1.2** (`internal/ctl/ctl.go:79`, `:83`, `:86`, `:116`; the default test
-  `internal/ctl/peer_procroot_test.go:7`; the repaired test `internal/ctl/peer_test.go:228`): the configuration names the root of the process table, default the host's,
+- [x] ✅ **Task 1.2**: the configuration names the root of the process table, default the host's,
   with a test of the default. The default-check test runs the real check on a table the test
   writes for the accepted connection, owned by a process that is not the unit's, and requires the
-  unit named. Red before the field exists.
+  unit named. Red before the field exists. Built at `internal/ctl/ctl.go:79`, `:83`, `:86` and
+  `:116`; the default test is `internal/ctl/peer_procroot_test.go:7`; the repaired test is
+  `internal/ctl/peer_test.go:228`.
 - [x] ✅ **Task 1.3** (`internal/ctl/peer_test.go:228`): two plants of the repaired test, each red
   on both architectures by its own message: the owner check forced true, and the table lookup
   skipped so any connection is accepted. Each revert equal in tree. The default of the root has a
