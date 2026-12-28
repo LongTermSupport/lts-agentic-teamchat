@@ -75,8 +75,8 @@ func (w *world) lookToTheHeldDeadline(t *testing.T, g *fakehs.Gate) {
 		}
 		w.looks(1)
 	}
-	t.Fatalf("within %d looks (%v of fake time) no held sync's deadline came in reach; a held sync arrived: %v",
-		reachLooksBound, time.Duration(reachLooksBound)*verdictLook, arrived)
+	t.Fatalf("within %d looks (%v of fake time) no held sync's deadline came in reach; "+
+		"a held sync arrived: %v", reachLooksBound, time.Duration(reachLooksBound)*verdictLook, arrived)
 }
 
 // crossTheHeldDeadline moves the clock the one look that reaches the held sync's deadline, waits
