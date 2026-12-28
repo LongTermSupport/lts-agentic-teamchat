@@ -37,6 +37,9 @@ back: the test supplies its own table, and a test guards the cap path by name.
 - [ ] ⬜ **Task 1.1**: a test that a table one byte over the cap is refused naming the table and
   the cap, with nothing sent to the server. It passes on the present code, so it is held by a
   plant: the cap removed, the whole file read, red on both architectures; revert equal in tree.
+  The assertion that nothing was sent is held by its own plant: the check accepts when the table
+  cannot be read, and the test must see the open succeed and a token stored; red on both
+  architectures; revert equal in tree.
 - [ ] ⬜ **Task 1.2**: the configuration names the root of the process table, default the host's,
   with a test of the default. The default-check test runs the real check on a table the test
   writes for the accepted connection, owned by a process that is not the unit's, and requires the

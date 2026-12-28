@@ -221,12 +221,50 @@ func TestADMIN1OpenSendsNothingToARefusedListener(t *testing.T) {
 	}
 }
 
-// The production check refuses a server in this test process: it is no team's unit.
+// The production check refuses a server that is no team's unit. The connection table it reads is
+// one the test writes, so the test does not depend on the machine it runs on: a listener of the
+// test's own records the address of the client that reached it, and the wait the check makes after
+// its first miss writes the row of that connection, owned by a process outside the unit.
 func TestADMIN1TheDefaultCheckRefusesAServerOutsideTheUnit(t *testing.T) {
 	w := newWorld(t)
-	cfg := Config{Root: w.cfg.Root}
-	if _, err := cfg.Opener()(t.Context(), w.team, w.port, w.key()); err == nil ||
-		!strings.Contains(err.Error(), paths.ServerUnit(w.team)) {
-		t.Fatalf("Open with the default check: %v", err)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if closeErr := ln.Close(); closeErr != nil {
+			t.Errorf("close the listener: %v", closeErr)
+		}
+	})
+	server := netip.MustParseAddrPort(ln.Addr().String())
+	accepted := make(chan netip.AddrPort, 1)
+	go func() {
+		conn, acceptErr := ln.Accept()
+		if acceptErr != nil {
+			return
+		}
+		accepted <- netip.MustParseAddrPort(conn.RemoteAddr().String())
+		<-t.Context().Done()
+		if closeErr := conn.Close(); closeErr != nil {
+			t.Errorf("close the accepted connection: %v", closeErr)
+		}
+	}()
+	p := newProc(t)
+	cfg := Config{
+		Root: w.cfg.Root, Now: w.cfg.Now, Rand: w.cfg.Rand, Admin: w.cfg.Admin, Proc: p.root,
+		Sleep: func(ctx context.Context, _ time.Duration) error {
+			select {
+			case client := <-accepted:
+				p.socket(server, client, "1000")
+				p.process("812", unitCgroup, "61200")
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+			return nil
+		},
+	}
+	if _, openErr := cfg.Opener()(t.Context(), w.team, server.Port(), w.key()); openErr == nil ||
+		!strings.Contains(openErr.Error(), paths.ServerUnit(w.team)) {
+		t.Fatalf("Open with the default check did not name the unit: %v", openErr)
 	}
 }
