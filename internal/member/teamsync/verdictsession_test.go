@@ -101,12 +101,12 @@ func (w *world) looksAcrossTheEnd(t *testing.T) {
 	w.awaitDue(verdictLook, "verdicts")
 }
 
-// moveThroughTheBackoff waits for the backoff hold the session's end starts to be armed, a timer due
-// the first backoff from now (the world's jitter is zero), and only then moves the clock through it,
-// so the advance never comes before the hold it is meant to cross.
+// moveThroughTheBackoff waits for the backoff hold the session's end starts to be armed, a timer
+// due the first backoff from now (the world's jitter is zero) and armed in Team.backoff, and only
+// then moves the clock through it, so the advance never comes before the hold it is meant to cross.
 func (w *world) moveThroughTheBackoff() {
 	w.t.Helper()
-	w.awaitDue(firstBackoff, "")
+	w.awaitDue(firstBackoff, "backoff")
 	w.clk.Advance(firstBackoff)
 }
 
