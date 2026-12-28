@@ -94,7 +94,7 @@ func TestTheNewPrintedFormIsRead(t *testing.T) {
 		"armed due 1h0m55s (in 45s) at client.go:425, the fake at 1h0m10s",
 		"cancelled due 1h0m55s (armed at client.go:425), the fake at 1h0m52s",
 		"fired due 1h0m50s (armed at verdicts.go:60), the fake at 1h0m50s",
-		"advance by 5s, the fake at 1h0m55s",
+		"advance by 5s from 1h0m55s",
 	}
 	want := []traceEvent{
 		{Kind: "armed", Due: "1h0m55s", Site: "client.go:425", Span: "45s", Reading: "1h0m10s", Line: lines[0]},
