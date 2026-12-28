@@ -91,6 +91,12 @@ func (w *world) lookToTheHeldDeadline(t *testing.T, g *fakehs.Gate) {
 			t.Fatalf("the record of the fake clock cannot be read: %v", err)
 		}
 		rec.look(look, w.clk.Mono(), w.syncRequests(), due != "", pending)
+		select {
+		case <-gone:
+			w.failTheSearch(t, rec, fmt.Sprintf("within the world's bound of %v of real time, "+
+				"the timers armed within the horizon being %v", clockWaitBound, pending))
+		default:
+		}
 		switch {
 		case rec.arrivals > 0 && due != "":
 			t.Logf("the held sync's deadline came in reach at look %d; %s", look, rec.text())
