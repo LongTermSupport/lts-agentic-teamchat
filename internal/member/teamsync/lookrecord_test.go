@@ -28,40 +28,21 @@ func newLookRecord(g *fakehs.Gate) *lookRecord {
 // look reads the gate's arrivals without waiting and records look n: the fake time reached, the
 // sync requests the server has seen, the requests the gate has held so far, and whether a request
 // deadline lay within the look (the driver then waits for that request).
-func (r *lookRecord) look(n int, mono time.Duration, serverSyncs int, deadlineInReach bool,
-	pending []string,
-) {
+func (r *lookRecord) look(n int, mono time.Duration, serverSyncs int, deadlineInReach bool) {
 	for drained := false; !drained; {
 		select {
 		case <-r.gate.Arrived():
-			r.counted(n)
+			r.arrivals++
+			if r.firstAt < 0 {
+				r.firstAt = n
+			}
 		default:
 			drained = true
 		}
 	}
 	r.lines = append(r.lines, fmt.Sprintf("look %d: fake %v, sync requests at the server %d, "+
-		"held at the gate %d, a request deadline within the look: %v, pending events: %v",
-		n, mono, serverSyncs, r.arrivals, deadlineInReach, pending))
-}
-
-// counted counts one arrival, seen at look n.
-func (r *lookRecord) counted(n int) {
-	r.arrivals++
-	if r.firstAt < 0 {
-		r.firstAt = n
-	}
-}
-
-// await blocks until the gate has held a request, which look n then counts, or until gone closes;
-// it says whether the request came. It is the wait for an arrival nothing else is pending for.
-func (r *lookRecord) await(n int, gone <-chan struct{}) bool {
-	select {
-	case <-r.gate.Arrived():
-		r.counted(n)
-		return true
-	case <-gone:
-		return false
-	}
+		"held at the gate %d, a request deadline within the look: %v",
+		n, mono, serverSyncs, r.arrivals, deadlineInReach))
 }
 
 // text is the record on one string: the look the first arrival was counted in, then each look.
