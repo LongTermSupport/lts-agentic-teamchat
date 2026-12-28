@@ -102,7 +102,8 @@ func (w *world) driveLooks(t *testing.T, step time.Duration, n int, between func
 			ctx, announcePoll, func() []string { return w.clk.Trace(256) }, w.clk.Mono, step)
 		cancel()
 		if err != nil {
-			check(t, fmt.Errorf("look %d: %w; %s", look, err, sessionEnd(w.verdictTeam)))
+			check(t, fmt.Errorf("look %d: %w; %s;\nthe fake's own record, last 40, oldest first:\n  %s",
+				look, err, sessionEnd(w.verdictTeam), strings.Join(w.clk.Trace(40), "\n  ")))
 		}
 		w.clk.Advance(step)
 	}
