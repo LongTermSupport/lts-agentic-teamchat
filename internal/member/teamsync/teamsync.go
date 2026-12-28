@@ -328,6 +328,7 @@ func (t *Team) Run(ctx context.Context) error {
 	}
 	for {
 		err := t.session(ctx, &wg)
+		t.noteSessionEnd(ctx, err)
 		switch code, stop := stopCode(err); {
 		case ctx.Err() != nil || errors.Is(err, team.ErrRemoved):
 			return nil
@@ -416,6 +417,18 @@ func (t *Team) retryAuth() bool {
 func (t *Team) stop(code string, err error) {
 	t.log.Printf("stopped (%s): %s", code, matrix.Cause(err))
 	t.setHealth(func(h *team.Health) { h.Stopped, h.Verified = code, false })
+}
+
+// noteSessionEnd keeps in the health the error that ended a session and its time (Plan 00035
+// Task 2.2), so the first failure of a streak, which is neither down nor logged, can be read. A
+// session that ends because the run was cancelled or the team removed, or on a restart that was
+// asked for, ended with no error to say.
+func (t *Team) noteSessionEnd(ctx context.Context, err error) {
+	if err == nil || ctx.Err() != nil || errors.Is(err, team.ErrRemoved) || errors.Is(err, errRestart) {
+		return
+	}
+	cause, at := matrix.Cause(err), t.cfg.Clock.WallMS()
+	t.setHealth(func(h *team.Health) { h.SessionErr, h.SessionErrAtMS = cause, at })
 }
 
 // backoff is SY8's transient path: a wait of the streak's delay, which a Wake ends early, and

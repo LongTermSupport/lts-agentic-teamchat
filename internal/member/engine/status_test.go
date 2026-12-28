@@ -491,6 +491,8 @@ var healthInReport = map[string]struct {
 	"Questions":       {why: "the questions room, a room record of status; a seat is joined without it"},
 	"ForgeLogin":      {why: "a team record's problem in status; the forge checks only hold pings, the seat stays joined"},
 	"MailFault":       {why: "a team record's problem in status; the seat stays joined, and says why it reads no mail"},
+	"SessionErr":      {why: "the last error that ended a session, kept in the health for a test to read; a team that stays unreached is shown down by the keeper's cause"},
+	"SessionErrAtMS":  {why: "the wall time of SessionErr, a diagnosis beside it and no fact of the team's reach"},
 	"MailBacklog":     {why: "the room seat's `mail unread:` line in its delivery, a number alone; a count that moves with every pass is no field of a report"},
 }
 

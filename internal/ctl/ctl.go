@@ -74,6 +74,20 @@ type Config struct {
 	Rand  io.Reader
 	Admin func(baseURL string, dial Dial) (*matrix.Admin, error)
 	Peer  PeerCheck
+	// Proc is the root of the process table the default check reads; "" is the host's /proc. Only a
+	// test sets it: no flag, environment variable or file reaches it.
+	Proc string
+}
+
+// hostProc is the process table of the host the default check reads.
+const hostProc = "/proc"
+
+// procRoot is the root of the process table the default check reads.
+func (cfg Config) procRoot() string {
+	if cfg.Proc == "" {
+		return hostProc
+	}
+	return cfg.Proc
 }
 
 // Opener is Open as the admin.Opener the child serves through (OP6).
@@ -99,7 +113,7 @@ func (cfg Config) withDefaults() Config {
 		}
 	}
 	if cfg.Peer == nil {
-		cfg.Peer = ProcPeer{Proc: "/proc", Sleep: cfg.Sleep}.Check
+		cfg.Peer = ProcPeer{Proc: cfg.procRoot(), Sleep: cfg.Sleep}.Check
 	}
 	return cfg
 }
