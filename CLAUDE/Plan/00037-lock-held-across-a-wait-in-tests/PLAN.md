@@ -129,9 +129,9 @@ the tree the rule arrives in.
   161763606109, leakcheck at `mailinjoin_test.go:87`, 120 s) while the test under check was
   another; a catch-up test ran to the world's watchdog on the arm job of run 52271103922
   (Plan 00035 Task 3.4); the arm-only failure that Plan 00035 names beside it. Data only: runs
-  of the day show a 90-second wait-test failure on the arm job (runs 52289835775 and
-  52349721241), a leakcheck failure on the arm job (runs 52152085562 and 52349721241), and a
-  hang to the world's watchdog on the arm job (run 52271103922); none has a cause shown, and
+  of the day show a 90-second wait-test failure on both jobs of run 52289835775 and on the arm
+  job of run 52349721241, a leakcheck failure on the arm job (runs 52152085562 and 52349721241),
+  and a hang to the world's watchdog on the arm job (run 52271103922); none has a cause shown, and
   none is said to be the same defect as another.
 
 ## Success Criteria
