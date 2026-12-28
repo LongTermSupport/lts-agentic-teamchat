@@ -13,9 +13,9 @@ import (
 
 // lookRecord is what the search for a held sync's deadline saw, look by look, so a failure says
 // when each arrival came in real time and whether the driver had a request deadline to wait on.
-// It is
-// evidence for the failure of the search and changes no wait: the real time it reads is printed and
-// never compared.
+// It is evidence for the failure of the search and changes no wait: the real time it reads is
+// printed and never compared. The search counts an arrival once the goroutine below has stamped it,
+// so a look can see an arrival one scheduling delay late, never early.
 type lookRecord struct {
 	start time.Time
 	mu    sync.Mutex
