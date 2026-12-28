@@ -11,8 +11,9 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 )
 
-// lookRecord is what the search for a held sync's deadline saw, look by look, so a failure says when
-// each arrival came in real time and whether the driver had a request deadline to wait on. It is
+// lookRecord is what the search for a held sync's deadline saw, look by look, so a failure says
+// when each arrival came in real time and whether the driver had a request deadline to wait on.
+// It is
 // evidence for the failure of the search and changes no wait: the real time it reads is printed and
 // never compared.
 type lookRecord struct {
@@ -55,9 +56,11 @@ func (r *lookRecord) arrivals() int {
 func (r *lookRecord) look(n int, mono time.Duration, serverSyncs int, deadlineInReach bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.lines = append(r.lines, fmt.Sprintf("look %d: real +%v, fake %v, sync requests at the server %d, held at the gate %d, "+
-		"a request deadline within the look: %v", n, time.Since(r.start).Round(time.Millisecond), mono,
-		serverSyncs, len(r.arrivalsAt), deadlineInReach))
+	line := fmt.Sprintf("look %d: real +%v, fake %v, sync requests at the server %d, "+
+		"held at the gate %d, a request deadline within the look: %v",
+		n, time.Since(r.start).Round(time.Millisecond), mono, serverSyncs,
+		len(r.arrivalsAt), deadlineInReach)
+	r.lines = append(r.lines, line)
 }
 
 // text is the record on one string: the real time of each gate arrival and the lines of the looks.
@@ -68,7 +71,8 @@ func (r *lookRecord) text() string {
 	for i, d := range r.arrivalsAt {
 		at[i] = d.Round(time.Millisecond).String()
 	}
-	return fmt.Sprintf("gate arrivals at real +[%s]\n  %s", strings.Join(at, " "), strings.Join(r.lines, "\n  "))
+	return fmt.Sprintf("gate arrivals at real +[%s]\n  %s",
+		strings.Join(at, " "), strings.Join(r.lines, "\n  "))
 }
 
 // syncRequests is how many sync requests the server has received.

@@ -72,7 +72,8 @@ func (w *world) lookToTheHeldDeadline(t *testing.T, g *fakehs.Gate) {
 		w.looks(1)
 	}
 	t.Fatalf("within %d looks (%v of fake time) no held sync's deadline came in reach; "+
-		"a held sync arrived: %v, the fake at %v; %s;\n%s\nthe fake's own record, last 40, oldest first:\n  %s",
+		"a held sync arrived: %v, the fake at %v; %s;\n%s\n"+
+		"the fake's own record, last 40, oldest first:\n  %s",
 		reachLooksBound, time.Duration(reachLooksBound)*verdictLook, rec.arrivals() > 0, w.clk.Mono(),
 		sessionEnd(w.verdictTeam), rec.text(), strings.Join(w.clk.Trace(40), "\n  "))
 }
