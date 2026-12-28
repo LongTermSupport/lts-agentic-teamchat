@@ -123,6 +123,9 @@ func sessionEnd(tm *Team) string {
 // the first matching line each, so the first can show the other's fate. A repro aid of Plan 00035,
 // removed in the fix commit.
 func deadlineLines(trace []string) string {
+	if _, err := parseTrace(trace); err != nil {
+		return "the record cannot be read: " + err.Error() + "\n"
+	}
 	var b strings.Builder
 	b.WriteString("the request deadlines the client armed, and what became of each:\n")
 	for i, line := range trace {
@@ -141,6 +144,9 @@ func deadlineLines(trace []string) string {
 // deadline fired, so the restart that follows (its arms, the clock's moves) reads in order. A repro aid
 // of Plan 00035, removed in the fix commit.
 func tailFromFirstFire(trace []string, n int) string {
+	if _, err := parseTrace(trace); err != nil {
+		return "the record cannot be read: " + err.Error() + "\n"
+	}
 	due := ""
 	for _, line := range trace {
 		if strings.Contains(line, " at client.go:") && strings.Contains(line, "(in 45s)") {
@@ -150,7 +156,7 @@ func tailFromFirstFire(trace []string, n int) string {
 	}
 	from := -1
 	for i, line := range trace {
-		if due != "" && strings.HasPrefix(line, "fired due "+due+",") {
+		if due != "" && strings.HasPrefix(line, "fired due "+due+" (") {
 			from = i
 			break
 		}
@@ -186,6 +192,9 @@ const runTailLines = 40
 // and the 30 s timers the fake held, from its own record. A repro aid of Plan 00035,
 // removed in the fix commit.
 func runLine(name string, trace []string) string {
+	if _, err := parseTrace(trace); err != nil {
+		return "RUN " + name + ": the record cannot be read: " + err.Error()
+	}
 	const span, hold = "45s", "30s"
 	ring := fmt.Sprintf("ring: %d events, oldest at %s", len(trace), oldestAt(trace))
 	if len(trace) >= traceRing {
@@ -234,10 +243,10 @@ func dueGroups(trace []string, length string) string {
 // one was cancelled.
 func endedAt(trace []string, due string) (fired, cancelled int) {
 	for _, line := range trace {
-		if strings.HasPrefix(line, "fired due "+due+",") {
+		if strings.HasPrefix(line, "fired due "+due+" (") {
 			fired++
 		}
-		if strings.HasPrefix(line, "cancelled due "+due+",") {
+		if strings.HasPrefix(line, "cancelled due "+due+" (") {
 			cancelled++
 		}
 	}
@@ -271,11 +280,13 @@ const traceRing = 256
 func fateOf(trace []string, armed string) string {
 	due, _, _ := strings.Cut(strings.TrimPrefix(armed, "armed due "), " ")
 	for _, line := range trace {
-		if rest, ok := strings.CutPrefix(line, "fired due "+due+","); ok {
-			return "fired at " + strings.TrimPrefix(rest, " the fake at ")
+		if _, rest, ok := strings.Cut(line, "fired due "+due+" ("); ok {
+			_, at, _ := strings.Cut(rest, "the fake at ")
+			return "fired at " + at
 		}
-		if rest, ok := strings.CutPrefix(line, "cancelled due "+due+","); ok {
-			return "cancelled at " + strings.TrimPrefix(rest, " the fake at ")
+		if _, rest, ok := strings.Cut(line, "cancelled due "+due+" ("); ok {
+			_, at, _ := strings.Cut(rest, "the fake at ")
+			return "cancelled at " + at
 		}
 	}
 	return "still armed"
@@ -351,10 +362,10 @@ func TestTheDeadlineRecordSaysWhatBecameOfEachRequestDeadline(t *testing.T) {
 	trace := []string{
 		"armed due 1h0m45s (in 45s) at client.go:425, the fake at 1h0m0s",
 		"armed due 1h0m5s (in 5s) at verdicts.go:60, the fake at 1h0m0s",
-		"fired due 1h0m5s, the fake at 1h0m5s",
+		"fired due 1h0m5s (armed at verdicts.go:60), the fake at 1h0m5s",
 		"armed due 1h0m20s (in 15s) at client.go:425, the fake at 1h0m5s",
-		"cancelled due 1h0m20s, the fake at 1h0m6s",
-		"fired due 1h0m45s, the fake at 1h0m45s",
+		"cancelled due 1h0m20s (armed at client.go:425), the fake at 1h0m6s",
+		"fired due 1h0m45s (armed at client.go:425), the fake at 1h0m45s",
 		"armed due 1h1m10s (in 15s) at client.go:425, the fake at 1h0m55s",
 	}
 	got := deadlineLines(trace)
@@ -379,8 +390,8 @@ func TestTheRunLineSaysWhatBecameOfTheFirstDeadlineOfALength(t *testing.T) {
 	trace := []string{
 		"armed due 1h0m30s (in 30s) at hold.go:77, the fake at 1h0m0s",
 		"armed due 1h0m45s (in 45s) at client.go:425, the fake at 1h0m0s",
-		"fired due 1h0m30s, the fake at 1h0m30s",
-		"cancelled due 1h0m45s, the fake at 1h0m31s",
+		"fired due 1h0m30s (armed at hold.go:77), the fake at 1h0m30s",
+		"cancelled due 1h0m45s (armed at client.go:425), the fake at 1h0m31s",
 		"armed due 1h1m30s (in 45s) at client.go:425, the fake at 1h0m45s",
 	}
 	got := runLine("TestX", trace)
@@ -401,9 +412,9 @@ func TestTheRunLineSaysWhatBecameOfTheFirstDeadlineOfALength(t *testing.T) {
 		"armed due 1h0m30s (in 30s) at hold.go:77, the fake at 1h0m0s",
 		"armed due 1h0m30s (in 30s) at rooms.go:262, the fake at 1h0m0s",
 		"armed due 1h0m30s (in 30s) at rooms.go:262, the fake at 1h0m0s",
-		"fired due 1h0m30s, the fake at 1h0m30s",
-		"cancelled due 1h0m30s, the fake at 1h0m30s",
-		"cancelled due 1h0m30s, the fake at 1h0m30s",
+		"fired due 1h0m30s (armed at hold.go:77), the fake at 1h0m30s",
+		"cancelled due 1h0m30s (armed at rooms.go:262), the fake at 1h0m30s",
+		"cancelled due 1h0m30s (armed at rooms.go:262), the fake at 1h0m30s",
 	}
 	if grouped := runLine("TestM", mixed); !strings.Contains(grouped, "due 1h0m30s: 3 armed (hold.go:77, rooms.go:262 x2), fired 1, cancelled 2, still armed 0") {
 		t.Errorf("three timers of one due do not read as one group with their counts: %s", grouped)
@@ -418,7 +429,7 @@ func TestTheRunLineSaysWhatBecameOfTheFirstDeadlineOfALength(t *testing.T) {
 	// not read a missing arm as no arm.
 	full := make([]string, traceRing)
 	for i := range full {
-		full[i] = "fired due 1h5m0s, the fake at 1h5m0s"
+		full[i] = "fired due 1h5m0s (armed at client.go:425), the fake at 1h5m0s"
 	}
 	if rolled := runLine("TestZ", full); !strings.Contains(rolled, "ring full") || !strings.Contains(rolled, "none in the last 256 events") {
 		t.Errorf("a full record is read as a run with no deadline: %s", rolled)
@@ -432,16 +443,16 @@ func TestTheTailNamesTheEventsFromTheFirstDeadlineFire(t *testing.T) {
 		"armed due 1h0m30s (in 30s) at hold.go:77, the fake at 1h0m0s",
 		"armed due 1h0m45s (in 45s) at client.go:425, the fake at 1h0m0s",
 		"advance by 5s, the fake at 1h0m5s",
-		"fired due 1h0m45s, the fake at 1h0m45s",
+		"fired due 1h0m45s (armed at client.go:425), the fake at 1h0m45s",
 		"armed due 1h0m46s (in 1s) at teamsync.go:441, the fake at 1h0m45s",
 		"advance by 5s, the fake at 1h0m50s",
-		"fired due 1h0m46s, the fake at 1h0m50s",
+		"fired due 1h0m46s (armed at teamsync.go:441), the fake at 1h0m50s",
 	}
 	got := tailFromFirstFire(trace, 3)
 	for _, want := range []string{
 		"the last 3 of 4 events from the first 45s deadline fire",
 		"armed due 1h0m46s (in 1s) at teamsync.go:441",
-		"fired due 1h0m46s, the fake at 1h0m50s",
+		"fired due 1h0m46s (armed at teamsync.go:441), the fake at 1h0m50s",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the tail does not say %q: %s", want, got)
@@ -461,7 +472,7 @@ func TestTheTailNamesTheEventsFromTheFirstDeadlineFire(t *testing.T) {
 func TestTheRunRecordHoldsTheRunLineTheTailAndTheSessionErrorForEveryRun(t *testing.T) {
 	trace := []string{
 		"armed due 1h0m45s (in 45s) at client.go:425, the fake at 1h0m0s",
-		"fired due 1h0m45s, the fake at 1h0m45s",
+		"fired due 1h0m45s (armed at client.go:425), the fake at 1h0m45s",
 		"armed due 1h0m46s (in 1s) at teamsync.go:454, the fake at 1h0m45s",
 		"advance by 5s, the fake at 1h0m50s",
 	}

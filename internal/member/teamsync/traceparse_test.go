@@ -1,7 +1,7 @@
 package teamsync
 
 import (
-	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -26,8 +26,66 @@ type traceEvent struct {
 // parseTrace reads the lines of the fake's record into events, oldest first, and fails by name on a
 // line it cannot read: one of the form before the site was printed at the end of a timer, or one that
 // starts as a timer's event and holds none of the known forms.
-func parseTrace(_ []string) ([]traceEvent, error) {
-	return nil, errors.New("parseTrace is not written")
+func parseTrace(lines []string) ([]traceEvent, error) {
+	events := make([]traceEvent, 0, len(lines))
+	for _, line := range lines {
+		ev, err := parseTraceLine(line)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, ev)
+	}
+	return events, nil
+}
+
+const (
+	kindArmed     = "armed"
+	kindFired     = "fired"
+	kindCancelled = "cancelled"
+	kindOther     = "other"
+)
+
+// parseTraceLine reads one line of the record.
+func parseTraceLine(line string) (traceEvent, error) {
+	for _, kind := range []string{kindArmed, kindFired, kindCancelled} {
+		rest, ok := strings.CutPrefix(line, kind+" due")
+		if !ok || (rest != "" && rest[0] != ' ') {
+			continue
+		}
+		return parseTimerLine(kind, strings.TrimPrefix(rest, " "), line)
+	}
+	_, reading, _ := strings.Cut(line, "the fake at ")
+	return traceEvent{Kind: kindOther, Reading: reading, Line: line}, nil
+}
+
+// parseTimerLine reads the part of a timer line after "<kind> due ".
+func parseTimerLine(kind, rest, line string) (traceEvent, error) {
+	noForm := fmt.Errorf("the record line %q has no known form", line)
+	head, reading, ok := strings.Cut(rest, ", the fake at ")
+	if !ok || head == "" || reading == "" {
+		return traceEvent{}, noForm
+	}
+	ev := traceEvent{Kind: kind, Reading: reading, Line: line}
+	if kind == kindArmed {
+		due, tail, ok := strings.Cut(head, " (in ")
+		span, site, ok2 := strings.Cut(tail, ") at ")
+		if !ok || !ok2 || due == "" || span == "" || site == "" {
+			return traceEvent{}, noForm
+		}
+		ev.Due, ev.Span, ev.Site = due, span, site
+		return ev, nil
+	}
+	if !strings.Contains(head, " ") {
+		return traceEvent{}, fmt.Errorf("the record line %q is of the form before a timer's end named the "+
+			"site that armed it; the kit prints that site now and this parser reads that form only", line)
+	}
+	due, tail, ok := strings.Cut(head, " (armed at ")
+	site, closed := strings.CutSuffix(tail, ")")
+	if !ok || !closed || due == "" || site == "" {
+		return traceEvent{}, noForm
+	}
+	ev.Due, ev.Site = due, site
+	return ev, nil
 }
 
 func TestTheNewPrintedFormIsRead(t *testing.T) {
@@ -91,11 +149,11 @@ func TestALookReadsTheEndOfARequestDeadlineInThePrintedForm(t *testing.T) {
 	armed := "armed due 1h0m55s (in 45s) at client.go:425, the fake at 1h0m10s"
 	late := time.Hour + 50*time.Second
 	ended := []string{armed, "cancelled due 1h0m55s (armed at client.go:425), the fake at 1h0m52s"}
-	if got := deadlineAhead(ended, late, 5*time.Second); got != "" {
-		t.Errorf("a request deadline cancelled in the printed form is named %q, want none", got)
+	if got, err := deadlineAhead(ended, late, 5*time.Second); err != nil || got != "" {
+		t.Errorf("a request deadline cancelled in the printed form gave %q, %v, want none", got, err)
 	}
 	fired := []string{armed, "fired due 1h0m55s (armed at client.go:425), the fake at 1h0m55s"}
-	if got := deadlineAhead(fired, late, 5*time.Second); got != "" {
-		t.Errorf("a request deadline fired in the printed form is named %q, want none", got)
+	if got, err := deadlineAhead(fired, late, 5*time.Second); err != nil || got != "" {
+		t.Errorf("a request deadline fired in the printed form gave %q, %v, want none", got, err)
 	}
 }

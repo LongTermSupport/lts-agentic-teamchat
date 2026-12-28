@@ -27,8 +27,14 @@ type dueTimers struct {
 // alone, so when two timers are armed at one due and fewer lines than timers have ended it, the
 // deadline is named: a needless wait is harmless, a hidden deadline is the defect. A due the
 // record gives in a form that is no duration is named too, for the same reason. The fake keeps
-// the last 256 events, so a deadline armed before that window is not seen.
-func deadlineAhead(trace []string, now, d time.Duration) string {
+// the last 256 events, so a deadline armed before that window is not seen. A record the parser
+// refuses (a line of the form before the site was printed, or of no known form) is an error, not
+// a record without a deadline.
+func deadlineAhead(trace []string, now, d time.Duration) (string, error) {
+	events, err := parseTrace(trace)
+	if err != nil {
+		return "", err
+	}
 	byDue := map[string]*dueTimers{}
 	var order []string
 	slot := func(due string) *dueTimers {
@@ -38,19 +44,14 @@ func deadlineAhead(trace []string, now, d time.Duration) string {
 		}
 		return byDue[due]
 	}
-	for _, line := range trace {
-		if rest, ok := strings.CutPrefix(line, "armed due "); ok {
-			due, _, _ := strings.Cut(rest, " ")
-			s := slot(due)
+	for _, ev := range events {
+		switch ev.Kind {
+		case kindArmed:
+			s := slot(ev.Due)
 			s.armed++
-			s.request = s.request || strings.Contains(line, " at client.go:")
-			continue
-		}
-		for _, end := range []string{"fired due ", "cancelled due "} {
-			if rest, ok := strings.CutPrefix(line, end); ok {
-				due, _, _ := strings.Cut(rest, ",")
-				slot(due).ended++
-			}
+			s.request = s.request || strings.HasPrefix(ev.Site, "client.go:")
+		case kindFired, kindCancelled:
+			slot(ev.Due).ended++
 		}
 	}
 	for _, due := range order {
@@ -58,12 +59,12 @@ func deadlineAhead(trace []string, now, d time.Duration) string {
 		if !s.request || s.ended >= s.armed {
 			continue
 		}
-		at, err := time.ParseDuration(due)
-		if err != nil || at <= now+d {
-			return due
+		at, perr := time.ParseDuration(due)
+		if perr != nil || at <= now+d {
+			return due, nil
 		}
 	}
-	return ""
+	return "", nil
 }
 
 // driveLooks moves the clock on n looks of step, the one place a test does so in steps: before each
@@ -109,12 +110,12 @@ func TestALookNamesTheRequestDeadlineItWouldFire(t *testing.T) {
 		{"a sync in flight whose limit the look does not reach", []string{syncArmed}, early, ""},
 		{
 			"a request that finished before the look",
-			[]string{syncArmed, "cancelled due 1h0m55s, the fake at 1h0m52s"},
+			[]string{syncArmed, "cancelled due 1h0m55s (armed at client.go:425), the fake at 1h0m52s"},
 			late, "",
 		},
 		{
 			"a deadline that already fired",
-			[]string{syncArmed, "fired due 1h0m55s, the fake at 1h0m55s"},
+			[]string{syncArmed, "fired due 1h0m55s (armed at client.go:425), the fake at 1h0m55s"},
 			late, "",
 		},
 		{"a timer of the verdict loop is not a request deadline", []string{verdictOne}, late, ""},
@@ -123,32 +124,37 @@ func TestALookNamesTheRequestDeadlineItWouldFire(t *testing.T) {
 			// one due and one line fires it, the deadline is named, since a hidden deadline is the
 			// defect and a needless wait is harmless.
 			"a verdict timer and a sync deadline share a due and one fire is recorded",
-			[]string{syncArmed, verdictOne, "fired due 1h0m55s, the fake at 1h0m55s"},
+			[]string{syncArmed, verdictOne, "fired due 1h0m55s (armed at client.go:425), the fake at 1h0m55s"},
 			sameDue, "1h0m55s",
 		},
 		{
 			// The same direction for a cancel: one cancel of two timers at one due.
 			"a verdict timer and a sync deadline share a due and one cancel is recorded",
-			[]string{syncArmed, verdictOne, "cancelled due 1h0m55s, the fake at 1h0m52s"},
+			[]string{syncArmed, verdictOne, "cancelled due 1h0m55s (armed at client.go:425), the fake at 1h0m52s"},
 			sameDue, "1h0m55s",
 		},
 		{
 			// A shared due is named only when the look reaches it.
 			"a verdict timer and a sync deadline share a due the look does not reach",
-			[]string{syncArmed, verdictOne, "fired due 1h0m55s, the fake at 1h0m55s"},
+			[]string{syncArmed, verdictOne, "fired due 1h0m55s (armed at client.go:425), the fake at 1h0m55s"},
 			early, "",
 		},
 		{
 			"both timers at a shared due ended",
 			[]string{
 				syncArmed, verdictOne,
-				"fired due 1h0m55s, the fake at 1h0m55s", "cancelled due 1h0m55s, the fake at 1h0m55s",
+				"fired due 1h0m55s (armed at client.go:425), the fake at 1h0m55s",
+				"cancelled due 1h0m55s (armed at verdicts.go:60), the fake at 1h0m55s",
 			},
 			sameDue, "",
 		},
 	}
 	for _, c := range cases {
-		if got := deadlineAhead(c.trace, c.now, 5*time.Second); got != c.want {
+		got, err := deadlineAhead(c.trace, c.now, 5*time.Second)
+		if err != nil {
+			t.Errorf("%s: the record was refused: %v", c.name, err)
+		}
+		if got != c.want {
 			t.Errorf("%s: the deadline named is %q, want %q", c.name, got, c.want)
 		}
 	}
@@ -182,7 +188,10 @@ func waitRequestsClear(
 		if n == 0 {
 			return nil
 		}
-		due := deadlineAhead(trace(), now(), step)
+		due, err := deadlineAhead(trace(), now(), step)
+		if err != nil {
+			return fmt.Errorf("the record of the fake clock cannot be read, with %d request(s) in flight: %w", n, err)
+		}
 		if due == "" {
 			return nil
 		}
@@ -228,7 +237,7 @@ func TestNothingInFlightMeansNoWait(t *testing.T) {
 	defer cancel()
 	shared := "armed due 1h0m55s (in 5s) at verdicts.go:60, the fake at 1h0m50s"
 	record := func() []string {
-		return []string{heldSync, shared, "cancelled due 1h0m55s, the fake at 1h0m52s"}
+		return []string{heldSync, shared, "cancelled due 1h0m55s (armed at verdicts.go:60), the fake at 1h0m52s"}
 	}
 	now := func() time.Duration { return heldNow }
 	none := func() int { return 0 }
