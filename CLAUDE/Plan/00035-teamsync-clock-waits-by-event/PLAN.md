@@ -459,11 +459,15 @@ that is all this plan says of it.
   deadline from the verdict loop's timer at a shared due.
 
   The way that remains is the kit's record with the arming site on each cancel and fire line
-  (kit v0.22.0). Order: first the unit that takes the bump, alone (the pin to v0.22.0, the
-  parsers of the record read the new form only, a line of the old form is refused by name with
-  its own test, the fixtures change to the new form, the new-form fixtures red first by run id
-  on both architectures); then the pairing, as a design ruled on in writing before any helper
-  code, by fixtures red first:
+  (kit v0.22.0). Order: the unit that takes the bump alone (landed on main), then the parser
+  unit, then the unit of the kit's known lines, then the pairing. The parser unit reads the new
+  form only; a line of the old form and a timer line of no known form are each refused by name
+  with their own tests; red run 52215930956, plants each red by their own test (runs
+  52223426784, 52223483506, 52223527098). The known-lines unit reads only the six forms the kit
+  prints (`clock/fake.go`, `event.String`, lines 376 to 388 of v0.22.0) and refuses any other by
+  name; red run 52226778392, green run 52228959564, plants 52231269544 and 52231313237. Neither
+  unit lands alone. The pairing is a design ruled on in writing before any helper code, by
+  fixtures red first:
 
   - A timer armed at a client site and not ended is a request deadline, counted per site and
     due as armed minus ended, so two requests from one site at one due count two and one
@@ -474,6 +478,22 @@ that is all this plan says of it.
   - The record holds the last 256 events: a cancel or a fire whose arm is not in the record,
     or a record whose first event is a cut, is refused by name, never counted as zero.
   - The held sync's 45 s limit, with its limit beyond the look, gives no wait.
+
+  The cause of the failure of the no-reading test at its first subtest is not yet shown. What
+  the record of run 52218904159 (amd64 job 161479984465) shows, in the 43 lines of that one
+  test: at the due the look names, 9 arms and 9 ends from the client site, one arm from the
+  verdict loop's site with no end, and the one request in flight is the held sync with a later
+  due. Read by due alone that is 10 armed and 9 ended, so the look names the verdict timer as a
+  request deadline. The limits of that reading: 43 lines of one run on one architecture, and the
+  256 event window is not seen. It is shown only when the fixture of the held sync at its later
+  due, balanced client pairs and one verdict loop arm at the due of the look is red and then
+  green by run id on both architectures; the first fixture of the pairing is that one. The
+  wait returns at once when no request is in flight, before the record is read, so a record
+  that cannot be read passes at a count of 0: a stated limit of the design. Its acceptance is
+  as given below, unchanged: the no-reading test (both subtests) and the unreadable-file test
+  go green by the pairing, on both architectures. The pass of the no-reading test on the head
+  before the kit bump is not read as evidence that the test was sound: why it passed there is
+  not shown.
 
   The in-flight count of the dropped road (the server's counter, its gate fixtures, the wait
   on it, the refusal of a long look) goes whole in the unit that adds the pairing: nothing of
