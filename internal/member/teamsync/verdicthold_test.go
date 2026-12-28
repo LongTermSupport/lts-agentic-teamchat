@@ -8,11 +8,11 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 )
 
-// handleHeldFor is how much fake time the team's judging slot is held by the test, 12 looks of the
-// verdict loop: the member's next sync is sent only after the slot is freed, so it arrives at the
-// gate at about the twelfth look, and its request deadline comes in reach eight looks after that,
-// beyond the helper's bound of looks.
-const handleHeldFor = 12 * verdictLook
+// handleHeldFor is how much fake time the team's judging slot is held by the test, the helper's
+// longest hold of the handle (twelve looks of the verdict loop): the member's next sync is sent
+// only after the slot is freed, so it arrives at the gate at about the twelfth look, and its
+// request deadline comes in reach eight looks after that, beyond a fixed count of nineteen looks.
+const handleHeldFor = handleHoldMax
 
 // holdTheMembersHandle puts a token in the team's judging slot, which the member's handle of a
 // sync answer takes first, and frees it once the fake clock has advanced d: until then the member

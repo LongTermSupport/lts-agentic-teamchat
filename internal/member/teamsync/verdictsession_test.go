@@ -2,6 +2,7 @@ package teamsync
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -42,9 +43,19 @@ func (w *world) awaitSessionError(t *testing.T) {
 	}
 }
 
-// reachLooksBound is how many looks of fake time the search for a held sync's deadline may use: the
-// long poll the sync before it ends with, the deadline of the held one, and a few looks over.
-const reachLooksBound = int((longPoll+requestDeadline)/verdictLook) + 4
+// reachLooksAfterArrival is how many looks of fake time the held sync's deadline may need once the
+// sync has arrived: the deadline is requestDeadline from the arrival, so it comes in reach at the
+// look before it, eight looks on, and two looks more are the margin.
+const reachLooksAfterArrival = int(requestDeadline/verdictLook) + 2
+
+// handleHoldMax is the longest fake time the member's handle of a sync answer is held at the
+// team's judging slot, which a test's fixture holds for it (twelve looks of the verdict loop).
+const handleHoldMax = 12 * verdictLook
+
+// arrivalHorizon is how far ahead of now an armed timer can still move the member's next sync: the
+// long poll that ends before the next sync is sent, and the longest hold of the handle after it.
+// A timer due later than that cannot be what the next arrival waits for, by arithmetic.
+const arrivalHorizon = longPoll + handleHoldMax
 
 // holdTheNextSync holds the sync requests the seat sends from now on at the homeserver, so one of
 // them is in flight past its deadline, which a sync answered after the long poll never is.
@@ -59,28 +70,54 @@ func (w *world) holdTheNextSync() *fakehs.Gate {
 
 // lookToTheHeldDeadline moves the clock on the looks of the verdict loop until a held sync has
 // arrived at g and the record of the fake shows its deadline within the next look, and returns
-// there, before that look. The bound is a number of looks of fake time: a held sync that does
-// not come, or a deadline that is not in reach by then, fails the test by name.
+// there, before that look. The sync's arrival is an event in real time, so no count of looks
+// stands for it: a look is taken only while a timer is pending that a look alone can fire (the
+// long poll of the sync before it, a release a test arms); with none pending the wait is on the
+// arrival itself, inside the world's clock-wait bound. From the arrival the deadline gets
+// reachLooksAfterArrival looks. A held sync that does not come, or a deadline not in reach by
+// then, fails the test by name.
 func (w *world) lookToTheHeldDeadline(t *testing.T, g *fakehs.Gate) {
 	t.Helper()
 	rec := newLookRecord(g)
-	for look := range reachLooksBound {
-		due, err := deadlineAhead(w.clk.Trace(256), w.clk.Mono(), verdictLook)
+	gone := testwait.DoneWithin(t, clockWaitBound)
+	for look := 0; ; {
+		trace := w.clk.Trace(256)
+		due, err := deadlineAhead(trace, w.clk.Mono(), verdictLook)
 		if err != nil {
 			t.Fatalf("the record of the fake clock cannot be read: %v", err)
 		}
-		rec.look(look, w.clk.Mono(), w.syncRequests(), due != "")
-		if rec.arrivals > 0 && due != "" {
+		pending, err := pendingEvents(trace, w.clk.Mono(), arrivalHorizon)
+		if err != nil {
+			t.Fatalf("the record of the fake clock cannot be read: %v", err)
+		}
+		rec.look(look, w.clk.Mono(), w.syncRequests(), due != "", pending)
+		switch {
+		case rec.arrivals > 0 && due != "":
 			t.Logf("the held sync's deadline came in reach at look %d; %s", look, rec.text())
 			return
+		case rec.arrivals > 0 && look-rec.firstAt >= reachLooksAfterArrival:
+			w.failTheSearch(t, rec, fmt.Sprintf("within %d looks of its arrival (look %d)",
+				reachLooksAfterArrival, rec.firstAt))
+		case rec.arrivals == 0 && len(pending) == 0:
+			if !rec.await(look, gone) {
+				w.failTheSearch(t, rec, fmt.Sprintf("no held sync arrived within the world's bound of %v, "+
+					"and no timer was pending that a look could fire", clockWaitBound))
+			}
+		default:
+			w.looks(1)
+			look++
 		}
-		w.looks(1)
 	}
-	t.Fatalf("within %d looks (%v of fake time) no held sync's deadline came in reach; "+
-		"a held sync arrived: %v, the fake at %v; %s;\n%s\n"+
-		"the fake's own record, last 40, oldest first:\n  %s",
-		reachLooksBound, time.Duration(reachLooksBound)*verdictLook, rec.arrivals > 0, w.clk.Mono(),
-		sessionEnd(w.verdictTeam), rec.text(), strings.Join(w.clk.Trace(40), "\n  "))
+}
+
+// failTheSearch fails the search for a held sync's deadline: why it gave up, the record of its
+// looks, the session's end and the fake's own last forty lines.
+func (w *world) failTheSearch(t *testing.T, rec *lookRecord, why string) {
+	t.Helper()
+	t.Fatalf("no held sync's deadline came in reach %s; a held sync arrived: %v, "+
+		"the fake at %v; %s;\n%s\nthe fake's own record, last 40, oldest first:\n  %s",
+		why, rec.arrivals > 0, w.clk.Mono(), sessionEnd(w.verdictTeam), rec.text(),
+		strings.Join(w.clk.Trace(40), "\n  "))
 }
 
 // crossTheHeldDeadline moves the clock the one look that reaches the held sync's deadline, waits
