@@ -594,6 +594,18 @@ that is all this plan says of it.
   The test is in mail code that run's change did not touch, and the package ran green on the arm
   job of runs 52268235615 and 52269690257. Cause: not shown, and none is named until a dump or a
   record shows it. It becomes a unit with its fixture red by run id first, then the fix and a plant.
+  The failure of `TestADMIN1TheDefaultCheckRefusesAServerOutsideTheUnit` named in Task 2.1 (run
+  52237075849, first attempt) is the other arm-only failure of this kind that is unexplained; the
+  two are tracked together here, and neither is called a flake.
+
+- Held-sync helper of the verdict-session tests (`internal/member/teamsync/verdictsession_test.go`),
+  what each test pins, read from plants by run id:
+  `TestTheLooksOfTheVerdictLoopCarryOnIntoTheNextSession` pins that the held sync is reached (run 52271103922, both architectures) and that the gate is
+  opened after the session's end (run 52276332686, both architectures);
+  `TestAVerdictsTimerAfterTheSessionEndedIsArmedOnlyOnceTheBackoffHasElapsed` pins the held sync
+  (run 52271103922) and does not pin an unopened gate (green in run 52276332686). The wait for the
+  backoff hold before the clock moves through it is a proof by reading only: with the wait dropped
+  both tests stayed green on both architectures (run 52281343861).
 
 ## Success Criteria
 
