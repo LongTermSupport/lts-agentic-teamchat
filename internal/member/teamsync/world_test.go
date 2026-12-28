@@ -99,21 +99,32 @@ type world struct {
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	return buildWorld(t, false)
+	return buildWorld(t, false, 0)
+}
+
+// newLateWorld is newWorld for a fake homeserver that answers a held sync lateBy of real time after
+// the fake clock has ended its long poll.
+func newLateWorld(t *testing.T, lateBy time.Duration) *world {
+	t.Helper()
+	return buildWorld(t, false, lateBy)
 }
 
 // newCommsWorld is newWorld for a team that declares the comms channel.
 func newCommsWorld(t *testing.T) *world {
 	t.Helper()
-	return buildWorld(t, true)
+	return buildWorld(t, true, 0)
 }
 
-func buildWorld(t *testing.T, comms bool) *world {
+func buildWorld(t *testing.T, comms bool, lateBy time.Duration) *world {
 	t.Helper()
 	clk := clock.NewFake(time.Hour, startMS)
 	puts := testwait.NewCounter("kit announce posts")
+	hold := clk.Hold
+	if lateBy > 0 {
+		hold = lateHold(clk, lateBy)
+	}
 	srv := fakehs.New(fakehs.Options{
-		ServerName: server, Quirks: fakehs.TuwunelQuirks(), Hold: clk.Hold,
+		ServerName: server, Quirks: fakehs.TuwunelQuirks(), Hold: hold,
 		Now: func() time.Time { return time.UnixMilli(clk.WallMS()).UTC() },
 		OnRequest: func(r fakehs.Request) {
 			if r.Method == http.MethodPut && strings.Contains(r.Path, "/send/") && strings.Contains(r.Path, "kitannounce") {
