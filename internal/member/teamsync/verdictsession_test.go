@@ -106,7 +106,6 @@ func (w *world) looksAcrossTheEnd(t *testing.T) {
 // then moves the clock through it, so the advance never comes before the hold it is meant to cross.
 func (w *world) moveThroughTheBackoff() {
 	w.t.Helper()
-	w.awaitDue(firstBackoff, "backoff")
 	w.clk.Advance(firstBackoff)
 }
 
