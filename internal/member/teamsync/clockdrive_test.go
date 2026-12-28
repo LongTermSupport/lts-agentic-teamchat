@@ -229,7 +229,7 @@ func waitRequestsClear(
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("a look of %v would fire the request deadline due %s, and the request "+
-				"did not finish within the bound: %w", step, due, ctx.Err())
+				"did not finish within the bound: %w; %s", step, due, ctx.Err(), named())
 		case <-time.After(poll):
 		}
 	}
