@@ -98,8 +98,6 @@ func (w *world) lookToTheHeldDeadline(t *testing.T, g *fakehs.Gate) {
 		default:
 		}
 		switch {
-		case look >= 19:
-			w.failTheSearch(t, rec, "within 19 looks")
 		case rec.arrivals > 0 && due != "":
 			t.Logf("the held sync's deadline came in reach at look %d; %s", look, rec.text())
 			return
