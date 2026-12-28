@@ -8,11 +8,10 @@
 ## Overview
 
 The test that the default peer check refuses a server outside the team's unit reads the real
-connection table of the machine it runs on. The check caps that read at 1 MiB and refuses by the
-cap, sending nothing, so on a machine whose table is larger the test fails with the cap's message
-instead of the unit's: it failed on the arm64 job of three runs of one branch and passed on
-others (runs 52237075849 first attempt, 52240820385, 52243427293; passed in the second attempt of
-52237075849 and on the amd64 jobs of the other two). Why that table is large is not shown.
+connection table of the machine it runs on. The check caps that read, so on a machine whose table
+is larger the test fails with the cap's message instead of the unit's. It failed on one
+architecture in runs 52237075849 (first attempt), 52240820385 and 52243427293 and passed in
+others.
 
 Root problem: a test of a production refusal depends on the host's state. What stops it coming
 back: the test supplies its own table, and a test guards the cap path by name.
@@ -29,10 +28,7 @@ back: the test supplies its own table, and a test guards the cap path by name.
 
 ## Non-Goals
 
-- The cap is not raised and not removed; the production refusal is not changed. A host whose
-  table is over the cap cannot register the admin account (the check refuses by size and sends
-  nothing); that behaviour is as built, and a change to it is the owner's.
-- The cause of the arm64 table's size is not read in this plan.
+- The cap is not raised and not removed; the production refusal is not changed.
 
 ## Tasks
 
