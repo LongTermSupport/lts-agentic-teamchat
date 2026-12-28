@@ -263,7 +263,7 @@ func TestADMIN1TheDefaultCheckRefusesAServerOutsideTheUnit(t *testing.T) {
 			return nil
 		},
 	}
-	if _, openErr := cfg.Opener()(t.Context(), w.team, server.Port(), w.key()); openErr == nil ||
+	if _, openErr := cfg.Opener()(t.Context(), w.team, int(server.Port()), w.key()); openErr == nil ||
 		!strings.Contains(openErr.Error(), paths.ServerUnit(w.team)) {
 		t.Fatalf("Open with the default check did not name the unit: %v", openErr)
 	}
