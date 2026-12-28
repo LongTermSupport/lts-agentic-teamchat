@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 )
 
 // Plan 00035 Task 3.1: the looks of a test move the fake clock, and a request of the team's
@@ -121,7 +123,8 @@ func (w *world) driveLooks(t *testing.T, step time.Duration, n int, between func
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), clockWaitBound)
 		err := waitRequestsClear(
-			ctx, announcePoll, func() []string { return w.clk.Trace(256) }, w.clk.Mono, step)
+			ctx, announcePoll, func() []string { return w.clk.Trace(256) }, w.clk.Mono, step,
+			func() string { return requestsReceived(w.srv.Requests(), receivedNamed) })
 		cancel()
 		if err != nil {
 			check(t, fmt.Errorf("look %d: %w; %s;\nthe fake's own record, last 40, oldest first:\n  %s",
@@ -213,7 +216,7 @@ func TestALookNamesTheRequestDeadlineItWouldFire(t *testing.T) {
 // is a failure by name.
 func waitRequestsClear(
 	ctx context.Context, poll time.Duration, trace func() []string, now func() time.Duration,
-	step time.Duration,
+	step time.Duration, named func() string,
 ) error {
 	for {
 		due, err := deadlineAhead(trace(), now(), step)
@@ -232,6 +235,15 @@ func waitRequestsClear(
 	}
 }
 
+// receivedNamed is how many of the requests received a failure names, the last of them.
+const receivedNamed = 12
+
+// requestsReceived is the text that names the last n of the requests the fake server received.
+func requestsReceived(_ []fakehs.Request, _ int) string { return "" }
+
+// noRequestsNamed is the naming of a test whose failure text is not about the requests received.
+func noRequestsNamed() string { return "" }
+
 const (
 	heldSync  = "armed due 1h0m55s (in 45s) at client.go:425, the fake at 1h0m10s"
 	heldNow   = time.Hour + 50*time.Second
@@ -246,14 +258,65 @@ func TestAHeldRequestWithItsDeadlineInReachFailsTheWaitByName(t *testing.T) {
 	defer cancel()
 	record := func() []string { return []string{heldSync} }
 	now := func() time.Duration { return heldNow }
-	err := waitRequestsClear(ctx, time.Millisecond, record, now, heldLook)
+	named := func() string {
+		return requestsReceived([]fakehs.Request{{Method: "POST", Path: "/join/room"}}, 12)
+	}
+	err := waitRequestsClear(ctx, time.Millisecond, record, now, heldLook, named)
 	if err == nil {
 		t.Fatal("a held request with its deadline in reach gave no failure")
 	}
-	for _, want := range []string{"1h0m55s", "bound"} {
+	for _, want := range []string{
+		"1h0m55s", "bound", "1 received, answered or not", "POST /join/room",
+	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the failure does not say %q: %v", want, err)
 		}
+	}
+}
+
+// The requests the fake server received are named in the order they came, with their count, and
+// only the last of them when there are more than the limit; the fake keeps no mark of an answer,
+// so the text says "received, answered or not" and does not say which is in flight.
+func TestTheRequestsReceivedAreNamedInOrderWithTheirCount(t *testing.T) {
+	reqs := []fakehs.Request{
+		{Method: "POST", Path: "/_matrix/client/v3/join/!room:host.example"},
+		{Method: "GET", Path: "/_matrix/client/v3/sync"},
+		{Method: "PUT", Path: "/_matrix/client/v3/rooms/!room:host.example/send/m.room.message/t1"},
+	}
+	got := requestsReceived(reqs, 12)
+	for _, want := range []string{
+		"3 received, answered or not",
+		"POST /_matrix/client/v3/join/!room:host.example",
+		"GET /_matrix/client/v3/sync",
+		"PUT /_matrix/client/v3/rooms/!room:host.example/send/m.room.message/t1",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the text does not say %q:\n%s", want, got)
+		}
+	}
+	if strings.Index(got, "POST ") > strings.Index(got, "PUT ") {
+		t.Errorf("the requests are not in the order received:\n%s", got)
+	}
+}
+
+func TestOnlyTheLastRequestsReceivedAreNamedWhenThereAreMore(t *testing.T) {
+	var reqs []fakehs.Request
+	reqs = append(reqs, fakehs.Request{Method: "GET", Path: "/the-first-one"})
+	for range 12 {
+		reqs = append(reqs, fakehs.Request{Method: "GET", Path: "/a-later-one"})
+	}
+	got := requestsReceived(reqs, 12)
+	if !strings.Contains(got, "13 received, answered or not") {
+		t.Errorf("the text does not give the count of all 13:\n%s", got)
+	}
+	if strings.Contains(got, "/the-first-one") {
+		t.Errorf("the text names the first of 13 requests with a limit of 12:\n%s", got)
+	}
+}
+
+func TestNoRequestsReceivedIsSaidSo(t *testing.T) {
+	if got := requestsReceived(nil, 12); !strings.Contains(got, "0 received") {
+		t.Errorf("the text for no request does not say 0 received: %q", got)
 	}
 }
 
@@ -264,7 +327,8 @@ func TestARequestWithNoDeadlineInReachIsNoWait(t *testing.T) {
 	defer cancel()
 	record := func() []string { return []string{heldSync} }
 	early := func() time.Duration { return time.Hour + 10*time.Second }
-	if err := waitRequestsClear(ctx, time.Millisecond, record, early, heldLook); err != nil {
+	err := waitRequestsClear(ctx, time.Millisecond, record, early, heldLook, noRequestsNamed)
+	if err != nil {
 		t.Errorf("a request whose deadline is 45 s away gave %v, want none", err)
 	}
 }
@@ -283,7 +347,8 @@ func TestARequestThatFinishesDuringTheWaitEndsItEarly(t *testing.T) {
 		}
 		return []string{heldSync, "cancelled due 1h0m55s (armed at client.go:425), the fake at 1h0m52s"}
 	}
-	if err := waitRequestsClear(ctx, time.Millisecond, record, now, heldLook); err != nil {
+	err := waitRequestsClear(ctx, time.Millisecond, record, now, heldLook, noRequestsNamed)
+	if err != nil {
 		t.Errorf("a request that finished after two polls gave %v, want none", err)
 	}
 	if polls != 3 {
