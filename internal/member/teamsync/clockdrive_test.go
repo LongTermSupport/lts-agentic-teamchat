@@ -66,40 +66,22 @@ func deadlineAhead(trace []string, now, d time.Duration) string {
 	return ""
 }
 
-// waitDeadlineClear polls the record until no request deadline lies within a look of step, and
-// fails by name, with the deadline, when ctx ends first: the bound is ctx's.
-func waitDeadlineClear(
-	ctx context.Context, poll time.Duration, trace func() []string, now func() time.Duration,
-	step time.Duration,
-) error {
-	for {
-		due := deadlineAhead(trace(), now(), step)
-		if due == "" {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return fmt.Errorf("a look of %v would fire the request deadline due %s, and that request "+
-				"did not finish within the bound: %w", step, due, ctx.Err())
-		case <-time.After(poll):
-		}
-	}
-}
-
 // driveLooks moves the clock on n looks of step, the one place a test does so in steps: before each
 // look it waits for the verdict loop's timer, calls between (when set) with the look's number,
 // then waits until no request deadline lies within the look, and only then advances. A request
 // that does not finish inside the world's clock-wait bound fails the test by name.
 func (w *world) driveLooks(t *testing.T, step time.Duration, n int, between func(look int)) {
 	t.Helper()
+	check(t, stepRefused(step))
 	for look := range n {
 		w.awaitDue(step, "verdicts")
 		if between != nil {
 			between(look)
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), clockWaitBound)
-		err := waitDeadlineClear(
-			ctx, announcePoll, func() []string { return w.clk.Trace(256) }, w.clk.Mono, step)
+		err := waitRequestsClear(
+			ctx, announcePoll, func() []string { return w.clk.Trace(256) }, w.clk.Mono,
+			w.srv.InFlight, step)
 		cancel()
 		if err != nil {
 			check(t, fmt.Errorf("look %d: %w; %s;\nthe fake's own record, last 40, oldest first:\n  %s",
@@ -178,18 +160,39 @@ func TestALookNamesTheRequestDeadlineItWouldFire(t *testing.T) {
 const shortestRequestLimit = 15 * time.Second
 
 // stepRefused is an error, naming the step and the limit, when a look of step is not shorter than
-// shortestRequestLimit. It is a declared stub until its test is red by its assertion.
-func stepRefused(_ time.Duration) error { return nil }
+// shortestRequestLimit.
+func stepRefused(step time.Duration) error {
+	if step < shortestRequestLimit {
+		return nil
+	}
+	return fmt.Errorf("a look of %v is not shorter than the shortest request limit %v, so a request "+
+		"that starts after the count was read could be passed by it", step, shortestRequestLimit)
+}
 
-// waitRequestsClear is nil at once when no request is in flight, whatever the record shows; else it
-// polls until the count is 0 or no request deadline lies within a look of step, and fails by name,
-// with the count, the deadline and ctx's error, when ctx ends first. It is a declared stub until
-// the tests below are red by their assertions.
+// waitRequestsClear is nil at once when no request is in flight, whatever the record shows, or
+// when no request deadline lies within a look of step; else it polls until one of those holds, and
+// fails by name, with the count, the deadline and ctx's error, when ctx ends first: the bound is
+// ctx's. The count is the fact; the record only says whether a deadline is in reach.
 func waitRequestsClear(
-	_ context.Context, _ time.Duration, _ func() []string, _ func() time.Duration,
-	_ func() int, _ time.Duration,
+	ctx context.Context, poll time.Duration, trace func() []string, now func() time.Duration,
+	inFlight func() int, step time.Duration,
 ) error {
-	return fmt.Errorf("not written")
+	for {
+		n := inFlight()
+		if n == 0 {
+			return nil
+		}
+		due := deadlineAhead(trace(), now(), step)
+		if due == "" {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("a look of %v would fire the request deadline due %s with %d request(s) "+
+				"in flight, and they did not finish within the bound: %w", step, due, n, ctx.Err())
+		case <-time.After(poll):
+		}
+	}
 }
 
 const (
