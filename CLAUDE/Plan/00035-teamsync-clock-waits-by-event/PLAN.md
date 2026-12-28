@@ -684,6 +684,69 @@ that is all this plan says of it.
     units that stands for an arrival, and the others are the sites of Task 3.3, each "in flight:
     possible, open".
 
+- [ ] ⬜ **Task 3.6**: a test may advance the fake clock before the timer it means is armed
+  (suspected cause of two arm failures). The engine's queued-question test, in package
+  `internal/member/engine`, is
+  `TestQX3AQueuedQuestionWaitsForTheIndexAndIsDroppedWhenItsNumberIsTaken`;
+  it waits on the count of the check of the questions index and then advances the fake
+  clock by the retry hold (30 s). From the code, the engine counts the
+  check in the fake team before it arms the retry hold, so an advance between the two fires
+  nothing; this is a suspected cause of the test's leakcheck failure on the arm job of runs
+  52152085562 (job 161265183318) and 52349721241 (job 161914042667), and it is not shown for
+  those runs: how often the test fails is not known.
+
+  - What the code does. `internal/member/engine/questionhold_test.go` holds the helper
+    `advanceThroughTheHold(d, release)`: it lets a held check return, waits for the timer due `d`
+    from now to be armed (`awaitDue`), and then advances by `d`. The fake team can hold a check
+    after it is counted (`holdAfterTheCheck`), released by the test, at the test's end or when the
+    wait's budget has run out. The new test, named
+    `TestQX3AQueuedQuestionWhoseCheckIsHeldIsDroppedWhenItsNumberIsTaken`,
+    holds the check and goes through the helper. The queued-question test above goes through
+    the helper with nothing to release.
+  - Shown. With the helper advancing before the release, the new test is red on both
+    architectures by the leakcheck message at its wait for the send to be dropped (run
+    52355014835, `53f684f6`, jobs 161932213749 and 161932214109; the package time of the test
+    0.01 s and 0.02 s). With the helper as above, five attempts of run 52356543737 (`ee5e66ad`)
+    are green on both jobs (161937455838, 161937455882; 161942619696, 161942619712; 161947781467,
+    161947781653; 161953372576, 161953373022; 161958355369, 161958355465), analyzers passed. A
+    plant that removes the wait (`c834368d`) is red on both architectures (run 52364421043, jobs
+    161964421555 and 161964421600), one run on each, so a race and not a certain red; its revert
+    `9512f3b9` has the tree of `ee5e66ad` and was read green once (run 52366011081, jobs
+    161969824331 and 161969824397).
+  - Not shown. That the arm job's two failures of the queued-question test had this cause: the
+    new test shows that this order gives the same message, nothing more. That the queued-question
+    test calls the helper is proof by reading only: a later edit back to a bare advance turns no
+    test red; the detector of Task 3.3 (a second class there: an advance of the fake clock not
+    preceded by the wait for the timer it fires) is what would catch it, and it is not written.
+  - The new test uses no Go-version-gated call, no `time.Now`, `time.Since` or sleep, no count of
+    waiters and no write of a descriptor or of the environment.
+
+- [ ] ⬜ **Task 3.7**: the engine world's `awaitDue` is bounded by the test's end only
+  (`internal/member/engine/engine_test.go`). It waits on the fake clock's `AwaitDue` with the
+  test's context; `AwaitDue` ends when the timer is armed, when the due is ambiguous or when the
+  context ends, and does not look at whether any other goroutine can still arm it. A timer that
+  is never armed therefore ends the test at the package timeout and not by a message. Read in
+  `clock/fake.go` of the kit at v0.18.0. Used by 22 calls in 9 test files of that package,
+  counted by name (`awaitDue(` in `*_test.go`): `alarm_test` 8, `firstcontact_test` 4,
+  `questionsverbs_test` 3, `report_test` 2, one each in `sender_test`, `recv_test`,
+  `teams_test`, `deliver_test` and `questionhold_test`. Each is open: the helper is not bounded,
+  and no claim is made that it is. The teamsync world's own `awaitDue`
+  (`internal/member/teamsync/clockwait_test.go`) waits within the world's bound and is not this
+  row's; its 14 calls are not counted here. Other tests of the repository call the kit's
+  `AwaitDue` directly with the test's context (for example under `internal/health`,
+  `internal/host` and `internal/member/inbox`); they are not counted and not read, and the
+  detector of Task 3.3 is where they are swept.
+
+  - The unit that closes it: the helper waits through the same leakcheck poll the world's other
+    waits use, on the question the kit's `Fake.Armed(d)` answers without waiting, so a world in
+    which nothing can arm the timer fails by message. Not read yet: whether the poll's condition
+    may call the fake from its goroutine, and what it does with the ambiguous-due error. Its red
+    is a world whose fake never reaches the hold; the plant that puts the old wait back is a hang
+    and is shown by reading only. Order: after the unit of Task 3.6 has landed. The detector of
+    Task 3.3 does not yet name this class, and is not written; the wording of both classes in
+    this plan's Task 3.3 and in the matching row of Plan 00037 is brought level in the unit
+    that lands after this one, on the branch that carries Plan 00037's rows.
+
 - A revert of the landed units was cut as a branch and its run read, and it is not on main: the
   returned tree failed `TestAFileThatStaysUnreadableIsPostedAsUnreadable` at 90 s on both
   architectures (run 52289835775, jobs 161710469023 and 161710469061), the test Task 3.1 was

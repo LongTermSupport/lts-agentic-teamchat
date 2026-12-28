@@ -9,6 +9,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -25,6 +26,11 @@ type fakeQuestions struct {
 	events   map[string]json.RawMessage
 	composes int
 	checks   int
+	// hold, when set, is what a check waits on after it is counted; holdGone ends that wait with
+	// the test, and released says hold is closed.
+	hold     chan struct{}
+	holdGone <-chan struct{}
+	released bool
 }
 
 func (f *fakeTeam) Questions(_ context.Context, compose func(team.QuestionsView) ([]team.Placement, error)) (team.QuestionsView, error) {
@@ -60,9 +66,39 @@ func (f *fakeTeam) QuestionPosted(_, id string) {
 
 func (f *fakeTeam) QuestionsPostable(proto.Value) error {
 	f.q.mu.Lock()
-	defer f.q.mu.Unlock()
 	f.q.checks++
-	return f.q.postable
+	err, hold, gone := f.q.postable, f.q.hold, f.q.holdGone
+	f.q.mu.Unlock()
+	if hold != nil {
+		select {
+		case <-hold:
+		case <-gone:
+		}
+	}
+	return err
+}
+
+// holdAfterTheCheck makes the next checks of the questions index wait, after they are counted
+// and have read their answer, until letTheCheckReturn is called, the test ends or the wait's
+// budget has run out; the test's end releases it, so a held engine never outlives the test.
+func (f *fakeTeam) holdAfterTheCheck(t *testing.T) {
+	t.Helper()
+	gone := testwait.Done(t)
+	f.q.mu.Lock()
+	f.q.hold = make(chan struct{})
+	f.q.holdGone = gone
+	f.q.mu.Unlock()
+	t.Cleanup(f.letTheCheckReturn)
+}
+
+// letTheCheckReturn lets the held checks go on; it may be called any number of times.
+func (f *fakeTeam) letTheCheckReturn() {
+	f.q.mu.Lock()
+	defer f.q.mu.Unlock()
+	if f.q.hold != nil && !f.q.released {
+		close(f.q.hold)
+		f.q.released = true
+	}
 }
 
 func (f *fakeTeam) FetchEvent(_ context.Context, id string) (json.RawMessage, error) {
@@ -156,7 +192,7 @@ func TestQX3AQueuedQuestionWaitsForTheIndexAndIsDroppedWhenItsNumberIsTaken(t *t
 		t.Fatal("a question was posted while the index was not ready")
 	}
 	f.setPostable(&proto.RefusalError{Reason: proto.ReasonTarget, Detail: "Q1 is another question now"})
-	w.clk.Advance(retryHold)
+	w.advanceThroughTheHold(retryHold, func() {})
 	w.until(w.sendsLeft(ops))
 	if len(f.notices.sent()) != 0 || len(w.store(ops).Outbox.Sending) != 0 {
 		t.Errorf("a question whose number is taken: sent %v, sending %d, want none of either", f.notices.sent(), len(w.store(ops).Outbox.Sending))
