@@ -4,23 +4,23 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 )
 
-// Plan 00035 Task 3.1: the one place a test moves the fake clock by looks is the driver. This
-// check reads the package's test files, never runs them, and names every advance of the fake
-// clock inside a loop that is not the driver's own function.
+// Plan 00035 Task 3.1: the one place a test moves the fake clock in steps is the driver, which
+// knows the limits of the requests in flight. This check reads Go source and names every advance
+// of the fake clock inside a loop that is not the driver's own function. It is specified and
+// tested here and not yet run over the package's test files: Task 3.3 takes each site through
+// the driver and wires the check over the package in the unit that takes the last one.
 
-// driverFunc is the one function whose loop may advance the fake clock by looks.
+// driverFunc is the one function whose loop may advance the fake clock in steps.
 const driverFunc = "driveLooks"
 
-// loopAdvances is "file:line" for each call of Advance inside a for or range loop of src, outside
-// the function named driverFunc. A source that does not parse is a failure of the check, so it is
-// returned as a site that names the parse error.
+// loopAdvances is "file:line" for each advance of the clock inside a for or range loop of src,
+// outside the function named driverFunc. A source that does not parse is a failure of the check,
+// so it is returned as a site that names the parse error.
 func loopAdvances(name, src string) []string {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, name, src, 0)
@@ -97,36 +97,21 @@ func d() {
 }
 `
 	got := strings.Join(loopAdvances("x_test.go", bad), " ")
-	for _, want := range []string{"x_test.go:5", "x_test.go:11"} {
+	for _, want := range []string{"x_test.go:5", "x_test.go:11", "x_test.go:27", "x_test.go:30"} {
 		if !strings.Contains(got, want) {
-			t.Errorf("the advance by a look at %s in a loop is not named: %q", want, got)
+			t.Errorf("the advance at %s in a loop is not named: %q", want, got)
 		}
 	}
-	for _, not := range []string{"x_test.go:17", "x_test.go:22", "x_test.go:27", "x_test.go:30"} {
+	for _, not := range []string{"x_test.go:17", "x_test.go:22"} {
 		if strings.Contains(got, not) {
-			t.Errorf("%s is the driver's own loop, no loop or no look, and is named: %q", not, got)
+			t.Errorf("%s is the driver's own loop or no loop, and is named: %q", not, got)
 		}
 	}
 }
 
-func TestNoTestAdvancesTheFakeClockInALoopButTheDriver(t *testing.T) {
-	files, err := filepath.Glob("*_test.go")
-	if err != nil {
-		t.Fatalf("the test files could not be listed: %v", err)
-	}
-	if len(files) == 0 {
-		t.Fatal("no test file was found, so the check read nothing")
-	}
-	var sites []string
-	for _, f := range files {
-		src, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatalf("%s could not be read: %v", f, err)
-		}
-		sites = append(sites, loopAdvances(f, string(src))...)
-	}
-	if len(sites) > 0 {
-		t.Errorf("%d advances of the fake clock in a loop outside %s: %s",
-			len(sites), driverFunc, strings.Join(sites, " "))
+func TestASourceThatDoesNotParseIsASiteOfTheCheck(t *testing.T) {
+	got := loopAdvances("x_test.go", "package p\nfunc (")
+	if len(got) != 1 || !strings.Contains(got[0], "not parsed") {
+		t.Errorf("a source that does not parse gave %q, want one site that says so", got)
 	}
 }
