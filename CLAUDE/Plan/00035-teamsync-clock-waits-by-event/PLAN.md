@@ -479,19 +479,29 @@ that is all this plan says of it.
     or a record whose first event is a cut, is refused by name, never counted as zero.
   - The held sync's 45 s limit, with its limit beyond the look, gives no wait.
 
-  The cause of the failure of the no-reading test at its first subtest is not yet shown. What
-  the record of run 52218904159 (amd64 job 161479984465) shows, in the 43 lines of that one
+  That the first failure of the no-reading test was caused by this is not shown. What the
+  record of run 52218904159 (amd64 job 161479984465) shows, in the 43 lines of that one
   test: at the due the look names, 9 arms and 9 ends from the client site, one arm from the
   verdict loop's site with no end, and the one request in flight is the held sync with a later
   due. Read by due alone that is 10 armed and 9 ended, so the look names the verdict timer as a
-  request deadline. The limits of that reading: 43 lines of one run on one architecture, and the
-  256 event window is not seen. It is shown only when the fixture of the held sync at its later
-  due, balanced client pairs and one verdict loop arm at the due of the look is red and then
-  green by run id on both architectures; the first fixture of the pairing is that one. It was
-  red on the amd64 job only before the code (run 52234359757; the arm job was cut by the
-  timeout), and green on both after it (run 52237075849). The wait no longer returns early on
-  a count: the count is gone, and the wait reads the record on every poll, so a record that
-  cannot be read fails the look by name. Its acceptance is
+  request deadline. The limits of that reading: 43 lines of one run on one architecture, the
+  arm64 job of that run was never read, and the 256 event window is not seen.
+
+  What the runs do show is the defect: pairing by due alone names the verdict loop's timer as a
+  request deadline. The fixture of the held sync at its later due, balanced client pairs and
+  one verdict loop arm at the due of the look was red before the code on the amd64 job (run
+  52234359757; the arm job was cut by the timeout) and is green with the pairing on both
+  architectures (run 52237075849, both attempts). With the pairing put back to due alone, the
+  fixture is red on both architectures and the no-reading test, both subtests, is red on both
+  (run 52240873266); with the pairing restored it is green. The first failure of the
+  no-reading test is consistent with that defect; it is not said to be caused by it.
+
+  The wait no longer returns early on a count: the count is gone, and the wait reads the record
+  on every poll, so a record that cannot be read fails the look by name. One test outside this
+  unit, `TestADMIN1TheDefaultCheckRefusesAServerOutsideTheUnit` (`internal/ctl`, which reads
+  the host's connection table and does not import any package this unit changes), failed on
+  both architectures in run 52237075849 and passed on both in its second attempt; its cause is
+  unproven, and the branch is not called clean while it can fail. The acceptance is
   as given below, unchanged: the no-reading test (both subtests) and the unreadable-file test
   go green by the pairing, on both architectures. The pass of the no-reading test on the head
   before the kit bump is not read as evidence that the test was sound: why it passed there is
