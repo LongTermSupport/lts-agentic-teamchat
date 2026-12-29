@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 )
@@ -28,19 +29,39 @@ const (
 func (w *world) awaitSessionError(t *testing.T) {
 	t.Helper()
 	over := testwait.DoneWithin(t, probeSessionEndWithin)
+	if err := sessionErrorWithin(over, w.eng.healths, w.eng.healthed, w.log.String); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// teamLogShown is how many of the team's last log lines the failure of the wait names.
+const teamLogShown = 20
+
+// sessionErrorWithin loops until a health with a session error has been reported, which is no
+// error, or over is closed, which is an error that names the healths seen and the team's log.
+func sessionErrorWithin(over <-chan struct{}, healths func() []team.Health, healthed <-chan struct{},
+	teamLog func() string,
+) error {
 	for {
-		hs := w.eng.healths()
+		hs := healths()
 		for _, h := range hs {
 			if h.SessionErr != "" {
-				return
+				return nil
 			}
 		}
 		select {
 		case <-over:
-			t.Fatalf("no session error in %+v within %v", hs, probeSessionEndWithin)
-		case <-w.eng.healthed:
+			return fmt.Errorf("no session error in %+v within %v; %s",
+				hs, probeSessionEndWithin, teamLogNamed(teamLog(), teamLogShown))
+		case <-healthed:
 		}
 	}
+}
+
+// teamLogNamed is the text that names the last n lines of the team's log, oldest first, with the
+// count of all its lines.
+func teamLogNamed(text string, n int) string {
+	return fmt.Sprintf("%d %d", len(text), n)
 }
 
 // reachLooksAfterArrival is how many looks of fake time the held sync's deadline may need once the
