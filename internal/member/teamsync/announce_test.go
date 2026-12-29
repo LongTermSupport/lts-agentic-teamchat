@@ -2,6 +2,7 @@ package teamsync
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -78,9 +79,32 @@ func (w *world) announceLanded(t *testing.T, n int) bool {
 	}
 }
 
-// announceStateNamed names the state a failed wait for a post leaves.
-func announceStateNamed(_ []team.Health, _ string, _ int) string {
-	return ""
+// announceStateNamed names the state a failed wait for a post leaves: each health's session error,
+// or that there is none, and then the last n lines of the team's log. It says what is there and
+// not why the post did not come.
+func announceStateNamed(hs []team.Health, teamLog string, n int) string {
+	var b strings.Builder
+	b.WriteString("the healths' session errors: ")
+	named := 0
+	for i, h := range hs {
+		if h.SessionErr == "" {
+			continue
+		}
+		if named > 0 {
+			b.WriteString("; ")
+		}
+		fmt.Fprintf(&b, "health %d: session error %q", i, h.SessionErr)
+		named++
+	}
+	switch {
+	case len(hs) == 0:
+		b.WriteString("no health has been reported")
+	case named == 0:
+		b.WriteString("no health has a session error")
+	}
+	b.WriteString("; ")
+	b.WriteString(teamLogNamed(teamLog, n))
+	return b.String()
 }
 
 // announceLands waits, with the clock still, for n announces to be in the meta room; one whose request
@@ -93,6 +117,8 @@ func (w *world) announceLands(t *testing.T, n int) {
 		// raises when the request arrives, up to a real bound, so a request that never comes fails
 		// this test by name and not the package at its watchdog.
 		if !w.puts.Await(t, n, announceWithin) {
+			t.Errorf("the wait for the post failed; %s",
+				announceStateNamed(w.eng.healths(), w.log.String(), teamLogShown))
 			t.FailNow()
 		}
 		if w.announceLanded(t, n) {
