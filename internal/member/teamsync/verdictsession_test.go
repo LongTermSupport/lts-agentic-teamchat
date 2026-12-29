@@ -59,9 +59,24 @@ func sessionErrorWithin(over <-chan struct{}, healths func() []team.Health, heal
 }
 
 // teamLogNamed is the text that names the last n lines of the team's log, oldest first, with the
-// count of all its lines.
+// count of all its lines. It says what the team logged and not why: a log with no line that
+// explains the wait is named as it is.
 func teamLogNamed(text string, n int) string {
-	return fmt.Sprintf("%d %d", len(text), n)
+	var lines []string
+	if text != "" {
+		lines = strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+	}
+	shown := lines
+	if len(shown) > n {
+		shown = shown[len(shown)-n:]
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "the team's log: %d lines logged; this is what the team logged, not why "+
+		"(the last %d, oldest first):", len(lines), len(shown))
+	for _, l := range shown {
+		fmt.Fprintf(&b, "\n  %s", l)
+	}
+	return b.String()
 }
 
 // reachLooksAfterArrival is how many looks of fake time the held sync's deadline may need once the
