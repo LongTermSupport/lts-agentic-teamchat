@@ -120,20 +120,27 @@ the tree the rule arrives in.
   is not known: two arm-only reds in two runs say nothing about it. The test's source was read:
   it waits on the count of the engine's check of the questions index and then advances the fake
   clock, while the engine arms the retry hold only after counting the check, so an advance
-  between the two fires nothing. That reading is a suspect, not a cause. Order: a new test whose
-  fake holds after counting the check, red at the same line by the same message on both
-  architectures by run id, with the present test untouched until that is read; then the wait for
-  the hold to be armed before the advance, the new test green, five runs of one head with both
-  jobs green; then a plant that removes that wait, red by the new test, its own commit and its
-  revert. The class (an advance of the fake clock in a test not preceded by the wait for the
-  timer it fires) is fixed here for this instance ahead of its detector, and the detector row of
-  Plan 00035 Task 3.3 names this test and its new test as the detector's first case.
+  between the two fires nothing. That reading is a suspect, not a cause. The test change for
+  this instance is on main (it landed in merge 1ef8ae53; main is now at cbb3dd27): a helper that
+  waits for the hold to be armed before the advance, a new test whose fake holds after the check
+  (red at `questionhold_test.go:39` by run 52355014835, jobs 161932213749 and 161932214109),
+  five green attempts of one head (run 52356543737), a plant that removes the wait (red once per
+  architecture, run 52364421043: a race, not a certain red) and its tree-equal revert (green
+  once, run 52366011081). The present test's use of the helper is proof by reading only. What
+  is not shown: the cause of the two arm reds above, and how often the test fails. The class (an
+  advance of the fake clock in a test not preceded by the wait for the timer it fires) has no
+  detector yet; Plan 00035 Task 3.3 names this test and its new test as the detector's first
+  case and Task 3.7 lists the engine world's `awaitDue`, which is bounded only by the test's
+  end.
 - [ ] ⬜ **Task 3.4**: `TestAFileThatStaysUnreadableIsPostedAsUnreadable` failed at 90 s on the
   arm job of run 52349721241 (job 161914042667), on a tree that differs from main only in this
   branch's 17 files; the amd job of that run was green. It was green on both architectures in
   main's push run 52346165468 and in the five attempts of run 52335933093, and red on both in
   run 52289835775 (jobs 161710469023 and 161710469061). The test is Plan 00035 Task 3.1's. Cause
-  not shown; the rule reported nothing on any test of this tree.
+  not shown; the rule reported nothing on any test of this tree. Main now also holds a change
+  that names, when a look's wait for a request runs out, the requests the fake server had
+  received (Plan 00035 Task 3.8; merge cbb3dd27); it is a diagnostic and is not
+  said to fix the test.
 - [ ] ⬜ **Task 3.5**: Other reds met on the way to this landing, each open with its ids and its
   cause not shown: one attempt of run 52296736907 failed in the mail-in room test (job
   161763606109, leakcheck at `mailinjoin_test.go:87`, 120 s) while the test under check was
