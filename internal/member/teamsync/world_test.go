@@ -95,6 +95,9 @@ type world struct {
 	seatRun *running
 	// verdictTeam is the team startVerdictTeam started, for the state a failed clock wait reports.
 	verdictTeam *Team
+	// syncAway is set while a test keeps the member's sync from the homeserver, so the looks do not
+	// wait for it to be held.
+	syncAway bool
 }
 
 func newWorld(t *testing.T) *world {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -113,27 +114,58 @@ func pendingEvents(trace []string, now, horizon time.Duration) ([]string, error)
 
 // driveLooks moves the clock on n looks of step, the one place a test does so in steps: before each
 // look it waits for the verdict loop's timer, calls between (when set) with the look's number,
-// then waits until no request deadline lies within the look, and only then advances. A request
-// that does not finish inside the world's clock-wait bound fails the test by name.
+// then waits until the homeserver holds the member's sync (unless the test keeps it away, with
+// syncAway) and no request deadline lies within the look, and only then advances. A wait that
+// does not end inside the world's clock-wait bound fails the test by name.
 func (w *world) driveLooks(t *testing.T, step time.Duration, n int, between func(look int)) {
 	t.Helper()
+	trace := func() []string { return w.clk.Trace(256) }
 	for look := range n {
 		w.awaitDue(step, "verdicts")
 		if between != nil {
 			between(look)
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), clockWaitBound)
-		err := waitRequestsClear(
-			ctx, announcePoll, func() []string { return w.clk.Trace(256) }, w.clk.Mono, step,
-			func() string {
+		var err error
+		if !w.syncAway {
+			err = waitSyncHeld(ctx, announcePoll, trace)
+		}
+		if err == nil {
+			err = waitRequestsClear(ctx, announcePoll, trace, w.clk.Mono, step, func() string {
 				return requestsReceived(w.srv.Requests(), receivedNamed) + "; " +
 					inFlightNamed(w.srv.InFlight())
 			})
+		}
 		cancel()
 		if err != nil {
 			check(t, errors.New(w.lookFailure(look, err)))
 		}
 		w.clk.Advance(step)
+	}
+}
+
+// holdSite is the arming site of the fake homeserver's hold of a long poll (fakehs/sync.go).
+const holdSite = "sync.go:"
+
+// waitSyncHeld is nil once the record shows the fake homeserver holding a sync. The hold starts
+// when the sync arrives and the client's limit when it is sent, so a look taken before the hold is
+// armed can leave the hold ending no sooner than the limit. It fails by name when ctx ends first,
+// or when the record cannot be read.
+func waitSyncHeld(ctx context.Context, poll time.Duration, trace func() []string) error {
+	for {
+		armed, err := armedTimers(trace())
+		if err != nil {
+			return fmt.Errorf("the record of the fake clock cannot be read: %w", err)
+		}
+		held := func(k siteDue) bool { return strings.HasPrefix(k.site, holdSite) }
+		if slices.ContainsFunc(armed, held) {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("the homeserver holds no sync of the member within the bound: %w", ctx.Err())
+		case <-time.After(poll):
+		}
 	}
 }
 

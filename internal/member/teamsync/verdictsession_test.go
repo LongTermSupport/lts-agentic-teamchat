@@ -116,6 +116,9 @@ func (w *world) lookToTheHeldDeadline(t *testing.T, g *fakehs.Gate) {
 	t.Helper()
 	rec := newLookRecord(g)
 	gone := testwait.DoneWithin(t, clockWaitBound)
+	// g keeps the member's sync from the homeserver, so these looks cannot wait for it to be held.
+	w.syncAway = true
+	defer func() { w.syncAway = false }()
 	for look := 0; ; {
 		trace := w.clk.Trace(256)
 		due, err := deadlineAhead(trace, w.clk.Mono(), verdictLook)
