@@ -18,7 +18,9 @@ func TestTheTeamLogIsNamedOldestFirstWithItsCount(t *testing.T) {
 			t.Errorf("the naming lacks %q:\n%s", want, got)
 		}
 	}
-	first, second, third := strings.Index(got, "first line"), strings.Index(got, "second line"), strings.Index(got, "third line")
+	first := strings.Index(got, "first line")
+	second := strings.Index(got, "second line")
+	third := strings.Index(got, "third line")
 	if first < 0 || first >= second || second >= third {
 		t.Errorf("the lines are not named oldest first (at %d, %d, %d):\n%s", first, second, third, got)
 	}
@@ -53,7 +55,8 @@ func TestTheWaitForASessionErrorThatRanOutNamesTheTeamLog(t *testing.T) {
 	over := make(chan struct{})
 	close(over)
 	healths := func() []team.Health { return []team.Health{{}} }
-	err := sessionErrorWithin(over, healths, make(chan struct{}), func() string { return "one\ntwo\n" })
+	teamLog := func() string { return "one\ntwo\n" }
+	err := sessionErrorWithin(over, healths, make(chan struct{}), teamLog)
 	if err == nil {
 		t.Fatal("the wait found a session error in a health with none")
 	}
