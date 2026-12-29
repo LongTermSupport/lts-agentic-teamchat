@@ -809,6 +809,33 @@ that is all this plan says of it.
   52414322561 and 52433962246). Whether other waits of the package share the bound of the
   watchdog has not been examined.
 
+- [ ] ⬜ **Task 3.11**: a look that waits on a request names the requests in flight. A red of the
+  90 s test (run 52446923044, amd job 162248512679) carried the list of Task 3.8 and ended on a
+  sync with no session error, and the fake server keeps no mark of an answer, so what was in
+  flight is not shown.
+
+  - (1) The fake server now names the requests it has received whose handler has not ended,
+    oldest first (`InFlight` in `internal/matrix/fakehs/http.go`): recorded when a request
+    arrives and taken out when its handler ends, under the server lock with no wait inside it.
+    In flight is received and not answered; a request held at a gate or by a fault is in flight;
+    a handler that never ends stays in flight. Two tests drive it (a held request is in flight
+    until it is answered; a request whose caller went is not left in flight). The clearing on
+    the size refusal, the dropped connections, the failed body read and the fault answers is by
+    reading only, each returning from the one handler that clears it; the test that nothing is
+    in flight after an answered request passes against the stub and is red on no run. Red by
+    wording on both architectures in run 52450433571 (jobs 162255014966 and 162255014911),
+    green in run 52451566815 (jobs 162258762799 and 162258762749).
+  - (2) The failure of a look now also names those requests and their count, or that there are
+    none. Red by wording on both architectures in run 52452752668 (jobs 162262645544 and
+    162262645569), green in run 52454013299 (jobs 162266759054 and 162266759153); the call in
+    the look is run by no test on a failing look (proof by reading only).
+  - Both are diagnostics: no reproduction and no fix; the cause of the 90 s test is not shown.
+    Run 52450433571 also failed one test of the teamsync package on its amd job (162255014911),
+    `TestARefusedOwedPostIsKeptAndPostedOnTheBackoff`, on the commit that held only the stub of
+    `InFlight`, which no code called; cause not shown, and not said to be the same as any other
+    red. It did not fail in the three later runs on this branch (runs 52451566815, 52452752668
+    and 52454013299): three runs, not said to be gone.
+
 - A revert of the landed units was cut as a branch and its run read, and it is not on main: the
   returned tree failed `TestAFileThatStaysUnreadableIsPostedAsUnreadable` at 90 s on both
   architectures (run 52289835775, jobs 161710469023 and 161710469061), the test Task 3.1 was
