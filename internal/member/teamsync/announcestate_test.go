@@ -9,7 +9,7 @@ import (
 
 func TestEachSessionErrorOfTheHealthsIsNamedInOrder(t *testing.T) {
 	hs := []team.Health{{SessionErr: "first ended"}, {}, {SessionErr: "second ended"}}
-	got := announceStateNamed(hs, "", teamLogShown)
+	got := announceStateNamed(hs, "")
 	first := strings.Index(got, `health 0: session error "first ended"`)
 	second := strings.Index(got, `health 2: session error "second ended"`)
 	if first < 0 || second < 0 || first > second {
@@ -21,21 +21,21 @@ func TestEachSessionErrorOfTheHealthsIsNamedInOrder(t *testing.T) {
 }
 
 func TestHealthsWithNoSessionErrorAreSaidSo(t *testing.T) {
-	got := announceStateNamed([]team.Health{{}, {}}, "", teamLogShown)
+	got := announceStateNamed([]team.Health{{}, {}}, "")
 	if !strings.Contains(got, "no health has a session error") {
 		t.Errorf("want it said that no health has a session error; got %q", got)
 	}
 }
 
 func TestNoHealthsAtAllAreSaidSo(t *testing.T) {
-	got := announceStateNamed(nil, "", teamLogShown)
+	got := announceStateNamed(nil, "")
 	if !strings.Contains(got, "no health has been reported") {
 		t.Errorf("want it said that no health has been reported; got %q", got)
 	}
 }
 
 func TestTheTeamLogIsNamedAfterTheHealths(t *testing.T) {
-	got := announceStateNamed(nil, "one\ntwo\n", teamLogShown)
+	got := announceStateNamed(nil, "one\ntwo\n")
 	if want := teamLogNamed("one\ntwo\n", teamLogShown); !strings.HasSuffix(got, want) {
 		t.Errorf("want the text to end with the named log %q; got %q", want, got)
 	}

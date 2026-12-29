@@ -82,7 +82,7 @@ func (w *world) announceLanded(t *testing.T, n int) bool {
 // announceStateNamed names the state a failed wait for a post leaves: each health's session error,
 // or that there is none, and then the last n lines of the team's log. It says what is there and
 // not why the post did not come.
-func announceStateNamed(hs []team.Health, teamLog string, n int) string {
+func announceStateNamed(hs []team.Health, teamLog string) string {
 	var b strings.Builder
 	b.WriteString("the healths' session errors: ")
 	named := 0
@@ -103,7 +103,7 @@ func announceStateNamed(hs []team.Health, teamLog string, n int) string {
 		b.WriteString("no health has a session error")
 	}
 	b.WriteString("; ")
-	b.WriteString(teamLogNamed(teamLog, n))
+	b.WriteString(teamLogNamed(teamLog, teamLogShown))
 	return b.String()
 }
 
@@ -118,7 +118,7 @@ func (w *world) announceLands(t *testing.T, n int) {
 		// this test by name and not the package at its watchdog.
 		if !w.puts.Await(t, n, announceWithin) {
 			t.Errorf("the wait for the post failed; %s",
-				announceStateNamed(w.eng.healths(), w.log.String(), teamLogShown))
+				announceStateNamed(w.eng.healths(), w.log.String()))
 			t.FailNow()
 		}
 		if w.announceLanded(t, n) {
