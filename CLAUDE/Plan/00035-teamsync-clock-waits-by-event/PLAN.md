@@ -559,6 +559,14 @@ that is all this plan says of it.
   earlier push runs of main carried none of these lines. The test is not proven sound; it failed
   once on that merge by a homeserver session error.
 
+  Second data point, no cause: on the push run of the merge that put the daemon's deployed files
+  on main (run 52581523849, a change with no Go file), the arm64 job (162699482938) failed by two
+  tests at the 90 s bound, this test (90.13 s) and
+  `TestAFileThatStaysUnreadableIsPostedAsUnreadable` (90.09 s); a rerun of that job alone passed
+  (job 162708600951). Both goroutine listings are in
+  [PUSH-RUN-RED-LISTINGS.md](PUSH-RUN-RED-LISTINGS.md). The test is not proven sound; it failed
+  on the arm64 job by two named tests on that push run.
+
 - [ ] ⬜ **Task 3.3**: sweep of the loops that advance the fake clock outside the driver. Order:
   after Tasks 3.1 and 3.2 are fixed on main and the lock-across-wait landing is on main. The
   check of Task 3.1, read at its widest (every advance in a loop outside the driver), printed 30
