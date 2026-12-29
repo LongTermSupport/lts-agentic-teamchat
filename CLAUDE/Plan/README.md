@@ -64,6 +64,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00034-coverage-follow-ups](00034-coverage-follow-ups/PLAN.md) — In Progress: the test-only follow-ups to the coverage units, and the notes on checks kept as they are
 
+- [00037-lock-held-across-a-wait-in-tests](00037-lock-held-across-a-wait-in-tests/PLAN.md) — In Progress: a test that holds a lock across a wait is a QA failure, with the rule, its two fixes and the one hang left open
+
 - [00038-ctl-peer-check-without-the-host](00038-ctl-peer-check-without-the-host/PLAN.md) — In Progress: the test of the default peer check runs on a table the test writes, not the host's, and the cap path has a test by name
 
 ## Completed Plans
