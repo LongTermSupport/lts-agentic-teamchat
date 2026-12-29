@@ -51,7 +51,7 @@ func decodeMailNoticeObject(c *Content, obj Value) string {
 // from the declared room seat its mail notice alone, and from every other agent anything but a mail
 // notice. The delivery judge and every other reader of main hold to it.
 func (r Roster) TakesFromAgent(sender, key string) bool {
-	return sender != "" || key != ""
+	return r.isRoomSeat(sender) == (key == KeyMailNotice)
 }
 
 // isRoomSeat is whether sender is the declared room seat of a team that declares the channel.
