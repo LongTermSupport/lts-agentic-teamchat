@@ -134,7 +134,7 @@ func noticedSince(ctx context.Context, st sendTeam, event string, mailMS int64) 
 			if err != nil {
 				continue
 			}
-			if field(ev, "origin_server_ts").Int() < mailMS {
+			if field(ev, "origin_server_ts").Int() < mailMS-recoverySkewMS {
 				return true, nil
 			}
 			if field(ev, "sender").Str() != st.self || field(ev, "type").Str() != proto.MessageType {
