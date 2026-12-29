@@ -124,7 +124,10 @@ func (w *world) driveLooks(t *testing.T, step time.Duration, n int, between func
 		ctx, cancel := context.WithTimeout(context.Background(), clockWaitBound)
 		err := waitRequestsClear(
 			ctx, announcePoll, func() []string { return w.clk.Trace(256) }, w.clk.Mono, step,
-			func() string { return requestsReceived(w.srv.Requests(), receivedNamed) })
+			func() string {
+				return requestsReceived(w.srv.Requests(), receivedNamed) + "; " +
+					inFlightNamed(w.srv.InFlight())
+			})
 		cancel()
 		if err != nil {
 			check(t, fmt.Errorf("look %d: %w; %s;\nthe fake's own record, last 40, oldest first:\n  %s",
@@ -251,6 +254,21 @@ func requestsReceived(reqs []fakehs.Request, n int) string {
 	fmt.Fprintf(&b, "the fake server's requests: %d received, answered or not (this lists what "+
 		"arrived, not what is in flight; the last %d, oldest first):", len(reqs), len(shown))
 	for _, r := range shown {
+		fmt.Fprintf(&b, "\n  %s %s", r.Method, r.Path)
+	}
+	return b.String()
+}
+
+// inFlightNamed is the text that names the requests the fake server has received and not
+// answered, oldest first, with their count. In flight means received and not answered, which
+// includes one held at a gate or by a fault; it does not say why a request has not been answered.
+func inFlightNamed(reqs []fakehs.Request) string {
+	if len(reqs) == 0 {
+		return "none in flight (in flight: received and not answered)"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%d in flight (received and not answered), oldest first:", len(reqs))
+	for _, r := range reqs {
 		fmt.Fprintf(&b, "\n  %s %s", r.Method, r.Path)
 	}
 	return b.String()
