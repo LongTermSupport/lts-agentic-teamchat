@@ -150,7 +150,7 @@ the tree the rule arrives in.
   job of run 52349721241, a leakcheck failure on the arm job (runs 52152085562 and 52349721241),
   and a hang to the world's watchdog on the arm job (run 52271103922); none has a cause shown, and
   none is said to be the same defect as another.
-- [ ] ⬜ **Task 3.6**: another red of the day:
+- [ ] ⬜ **Task 3.6**: another red met on this branch:
   `TestAVerdictsTimerAfterTheSessionEndedIsArmedOnlyOnceTheBackoffHasElapsed` failed on the
   arm job of run 52414322561 (job 162133954768; the amd job 162133954725 was
   green) after 120 s, at `verdictsession_test.go:201` with "no session error in" four healths,
@@ -160,8 +160,10 @@ the tree the rule arrives in.
   be the same as any other red. The wait that ran out is the test's real-time bound of two
   minutes on a session error appearing in the health; the log has no line from after the
   advance of the fake clock, so what the engine did there is not known, and that gap is the
-  row's open item. Its own test row is to come. A comparison of the look dumps of green runs of
-  this test with this one, by run id, is not yet made and is no claim.
+  row's open item. Its test row is Plan 00035 Task 3.9: a diagnostic that names the team's log
+  when this wait runs out, on main, and no fix. A comparison of the look dumps of green runs of
+  this test with this one, by run id, is not yet made and is no claim. Repeated runs of a head
+  count for that head only: a merge or a plan edit makes a new head, and the count starts again.
 
 ## Success Criteria
 
