@@ -150,7 +150,16 @@ the tree the rule arrives in.
   of the day show a 90-second wait-test failure on both jobs of run 52289835775 and on the arm
   job of run 52349721241, a leakcheck failure on the arm job (runs 52152085562 and 52349721241),
   and a hang to the world's watchdog on the arm job (run 52271103922); none has a cause shown, and
-  none is said to be the same defect as another.
+  none is said to be the same defect as another. On head 09e67937 the second attempt of the
+  repeated runs of run 52446923044 failed on its amd job (162248512679; the arm job 162248512734
+  and attempt 1, jobs 162243363985 and 162243364076, were green) in
+  `TestAFileThatStaysUnreadableIsPostedAsUnreadable` at 90 s. The failure carries the list of
+  Plan 00035 Task 3.8: 44 requests received, the last of them a sync, and no session error; the
+  fake keeps no mark of an answer, so what was in flight is not shown. It is the same test as
+  the reds of this test named above (run 52289835775, jobs 161710469023 and 161710469061; run
+  52349721241, job 161914042667), and it is not said to share a cause with any of them. The
+  count of five stopped at this red and was not continued by reruns; the next unit is the
+  in-flight record of the fake server and its naming in the failure, as diagnostics.
 - [ ] ⬜ **Task 3.6**: another red met on this branch:
   `TestAVerdictsTimerAfterTheSessionEndedIsArmedOnlyOnceTheBackoffHasElapsed` failed on the
   arm job of run 52414322561 (job 162133954768; the amd job 162133954725 was
