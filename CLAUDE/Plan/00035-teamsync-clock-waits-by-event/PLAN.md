@@ -550,6 +550,15 @@ that is all this plan says of it.
   cause: cause suspected until a fixture is red on it. Fixture first, then the fix; the unit is
   this test alone, and it does not claim to cover Task 3.1.
 
+  New data, no cause: the test failed once by name on the arm64 job of run 52566486976 (job
+  162647113233), the merge that landed the lock-across-wait rule, after its own two-minute wait:
+  four announce posts were waited for and three were seen, the third health's session error was
+  that the homeserver did not answer a room-state read in time, and the team's log held the
+  connection dropped and the session started again after a freeze or suspend. The same job passed
+  on a rerun of that one job (job 162655018604); the failed attempt stays on record. The five
+  earlier push runs of main carried none of these lines. The test is not proven sound; it failed
+  once on that merge by a homeserver session error.
+
 - [ ] ⬜ **Task 3.3**: sweep of the loops that advance the fake clock outside the driver. Order:
   after Tasks 3.1 and 3.2 are fixed on main and the lock-across-wait landing is on main. The
   check of Task 3.1, read at its widest (every advance in a loop outside the driver), printed 30
