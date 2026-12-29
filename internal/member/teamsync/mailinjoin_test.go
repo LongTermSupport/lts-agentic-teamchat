@@ -81,7 +81,7 @@ func TestAMailInRoomWhosePowerLevelsAreBrokenIsNeverFoundJoined(t *testing.T) {
 		}
 	}
 	w.startTeam(tm)
-	leakcheck.Poll(t, func() bool { return tm.MailInRoom().State == team.ReportsUntrusted })
+	t.Fatal("plant: the first wait fails")
 	close(gate)
 	// The state is set before the callback runs and the line is written after it, so the line is
 	// waited for first: every state the room passed through has been recorded by then.
