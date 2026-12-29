@@ -790,6 +790,23 @@ that is all this plan says of it.
     that holds the meta-room join at the fake server's gate, is not written, and no word here
     says it will reproduce the failure.
 
+- [ ] ⬜ **Task 3.9**: when the wait for a session error in the verdict tests runs out, its
+  failure names what the team logged.
+  `TestAVerdictsTimerAfterTheSessionEndedIsArmedOnlyOnceTheBackoffHasElapsed` failed on the
+  arm job of run 52414322561 (job 162133954768; the amd job 162133954725 was green) after
+  120 s, at `verdictsession_test.go:201`, with "no session error in" four healths, none with a
+  session error; the commit changed plan text only. The failure did not say what the team
+  logged after the fake clock moved. It now carries the team's last 20 log lines, oldest
+  first, with the count of all of them, and says that it is what the team logged and not why:
+  red by wording on both architectures in run 52426561035 (jobs 162175479372 and
+  162175479056), then the function in run 52427715118 (jobs 162179291592 and 162179291607).
+  It is a diagnostic: no reproduction and no fix; the cause is not shown and how often the
+  test fails is not known. A reading of the code, not shown by any run: a session that ends by
+  the freeze check ends with a restart and writes no session error in the health; this is a
+  candidate by reading and no run is red on it. A second step, a fixture that makes that path
+  happen in a world like this one, is built only after a red carries the new text, or the row
+  says why it is built anyway; nothing here says it fixes the test.
+
 - A revert of the landed units was cut as a branch and its run read, and it is not on main: the
   returned tree failed `TestAFileThatStaysUnreadableIsPostedAsUnreadable` at 90 s on both
   architectures (run 52289835775, jobs 161710469023 and 161710469061), the test Task 3.1 was
