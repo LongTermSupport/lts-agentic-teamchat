@@ -110,8 +110,8 @@ func readQuestionsMessage(raw json.RawMessage, r proto.Roster, server string) (m
 }
 
 // readMessage judges an event's authenticity by its sender's class in the roster: a human's
-// message as DecodeHuman reads it, an agent's or the admin's content as DecodeContent does.
-// Addressing is not judged.
+// message as DecodeHuman reads it, an agent's or the admin's content as DecodeContent does, an
+// agent's only where Roster.TakesFromAgent takes it. Addressing is not judged.
 func readMessage(raw json.RawMessage, r proto.Roster, server string) (message, bool) {
 	v, err := proto.Parse(raw)
 	if err != nil || str(v, "type") != proto.MessageType {
@@ -142,7 +142,7 @@ func readMessage(raw json.RawMessage, r proto.Roster, server string) (message, b
 		default:
 			m.kind = records.KindNotice
 		}
-		return m, reason == ""
+		return m, reason == "" && r.TakesFromAgent(m.sender, c.Key)
 	case proto.SenderNone, proto.SenderLiaison:
 	}
 	return message{}, false
