@@ -210,13 +210,17 @@ func (n *fakeNotices) pageOf(
 
 // GetEvent is the canned event of room with the id, as the homeserver answers it: not found for
 // none.
-func (n *fakeNotices) GetEvent(_ context.Context, room, id string) (json.RawMessage, error) {
+func (n *fakeNotices) GetEvent(ctx context.Context, room, id string) (json.RawMessage, error) {
 	n.mu.Lock()
-	defer n.mu.Unlock()
-	if n.messagesErr != nil {
-		return nil, n.messagesErr
+	hs, failed, canned := n.hs, n.messagesErr, n.pages[room]
+	n.mu.Unlock()
+	if failed != nil {
+		return nil, failed
 	}
-	for _, raw := range n.pages[room] {
+	if hs != nil {
+		return hs.GetEvent(ctx, room, id)
+	}
+	for _, raw := range canned {
 		var ev struct {
 			ID string `json:"event_id"`
 		}

@@ -614,6 +614,14 @@ func (n notices) Messages(ctx context.Context, roomID string, req matrix.Message
 	return c.Messages(ctx, roomID, req)
 }
 
+func (n notices) GetEvent(ctx context.Context, roomID, eventID string) (json.RawMessage, error) {
+	c, _, err := n.t.current()
+	if err != nil {
+		return nil, err
+	}
+	return c.GetEvent(ctx, roomID, eventID)
+}
+
 func (n notices) Send(ctx context.Context, roomID, eventType, txnID string, content json.RawMessage) (string, error) {
 	c, _, err := n.t.current()
 	if err != nil {

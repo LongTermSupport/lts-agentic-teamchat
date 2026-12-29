@@ -44,22 +44,24 @@ func noticePages(t *testing.T, sender string, count int, ms int64) [][]json.RawM
 func TestAMailNoticeIsCheckedAgainstEveryNoticeSinceItsMail(t *testing.T) {
 	id := tid(t, "alpha")
 	seat, reader := agent(id, 1), agent(id, 4)
-	mail := stamped(t, mailInEvent(evID(70), reader), 1000)
-	before := []json.RawMessage{stamped(t, ownNoticeEvent(t, evID(71), seat, evID(72)), 500)}
-	earlier := []json.RawMessage{stamped(t, ownNoticeEvent(t, evID(73), seat, evID(70)), 2000)}
+	const mailMS, long = 100_000_000, 2 * recoverySkewMS
+	mail := stamped(t, mailInEvent(evID(70), reader), mailMS)
+	before := []json.RawMessage{stamped(t, ownNoticeEvent(t, evID(71), seat, evID(72)), mailMS-long)}
+	// The notice of this mail is stamped a little before it: the server's clock stepped back.
+	earlier := []json.RawMessage{stamped(t, ownNoticeEvent(t, evID(73), seat, evID(70)), mailMS-1000)}
 	for name, tc := range map[string]struct {
 		code  string
 		main  [][]json.RawMessage
 		reads int
 	}{
 		"many notices since the mail": {
-			main: append(noticePages(t, seat, 6, 2000), before), reads: 7,
+			main: append(noticePages(t, seat, 6, mailMS+1000), before), reads: 7,
 		},
 		"its own notice far back": {
-			code: exits.CodeDuplicate, main: append(noticePages(t, seat, 6, 2000), earlier), reads: 7,
+			code: exits.CodeDuplicate, main: append(noticePages(t, seat, 6, mailMS+1000), earlier), reads: 7,
 		},
 		"a fresh mail": {
-			main: [][]json.RawMessage{before, noticePages(t, seat, 1, 400)[0]}, reads: 1,
+			main: [][]json.RawMessage{before, noticePages(t, seat, 1, mailMS-long)[0]}, reads: 1,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

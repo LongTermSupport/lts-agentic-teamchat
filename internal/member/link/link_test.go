@@ -54,6 +54,10 @@ func (*fakeNotices) Messages(context.Context, string, matrix.MessagesRequest) (m
 	return matrix.MessagesPage{}, nil
 }
 
+func (*fakeNotices) GetEvent(context.Context, string, string) (json.RawMessage, error) {
+	return nil, matrix.ErrNotFound
+}
+
 func (*fakeNotices) Send(context.Context, string, string, string, json.RawMessage) (string, error) {
 	return "", nil
 }

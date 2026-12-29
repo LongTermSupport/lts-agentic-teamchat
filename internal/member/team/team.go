@@ -531,6 +531,8 @@ type Notices interface {
 	Presence(ctx context.Context, userID string) (string, bool, error)
 	// LastActiveAgo is how long ago an account was last active, found=false for none recorded.
 	LastActiveAgo(ctx context.Context, userID string) (time.Duration, bool, error)
+	// GetEvent is one event of a room by its id, matrix.ErrNotFound for none.
+	GetEvent(ctx context.Context, roomID, eventID string) (json.RawMessage, error)
 	Anchors() proto.Anchors
 	// Roster is false until a verification.
 	Roster() (proto.Roster, bool)
