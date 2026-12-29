@@ -47,9 +47,21 @@ func decodeMailNoticeObject(c *Content, obj Value) string {
 	return ""
 }
 
-// roomSeatSent is whether sender is the declared room seat of a team that declares the channel.
+// TakesFromAgent is whether an agent's event in main of content key is taken from sender at all:
+// from the declared room seat its mail notice alone, and from every other agent anything but a mail
+// notice. The delivery judge and every other reader of main hold to it.
+func (r Roster) TakesFromAgent(sender, key string) bool {
+	return r.isRoomSeat(sender) == (key == KeyMailNotice)
+}
+
+// isRoomSeat is whether sender is the declared room seat of a team that declares the channel.
+func (r Roster) isRoomSeat(sender string) bool {
+	return r.Comms.RoomSeat != "" && sender == r.Comms.RoomSeat
+}
+
+// roomSeatSent is whether sender is the judge's roster's room seat.
 func (j Judge) roomSeatSent(sender string) bool {
-	return j.Roster.Comms.RoomSeat != "" && sender == j.Roster.Comms.RoomSeat
+	return j.Roster.isRoomSeat(sender)
 }
 
 // mailNotice is the verdict of main's agent event whose content is a mail notice, or that is the
