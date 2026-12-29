@@ -139,9 +139,8 @@ func (w *world) driveLooks(t *testing.T, step time.Duration, n int, between func
 
 // lookFailure is the text a look whose wait ran out is reported with.
 func (w *world) lookFailure(look int, err error) string {
-	return fmt.Sprintf("look %d: %v; %s;\nthe fake's own record, last 40, oldest first:\n  %s\n%s",
-		look, err, sessionEnd(w.verdictTeam), strings.Join(w.clk.Trace(40), "\n  "),
-		goroutineListing(goroutineListingCap))
+	return fmt.Sprintf("look %d: %v; %s;\nthe fake's own record, last 40, oldest first:\n  %s",
+		look, err, sessionEnd(w.verdictTeam), strings.Join(w.clk.Trace(40), "\n  "))
 }
 
 func TestALookNamesTheRequestDeadlineItWouldFire(t *testing.T) {
