@@ -201,6 +201,29 @@ the tree the rule arrives in.
   bound of Task 3.7 is named by 45 lines in 21 test files of the teamsync tests by a text
   search, not each read and not each a wait of this kind. Whether that is a class with a
   detector is not examined and is the owner's to say; nothing is built for it here.
+- [ ] ⬜ **Task 3.9**: Hole (g): a deferred call that waits. The rule skips a deferred call, so
+  `mu.Lock(); defer mu.Unlock(); defer wg.Wait()` is not reported although the wait runs first,
+  with the lock still held. No fixture pins it and the list of holes in Tasks 1.2 to 1.7 does not
+  name it. Fixture first: the deferred-wait fixture in `lockblind`, recording the blindness; then
+  a deferred call that waits counts as a wait at the function's end. The rule's documentation
+  names it when the rule is next touched. Found by a reader of the landed branch; not shown by a
+  run.
+- [ ] ⬜ **Task 3.10**: The success line "each hole of Task 1.2 is either closed by its own unit or
+  still pinned by its fixture" is not true of holes (e) and (f): the plan says they are named in
+  the rule's documentation only. The plan stays In Progress and claims no completion. The line is
+  recorded here as worded and not reworded: it holds for holes (a) to (d) and, once Task 3.9's
+  fixture exists, for (g).
+- [ ] ⬜ **Task 3.11**: The mail-in room test whose power levels are broken holds the room's
+  callback at a gate that is closed only after the first wait succeeds. By reading: the callback
+  runs inside the room's loop, the team's run ends only after that loop, and the test's cleanup
+  waits for the run, so a first wait that fails after the callback reached its gate leaves the
+  cleanup blocked until the watchdog, not a named failure. Not shown by a run: the plant of the
+  landed branch failed at once (0.11 s amd64, 0.09 s arm64, one FAIL line each), but its failure
+  came before the callback was reached, so it does not cover this path. Run 52518412319 of the
+  first plant ended at the linter and ran no test. Test first: a test whose first wait fails with
+  the callback held, red by the cleanup blocking; then the gate is released at cleanup. The
+  landed tests passed five of five on the head that landed; this row concerns the failure path
+  only.
 
 ## Success Criteria
 
