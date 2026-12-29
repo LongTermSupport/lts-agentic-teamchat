@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -110,6 +111,10 @@ type fakeNotices struct {
 	// pages are canned /messages answers by room, newest first, one page each, served when the
 	// notices have no homeserver behind them.
 	pages map[string][]json.RawMessage
+	// paged are canned /messages answers by room as successive pages, newest first, and reads
+	// counts the pages served from them.
+	paged map[string][][]json.RawMessage
+	reads map[string]int
 	own   map[string]proto.Related
 	// gate, when set, holds every Send once it has recorded its txn, until it is closed: the
 	// PUT has reached the server and its answer is not yet read.
@@ -163,15 +168,70 @@ func (*fakeNotices) RoomState(context.Context, string) ([]json.RawMessage, error
 
 func (n *fakeNotices) Messages(ctx context.Context, room string, req matrix.MessagesRequest) (matrix.MessagesPage, error) {
 	n.mu.Lock()
-	hs, err, canned := n.hs, n.messagesErr, n.pages[room]
+	hs, err := n.hs, n.messagesErr
+	canned, paged := n.pages[room], n.paged[room]
 	n.mu.Unlock()
 	if err != nil {
 		return matrix.MessagesPage{}, err
+	}
+	if hs == nil && paged != nil {
+		return n.pageOf(room, req.From, paged)
 	}
 	if hs == nil {
 		return matrix.MessagesPage{Chunk: slices.Clone(canned)}, nil
 	}
 	return hs.Messages(ctx, room, req)
+}
+
+// pageOf is the page of paged that the token from names, the first for none, its end naming the
+// next one.
+func (n *fakeNotices) pageOf(
+	room, from string, paged [][]json.RawMessage,
+) (matrix.MessagesPage, error) {
+	at := 0
+	if from != "" {
+		var err error
+		if at, err = strconv.Atoi(from); err != nil {
+			return matrix.MessagesPage{}, err
+		}
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.reads == nil {
+		n.reads = map[string]int{}
+	}
+	n.reads[room]++
+	page := matrix.MessagesPage{Chunk: slices.Clone(paged[at])}
+	if at+1 < len(paged) {
+		page.End = strconv.Itoa(at + 1)
+	}
+	return page, nil
+}
+
+// GetEvent is the canned event of room with the id, as the homeserver answers it: not found for
+// none.
+func (n *fakeNotices) GetEvent(ctx context.Context, room, id string) (json.RawMessage, error) {
+	n.mu.Lock()
+	hs, failed, canned := n.hs, n.messagesErr, n.pages[room]
+	n.mu.Unlock()
+	if failed != nil {
+		return nil, failed
+	}
+	if hs != nil {
+		return hs.GetEvent(ctx, room, id)
+	}
+	for _, raw := range canned {
+		var ev struct {
+			ID string `json:"event_id"`
+		}
+		if err := json.Unmarshal(raw, &ev); err != nil {
+			return nil, err
+		}
+		if ev.ID == id {
+			return raw, nil
+		}
+	}
+	return nil, matrix.ErrNotFound
 }
 
 func (n *fakeNotices) Send(ctx context.Context, room, eventType, txn string, content json.RawMessage) (string, error) {

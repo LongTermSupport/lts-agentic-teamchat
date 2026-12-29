@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
@@ -21,10 +22,6 @@ const (
 	msgNoticeRepeat   exits.Template = "a notice for mail-in event {} is already posted in main, and one notice is posted for each event"
 	msgNoticeUnread   exits.Template = "the {} room could not be read to check the notice, so none is posted: {}"
 )
-
-// noticeCheckPages bounds each read a notice's checks make: a read that reaches it is no verdict,
-// and a notice is not posted without one.
-const noticeCheckPages = 5
 
 // mailNotice is `mail-notice` (Plan 00024 Task 1.6): the room seat's one post in main, that mail
 // waits in mail-in. It is the seat's alone, its arguments are an event id and a kind from a closed
@@ -78,33 +75,14 @@ func (e *Engine) noticeTeam(ctx context.Context, flag *paths.TeamID) (sendTeam, 
 	return sendTeam{id: c.id, tm: c.tm, roster: r, self: c.self, anchors: c.anchors}, nil
 }
 
-// checkNoticeIsNew is the notice's two reads: the event is one the reader account posted in
+// checkNoticeIsNew is the notice's two checks: the event is one the reader account posted in
 // mail-in, and no notice of this seat's own in main names it.
 func checkNoticeIsNew(ctx context.Context, st sendTeam, event string) error {
-	notices := st.tm.Notices()
-	isMail, err := readFinds(ctx, notices, st.roster.Rooms.MailIn, matrix.MessagesRequest{
-		Dir: matrix.Backward, Limit: recoveryPage, Types: []string{proto.MessageType}, Senders: []string{st.roster.Comms.Reader},
-	}, func(ev proto.Value) bool {
-		// A server that ignores the filter gives other accounts' events too, so the event is checked
-		// to be the reader's own message and not taken for being in the answer.
-		return field(ev, "event_id").Str() == event && field(ev, "sender").Str() == st.roster.Comms.Reader &&
-			field(ev, "type").Str() == proto.MessageType
-	})
+	mailMS, err := mailTime(ctx, st, event)
 	if err != nil {
-		return exits.New(exits.CodeUnreachable, &st.id, msgNoticeUnread, exits.Words(proto.PurposeMailIn), exits.Words(err.Error()))
+		return err
 	}
-	if !isMail {
-		return exits.New(exits.CodeNotFound, &st.id, msgNoticeNotMail, exits.Name(event))
-	}
-	noticed, err := readFinds(ctx, notices, st.anchors.MainRoom, matrix.MessagesRequest{
-		Dir: matrix.Backward, Limit: recoveryPage, Types: []string{proto.MessageType}, Senders: []string{st.self},
-	}, func(ev proto.Value) bool {
-		if field(ev, "sender").Str() != st.self || field(ev, "type").Str() != proto.MessageType {
-			return false
-		}
-		c, reason := proto.DecodeContent(field(ev, "content"), proto.MainKeys)
-		return reason == "" && c.Key == proto.KeyMailNotice && c.MailNotice.Event == event
-	})
+	noticed, err := noticedSince(ctx, st, event, mailMS)
 	if err != nil {
 		return exits.New(exits.CodeUnreachable, &st.id, msgNoticeUnread, exits.Words(proto.PurposeMain), exits.Words(err.Error()))
 	}
@@ -114,19 +92,62 @@ func checkNoticeIsNew(ctx context.Context, st sendTeam, event string) error {
 	return nil
 }
 
-// readFinds is whether an event of room that match accepts is within noticeCheckPages pages of req.
-// An event that does not parse is none that match would accept. A read that reaches the page cap or
-// fails is the error: it reached no verdict.
-func readFinds(ctx context.Context, n matrix.Pager, room string, req matrix.MessagesRequest, match func(proto.Value) bool) (bool, error) {
-	found := false
-	_, err := matrix.ReadPages(ctx, n, room, req, noticeCheckPages, func(page matrix.MessagesPage) (bool, error) {
+// mailTime is the server's time of the mail: the event, fetched by its id from mail-in, that the
+// team's reader account posted as a message.
+func mailTime(ctx context.Context, st sendTeam, event string) (int64, error) {
+	unread := func(err error) error {
+		return exits.New(exits.CodeUnreachable, &st.id, msgNoticeUnread,
+			exits.Words(proto.PurposeMailIn), exits.Words(err.Error()))
+	}
+	notMail := exits.New(exits.CodeNotFound, &st.id, msgNoticeNotMail, exits.Name(event))
+	raw, err := st.tm.Notices().GetEvent(ctx, st.roster.Rooms.MailIn, event)
+	switch {
+	case errors.Is(err, matrix.ErrNotFound):
+		return 0, notMail
+	case err != nil:
+		return 0, unread(err)
+	}
+	ev, err := proto.Parse(raw)
+	if err != nil {
+		return 0, unread(err)
+	}
+	if field(ev, "event_id").Str() != event || field(ev, "sender").Str() != st.roster.Comms.Reader ||
+		field(ev, "type").Str() != proto.MessageType {
+		return 0, notMail
+	}
+	return field(ev, "origin_server_ts").Int(), nil
+}
+
+// noticedSince is whether a notice of this seat's own in main names the mail. Main is read back to
+// the first event older than the mail by more than recoverySkewMS (the server's clock may step
+// back), with no page bound: every notice since the mail is read, however many. An event that does
+// not parse is no notice. A read that fails is the error: it reached no verdict.
+func noticedSince(ctx context.Context, st sendTeam, event string, mailMS int64) (bool, error) {
+	noticed := false
+	req := matrix.MessagesRequest{
+		Dir: matrix.Backward, Limit: recoveryPage,
+		Types: []string{proto.MessageType}, Senders: []string{st.self},
+	}
+	visit := func(page matrix.MessagesPage) (bool, error) {
 		for _, raw := range page.Chunk {
-			if ev, err := proto.Parse(raw); err == nil && match(ev) {
-				found = true
+			ev, err := proto.Parse(raw)
+			if err != nil {
+				continue
+			}
+			if field(ev, "origin_server_ts").Int() < mailMS-recoverySkewMS {
+				return true, nil
+			}
+			if field(ev, "sender").Str() != st.self || field(ev, "type").Str() != proto.MessageType {
+				continue
+			}
+			c, reason := proto.DecodeContent(field(ev, "content"), proto.MainKeys)
+			if reason == "" && c.Key == proto.KeyMailNotice && c.MailNotice.Event == event {
+				noticed = true
 				return true, nil
 			}
 		}
 		return false, nil
-	})
-	return found, err
+	}
+	_, err := matrix.ReadPages(ctx, st.tm.Notices(), st.anchors.MainRoom, req, matrix.NoPageCap, visit)
+	return noticed, err
 }
