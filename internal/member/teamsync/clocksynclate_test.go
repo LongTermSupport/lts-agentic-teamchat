@@ -55,5 +55,5 @@ func TestALookWaitsForTheHomeserverToHoldTheMembersSync(t *testing.T) {
 	}()
 	t.Cleanup(func() { <-opened })
 	// The looks carry the clock past the first long poll and past the limit of the sync after it.
-	w.driveLooks(t, verdictLook, int((longPoll+requestDeadline+longPoll)/verdictLook), nil)
+	w.looks(int((longPoll + requestDeadline + longPoll) / verdictLook))
 }
