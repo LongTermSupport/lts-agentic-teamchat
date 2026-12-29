@@ -851,6 +851,24 @@ that is all this plan says of it.
     red. It did not fail in the three later runs on this branch (runs 52451566815, 52452752668
     and 52454013299): three runs, not said to be gone.
 
+- [ ] ⬜ **Task 3.12**: a clock wait and a look that run out carry a listing of where every
+  goroutine stands. Two red logs of the 90 s test (run 52446923044, amd job 162248512679; run
+  52349721241, arm job 161914042667) were read for a goroutine dump: none, because the test failed
+  by its own wait of 90 s and the package timeout never fired, so no stack was printed.
+
+  - The failed clock wait and the failed look now end with the grouped goroutine profile (one
+    stack for each distinct place, with its count, and no argument value), cut at 16384 bytes with
+    a line that says so (`goroutineListingCap` in `clockwait_test.go`). Each is built by one
+    method (`awaitDueFailure`, `lookFailure`); that the wait and the look call it is proof by
+    reading only.
+  - Red by wording on both architectures in run 52495418290 (jobs 162403809443 and
+    162403809426): four tests. Green in run 52496751598 (jobs 162408281009 and 162408281081). A
+    plant that takes the listing out of both methods is red by wording on both architectures in
+    run 52498217113 (jobs 162413264703 and 162413264783), in the two tests that name the wait and
+    the look; its tree-equal revert is run 52499605463.
+  - A diagnostic, not a fix: cause not shown. The failure text of a wait is longer by the listing,
+    up to the cap; no bound, clock read or sleep is added.
+
 - A revert of the landed units was cut as a branch and its run read, and it is not on main: the
   returned tree failed `TestAFileThatStaysUnreadableIsPostedAsUnreadable` at 90 s on both
   architectures (run 52289835775, jobs 161710469023 and 161710469061), the test Task 3.1 was
