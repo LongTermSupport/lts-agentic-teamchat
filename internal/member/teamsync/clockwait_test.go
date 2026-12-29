@@ -95,16 +95,24 @@ func (w *world) awaitDueFailure(err error, d time.Duration) string {
 	if dumpAsked(os.LookupEnv) {
 		trace := w.clk.Trace(256)
 		msg += "\n" + deadlineLines(trace) + tailFromFirstFire(trace, 40) +
-			requestLines(w.srv.Requests(), 12) + goroutineFrames()
+			requestLines(w.srv.Requests(), 12)
 	}
-	return msg
+	return msg + "\n" + goroutineListing(goroutineListingCap)
 }
 
 // goroutineListingCap is the most bytes of the goroutine listing a failure carries.
 const goroutineListingCap = 16384
 
-// goroutineListing is where every goroutine stands, cut at limit bytes.
-func goroutineListing(_ int) string { return "" }
+// goroutineListing is where every goroutine stands, in the grouped form of goroutineFrames (one
+// stack for each distinct place, with its count, and no argument value), cut at limit bytes. A
+// listing that was cut ends with a line that says so.
+func goroutineListing(limit int) string {
+	full := goroutineFrames()
+	if len(full) <= limit {
+		return full
+	}
+	return full[:limit] + fmt.Sprintf("\n[listing cut at %d bytes]", limit)
+}
 
 // clockWaitFailure is what a failed clock wait says: the wait's own error, then the state it saw,
 // whether a timer is due d from now, where the fake stands, the team's state, and the last events of
