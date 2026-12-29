@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -75,6 +76,11 @@ func (w *world) announceLanded(t *testing.T, n int) bool {
 		case <-time.After(announcePoll):
 		}
 	}
+}
+
+// announceStateNamed names the state a failed wait for a post leaves.
+func announceStateNamed(_ []team.Health, _ string, _ int) string {
+	return ""
 }
 
 // announceLands waits, with the clock still, for n announces to be in the meta room; one whose request
