@@ -540,6 +540,12 @@ that is all this plan says of it.
   the 17 files of the lockwait landing branch; the amd job of that run was green. It was red on
   both architectures in run 52289835775 (jobs 161710469023 and 161710469061). Cause not shown.
 
+  The looks now wait for the homeserver to hold the member's sync.
+  `TestALookWaitsForTheHomeserverToHoldTheMembersSync` was red on both architectures without the
+  wait (run 52629003303) and green with it (run 52630704004). The failed-wait record of job
+  162847792939 is consistent with what that test reproduces; that it is the cause of every earlier
+  red of the 90 s test is not shown, so the task stays open.
+
 - [ ] ⬜ **Task 3.2**: `TestTheAnnounceIsPostedAgainEachPeriod` stalls to the five-minute
   watchdog. Seen in the second attempt of run 52181481703 (amd64 job 161365506514, passed on the
   arm job) and in Task 2.9's earlier runs. The watchdog's dump of that run, read as lines and not
