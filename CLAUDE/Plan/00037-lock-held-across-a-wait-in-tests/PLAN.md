@@ -121,7 +121,7 @@ the tree the rule arrives in.
   it waits on the count of the engine's check of the questions index and then advances the fake
   clock, while the engine arms the retry hold only after counting the check, so an advance
   between the two fires nothing. That reading is a suspect, not a cause. The test change for
-  this instance is on main (it landed in merge 1ef8ae53; main is now at cbb3dd27): a helper that
+  this instance is on main (it landed in merge 1ef8ae53; main was at cbb3dd27 when this was written): a helper that
   waits for the hold to be armed before the advance, a new test whose fake holds after the check
   (red at `questionhold_test.go:39` by run 52355014835, jobs 161932213749 and 161932214109),
   five green attempts of one head (run 52356543737), a plant that removes the wait (red once per
@@ -164,6 +164,23 @@ the tree the rule arrives in.
   when this wait runs out, on main, and no fix. A comparison of the look dumps of green runs of
   this test with this one, by run id, is not yet made and is no claim. Repeated runs of a head
   count for that head only: a merge or a plan edit makes a new head, and the count starts again.
+- [ ] ⬜ **Task 3.7**: another red met on this branch: `TestTheAnnounceIsPostedAgainEachPeriod`
+  hung to the watchdog of the world on the arm job of run 52433962246 (job 162200269812; the
+  amd job 162200269823 was green), five minutes in, with no failed test by name. The head
+  changed plan text only, so the test and its wait are main's. The goroutine dump shows the test
+  waiting in `announceLands` for the second announce after the fake clock was moved on by the
+  announce period, and the team's run loop in the backoff after a session that ended in an
+  error. What ended that session is not shown. By reading, the failure by name of the test's
+  own wait could not come first: its bound is the budget, five minutes, and the watchdog is
+  armed at the same five minutes (the dump shows both as the same number). This is the second
+  arm-only red on plan-only heads named by id (the first is Task 3.6, run 52414322561); they
+  are not said to share a cause. Its test row is Plan 00035 Task 3.10: a bound for that wait
+  below the watchdog's and a failure that names the healths' session errors and the team's
+  log, each red first; neither fixes what hangs.
+- [ ] ⬜ **Task 3.8**: a finding by reading, and no more. The wait bound of Task 3.7 is shared by
+  other waits of the teamsync tests: a text search finds 45 lines naming the budget in 21 test
+  files, not each read and not each a wait of this kind. Whether that is a class with a
+  detector is not examined and is the owner's to say; nothing is built for it here.
 
 ## Success Criteria
 
