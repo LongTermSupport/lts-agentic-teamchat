@@ -53,6 +53,8 @@ const (
 	// announceRetryWait is the wait of a client's retry of a lost send, which the matrix package holds as
 	// one second; an advance of at least that fires it.
 	announceRetryWait = time.Second
+	// announceWithin is how long the wait for a post may last.
+	announceWithin = testwait.Budget
 )
 
 // announceLanded is whether n announces are in the meta room within announceAnswer: a request the
@@ -83,7 +85,7 @@ func (w *world) announceLands(t *testing.T, n int) {
 		// Not tried yet: the wait is the post's own, with the clock still, on the event the server
 		// raises when the request arrives, up to a real bound, so a request that never comes fails
 		// this test by name and not the package at its watchdog.
-		if !w.puts.Await(t, n, testwait.Budget) {
+		if !w.puts.Await(t, n, announceWithin) {
 			t.FailNow()
 		}
 		if w.announceLanded(t, n) {
