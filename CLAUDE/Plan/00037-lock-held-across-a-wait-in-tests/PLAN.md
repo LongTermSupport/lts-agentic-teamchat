@@ -178,9 +178,9 @@ the tree the rule arrives in.
   are not said to share a cause. Its test row is Plan 00035 Task 3.10: a bound for that wait
   below the watchdog's and a failure that names the healths' session errors and the team's
   log, each red first; neither fixes what hangs.
-- [ ] ⬜ **Task 3.8**: a finding by reading, and no more. The wait bound of Task 3.7 is shared by
-  other waits of the teamsync tests: a text search finds 45 lines naming the budget in 21 test
-  files, not each read and not each a wait of this kind. Whether that is a class with a
+- [ ] ⬜ **Task 3.8**: a finding by reading, and no more. The budget that is the wait
+  bound of Task 3.7 is named by 45 lines in 21 test files of the teamsync tests by a text
+  search, not each read and not each a wait of this kind. Whether that is a class with a
   detector is not examined and is the owner's to say; nothing is built for it here.
 
 ## Success Criteria
