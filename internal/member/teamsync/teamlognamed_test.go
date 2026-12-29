@@ -60,7 +60,8 @@ func TestTheWaitForASessionErrorThatRanOutNamesTheTeamLog(t *testing.T) {
 	if err == nil {
 		t.Fatal("the wait found a session error in a health with none")
 	}
-	for _, want := range []string{"no session error in", "2 lines logged", "one", "two", teamLogNotWhy} {
+	wants := []string{"no session error in", "2 lines logged", "one", "two", teamLogNotWhy}
+	for _, want := range wants {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the failure lacks %q:\n%v", want, err)
 		}
@@ -71,7 +72,8 @@ func TestTheWaitForASessionErrorThatRanOutNamesTheTeamLog(t *testing.T) {
 func TestAHealthWithASessionErrorEndsTheWait(t *testing.T) {
 	over := make(chan struct{})
 	healths := func() []team.Health { return []team.Health{{}, {SessionErr: "the request ran out"}} }
-	if err := sessionErrorWithin(over, healths, make(chan struct{}), func() string { return "" }); err != nil {
+	teamLog := func() string { return "" }
+	if err := sessionErrorWithin(over, healths, make(chan struct{}), teamLog); err != nil {
 		t.Fatalf("the wait failed with a session error in the health: %v", err)
 	}
 }
