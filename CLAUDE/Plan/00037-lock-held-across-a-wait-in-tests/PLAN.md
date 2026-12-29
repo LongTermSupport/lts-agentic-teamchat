@@ -165,6 +165,8 @@ the tree the rule arrives in.
   when this wait runs out, on main, and no fix. A comparison of the look dumps of green runs of
   this test with this one, by run id, is not yet made and is no claim. Repeated runs of a head
   count for that head only: a merge or a plan edit makes a new head, and the count starts again.
+  This branch took main again when main was at c77b5397, so that Task 3.7 names a row that is
+  on main; the count of five starts on the head after that merge and this row.
 - [ ] ⬜ **Task 3.7**: another red met on this branch: `TestTheAnnounceIsPostedAgainEachPeriod`
   hung to the watchdog of the world on the arm job of run 52433962246 (job 162200269812; the
   amd job 162200269823 was green), five minutes in, with no failed test by name. The head
