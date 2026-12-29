@@ -140,8 +140,9 @@ the tree the rule arrives in.
   run 52289835775 (jobs 161710469023 and 161710469061). The test is Plan 00035 Task 3.1's. Cause
   not shown; the rule reported nothing on any test of this tree. Main now also holds a change
   that names, when a look's wait for a request runs out, the requests the fake server had
-  received (Plan 00035 Task 3.8; merge cbb3dd27); it is a diagnostic and is not
-  said to fix the test.
+  received (Plan 00035 Task 3.8; merge cbb3dd27) and, since merge e090b81a, the requests it
+  has received and not answered (Plan 00035 Task 3.11); it is a diagnostic and is not said
+  to fix the test.
 - [ ] ⬜ **Task 3.5**: Other reds met on the way to this landing, each open with its ids and its
   cause not shown: one attempt of run 52296736907 failed in the mail-in room test (job
   161763606109, leakcheck at `mailinjoin_test.go:87`, 120 s) while the test under check was
@@ -158,8 +159,15 @@ the tree the rule arrives in.
   fake keeps no mark of an answer, so what was in flight is not shown. It is the same test as
   the reds of this test named above (run 52289835775, jobs 161710469023 and 161710469061; run
   52349721241, job 161914042667), and it is not said to share a cause with any of them. The
-  count of five stopped at this red and was not continued by reruns; the next unit is the
-  in-flight record of the fake server and its naming in the failure, as diagnostics.
+  count of five stopped at this red and was not continued by reruns. The in-flight record of
+  the fake server and its naming in the failure of a look are on main (Plan 00035 Task 3.11;
+  merge e090b81a); they are diagnostics and are not said to fix the test. A red run of the
+  branch with them is not yet seen. Another red met on the way: run 52450433571 failed one
+  test of the teamsync package on its amd job (162255014911),
+  `TestARefusedOwedPostIsKeptAndPostedOnTheBackoff/M_NOT_FOUND`, on a commit of another
+  branch that held only a stub nothing called; cause not shown, not said to be the same as
+  any other red; it did not fail in the three later runs of that branch (runs 52451566815,
+  52452752668 and 52454013299).
 - [ ] ⬜ **Task 3.6**: another red met on this branch:
   `TestAVerdictsTimerAfterTheSessionEndedIsArmedOnlyOnceTheBackoffHasElapsed` failed on the
   arm job of run 52414322561 (job 162133954768; the amd job 162133954725 was
@@ -174,8 +182,8 @@ the tree the rule arrives in.
   when this wait runs out, on main, and no fix. A comparison of the look dumps of green runs of
   this test with this one, by run id, is not yet made and is no claim. Repeated runs of a head
   count for that head only: a merge or a plan edit makes a new head, and the count starts again.
-  This branch took main again when main was at c77b5397, so that Task 3.7 names a row that is
-  on main; the count of five starts on the head after that merge and this row.
+  This branch took main again when main was at e090b81a, so that Task 3.7 and Task 3.11 of
+  Plan 00035 are on main; the count of five starts on the head after that merge and these rows.
 - [ ] ⬜ **Task 3.7**: another red met on this branch: `TestTheAnnounceIsPostedAgainEachPeriod`
   hung to the watchdog of the world on the arm job of run 52433962246 (job 162200269812; the
   amd job 162200269823 was green), five minutes in, with no failed test by name. The head
