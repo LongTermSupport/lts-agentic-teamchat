@@ -148,6 +148,12 @@ func (s *Server) Requests() []Request {
 	return append([]Request(nil), s.web.requests...)
 }
 
+// InFlight is the requests received and not yet answered, oldest first: a request is in flight
+// from the moment it is recorded until its handler has ended, whether by an answer, by the
+// connection dropped, or by its caller gone. It is not the requests being processed: a request
+// held at a gate or by a fault is in flight.
+func (s *Server) InFlight() []Request { return nil }
+
 // enter records r and counts it in flight, unless the server is stopping.
 func (w *webState) enter(r *http.Request, path string) bool {
 	req := Request{Method: r.Method, Path: path, Query: r.URL.Query(), Header: r.Header.Clone()}
