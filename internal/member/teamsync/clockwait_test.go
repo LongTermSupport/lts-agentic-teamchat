@@ -85,13 +85,26 @@ func awaitDueWithin(clk *clock.Fake, bound, d time.Duration, fn string) error {
 func (w *world) awaitDue(d time.Duration, fn string) {
 	w.t.Helper()
 	if err := awaitDueWithin(w.clk, clockWaitBound, d, fn); err != nil {
-		msg := clockWaitFailure(err, w.clk, w.verdictTeam, d)
-		if dumpAsked(os.LookupEnv) {
-			msg += "\n" + deadlineLines(w.clk.Trace(256)) + tailFromFirstFire(w.clk.Trace(256), 40) + requestLines(w.srv.Requests(), 12) + goroutineFrames()
-		}
-		check(w.t, errors.New(msg))
+		check(w.t, errors.New(w.awaitDueFailure(err, d)))
 	}
 }
+
+// awaitDueFailure is the text a clock wait that ran out is reported with.
+func (w *world) awaitDueFailure(err error, d time.Duration) string {
+	msg := clockWaitFailure(err, w.clk, w.verdictTeam, d)
+	if dumpAsked(os.LookupEnv) {
+		trace := w.clk.Trace(256)
+		msg += "\n" + deadlineLines(trace) + tailFromFirstFire(trace, 40) +
+			requestLines(w.srv.Requests(), 12) + goroutineFrames()
+	}
+	return msg
+}
+
+// goroutineListingCap is the most bytes of the goroutine listing a failure carries.
+const goroutineListingCap = 16384
+
+// goroutineListing is where every goroutine stands, cut at limit bytes.
+func goroutineListing(_ int) string { return "" }
 
 // clockWaitFailure is what a failed clock wait says: the wait's own error, then the state it saw,
 // whether a timer is due d from now, where the fake stands, the team's state, and the last events of

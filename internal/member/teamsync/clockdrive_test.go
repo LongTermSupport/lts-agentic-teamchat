@@ -2,6 +2,7 @@ package teamsync
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -130,11 +131,16 @@ func (w *world) driveLooks(t *testing.T, step time.Duration, n int, between func
 			})
 		cancel()
 		if err != nil {
-			check(t, fmt.Errorf("look %d: %w; %s;\nthe fake's own record, last 40, oldest first:\n  %s",
-				look, err, sessionEnd(w.verdictTeam), strings.Join(w.clk.Trace(40), "\n  ")))
+			check(t, errors.New(w.lookFailure(look, err)))
 		}
 		w.clk.Advance(step)
 	}
+}
+
+// lookFailure is the text a look whose wait ran out is reported with.
+func (w *world) lookFailure(look int, err error) string {
+	return fmt.Sprintf("look %d: %v; %s;\nthe fake's own record, last 40, oldest first:\n  %s",
+		look, err, sessionEnd(w.verdictTeam), strings.Join(w.clk.Trace(40), "\n  "))
 }
 
 func TestALookNamesTheRequestDeadlineItWouldFire(t *testing.T) {
