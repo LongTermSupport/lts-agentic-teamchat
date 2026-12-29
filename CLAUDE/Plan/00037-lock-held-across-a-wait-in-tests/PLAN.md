@@ -122,8 +122,9 @@ the tree the rule arrives in.
   clock, while the engine arms the retry hold only after counting the check, so an advance
   between the two fires nothing. That reading is a suspect, not a cause. The test change for
   this instance is on main (it landed in merge 1ef8ae53; main was at cbb3dd27 when this was
-  written): a helper that waits for the hold to be armed before the advance, a new test whose fake holds after the check
-  (red at `questionhold_test.go:39` by run 52355014835, jobs 161932213749 and 161932214109),
+  written): a helper that waits for the hold to be armed before the advance, a new test whose
+  fake holds after the check (red at `questionhold_test.go:39` by run 52355014835, jobs
+  161932213749 and 161932214109),
   five green attempts of one head (run 52356543737), a plant that removes the wait (red once per
   architecture, run 52364421043: a race, not a certain red) and its tree-equal revert (green
   once, run 52366011081). The present test's use of the helper is proof by reading only. What
