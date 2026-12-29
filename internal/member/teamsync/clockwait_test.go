@@ -97,7 +97,7 @@ func (w *world) awaitDueFailure(err error, d time.Duration) string {
 		msg += "\n" + deadlineLines(trace) + tailFromFirstFire(trace, 40) +
 			requestLines(w.srv.Requests(), 12)
 	}
-	return msg
+	return msg + "\n" + goroutineListing(goroutineListingCap)
 }
 
 // goroutineListingCap is the most bytes of the goroutine listing a failure carries.
