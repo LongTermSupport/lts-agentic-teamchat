@@ -8,7 +8,8 @@ import "testing"
 func TestTheAnnounceWaitEndsBeforeTheWatchdog(t *testing.T) {
 	within, budget := announceWithin, testBudget
 	if within >= budget {
-		t.Errorf("the announce wait is %v and the watchdog is armed at %v: the wait must end first", within, budget)
+		t.Errorf("the announce wait is %v and the watchdog is armed at %v: the wait must end first",
+			within, budget)
 	}
 	if within <= 0 {
 		t.Errorf("the announce wait is %v, want a positive bound", within)

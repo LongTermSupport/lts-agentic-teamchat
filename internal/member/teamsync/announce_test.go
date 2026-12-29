@@ -53,8 +53,9 @@ const (
 	// announceRetryWait is the wait of a client's retry of a lost send, which the matrix package holds as
 	// one second; an advance of at least that fires it.
 	announceRetryWait = time.Second
-	// announceWithin is how long the wait for a post may last.
-	announceWithin = testwait.Budget
+	// announceWithin is how long the wait for a post may last: far past the work of the post, and
+	// below the watchdog of the world, so a post that never comes fails the test by name.
+	announceWithin = 2 * time.Minute
 )
 
 // announceLanded is whether n announces are in the meta room within announceAnswer: a request the
