@@ -256,6 +256,9 @@ func requestsReceived(reqs []fakehs.Request, n int) string {
 	return b.String()
 }
 
+// inFlightNamed names the requests the fake server has received and not answered.
+func inFlightNamed(_ []fakehs.Request) string { return "" }
+
 // noRequestsNamed is the naming of a test whose failure text is not about the requests received.
 func noRequestsNamed() string { return "" }
 
