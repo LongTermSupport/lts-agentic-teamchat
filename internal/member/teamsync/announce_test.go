@@ -2,12 +2,14 @@ package teamsync
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -53,6 +55,9 @@ const (
 	// announceRetryWait is the wait of a client's retry of a lost send, which the matrix package holds as
 	// one second; an advance of at least that fires it.
 	announceRetryWait = time.Second
+	// announceWithin is how long the wait for a post may last: far past the work of the post, and
+	// below the watchdog of the world, so a post that never comes fails the test by name.
+	announceWithin = 2 * time.Minute
 )
 
 // announceLanded is whether n announces are in the meta room within announceAnswer: a request the
@@ -74,6 +79,34 @@ func (w *world) announceLanded(t *testing.T, n int) bool {
 	}
 }
 
+// announceStateNamed names the state a failed wait for a post leaves: each health's session error,
+// or that there is none, and then the last n lines of the team's log. It says what is there and
+// not why the post did not come.
+func announceStateNamed(hs []team.Health, teamLog string) string {
+	var b strings.Builder
+	b.WriteString("the healths' session errors: ")
+	named := 0
+	for i, h := range hs {
+		if h.SessionErr == "" {
+			continue
+		}
+		if named > 0 {
+			b.WriteString("; ")
+		}
+		fmt.Fprintf(&b, "health %d: session error %q", i, h.SessionErr)
+		named++
+	}
+	switch {
+	case len(hs) == 0:
+		b.WriteString("no health has been reported")
+	case named == 0:
+		b.WriteString("no health has a session error")
+	}
+	b.WriteString("; ")
+	b.WriteString(teamLogNamed(teamLog, teamLogShown))
+	return b.String()
+}
+
 // announceLands waits, with the clock still, for n announces to be in the meta room; one whose request
 // was received and whose announce is not in the room is a lost answer, and the client's retry waits
 // announceRetryWait on the fake clock, so the clock is moved on by that and no more.
@@ -83,7 +116,9 @@ func (w *world) announceLands(t *testing.T, n int) {
 		// Not tried yet: the wait is the post's own, with the clock still, on the event the server
 		// raises when the request arrives, up to a real bound, so a request that never comes fails
 		// this test by name and not the package at its watchdog.
-		if !w.puts.Await(t, n, testwait.Budget) {
+		if !w.puts.Await(t, n, announceWithin) {
+			t.Errorf("the wait for the post failed; %s",
+				announceStateNamed(w.eng.healths(), w.log.String()))
 			t.FailNow()
 		}
 		if w.announceLanded(t, n) {

@@ -807,6 +807,23 @@ that is all this plan says of it.
   happen in a world like this one, is built only after a red carries the new text, or the row
   says why it is built anyway; nothing here says it fixes the test.
 
+- [ ] ⬜ **Task 3.10**: two test changes for the announce wait of the teamsync tests, on one
+  branch. (B) The wait of `announceLands` was bounded by the budget, five minutes, which is
+  also the bound the watchdog of the world is armed at; by reading, the failure by name could
+  not come before the watchdog's report. The wait now ends after two minutes; its test is a
+  pin of two constants (the wait is below the watchdog's bound), proof by reading only for the
+  behaviour. Red by wording on both architectures in run 52436346289 (jobs 162208325103 and
+  162208325182), green in run 52437464484 (jobs 162212069099 and 162212069164). (A) When that
+  wait fails, the failure now names each health's session error, or that there is none, and
+  the last lines of the team's log through the function of Task 3.9; the call in
+  `announceLands` is run by no test (proof by reading only). Red by wording on both
+  architectures in run 52438731651 (jobs 162216239794 and 162216239748), green in run
+  52440080231 (jobs 162220783204 and 162220783405). The linters flagged a parameter every
+  caller passed alike; the parameter was taken away. Neither change fixes what hangs: the cause
+  is not shown. The occasion is two arm-only reds of heads that changed only plans (runs
+  52414322561 and 52433962246). Whether other waits of the package share the bound of the
+  watchdog has not been examined.
+
 - A revert of the landed units was cut as a branch and its run read, and it is not on main: the
   returned tree failed `TestAFileThatStaysUnreadableIsPostedAsUnreadable` at 90 s on both
   architectures (run 52289835775, jobs 161710469023 and 161710469061), the test Task 3.1 was
