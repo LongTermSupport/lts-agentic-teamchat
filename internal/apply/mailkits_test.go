@@ -1,6 +1,7 @@
 package apply
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
@@ -156,5 +158,58 @@ func TestAChannelAlreadyMadeIsNotCheckedAgain(t *testing.T) {
 	deps.Now = func() time.Time { return fixedNow().Add(24 * time.Hour) }
 	if _, err := Run(t.Context(), deps, input(t, commsDoc())); err != nil {
 		t.Fatalf("a later run of an applied channel: %v", err)
+	}
+}
+
+// A member that is neither enrolled nor parked is not on the team: retiring a seat that will not
+// run is the way through.
+func TestARetiredMemberDoesNotBlockTheChannel(t *testing.T) {
+	w, ids := beforeTheChannel(t)
+	w.announceKit(t, ids, coord, proto.KitDropsRoomSeat)
+	retired := enrolled()
+	retired.State = MemberRetired
+	w.addMember(t, other, retired)
+	res := w.run(t, input(t, commsDoc()))
+	if res.Rooms.MailIn == "" {
+		t.Fatalf("rooms %+v: the channel was not made", res.Rooms)
+	}
+}
+
+// pages is a pager over fixed pages, the first read with no token and each later one with the
+// token the one before it gave.
+type pages [][]json.RawMessage
+
+func (p pages) Messages(
+	_ context.Context, _ string, req matrix.MessagesRequest,
+) (matrix.MessagesPage, error) {
+	at := 0
+	if req.From != "" {
+		var err error
+		if at, err = strconv.Atoi(req.From); err != nil {
+			return matrix.MessagesPage{}, err
+		}
+	}
+	page := matrix.MessagesPage{Chunk: p[at]}
+	if at+1 < len(p) {
+		page.End = strconv.Itoa(at + 1)
+	}
+	return page, nil
+}
+
+// An event that does not parse (a number that is not an integer) is passed over, and an announce on
+// a later page than the first still counts.
+func TestAnnouncedReadsPastWhatDoesNotParseAndOntoTheNextPage(t *testing.T) {
+	const sender = "@seat:host.example"
+	unparsed := json.RawMessage(
+		`{"origin_server_ts":20,"sender":"@x:host.example","content":{"n":1.5}}`)
+	announce := json.RawMessage(`{"origin_server_ts":10,"sender":"` + sender + `","content":` +
+		`{"msgtype":"m.notice","body":"kit announce","m.mentions":{},` +
+		`"teamchat.kit_announce":{"v":1,"kit":2}}}`)
+	got, err := Announced(t.Context(), pages{{unparsed}, {announce}}, "!meta", 5, matrix.NoPageCap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[sender] != 2 {
+		t.Errorf("announced %v, want %s at 2", got, sender)
 	}
 }
