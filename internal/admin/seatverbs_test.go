@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
 )
 
 // TestSeatAddNeedsOnlyTheTeamAndThePrefix: the next free seat of the prefix's type, a pool
@@ -86,6 +87,49 @@ func TestSeatVerbsRefuseTheirBadFlags(t *testing.T) {
 		got := w.verb("", c.args...)
 		if got.code != term.ExitUsage || !strings.Contains(got.stderr, c.says) || got.stdout != "" {
 			t.Errorf("%s: %+v, want 64 %q", name, got, c.says)
+		}
+	}
+}
+
+// TestSeatAddRecordsAnEndDateAndNote: member list shows both and flags a date that has passed,
+// and the seat stays enrolled.
+func TestSeatAddRecordsAnEndDateAndNote(t *testing.T) {
+	w := newWorld(t)
+	w.applied(t)
+	for seat, until := range map[string]string{"1": "2001-02-03", "2": "2999-01-01"} {
+		w.ok(t, "", "seat", "add", "--team", "alpha", "--prefix", prefix, "--seat", seat, "--until", until, "--note", "a short job")
+	}
+	w.ok(t, "", "seat", "add", "--team", "alpha", "--prefix", prefix, "--seat", "3")
+	out := w.ok(t, "", "member", "list", "--team", "alpha", "--prefix", prefix).stdout
+	for _, want := range []string{
+		`"until":"2001-02-03","note":"a short job","past":true`,
+		`"until":"2999-01-01","note":"a short job","past":false`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("member list %s lacks %s", out, want)
+		}
+	}
+	if n := strings.Count(out, `"past"`); n != 2 {
+		t.Errorf("%d seats carry past, want the two with a date: %s", n, out)
+	}
+	if m := w.roster(t).Members[coord]; m.State != apply.MemberEnrolled {
+		t.Errorf("a seat past its date is %s", m.State)
+	}
+}
+
+func TestSeatAddRefusesABadEndDateOrNote(t *testing.T) {
+	w := newWorld(t)
+	w.applied(t)
+	for name, c := range map[string][2]string{
+		"not a date":      {"--until", "tomorrow"},
+		"no such day":     {"--until", "2030-02-30"},
+		"an empty note":   {"--note", ""},
+		"a second line":   {"--note", "one\ntwo"},
+		"a note too long": {"--note", strings.Repeat("a", apply.MaxNote+1)},
+	} {
+		got := w.verb("", "seat", "add", "--team", "alpha", "--prefix", prefix, c[0], c[1])
+		if got.code != term.ExitUsage || !strings.Contains(got.stderr, c[0]) || got.stdout != "" {
+			t.Errorf("%s: %+v, want 64 naming %s", name, got, c[0])
 		}
 	}
 }

@@ -49,8 +49,10 @@ Add and remove are built first; the move and the end date follow.
 - A running session takes the change where its launcher writes it a desired file. The ccy
   launcher does for a session launched as a member of a team; a session launched as no member
   needs a relaunch.
-- Not in the first form: the dry run, the end date and the note. The end date and the note need
-  a new field in the roster record, and come with the step that acts on the date.
+- A temporary seat: `seat add --until <day> --note <text>`, shown by `member list`, which also
+  says once the day is over. Nothing is removed by itself: a person or the coordinator decides,
+  because a removal revokes the credential of a seat that may still be working.
+- Not yet built: the dry run.
 
 ## Where a seat's team is named
 

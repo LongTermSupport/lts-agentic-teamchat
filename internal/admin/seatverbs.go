@@ -56,7 +56,7 @@ func seatRemove(ctx context.Context, e Env, args []string) term.ExitCode {
 // kind the prefix's type, a seat that reads human text unless --human-text says not, and the
 // pool password, which is the credential `teamchat seat place-issued` places.
 func seatAddArgs(args []string) (string, []string, error) {
-	flags, err := parseFlags(args, []string{flagTeam, keyPrefix, keySeat, flagHumanText, keyAvoid})
+	flags, err := parseFlags(args, []string{flagTeam, keyPrefix, keySeat, flagHumanText, keyAvoid, keyUntil, keyNote})
 	if err != nil {
 		return "", nil, err
 	}
@@ -77,7 +77,7 @@ func seatAddArgs(args []string) (string, []string, error) {
 		}
 	}
 	flags[keyKind], flags[keyCredential] = p.Type, apply.CredPassword
-	out := flagList(flags, flagTeam, keyPrefix, keySeat, keyKind, flagHumanText, keyCredential, keyAvoid)
+	out := flagList(flags, flagTeam, keyPrefix, keySeat, keyKind, flagHumanText, keyCredential, keyAvoid, keyUntil, keyNote)
 	return apply.OpMemberAdd, out, nil
 }
 

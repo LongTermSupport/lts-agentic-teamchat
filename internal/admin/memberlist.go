@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
@@ -57,16 +58,33 @@ func memberList(_ context.Context, e Env, args []string) term.ExitCode {
 				lastSeen = proto.Int(at)
 			}
 		}
-		items = append(items, proto.Obj(
+		row := []proto.Member{
 			proto.M(keyHandle, proto.Str(handle)), proto.M("state", proto.Str(m.State)),
 			proto.M("enrolled_ms", enrolled), proto.M("last_active_ms", lastSeen),
-		))
+		}
+		items = append(items, proto.Obj(append(row, temporaryRow(m, sys.Host.Clock.Now())...)...))
 	}
 	doc := proto.Obj(
 		proto.M("v", proto.Int(wireMajor)), proto.M(flagTeam, proto.Str(team.String())),
 		proto.M(keyPrefix, proto.Str(prefix.String())), proto.M("members", proto.Arr(items...)),
 	)
 	return answer(e, string(doc.Compact())+"\n")
+}
+
+// temporaryRow is what a member list row adds for a temporary seat: its end date and note, and
+// for a date whether it is past.
+func temporaryRow(m apply.Member, now time.Time) []proto.Member {
+	var out []proto.Member
+	if m.Until != "" {
+		out = append(out, proto.M(keyUntil, proto.Str(m.Until)))
+	}
+	if m.Note != "" {
+		out = append(out, proto.M(keyNote, proto.Str(m.Note)))
+	}
+	if m.Until != "" {
+		out = append(out, proto.M("past", proto.Bool(m.Past(now))))
+	}
+	return out
 }
 
 // readRoster is the team's roster file, which teamchat-ctl must own; a team with none (never

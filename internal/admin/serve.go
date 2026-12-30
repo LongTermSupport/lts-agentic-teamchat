@@ -75,7 +75,7 @@ var argKeys = map[string][]string{
 
 // optionalArgKeys are the args an op takes beside argKeys' only when given: an add of the next
 // seat may name the seat parts it avoids (SPEC-seat-add S20).
-var optionalArgKeys = map[string][]string{apply.OpMemberAdd: {keyAvoid}}
+var optionalArgKeys = map[string][]string{apply.OpMemberAdd: {keyAvoid, keyUntil, keyNote}}
 
 // seatNext is the seat of an add whose number the child chooses (SPEC-seat-add S20).
 const seatNext = "next"
@@ -88,6 +88,8 @@ const (
 	keyPrefix     = "prefix"
 	keySeat       = "seat"
 	keyAvoid      = "avoid"
+	keyUntil      = "until"
+	keyNote       = "note"
 	keyKind       = "kind"
 	keyHumanText  = "human_text"
 	keyCredential = "credential"
@@ -267,6 +269,7 @@ func memberRequest(op string, args map[string]proto.Value) (apply.MemberRequest,
 	str(keyPrefix, &mr.Prefix)
 	str(keyKind, &mr.Kind)
 	str(keyCredential, &mr.Credential)
+	errs = append(errs, temporaryArgs(args, &mr))
 	if v, given := args[keyHumanText]; given {
 		if v.Kind() != proto.KindBool {
 			errs = append(errs, errors.New("human_text is not a boolean"))
@@ -289,6 +292,24 @@ func memberRequest(op string, args map[string]proto.Value) (apply.MemberRequest,
 		mr.Avoid = avoid
 	}
 	return mr, errors.Join(errs...)
+}
+
+// temporaryArgs reads an add's end date and note into mr, each only when given and valid.
+func temporaryArgs(args map[string]proto.Value, mr *apply.MemberRequest) error {
+	var errs []error
+	read := func(key string, valid func(string) bool, into *string) {
+		v, given := args[key]
+		switch {
+		case !given:
+		case v.Kind() != proto.KindString || !valid(v.Str()):
+			errs = append(errs, fmt.Errorf("%s is not valid", key))
+		default:
+			*into = v.Str()
+		}
+	}
+	read(keyUntil, apply.ValidUntil, &mr.Until)
+	read(keyNote, apply.ValidNote, &mr.Note)
+	return errors.Join(errs...)
 }
 
 // avoidList is an add's avoid: an array of at most apply.MaxAvoid distinct seat parts

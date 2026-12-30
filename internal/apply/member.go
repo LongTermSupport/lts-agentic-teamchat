@@ -15,6 +15,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
 	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
@@ -83,6 +86,32 @@ type MemberRequest struct {
 	Kind               string
 	HumanText          bool
 	Credential         string
+	// Until and Note are what an add records of a temporary seat (ValidUntil, ValidNote).
+	Until, Note string
+}
+
+// MaxNote is the longest note an add records, in bytes.
+const MaxNote = 200
+
+// untilLayout is an end date's one form.
+const untilLayout = "2006-01-02"
+
+// ValidUntil is whether s is an end date: a day of the calendar as 2026-01-31.
+func ValidUntil(s string) bool {
+	_, err := time.Parse(untilLayout, s)
+	return err == nil
+}
+
+// ValidNote is whether s is a note: one line of printable text, at most MaxNote bytes.
+func ValidNote(s string) bool {
+	return s != "" && len(s) <= MaxNote && utf8.ValidString(s) &&
+		strings.IndexFunc(s, func(r rune) bool { return !unicode.IsPrint(r) }) < 0
+}
+
+// Past is whether the member's end date is over at now: the day itself still counts, in UTC.
+// A member with no end date is never past.
+func (m Member) Past(now time.Time) bool {
+	return m.Until != "" && now.UTC().Format(untilLayout) > m.Until
 }
 
 // MaxAvoid is the most seat parts one `add --seat next` avoids (SPEC-seat-add S15).
@@ -419,7 +448,7 @@ func (r *run) start(ctx context.Context, req MemberRequest, h string) error {
 		if seat, numbered := mustHandle(h).SeatNumber(); numbered {
 			f.Counters[req.Prefix] = max(f.Counters[req.Prefix], int64(seat))
 		}
-		m = Member{State: MemberClaimed, Kind: req.Kind, HumanText: req.HumanText, SinceMS: r.now()}
+		m = Member{State: MemberClaimed, Kind: req.Kind, HumanText: req.HumanText, SinceMS: r.now(), Until: req.Until, Note: req.Note}
 		r.note("member " + h + " claimed")
 	case OpMemberRetire:
 		m.State, m.SinceMS = MemberRetired, r.now()
