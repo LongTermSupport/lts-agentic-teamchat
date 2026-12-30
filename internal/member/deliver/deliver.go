@@ -28,6 +28,7 @@ const (
 	itemPing    = "ping"
 	itemNotice  = "notice"
 	itemTimeout = "timeout"
+	itemMail    = "mail"
 )
 
 // Item is one pending item and what renders it: the verdict of its event (nil for a restored
@@ -43,6 +44,9 @@ type Item struct {
 	// first line of the message it replies to and of its thread root; "" for one not held. Nil
 	// quotes nothing.
 	Quote func(event string) string
+	// Image is the path of the human's image the member fetched for the session, or ImageRefused
+	// the proto.Image* reason it was not (issue 151); both "" for a post that is no image.
+	Image, ImageRefused string
 }
 
 // Timeout is a TIMEOUT's account: the ping it is about (none for a question's reminder), and
@@ -66,15 +70,27 @@ type Facts struct {
 	// ForgeHolds are the held fetches among the team's items, told once each: trailing facts that
 	// make a delivery of their own.
 	ForgeHolds []proto.ForgeHold
-	Gap        bool
+	// NotGiven are the refused messages this session answers for, named once each: trailing
+	// facts that make a delivery of their own.
+	NotGiven []proto.NotGiven
+	Gap      bool
 	// GapSinceMS and GapUntilMS are the gap's times when known, both 0 when not.
 	GapSinceMS, GapUntilMS int64
 	Stopped                bool
 	// NoReceipt are the sends that went the team's receipt_warn_s limit with no receipt: trailing
 	// facts that make a delivery of their own.
 	NoReceipt []proto.NoReceipt
-	Receipts  []state.Sent
-	Holds     func(ids []string, rows []state.SentKey) bool
+	// MailWaiting are the room seat's notices for the acting coordinator, at most a delivery's cap:
+	// trailing facts that make a delivery of their own.
+	MailWaiting []proto.MailWaiting
+	// MailUnread is the room seat's count of mail it has not taken, a number alone: it rides in a
+	// delivery that is made anyway and makes none of its own.
+	MailUnread int
+	Receipts   []state.Sent
+	Holds      func(ids []string, rows []state.SentKey) bool
+	// Demoted is whether the seat is now a worker of the team: a `role` bounce among its
+	// receipts says it is no longer the coordinator (Plan 00002 Task 1.8b).
+	Demoted bool
 }
 
 // Built is one delivery: the fitted Delivery and its Text, empty when there is nothing to
@@ -135,20 +151,20 @@ func Build(t paths.TeamID, self string, items []Item, f Facts, from Namer, nonce
 	out := Built{Failed: m.failed}
 	entries, held := holdable(m.entries, f.Holds)
 	d := proto.Delivery{
-		Team: t.String(), Answered: f.Answered, HeldBack: f.HeldBack, ForgeHolds: f.ForgeHolds, NotShown: m.notShown, Gap: f.Gap, GapSinceMS: f.GapSinceMS, GapUntilMS: f.GapUntilMS, Stopped: f.Stopped,
-		NoReceipt: f.NoReceipt, Pending: len(m.unfetched) + len(held),
+		Team: t.String(), Answered: f.Answered, HeldBack: f.HeldBack, ForgeHolds: f.ForgeHolds, NotGiven: f.NotGiven, NotShown: m.notShown, Gap: f.Gap, GapSinceMS: f.GapSinceMS, GapUntilMS: f.GapUntilMS, Stopped: f.Stopped,
+		NoReceipt: f.NoReceipt, MailWaiting: f.MailWaiting, MailUnread: f.MailUnread, Pending: len(m.unfetched) + len(held),
 	}
 	for _, r := range entries {
 		d.Entries = append(d.Entries, r.entry)
 	}
-	lines, keys := receiptLines(t, f.Receipts)
+	lines, keys := receiptLines(t, f.Receipts, f.Demoted)
 	d.Receipts = lines
 	var unfetched []string
 	for _, r := range held {
 		unfetched = append(unfetched, r.ids...)
 	}
 	unfetched = append(unfetched, m.unfetched...)
-	if len(d.Entries) == 0 && len(d.Answered) == 0 && len(d.HeldBack) == 0 && len(d.ForgeHolds) == 0 && len(d.NotShown) == 0 && len(d.NoReceipt) == 0 && !d.Gap && !d.Stopped {
+	if len(d.Entries) == 0 && len(d.Answered) == 0 && len(d.HeldBack) == 0 && len(d.ForgeHolds) == 0 && len(d.NotGiven) == 0 && len(d.NotShown) == 0 && len(d.NoReceipt) == 0 && len(d.MailWaiting) == 0 && !d.Gap && !d.Stopped {
 		out.Left = unfetched
 		return out, nil
 	}
@@ -200,7 +216,7 @@ func holdable(entries []ranked, holds func([]string, []state.SentKey) bool) ([]r
 
 // receiptLines are rows as the STATUS section's lines, each addressee by its handle, and their
 // keys; a row whose addressee is no agent of team t has no line (status shows it).
-func receiptLines(t paths.TeamID, rows []state.Sent) ([]proto.ReceiptLine, []state.SentKey) {
+func receiptLines(t paths.TeamID, rows []state.Sent, demoted bool) ([]proto.ReceiptLine, []state.SentKey) {
 	server := paths.ServerName(t)
 	var (
 		lines []proto.ReceiptLine
@@ -211,7 +227,10 @@ func receiptLines(t paths.TeamID, rows []state.Sent) ([]proto.ReceiptLine, []sta
 		if !ok {
 			continue
 		}
-		lines = append(lines, proto.ReceiptLine{ID: r.ID, To: h.String(), State: r.State, Reason: r.Reason, Cause: r.Cause, Restart: r.Restart})
+		lines = append(lines, proto.ReceiptLine{
+			ID: r.ID, To: h.String(), State: r.State, Reason: r.Reason, Cause: r.Cause, Restart: r.Restart,
+			Demoted: demoted && r.State == proto.ReceiptBounced && r.Reason == proto.ReasonRole,
+		})
 		keys = append(keys, state.KeyOf(r))
 	}
 	return lines, keys
@@ -359,6 +378,7 @@ func entry(t paths.TeamID, self string, it Item, from Namer) (proto.Entry, bool)
 	case itemHuman:
 		h := it.Verdict.Human
 		e.Kind, e.From, e.Body, e.Revises = proto.KindHuman, s.name, h.Body, h.Revises
+		e.Image, e.ImageRefused = it.Image, it.ImageRefused
 		link(&e, proto.HumanLink(h), it.Quote)
 		r := it.Verdict.Relayed
 		if r == nil {
@@ -389,25 +409,49 @@ func entry(t paths.TeamID, self string, it Item, from Namer) (proto.Entry, bool)
 		if ping.Ref != "" && it.Verdict.Forge != nil {
 			e.Trust = it.Verdict.Forge.Trust()
 		}
+	case itemMail:
+		// The reader's text as data: no reply, no link, no verb (proto.Entry shows none for MAIL).
+		if !mailEntry(&e, s, *it.Verdict) {
+			return proto.Entry{}, false
+		}
 	case itemNotice:
 		e.Kind, e.From, e.Role = proto.KindNotice, s.name, s.role
 		noticeFields(&e, *it.Verdict, from)
 	case itemTimeout:
-		if it.Timeout == nil {
+		if !timeoutEntry(&e, it) {
 			return proto.Entry{}, false
-		}
-		// The key is the ping's or the question's event id, `~`, and the silent addressee.
-		if i := strings.IndexByte(p.ID, '~'); i >= 0 {
-			e.EventID = p.ID[:i]
-		}
-		e.Kind, e.Restored, e.Silent, e.Verb = proto.KindTimeout, false, it.Timeout.Silent, it.Timeout.Ping.Verb
-		if it.Timeout.Ping.Ref != nil {
-			e.Ref = *it.Timeout.Ping.Ref
 		}
 	default:
 		return proto.Entry{}, false
 	}
 	return e, true
+}
+
+// mailEntry fills e as a mail: the reader's text as data, no reply, no link, no verb (proto.Entry shows
+// none for MAIL). A verdict that is no delivery (a fetch again that found nothing to deliver) has no
+// words, and is never shown as a mail with none.
+func mailEntry(e *proto.Entry, s sender, v proto.Verdict) bool {
+	if v.MailBody == "" {
+		return false
+	}
+	e.Kind, e.From, e.Role, e.Body = proto.KindMail, s.name, s.role, v.MailBody
+	return true
+}
+
+// timeoutEntry fills e as a TIMEOUT; false for one with no account.
+func timeoutEntry(e *proto.Entry, it Item) bool {
+	if it.Timeout == nil {
+		return false
+	}
+	// The key is the ping's or the question's event id, `~`, and the silent addressee.
+	if i := strings.IndexByte(it.Pending.ID, '~'); i >= 0 {
+		e.EventID = it.Pending.ID[:i]
+	}
+	e.Kind, e.Restored, e.Silent, e.Verb = proto.KindTimeout, false, it.Timeout.Silent, it.Timeout.Ping.Verb
+	if it.Timeout.Ping.Ref != nil {
+		e.Ref = *it.Timeout.Ping.Ref
+	}
+	return true
 }
 
 // noticeFields are a NOTICE's event, subject and reason, or a carried item's account.
@@ -429,6 +473,8 @@ func noticeFields(e *proto.Entry, v proto.Verdict, from Namer) {
 	switch n.Event {
 	case proto.EventLeft:
 		e.Reason = n.Reason
+	case proto.EventSilent:
+		e.Reason, e.Detail = n.Reason, n.Silent
 	case proto.EventAdded, proto.EventRole:
 		e.Reason = n.Role
 	}

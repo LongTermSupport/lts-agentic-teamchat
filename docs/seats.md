@@ -1,0 +1,54 @@
+# Add or remove a seat
+
+Both commands are run by root on the homeserver host. An ordinary seat is not named in the team's
+declaration, so neither needs a declaration edited, approved or applied.
+
+## Add
+
+```
+teamchat-admin seat add --team <team> --prefix <repo>+<site>.<type>
+```
+
+It takes the next free seat of the prefix, issues a pool password and makes a seat that reads
+human text. `--seat N` names a number, `--human-text false` changes what it reads and
+`--avoid` passes over seat numbers, as for `member add`.
+
+The answer holds the credential. Pipe it to where the session runs:
+
+```
+teamchat-admin seat add ... | teamchat seat place-issued --checkout <checkout>
+```
+
+with whatever carries the pipe between the two, when they are two machines or containers. On a
+terminal the answer is shown once and cleared.
+
+Running `seat add` again takes the next number. If the credential did not reach the session,
+keep the seat and issue a new one with `teamchat-admin member reissue --team <team> --handle <handle>
+--credential password`.
+
+## A temporary seat
+
+`--until 2026-01-31` records the last day the seat is wanted and `--note "<one line>"` what it is
+for. `teamchat-admin member list --team <team> --prefix <repo>+<site>.<type>` shows both, and
+`"past":true` once that day is over (UTC). Nothing is removed by itself: a person, or the team's
+coordinator asking one, runs `seat remove`. A team's record holding either cannot be read by an
+earlier release, so do not go back to one while such a seat is recorded.
+
+## Remove
+
+```
+teamchat-admin seat remove --team <team> --handle <handle>
+```
+
+The seat leaves the team and its credential is revoked. `teamchat-admin member return` brings it
+back. With `--for-ever` it is retired and can never return.
+
+The coordinator is refused: change the declaration and run `team apply` first.
+
+A seat the declaration names is changed there: a parked LXC seat comes back at the next
+`lxc apply`.
+
+## A running session
+
+A session whose launcher writes it a desired file takes a seat added or removed while it runs.
+A session launched as no member of any team takes it at its next launch.

@@ -64,6 +64,24 @@ type IndexedQuestion struct {
 	Provisional    bool     `json:"-"`
 }
 
+// ThreadPosts counts the posts of question n's thread that the index still holds. It holds the
+// newest of the team's posts only, so it counts too few of a thread older than those, never too
+// many.
+func (x *QuestionIndex) ThreadPosts(n int64) int {
+	count := 0
+	for _, p := range x.posts.entries() {
+		if p.Q == n && p.T == postHumanThread {
+			count++
+		}
+	}
+	for _, a := range x.agents.entries() {
+		if a.Q == n {
+			count++
+		}
+	}
+	return count
+}
+
 // Waiting is A 10.4's waiting on a human: not closed, and a waiting post not yet answered.
 func (q IndexedQuestion) Waiting() bool { return !q.Closed && q.WaitingMs > 0 }
 
@@ -228,6 +246,43 @@ func (x *QuestionIndex) QuestionIn(id string, h Human) (n int64, known bool) {
 // AttachmentOf is the question the rules of A 10.4 would attach the post to (0 for none),
 // changing nothing.
 func (x *QuestionIndex) AttachmentOf(h Human) int64 { return x.attachment(h) }
+
+// UnansweredPosts are the ids of the human posts no agent post has answered: each question's, in
+// question order, then those attached to no question, oldest first. A question names its oldest
+// MaxUnanswered; beyond counts the newer ones, which the index holds a count of and no id.
+func (x *QuestionIndex) UnansweredPosts() (ids []string, beyond int64) {
+	for _, n := range x.numbers() {
+		if q, held := x.Question(n); held && !q.Redacted() {
+			ids = append(ids, q.Unanswered...)
+			beyond += q.UnansweredMore
+		}
+	}
+	for _, u := range x.Unattached() {
+		ids = append(ids, u.ID)
+	}
+	return ids, beyond
+}
+
+// BeyondQuestion is a question that counts more unanswered human posts than it names: N its
+// number, Last the newest it names (so every later post attached to it is unanswered too), More
+// how many it only counts.
+type BeyondQuestion struct {
+	N    int64
+	Last string
+	More int64
+}
+
+// UnansweredBeyond lists the held questions that count more unanswered human posts than they name,
+// in question order: the ones whose newest posts the index holds no id for (issue 154).
+func (x *QuestionIndex) UnansweredBeyond() []BeyondQuestion {
+	var out []BeyondQuestion
+	for _, n := range x.numbers() {
+		if q, held := x.Question(n); held && !q.Redacted() && q.UnansweredMore > 0 && len(q.Unanswered) > 0 {
+			out = append(out, BeyondQuestion{N: n, Last: q.Unanswered[len(q.Unanswered)-1], More: q.UnansweredMore})
+		}
+	}
+	return out
+}
 
 // Unattached are the human posts attached to no question that no agent post replied to,
 // oldest first, at most the newest 64 (QX6); the coordinator's own placed replies are applied.

@@ -240,7 +240,11 @@ func decodeArgFile[T any](v proto.Value, decode func([]byte) (T, error)) (T, err
 // serveSecure is RC1 on the staged server: the rev checked, then retire, revoke and lock, and
 // the roster event last.
 func serveSecure(ctx context.Context, o Opened, team declare.Team, a restoreArgs) Answer {
-	content, err := securedRoster(team, a)
+	armed, err := o.Armed()
+	if err != nil {
+		return failure(ClassFailed, "the host's failover switch: "+err.Error())
+	}
+	content, err := securedRoster(team, a, armed)
 	if err != nil {
 		return failure(ClassFailed, "the secured roster: "+err.Error())
 	}
@@ -266,8 +270,8 @@ func serveSecure(ctx context.Context, o Opened, team declare.Team, a restoreArgs
 
 // securedRoster is A's roster from the merged roster file, the team and the tar's rooms,
 // validated by A's decoder (RC1).
-func securedRoster(team declare.Team, a restoreArgs) (proto.Value, error) {
-	r, err := apply.DeriveRoster(a.roster, team)
+func securedRoster(team declare.Team, a restoreArgs, armed bool) (proto.Value, error) {
+	r, err := apply.DeriveRoster(a.roster, team, armed)
 	if err != nil {
 		return proto.Value{}, err
 	}
@@ -324,7 +328,7 @@ func (s *securing) checkRev(ctx context.Context, main string, rev int64) error {
 // deactivates it.
 func (s *securing) retire(ctx context.Context, a restoreArgs) error {
 	for _, h := range a.retire {
-		for _, room := range a.rooms.List() {
+		for _, room := range a.rooms.Known() {
 			if err := s.kick(ctx, h, room.Purpose, room.ID); err != nil {
 				return err
 			}

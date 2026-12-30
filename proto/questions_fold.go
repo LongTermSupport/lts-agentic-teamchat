@@ -188,6 +188,11 @@ func (x *QuestionIndex) count(v Verdict) foldResult {
 	}
 	x.roots[v.Event.ID] = c.N
 	x.trim(false, MaxOpenQuestions)
+	if rel := v.Content.Relation; rel.Kind == RelReply {
+		// A question opened with --re is a room reply to the post it answers: that post has its
+		// thread now, so it is not listed unattached any more.
+		x.unlist(rel.InReplyTo)
+	}
 	return counted
 }
 
@@ -333,10 +338,14 @@ func (x *QuestionIndex) attachedAfter(q *IndexedQuestion, id string, listed bool
 
 // linkBack is the link-back (A 10.3): a top-level reply to a human post attached to its
 // question, remembered as an agent post of it so that a reply to it attaches; it changes nothing
-// else. One that replies to a post not attached to its question is not counted.
+// else. One that replies to a post not attached to its question is not counted as an agent post
+// (a reply to it attaches nothing), but it answers a post listed as unattached, so it clears it
+// from that list (issue 159: the links teamchat writes name threads opened for any post).
 func (x *QuestionIndex) linkBack(v Verdict, q *IndexedQuestion) foldResult {
 	if e, ok := x.posts.get(v.Content.Relation.InReplyTo); !ok || e.Q != q.N {
-		return notCounted
+		// The index is role-blind by design: an agent's post folds whatever its role, as a plain
+		// reply to an unattached post does, so a link clears it the same way.
+		return x.unlist(v.Content.Relation.InReplyTo)
 	}
 	x.agents.add(AgentPost{ID: v.Event.ID, Q: q.N})
 	return counted
@@ -369,7 +378,15 @@ func (x *QuestionIndex) retitle(v Verdict) bool {
 // unattached, is not any more. A reply to a post that is attached, unknown or replied to
 // already counts for nothing.
 func (x *QuestionIndex) plainReply(r Relation) foldResult {
-	i := slices.IndexFunc(x.unattached, func(u UnattachedPost) bool { return r.Kind == RelThread && u.ID == r.InReplyTo })
+	if r.Kind != RelThread {
+		return notCounted
+	}
+	return x.unlist(r.InReplyTo)
+}
+
+// unlist takes post off the unattached list: counted when it was on it.
+func (x *QuestionIndex) unlist(post string) foldResult {
+	i := slices.IndexFunc(x.unattached, func(u UnattachedPost) bool { return u.ID == post })
 	if i < 0 {
 		return notCounted
 	}

@@ -102,7 +102,7 @@ func run(e cli.Env, inv cli.Invocation, d deps) term.ExitCode {
 		return exits.Write(e.Stderr, exits.New(exits.CodeUsage, nil, msgEvent))
 	}
 	if ev.op == wire.OpHookPreToolUse {
-		return say(e, preToolUse(e, d))
+		return sayVerdict(e, preToolUse(e, d))
 	}
 	r, err := client.Runtime(e.Getenv)
 	if err != nil {
@@ -117,24 +117,50 @@ func run(e cli.Env, inv cli.Invocation, d deps) term.ExitCode {
 // ask sends the event's request to the link and is its answer; when the link refuses or does not
 // answer, the event's recovery text as additional context (which the events that take none drop).
 func (d deps) ask(e cli.Env, r paths.Run, ev event, args wire.HookArgs) hooktext.Answer {
+	return d.askVerdict(e, r, ev, args).answer
+}
+
+// linkAnswer is ask's answer and whether it is the link's own: given is false when the request
+// could not be made, the link did not answer, or it refused, so the answer is the recovery text and
+// not a verdict.
+type linkAnswer struct {
+	answer hooktext.Answer
+	given  bool
+}
+
+func (d deps) askVerdict(e cli.Env, r paths.Run, ev event, args wire.HookArgs) linkAnswer {
 	raw, err := json.Marshal(args)
 	if err != nil {
-		return hooktext.Empty()
+		return linkAnswer{answer: hooktext.Empty()}
 	}
 	deadline := d.clock.Boot() + wire.Deadline(ev.op, 0)
 	line, err := wire.Request{V: wire.Version, Op: ev.op, Kit: e.Digest, DeadlineMS: deadline.Milliseconds(), Args: raw}.Encode()
 	if err != nil {
-		return hooktext.Empty()
+		return linkAnswer{answer: hooktext.Empty()}
 	}
 	rep, answered := d.exchange(r, line, deadline)
 	switch {
 	case answered && rep.refused == "":
-		return hooktext.Answer{Line: rep.line}
+		return linkAnswer{answer: hooktext.Answer{Line: rep.line}, given: true}
 	case answered:
-		return hooktext.Context(ev.name, hooktext.Recovery(rep.refused))
+		return linkAnswer{answer: hooktext.Context(ev.name, hooktext.Recovery(rep.refused))}
 	}
 	recovery := client.ReadDown(r).Error(nil, d.clock.Boot()).Message
-	return hooktext.Context(ev.name, hooktext.Recovery(recovery))
+	return linkAnswer{answer: hooktext.Context(ev.name, hooktext.Recovery(recovery))}
+}
+
+// exitBlock is the exit Claude Code blocks the call on; any other failure lets the call run.
+const exitBlock = term.ExitCode(2)
+
+// sayVerdict prints a pre-tool-use answer. A locked seat's answer that cannot be written blocks.
+func sayVerdict(e cli.Env, a hooktext.Answer) term.ExitCode {
+	if !locked(e) {
+		return say(e, a)
+	}
+	if _, err := e.Stdout.Write(append(a.Line, '\n')); err != nil {
+		return exitBlock
+	}
+	return term.ExitOK
 }
 
 // say prints the answer and its newline; a failed write keeps exit 0, as every hook exit is.

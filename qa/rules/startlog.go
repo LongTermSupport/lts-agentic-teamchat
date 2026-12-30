@@ -26,6 +26,7 @@ var startPathFunctions = startPath(
 	linkPkg, "hooks.go: the hooks' answers, the first of which registers the session: a failure here is a seat that cannot receive",
 	"link.preToolUse", "link.serveHook", "link.countUnusable", "link.answerHook", "link.tellSession", "link.sessionStart",
 	"link.bareFrame", "link.prompt", "link.uncounted", "link.handover", "link.stop", "link.workLines", "link.floorLines",
+	"link.judgeCall", "link.liaisonMark",
 ).and(
 	linkPkg, "membership.go: the membership notice, told from the frame on",
 	"link.announceTeams", "link.announce", "link.holdNotice", "link.owedMembership", "link.recordTold", "link.tellFrame",
@@ -33,8 +34,11 @@ var startPathFunctions = startPath(
 	linkPkg, "opsignal.go: the operator's signal, told in the delivery loop's turn",
 	"link.queueSignal", "link.drainSignals", "link.notice", "link.noticeOf", "link.holdSignalErr", "link.signal", "link.owedSignalLines",
 ).and(
+	linkPkg, "verdictsource.go: the keeper's verdict as the link posts it: an unreadable verdict is returned, never only logged",
+	"readVerdict", "link.verdictSource",
+).and(
 	teamchatEnginePkg, "teams.go: the engine's add of a team: a seat whose team could not start must show it",
-	"Engine.Add", "Engine.load", "Engine.readBundle", "Engine.start",
+	"Engine.Add", "Engine.load", "Engine.readBundle", "Engine.start", "Engine.checkMailAlone",
 )
 
 // startPathFile is the files of one package that make up the start path, whose every function is
@@ -55,14 +59,14 @@ var startPathOutOfScopeFiles = []startPathFile{
 	},
 	{
 		pkg:    linkPkg,
-		names:  []string{"facts.go", "server.go", "proc.go", "parent.go", "stamp.go", "main.go"},
-		reason: "after the start: a hook's peer chain and its request server, the /proc reading, the keeper's pidfd, the log stamp and the command's wiring, which answer a request or return an error to their caller",
+		names:  []string{"facts.go", "server.go", "proc.go", "parent.go", "stamp.go", "main.go", "observe.go"},
+		reason: "after the start: a hook's peer chain and its request server, the /proc reading, the keeper's pidfd, the log stamp, the command's wiring and the hook observer's counting of outcomes, which answer a request, count or return an error to their caller",
 	},
 	{
 		pkg: teamchatEnginePkg,
 		names: []string{
-			"batch.go", "coalesce.go", "deliver.go", "deliverloop.go", "digest.go", "dropped.go", "engine.go", "failrecord.go", "firstcontact.go",
-			"forgeholdfact.go", "hookview.go", "outbox.go", "owe.go", "permalink.go", "points.go", "points_armed.go", "points_inert.go",
+			"alarm.go", "batch.go", "coalesce.go", "deliver.go", "deliverloop.go", "digest.go", "dropped.go", "engine.go", "failrecord.go", "firstcontact.go",
+			"forgeholdfact.go", "hookview.go", "listline.go", "mailnotice.go", "markup.go", "notgivenfact.go", "outbox.go", "owe.go", "permalink.go", "points.go", "points_armed.go", "points_inert.go",
 			"proof.go", "questionsend.go", "questionsverbs.go", "questionswrite.go", "receipts.go", "receiptwarn.go", "recv.go",
 			"refusal.go", "relay.go", "render.go", "reply.go", "report.go", "restart.go", "roster.go", "send.go", "sender.go",
 			"sentstatus.go", "serve.go", "status.go", "statuspace.go", "storewrite.go", "timeout.go",
@@ -73,7 +77,7 @@ var startPathOutOfScopeFiles = []startPathFile{
 
 // startPathFiles are the files the scope is read from.
 var startPathFiles = []startPathFile{
-	{pkg: linkPkg, names: []string{"link.go", "hooks.go", "membership.go", "opsignal.go", "owed.go"}},
+	{pkg: linkPkg, names: []string{"link.go", "hooks.go", "membership.go", "opsignal.go", "owed.go", "verdictsource.go"}},
 	{pkg: teamchatEnginePkg, names: []string{"teams.go"}},
 }
 
@@ -89,18 +93,18 @@ var startPathOutOfScope = startPath(
 ).and(
 	linkPkg, "hooks.go: a pure function of a hook's view or text, or the hook that ends the session, with no error to log",
 	"isHookOp", "answered", "hookEvent", "factsOf", "link.takeToken", "deref", "frameTeams", "stopDecision", "due", "totals", "pendingLine",
-	"failureLines", "digestOf", "link.refusals", "link.sessionEnd", "endReason", "told", "strOrEmpty",
+	"failureLines", "digestOf", "link.refusals", "link.sessionEnd", "endReason", "told", "strOrEmpty", "endJudged",
 ).and(
 	linkPkg, "membership.go: the held teams' diff and its memory, pure or in memory, with no error to log",
 	"link.onTeams", "link.noteFarewell", "link.setGeneration", "membership.snapshot", "link.changeNow", "framedCurrent", "newTold", "keepTold",
-	"diffMembership", "tellTeam", "diffGone", "newNonce",
+	"diffMembership", "tellTeam", "coordinatingFacts", "markDemoted", "diffGone", "newNonce",
 ).and(
 	linkPkg, "opsignal.go: the keeper's word that a signal is taken, a message sent with nothing to log",
 	"link.taken",
 ).and(
 	linkPkg, "owed.go: the debt's own bookkeeping, in memory, with no error to log",
 	"owed.session", "owed.taken", "owed.pending", "owed.restore", "cmpOr", "owed.unusableCounts", "owed.poke", "owed.take", "link.oweSession",
-	"link.oweUnusable",
+	"link.oweUnusable", "link.oweSecondClaude", "owed.secondClaude", "owed.takeSecond", "owed.restoreSecond",
 ).and(
 	teamchatEnginePkg, "teams.go: a team's removal and the engine's shutdown, where an error has nothing left to reach, or a pure view of a held team",
 	"held.shown", "held.pokeSender", "restoreHanded", "Engine.teamEnded", "Engine.Remove", "Engine.stop", "Engine.stopAndFlush", "Engine.drop", "droppedErr",

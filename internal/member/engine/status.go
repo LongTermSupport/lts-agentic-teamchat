@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -95,6 +96,22 @@ func (h *held) pending() int64 {
 	return n
 }
 
+// awaiting is how many items the store holds that were written to the session's socket and await
+// a delivery's proof: the items pending leaves out (issue 97).
+func (h *held) awaiting() int64 {
+	if h.store == nil {
+		return 0
+	}
+	ids := awaitingIDs(h.store)
+	n := int64(0)
+	for _, p := range h.store.Pending {
+		if ids[p.ID] {
+			n++
+		}
+	}
+	return n
+}
+
 // seatHolds is what the link holds the seat by, on the state goroutine (issue 112).
 func (e *Engine) seatHolds() []SeatHold {
 	if e.cfg.SeatHolds == nil {
@@ -125,6 +142,7 @@ func (e *Engine) publish() {
 	e.offerStatus(e.buildStatus())
 	e.tellTeams()
 	e.proofChanged()
+	e.armAlarm()
 }
 
 // buildStatus is status.json's content as it is now, its written_ms left for the write, and
@@ -164,7 +182,7 @@ func (e *Engine) buildStatus() state.Status {
 		rows = append(rows, state.StatusTeam{Team: id, Down: true, Delivery: state.DeliveryNone, Colour: teamColour(id, nil)})
 	}
 	return state.Status{
-		Run: e.cfg.Run, Desired: e.desired, UnusableHookStdin: e.unusable.HookStdin, UnusableHookLast: e.unusable.HookLast, Teams: rows,
+		Run: e.cfg.Run, Desired: e.desired, UnusableHookStdin: e.unusable.HookStdin, UnusableHookLast: e.unusable.HookLast, Teams: rows, SecondClaude: e.secondShown(),
 	}
 }
 
@@ -191,7 +209,7 @@ func sameState(a, b wire.State) bool {
 }
 
 func (e *Engine) statusRow(h *held, owed bool) state.StatusTeam {
-	row := state.StatusTeam{Team: h.id, Down: h.health.Down || owed, Delivery: e.cfg.Delivery, Live: e.liveLocked(), Pending: h.pending()}
+	row := state.StatusTeam{Team: h.id, Down: h.shown().Down || owed, Delivery: e.cfg.Delivery, Live: e.liveLocked(), Pending: h.pending(), Awaiting: h.awaiting()}
 	row.LiveGap = e.socketGapLocked()
 	row.Stalled = e.stall.stalled && row.Pending > 0
 	row.Member, row.Colour = h.member(), teamColour(h.id, h.health.Colour)
@@ -277,6 +295,8 @@ type teamView struct {
 	health  team.Health
 	counts  team.Counts
 	pending int64
+	// awaiting is the items written to the socket and awaiting a delivery's proof (issue 97).
+	awaiting int64
 	// mainRoom is the seat's main room id, "" while seat.json could not be read.
 	mainRoom string
 
@@ -289,12 +309,16 @@ type teamView struct {
 	answers   map[string][]answerNote
 	sending   []state.Sending
 	unsent    int64
+	// alarm is the liveness alarm's state as problems (alarm.go).
+	alarm []records.TeamProblem
 	// deliveries and deliveredItems are the team's turn counters (Plan 00008 D5).
 	deliveries, deliveredItems int64
 	// presence is each roster agent's presence as the homeserver answered status (A 6.6).
 	presence map[string]string
 	// kits is each member's highest kit seen since the link started (Plan 00267 C7).
 	kits map[string]int64
+	// second is the second Claude Code the link refused, nil for none (issue 183).
+	second *state.StatusSecondClaude
 }
 
 // The presence a member record shows beside the three Matrix names: none recorded, or the read
@@ -404,8 +428,10 @@ func (e *Engine) snapshot(only *paths.TeamID) ([]teamView, []paths.TeamID) {
 		v := teamView{
 			holds: e.seatHolds(), bundleErr: h.bundleErr,
 			id: id, tm: h.team, userID: h.userID, handle: h.handle(), mainRoom: h.anchors.MainRoom, health: h.shown(),
-			counts: h.counts, pending: h.pending(), pings: pings, answers: answers, unsent: h.unsent,
+			counts: h.counts, pending: h.pending(), awaiting: h.awaiting(), pings: pings, answers: answers, unsent: h.unsent,
 			seenTwice: h.seenTwice, deliveries: h.deliveries, deliveredItems: h.deliveredItems,
+			second: e.secondShown(),
+			alarm:  e.alarmProblems(),
 		}
 		if h.store != nil {
 			v.sending = slices.Clone(h.store.Outbox.Sending)
@@ -439,7 +465,7 @@ func teamRecords(v teamView, delivery string, live bool, liveGap string) []recor
 	}
 	tr := records.Team{
 		Team: v.id, Name: v.id.String(), Handle: v.handle, Role: v.health.Role, Trust: trustUnverified,
-		Delivery: delivery, Live: live, LiveGap: liveGap, Pending: v.pending, Down: v.health.Down || v.health.Stopped != "" || len(v.holds) > 0,
+		Delivery: delivery, Live: live, LiveGap: liveGap, Pending: v.pending, Awaiting: v.awaiting, Down: v.health.Down || v.health.Stopped != "" || len(v.holds) > 0,
 		Counts: records.TeamCounts{
 			Ignored: v.counts.Ignored, Dropped: v.counts.Dropped, DroppedBy: droppedBy(v.counts), Unheard: v.counts.Unheard,
 			Gaps: v.counts.Gaps, Redacted: v.counts.Redacted, Unsent: v.unsent,
@@ -494,7 +520,38 @@ func teamProblems(v teamView) []records.TeamProblem {
 			Fix:  "log gh in as this seat's user (gh auth login --hostname github.com); this clears when the next forge check succeeds",
 		})
 	}
-	return out
+	if v.health.MailFault != "" {
+		out = append(out, records.TeamProblem{
+			What: "the room seat cannot read its mail, and takes none until it can: " + v.health.MailFault,
+			Fix:  "have the owner check that the roster names this seat as the room seat; this clears when the next read finds where its mail begins",
+		})
+	}
+	if v.second != nil {
+		out = append(out, secondProblem(*v.second))
+	}
+	return append(out, v.alarm...)
+}
+
+// secondProblem is the refusal of a second Claude Code (issue 183) as a problem with its next
+// step: only the run's first Claude Code conversation receives deliveries, and when that has
+// ended nothing in the run does, so only a new run mends it.
+func secondProblem(s state.StatusSecondClaude) records.TeamProblem {
+	// The count is a floor: the link writes it at the first refusal and each power of ten.
+	times := "at least " + strconv.FormatInt(s.Count, 10) + " times"
+	if s.Count == 1 {
+		times = "at least once"
+	}
+	pid := "pid " + strconv.Itoa(s.PID)
+	if s.FirstGone {
+		return records.TeamProblem{
+			What: "a second Claude Code (" + pid + ") was refused, " + times + ", and the first Claude Code has ended: nothing in this run receives deliveries",
+			Fix:  "start the seat in a new run; a second Claude Code is never taken into a run that had a first",
+		}
+	}
+	return records.TeamProblem{
+		What: "a second Claude Code (" + pid + ") was refused, " + times + ": only the first Claude Code conversation of this run receives deliveries",
+		Fix:  "work in the first Claude Code's terminal, or end it and start the seat once in a new run",
+	}
 }
 
 // bundleCause is the reason seat.json did not read, as the problem's text says it, "" for none.
@@ -526,7 +583,10 @@ func memberRecords(v teamView, roster proto.Roster, server string) []records.Rec
 		if !found {
 			p = presenceUnknown
 		}
-		m := records.Member{Team: v.id, Handle: hd.String(), Role: roster.Members[id].Role, Present: p == presenceOnline, Presence: p}
+		m := records.Member{
+			Team: v.id, Handle: hd.String(), Role: roster.Members[id].Role, Present: p == presenceOnline, Presence: p,
+			Nickname: roster.Members[id].Nickname,
+		}
 		if kit, seen := v.kits[id]; seen {
 			m.Kit = &kit
 		}

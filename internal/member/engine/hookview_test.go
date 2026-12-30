@@ -225,6 +225,40 @@ func TestOnTeamsIsToldEachChange(t *testing.T) {
 	}
 }
 
+// Plan 00002 Task 1.8a: whom a seat stands in for, and that the primary is returning, reach OnTeams
+// beside the role, each change told once, and the hook view's team carries them for the frame.
+func TestOnTeamsIsToldWhoASeatStandsInFor(t *testing.T) {
+	seen := &teamsSeen{}
+	w := newWorldWith(t, state.DeliveryWait, func(c *Config) { c.OnTeams = seen.record }, func(*Engine) {})
+	a := tid(t, "alpha")
+	w.held(a)
+	primary := "repo.2+site.podman"
+	lead := team.Health{Role: proto.RoleCoordinator, Verified: true}
+	w.e.SetHealth(a, lead)
+	lead.StandingFor = &primary
+	w.e.SetHealth(a, lead)
+	lead.Returning = true
+	w.e.SetHealth(a, lead)
+	got := seen.all()
+	role := TeamRole{Team: a, Role: proto.RoleCoordinator, Handle: "repo.1+site.podman", Current: true}
+	standing := role
+	standing.StandingFor = primary
+	returning := standing
+	returning.Returning = true
+	want := [][]TeamRole{{}, {{Team: a, Handle: "repo.1+site.podman"}}, {role}, {standing}, {returning}}
+	if len(got) != len(want) {
+		t.Fatalf("told %+v", got)
+	}
+	for i := range want {
+		if !slices.Equal(got[i], want[i]) {
+			t.Fatalf("told %d: %+v, want %+v", i, got[i], want[i])
+		}
+	}
+	if ht := w.hookView().Teams[0]; ht.StandingFor != primary || !ht.Returning {
+		t.Fatalf("the hook view's team %+v", ht)
+	}
+}
+
 // 15a major 3: the hook-stdin count reaches status.json and status's runtime record.
 func TestTheUnusableCountsReachStatus(t *testing.T) {
 	first := state.UnusableHook{Event: state.HookStop, Reason: state.UnusableJSON, Bytes: 7}
@@ -302,5 +336,61 @@ func TestHookTeamSaysWhetherALiaisonIsActive(t *testing.T) {
 	f.notices.set(r)
 	if w.hookTeam(ops).LiaisonActive {
 		t.Fatal("a parked liaison reads as active")
+	}
+}
+
+// Plan 00024 Task 1.6: the hooks' view says this seat is a team's comms room seat only when the team's
+// VERIFIED roster names it so. A bundle that claims the kind while the roster does not, a roster that
+// names another seat, and a roster not verified this run all frame no room seat: the frame is the one
+// place the seat is told what to do, and it takes the server's word, not the file's.
+func TestHookTeamSaysWhetherTheRosterNamesTheSeatTheRoomSeat(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	r := coordinatorRoster(ops)
+	f := w.sendingUnder(ops, w.newStore(ops), r)
+	w.local(func() { w.e.teams[ops].commsKind = proto.KindRoomSeat })
+	if w.hookTeam(ops).RoomSeat {
+		t.Fatal("a bundle that says room seat, with a roster that names none, frames a room seat")
+	}
+	r.Comms.RoomSeat = agent(ops, 3)
+	f.notices.set(r)
+	if w.hookTeam(ops).RoomSeat {
+		t.Fatal("a roster naming another seat frames this one as the room seat")
+	}
+	r.Comms.RoomSeat = agent(ops, 1)
+	f.notices.set(r)
+	if !w.hookTeam(ops).RoomSeat {
+		t.Fatal("a verified roster naming this seat does not frame it as the room seat")
+	}
+	w.local(func() { w.e.teams[ops].commsKind = "" })
+	if !w.hookTeam(ops).RoomSeat {
+		t.Fatal("the room seat is not the roster's, with no bundle kind")
+	}
+	f.notices.mu.Lock()
+	f.notices.verified = false
+	f.notices.mu.Unlock()
+	if w.hookTeam(ops).RoomSeat {
+		t.Fatal("a roster not verified this run frames a room seat")
+	}
+}
+
+// Plan 00024 Task 1.6: the seat is locked from the add on by its bundle's kind, before any roster
+// names it, so no call of its passes while its team is not yet verified.
+func TestTheHookViewLocksARoomSeatByItsBundle(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	a := tid(t, "alpha")
+	w.mailSeat(a, proto.KindRoomSeat)
+	w.held(a)
+	if !w.hookTeam(a).RoomSeatLocked {
+		t.Fatal("a room seat's bundle does not lock it")
+	}
+}
+
+func TestTheHookViewLocksNoOrdinarySeat(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	a := tid(t, "alpha")
+	w.held(a)
+	if w.hookTeam(a).RoomSeatLocked {
+		t.Fatal("an ordinary seat is locked")
 	}
 }

@@ -56,11 +56,11 @@ func parse(data []byte, team paths.TeamID, nowMS int64, path string) ([]Record, 
 			bad(errors.New("not a record"))
 			continue
 		}
-		if err := Validate(r, team, nowMS); err != nil {
+		if err := Validate(r, team); err != nil {
 			bad(err)
 			continue
 		}
-		recs = append(recs, r)
+		recs = append(recs, Clamp(r, nowMS))
 	}
 	slices.SortStableFunc(recs, cmpRecords)
 	if over := len(recs) - MaxRecords; over > 0 {
@@ -112,7 +112,7 @@ func Append(root *homefs.Root, seat paths.Seat, team paths.TeamID, nowMS int64, 
 // appendWith is Append reading the file through load.
 func appendWith(load loader, root *homefs.Root, seat paths.Seat, team paths.TeamID, nowMS int64, add ...Record) (added bool, aside string, err error) {
 	for _, r := range add {
-		if err := Validate(r, team, nowMS); err != nil {
+		if err := Validate(r, team); err != nil {
 			return false, "", fmt.Errorf("failures: refusing to write a record: %w", err)
 		}
 	}

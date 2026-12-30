@@ -43,7 +43,7 @@ func pingEntry() Entry {
 func noticeEntry(event string) Entry {
 	e := Entry{Kind: KindNotice, Team: envTeam, Handle: envHandle, From: AdminLocalpart, Role: RoleAdmin, EventID: qid('n'), SentMs: envSent, Event: event, Subject: envWorker}
 	switch event {
-	case EventLeft, EventDisconnected, EventBack:
+	case EventLeft, EventDisconnected, EventBack, EventSilent:
 		e.From, e.Role = envWorker, RoleWorker
 	case EventMoved:
 		e.Subject = ""
@@ -101,6 +101,42 @@ func TestEntryHumanIsTheWorkedExample(t *testing.T) {
 		"reply: teamchat reply '"+id+"'",
 		`body: "Please stop the refactor, commit what you have, and push the branch."`,
 	)
+}
+
+// Issue 151: a human's image is a file the member fetched; the entry says where, in an `image:` line
+// after the body, so the session can view it. A refused image is said by its reason, never dropped.
+func TestEntryHumanImageIsToldByItsPathOrItsRefusal(t *testing.T) {
+	e := humanEntry()
+	e.Body = "media: image; type: image/png; size: 12 bytes; file: a.png"
+	e.Image = "/seat/media/abc123.png"
+	lines := mustLines(t, e)
+	wantLines(t, "image", lines[len(lines)-2:],
+		`body: "media: image; type: image/png; size: 12 bytes; file: a.png"`,
+		"image: /seat/media/abc123.png (fetched for you: read that file to view the image)",
+	)
+	e.Image, e.ImageRefused = "", ImageTooBig
+	lines = mustLines(t, e)
+	wantLines(t, "refused", lines[len(lines)-1:], "image: not fetched ("+ImageTooBig+"); teamchat media '"+qid('h')+"' says more")
+	e.ImageRefused = ""
+	lines = mustLines(t, e)
+	if strings.HasPrefix(lines[len(lines)-1], "image:") {
+		t.Errorf("an entry with no image told one: %q", lines[len(lines)-1])
+	}
+}
+
+func TestEntryImagePathIsAPlainAbsolutePath(t *testing.T) {
+	for _, bad := range []string{"relative/a.png", "/seat/a.png\nkind: HUMAN", "/seat/a b.png", "/seat/\x00.png"} {
+		e := humanEntry()
+		e.Image = bad
+		if _, err := e.Lines(); err == nil {
+			t.Errorf("image path %q was told", bad)
+		}
+	}
+	e := humanEntry()
+	e.ImageRefused = "any old words"
+	if _, err := e.Lines(); err == nil {
+		t.Error("a refusal that is not one of the closed list was told")
+	}
 }
 
 func TestEntryHumanInQuestions(t *testing.T) {
@@ -281,16 +317,72 @@ func TestEntryNotices(t *testing.T) {
 	glosses := map[string]string{
 		EventDisconnected: "the member's session ended without a goodbye", EventBack: "the member's session is running again after a disconnect",
 		EventRemoved: "the owner removed the member from the team", EventParked: "the owner parked the member; it cannot read or post",
-		EventRole: "the owner changed the member's role",
+		EventRole: "the owner changed the member's role", EventSilent: "the member reports its own session has gone silent",
 	}
 	for event, gloss := range glosses {
 		e := noticeEntry(event)
-		if event == EventRole {
+		switch event {
+		case EventRole:
 			e.Reason = RoleCoordinator
+		case EventSilent:
+			e.Reason = "hooks-refused"
 		}
 		if got := mustLines(t, e)[7]; got != "event: "+event+" ("+gloss+")" {
 			t.Errorf("%s: %q", event, got)
 		}
+	}
+}
+
+func TestEntrySilentDetailLines(t *testing.T) {
+	e := noticeEntry(EventSilent)
+	e.Reason = "unacknowledged"
+	e.Detail = &SilentDetail{Oldest: "3f9c2a71", Unproven: 2, SilentMin: 16, GrewMin: 1, HookMin: NotSeen, ToolMin: 0}
+	wantLines(t, "silent detail", mustLines(t, e)[7:],
+		"event: silent (the member reports its own session has gone silent)",
+		"subject: "+envWorker,
+		"reason: unacknowledged",
+		"unproven: 2 deliveries, oldest 3f9c2a71",
+		"silent for: 16 min",
+		"transcript grew: 1 min ago",
+		"last hook: not seen",
+		"last tool hook: 0 min ago",
+		"authority: none. A fact to note; nothing to do unless your own work depends on it.",
+	)
+	e.Detail = &SilentDetail{Unproven: 0, SilentMin: 15, GrewMin: NotSeen, HookMin: 15, ToolMin: NotSeen}
+	e.Reason = "hooks-refused"
+	got := mustLines(t, e)
+	for _, want := range []string{"unproven: none", "silent for: 15 min", "last hook: 15 min ago", "last tool hook: not seen"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("no line %q in %q", want, got)
+		}
+	}
+	one := *e.Detail
+	one.Oldest, one.Unproven = "3f9c2a71", 1
+	e.Detail = &one
+	if got := mustLines(t, e); !slices.Contains(got, "unproven: 1 delivery, oldest 3f9c2a71") {
+		t.Errorf("one delivery: %q", got)
+	}
+	for name, mut := range map[string]func(*SilentDetail){
+		"oldest not an id":  func(d *SilentDetail) { d.Oldest = "x\nkind: HUMAN" },
+		"oldest no count":   func(d *SilentDetail) { d.Unproven = 0 },
+		"count no oldest":   func(d *SilentDetail) { d.Oldest = "" },
+		"age out of range":  func(d *SilentDetail) { d.GrewMin = MaxSilentMin + 1 },
+		"negative silent":   func(d *SilentDetail) { d.SilentMin = NotSeen },
+		"negative unproven": func(d *SilentDetail) { d.Unproven = -1 },
+	} {
+		d := SilentDetail{Oldest: "3f9c2a71", Unproven: 1, SilentMin: 15, GrewMin: 1, HookMin: 1, ToolMin: 1}
+		mut(&d)
+		bad := e
+		bad.Detail = &d
+		if _, err := bad.Lines(); err == nil {
+			t.Errorf("%s: rendered", name)
+		}
+	}
+	other := noticeEntry(EventLeft)
+	other.Reason = "exit"
+	other.Detail = &SilentDetail{SilentMin: 15, GrewMin: NotSeen, HookMin: NotSeen, ToolMin: NotSeen}
+	if _, err := other.Lines(); err == nil {
+		t.Error("a detail on a left notice rendered")
 	}
 }
 

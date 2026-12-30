@@ -41,6 +41,12 @@ type held struct {
 	userID  string
 	anchors proto.Anchors
 	content map[string]proto.Verdict
+	// sinceWall is when the team was taken up, on the wall clock: a message refused before it is
+	// not named to the session.
+	sinceWall int64
+	// images are the outcomes of the images fetched for delivery, by event id (issue 151): kept
+	// from the fetch until the item is delivered or forgotten.
+	images map[string]imageOutcome
 	// quotes are the first lines of messages held before, kept after delivery (issue 129).
 	quotes  quoteCache
 	team    team.Team
@@ -101,6 +107,10 @@ type held struct {
 	recoveredUnder [sha256.Size]byte
 	// bundleErr is why seat.json did not read at the add, "" when it did: status names it.
 	bundleErr string
+	// commsKind is the kind of mail account seat.json said at the add, "" for an ordinary seat.
+	commsKind string
+	// aloneErr is why the one-team rule took the team down after its add, "" while it has not.
+	aloneErr string
 
 	// The flags sit together so the struct carries no padding; each is described above.
 	refused        bool
@@ -113,6 +123,9 @@ type held struct {
 // shown is the team's health as the sends and status read it: a send-side stop is a stop.
 func (h *held) shown() team.Health {
 	hl := h.health
+	if h.aloneErr != "" {
+		hl.Down, hl.DownCause = true, h.aloneErr
+	}
 	if hl.Stopped == "" {
 		hl.Stopped = h.sendStop
 	}
@@ -146,7 +159,7 @@ func (e *Engine) Add(ctx context.Context, t paths.TeamID, l *lock.SeatLock, remo
 		return errors.Join(fmt.Errorf("engine: the seat lock is not team %s's", t), l.Close())
 	}
 	h := &held{
-		id: t, duty: d, lock: l, content: map[string]proto.Verdict{}, answers: map[string][]answerNote{}, stopped: make(chan struct{}),
+		id: t, duty: d, lock: l, sinceWall: e.cfg.Clock.WallMS(), content: map[string]proto.Verdict{}, images: map[string]imageOutcome{}, answers: map[string][]answerNote{}, stopped: make(chan struct{}),
 		poke: make(chan struct{}, 1), waiting: map[string]chan sendResult{}, contact: make(chan struct{}),
 	}
 	var addErr error
@@ -160,6 +173,7 @@ func (e *Engine) Add(ctx context.Context, t paths.TeamID, l *lock.SeatLock, remo
 		Team: t, Seat: l.Seat(), Run: e.cfg.Run, Lock: l, RemovedUserIDs: removedUserIDs, Engine: e, Ends: e.ends,
 		Root: e.cfg.Root, Plain: e.cfg.Plain, FirstSessionStart: e.cfg.FirstSessionStart,
 		Clock: e.cfg.Clock, Log: e.cfg.Log, Receipts: e, Forge: e.cfg.Forge,
+		Verdict: e.cfg.Verdict,
 	})
 	return e.do(ctx, func() {
 		e.start(ctx, h, tm, newErr)
@@ -172,12 +186,20 @@ func (e *Engine) load(h *held) error {
 	if _, ok := e.teams[h.id]; ok {
 		return fmt.Errorf("engine: team %s is already held", h.id)
 	}
+	b, bundleErr := e.readBundle(h)
+	if bundleErr == nil {
+		h.commsKind = b.CommsKind
+	}
+	if err := e.checkMailAlone(h); err != nil {
+		e.logf("team %s: %v", h.id, err)
+		return err
+	}
 	w, err := state.NewStoreWriter(e.cfg.Root, h.lock)
 	if err != nil {
 		return fmt.Errorf("engine: team %s: %w", h.id, err)
 	}
 	h.writer = w
-	if b, bundleErr := e.readBundle(h); bundleErr != nil {
+	if bundleErr != nil {
 		h.bundleErr = bundleErr.Error()
 		e.logf("team %s: seat.json: %v", h.id, bundleErr)
 	} else {
@@ -486,4 +508,24 @@ func (e *Engine) EndTeams(ctx context.Context) ([]team.EndTeam, error) {
 		out = append(out, g.end)
 	}
 	return out, nil
+}
+
+// ErrMailAccountAlone is an add the engine refuses because it would put a mail account's team beside
+// another team: the engine of a comms seat, a mail account or the room seat, holds that one team
+// only, so the seat lives in a process of its own and an ordinary seat's engine is as it was.
+var ErrMailAccountAlone = errors.New("engine: a comms seat's engine holds that one team only")
+
+// checkMailAlone is the refusal of adding h, on the state goroutine: any other team held and either
+// side a mail account. Nothing is held for a refused add; the link shows it as a team that is down,
+// with this reason.
+func (e *Engine) checkMailAlone(h *held) error {
+	for id, o := range e.teams {
+		if o.removed || id == h.id || o.takenDown() {
+			continue
+		}
+		if h.isCommsSeat() || o.isCommsSeat() {
+			return fmt.Errorf("%w: team %s is not added beside team %s", ErrMailAccountAlone, h.id, id)
+		}
+	}
+	return nil
 }

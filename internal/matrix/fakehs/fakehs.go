@@ -87,6 +87,15 @@ type Options struct {
 	// Hold is a held sync's timeout: the channel fires when it has passed, and stop ends it
 	// early. nil is clock.System's Hold, a real timer.
 	Hold func(d time.Duration) (<-chan time.Time, func() bool)
+	// PresenceIdle is how long an online account may be silent before its presence reads
+	// unavailable, and PresenceOffline how much longer an unavailable one may be before it reads
+	// offline; both are the pinned homeserver's presence timers as the host renders them, and not yet
+	// proved against the real server (Plan 00002 Task 0.2). 0 leaves a presence as last set.
+	PresenceIdle, PresenceOffline time.Duration
+	// OnRequest, when set, is called with each HTTP request the server records, after it is
+	// recorded and outside the server's lock, so a test can wait for a request the code under
+	// test makes by the event and not by reading Requests in a loop. It must not block or panic.
+	OnRequest func(Request)
 }
 
 // Quirks are Tuwunel's departures from the Matrix specification, each a switch (SPEC M40).
@@ -195,6 +204,7 @@ type Server struct {
 	now           func() time.Time
 	hold          func(time.Duration) (<-chan time.Time, func() bool)
 	quirks        Quirks
+	presenceAging presenceTimers
 	regKey        string
 	salt          []byte
 	users         map[string]*user
@@ -236,10 +246,12 @@ func New(opts Options) *Server {
 		hold = clock.System().Hold
 	}
 	s := &Server{
+		web:           webState{onRequest: opts.OnRequest},
 		name:          opts.ServerName,
 		now:           now,
 		hold:          hold,
 		quirks:        opts.Quirks,
+		presenceAging: presenceTimers{idle: opts.PresenceIdle, offline: opts.PresenceOffline},
 		regKey:        hex.EncodeToString(randomBytes(32)),
 		salt:          randomBytes(16),
 		users:         map[string]*user{},
@@ -451,6 +463,7 @@ func (s *Server) routeTable() []route {
 		{http.MethodGet, roomPrefix + `/state`, s.fullState, authUser},
 		{http.MethodPut, roomPrefix + `/redact/([^/]+)/([^/]+)`, s.redact, authUser},
 		{http.MethodGet, roomPrefix + `/event/([^/]+)`, s.getEvent, authUser},
+		{http.MethodGet, roomPrefix + `/context/([^/]+)`, s.getContext, authUser},
 		{http.MethodPost, roomPrefix + `/receipt/([^/]+)/([^/]+)`, s.receipt, authUser},
 		{http.MethodGet, roomPrefix + `/messages`, s.messages, authUser},
 		{http.MethodGet, `/_matrix/client/v3/sync`, s.sync, authUser},

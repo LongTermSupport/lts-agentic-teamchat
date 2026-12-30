@@ -145,6 +145,9 @@ var HookEvents = []string{"session-start", "user-prompt-submit", "stop", "sessio
 // The history rooms.
 var historyRooms = []string{"main", roomQuestions}
 
+// roomMailOut is the comms out-room, which only verify names.
+const roomMailOut = "mail-out"
+
 var (
 	checkTeam      = &checker{validTeam, "--{} takes a team id"}
 	checkUser      = &checker{validUser, "--{} takes a user name"}
@@ -159,14 +162,20 @@ var (
 	checkList      = &checker{validList, "--{} takes a comma-separated list with no empty item"}
 	checkKind      = &checker{func(s string) bool { return slices.Contains(Kinds, Kind(s)) }, "--{} is one of ccy, lxc, host, other"}
 	checkRoom      = &checker{oneOf(historyRooms...), "--{} is main or questions"}
-	checkHistRoom  = &checker{oneOf(append([]string{"reports"}, historyRooms...)...), "--{} is main, questions or reports"}
-	checkAnswer    = &checker{proto.IsAnswerVerb, "--{} is one of ack, nack, done, blocked"}
-	checkBranch    = &checker{proto.ValidBranch, "--{} takes a branch name"}
-	checkRole      = &checker{oneOf(proto.RoleCoordinator, proto.RoleWorker), "--{} is coordinator or worker"}
-	checkEvent     = &checker{proto.ValidEventID, "<{}> is an event id: $ and 43 characters"}
-	checkEventFlag = &checker{proto.ValidEventID, "--{} takes an event id: $ and 43 characters"}
-	checkQ         = &checker{proto.ValidQuestion, "<{}> is a question as Q<n>, such as Q4"}
-	checkHook      = &checker{oneOf(HookEvents...), "<{}> is one of session-start, user-prompt-submit, stop, session-end, pre-tool-use"}
+	// checkVerifyRoom is verify's own: the sender of a declared mail channel verifies approvals in
+	// mail-out (Plan 00024), a room media and history do not read.
+	checkVerifyRoom = &checker{oneOf(append([]string{roomMailOut}, historyRooms...)...), "--{} is main, questions or mail-out"}
+	checkHistRoom   = &checker{oneOf(append([]string{"reports"}, historyRooms...)...), "--{} is main, questions or reports"}
+	checkAnswer     = &checker{proto.IsAnswerVerb, "--{} is one of ack, nack, done, blocked"}
+	checkBranch     = &checker{proto.ValidBranch, "--{} takes a branch name"}
+	checkRole       = &checker{oneOf(proto.RoleCoordinator, proto.RoleWorker), "--{} is coordinator or worker"}
+	checkEvent      = &checker{proto.ValidEventID, "<{}> is an event id: $ and 43 characters"}
+	checkEventFlag  = &checker{proto.ValidEventID, "--{} takes an event id: $ and 43 characters"}
+	// checkNoticeKind is mail-notice's kind: the closed table of what the room seat may say.
+	checkNoticeKind = &checker{oneOf(proto.MailNoticeKinds...), "<{}> is one of new, approval-needed, refused"}
+	checkLinkTarget = &checker{func(s string) bool { return proto.ValidEventID(s) || proto.ValidQuestion(s) }, "<{}> is an event id ($ and 43 characters) or a question as Q<n>"}
+	checkQ          = &checker{proto.ValidQuestion, "<{}> is a question as Q<n>, such as Q4"}
+	checkHook       = &checker{oneOf(HookEvents...), "<{}> is one of session-start, user-prompt-submit, stop, session-end, pre-tool-use"}
 )
 
 // The verbs' names that the code names.
@@ -178,6 +187,7 @@ const (
 	verbReport    = "report"
 	verbQuestions = "questions"
 	verbDropped   = "dropped"
+	verbBrief     = "brief"
 	// verbPermalink is not `link`, which names the link process the keeper starts.
 	verbPermalink = "permalink"
 )
@@ -201,6 +211,7 @@ const (
 	verbPlaceLXC    = "seat place-lxc"
 	verbSeatHandle  = "seat handle"
 	verbKitAssemble = "kit assemble"
+	verbKitPrune    = "kit prune"
 	verbSkillsCheck = "skills check"
 )
 
@@ -316,11 +327,11 @@ var table = []Verb{
 	},
 	{
 		Name: "close", Team: TeamOne, Agent: true, Args: []Arg{qsArg},
-		Does: "the coordinator closes questions with a quiet thread post (a note on stdin, if given; a stdin silent for 0.9 s is none) and retitles its own",
+		Does: "the coordinator closes questions with a quiet thread post (a note on stdin, if given; a stdin silent for 0.9 s is none) and retitles its own; run again after a timeout: a post still queued is answered queued, never posted twice",
 	},
 	{
 		Name: "reopen", Team: TeamOne, Agent: true, Args: []Arg{qArg},
-		Does: "the coordinator reopens a closed question with a quiet thread post (a note on stdin, if given; a stdin silent for 0.9 s is none) and retitles its own back",
+		Does: "the coordinator reopens a closed question with a quiet thread post (a note on stdin, if given; a stdin silent for 0.9 s is none) and retitles its own back; run again after a timeout: a post still queued is answered queued, never posted twice",
 	},
 	{Name: "retitle", Team: TeamOne, Agent: true, Args: []Arg{qArg}, Does: "the coordinator edits its own question's headline; the new headline on stdin"},
 	{
@@ -330,8 +341,8 @@ var table = []Verb{
 	},
 	{
 		Name: verbQuestions, Team: TeamMulti, Agent: true,
-		Flags: []Flag{{Name: "all"}, {Name: "waiting"}, {Name: "for", Value: "SEAT"}, {Name: "digest"}},
-		Does:  "the coordinator's open questions and the human replies not yet answered; --digest posts the waiting ones, each linked to its thread, to the reports room",
+		Flags: []Flag{{Name: "all"}, {Name: "waiting"}, {Name: "for", Value: "SEAT"}, {Name: "digest"}, {Name: "thread", Value: "Q<n>", check: checkQ}},
+		Does:  "the coordinator's open questions and the human replies not yet answered; --digest posts the waiting ones, each linked to its thread, to the reports room, or with --thread into that question's thread",
 		Notes: questionsNotes,
 	},
 	{
@@ -347,11 +358,21 @@ var table = []Verb{
 			"--since (and --until, else now) is the coordinator's read of every message in that window, the oldest --limit (100, at most 1000) closed by a window record naming the next page's --since; " +
 			"--shape gives each event of any type without its body: type, time, sender and role, relation, size",
 	},
-	{Name: "verify", Team: TeamOne, Agent: true, Args: []Arg{eventArg}, Flags: []Flag{{Name: "room", Value: "main|questions", check: checkRoom}}, Does: "re-fetches one event from the homeserver: its verified kind, sender, team, room, full text and SHA-256"},
+	{Name: "verify", Team: TeamOne, Agent: true, Args: []Arg{eventArg}, Flags: []Flag{{Name: "room", Value: "main|questions|mail-out", check: checkVerifyRoom}}, Does: "re-fetches one event from the homeserver: its verified kind, sender, team, room, full text and SHA-256"},
 	{
-		Name: verbPermalink, Team: TeamOne, Agent: true, Args: []Arg{eventArg},
-		Does: "the matrix.to link, for a human to open, of a message this member holds a record of: delivered to it, pending or dropped, a say or ping it sent to an agent, or a question it coordinates; its room from that record, the team's server as via",
+		Name: verbPermalink, Team: TeamOne, Agent: true, Args: []Arg{{Name: "event-id", Form: "<event-id>|Q<n>", check: checkLinkTarget}},
+		Does: "the matrix.to link, for a human to open, of a question by name (its thread's newest post), or of a message this member holds a record of: delivered to it, pending or dropped, a say or ping it sent to an agent, or a question it coordinates; its room from that record, the team's server as via",
 	},
+	{
+		// Not an agent verb yet: the shared skill names every agent verb and is at its size limit, and
+		// this verb is the room seat's alone. The room seat's own kit names it when that seat is built.
+		// A non-agent verb takes no team, and a room seat's engine holds the one team.
+		Name: "mail-notice", Team: TeamNone, Args: []Arg{eventArg, {Name: "kind", check: checkNoticeKind}},
+		Does: "the room seat's one post in main, that mail waits in mail-in: it names the mail-in event by its id and a kind " +
+			"(new, approval-needed, refused) and carries no words of its own; refused for any member that is not the room seat, " +
+			"for an event the team's reader account did not post in mail-in, and for an event already noticed",
+	},
+	{Name: "room-mcp", Does: "the comms room seat's MCP server on stdin and stdout, offering the mail notice as its one tool; started by the seat's launcher"},
 	{
 		Name: "media", Team: TeamOne, Agent: true, Args: []Arg{eventArg},
 		Flags: []Flag{{Name: "room", Value: "main|questions", check: checkRoom}, {Name: "out", Value: "PATH"}},
@@ -371,6 +392,11 @@ var table = []Verb{
 		Does:  "the items addressed to this member that it dropped (kept a week), each with its sender, reason and whether its bounce was posted; --since S the last S seconds; --redeliver ID fetches one again and, if it passes the trust checks (sender, schema, provenance; never stale, rate or budget), delivers it",
 	},
 	workVerb,
+	{
+		Name: verbBrief, Team: TeamOne, Agent: true,
+		Flags: []Flag{{Name: flagTo, Value: "N", Required: true}},
+		Does:  "the outgoing coordinator's hand-over (Plan 00009): one say to the incoming seat holding the goals read from stdin, this seat's open work rows and the open questions; nothing is sent unless every part was read, and a briefing over 4096 bytes is refused whole",
+	},
 	failuresVerb,
 	{Name: verbVersion, Agent: true, Does: "the binary's source digest (image-source-digest: the ccy image's source, so the host's and the image's builds of one teamchat source print one digest) and the record version it prints"},
 	{
@@ -421,6 +447,11 @@ var table = []Verb{
 		Name:  verbKitAssemble,
 		Flags: []Flag{{Name: "into", Value: valueDir, Required: true, check: checkDir}},
 		Does:  "assembles this build's host kit (program, plugin, hooks, skill, settings) into its own empty digest directory; run by the install play",
+	},
+	{
+		Name:  verbKitPrune,
+		Flags: []Flag{{Name: "root", Value: valueDir, check: checkDir}, {Name: "apply"}},
+		Does:  "lists the kits of the host's kit root with a verdict each (current, in use by named processes, the one step back kept to roll back to, or removable); with --apply it removes only the removable ones, under the root's lock; run by hand as root, never scheduled; processes in other mount namespaces are counted on stderr but not judged",
 	},
 	{
 		Name: verbSkillsCheck,

@@ -21,6 +21,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/health"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/reissue"
 	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
@@ -35,9 +36,11 @@ import (
 // Admin is the part of the matrix admin client the view calls; it calls only its reads.
 type Admin interface {
 	rooms.Client
+	matrix.Pager
 	Account(ctx context.Context, userID string) (matrix.Account, bool, error)
 	Devices(ctx context.Context, userID string) ([]matrix.Device, error)
-	LastActiveAgo(ctx context.Context, userID string) (time.Duration, bool, error)
+	Activity(ctx context.Context, userID string) (matrix.Activity, bool, error)
+	Presence(ctx context.Context, userID string) (string, bool, error)
 }
 
 // Input is what the view reads: the applied team, the roster file and the rooms record, and the
@@ -47,6 +50,9 @@ type Input struct {
 	Roster apply.RosterFile
 	Rooms  proto.RoomIDs
 	Now    func() time.Time
+	// Armed is the host's failover switch (Plan 00002 Task 4.9): the roster the view derives names
+	// the failover only while it is on, as the roster the host serves does.
+	Armed bool
 }
 
 // maxFile caps each of the three files.
@@ -106,6 +112,8 @@ type reader struct {
 	rooms  map[string]map[string]string
 	roster *proto.Roster
 	view   health.View
+	// rests is that the team is resting (resting.go), for a team that declares a standby.
+	rests bool
 }
 
 // Read is the team's view (VW1-VW6). Only a read the homeserver fails is an error.
@@ -114,7 +122,7 @@ func Read(ctx context.Context, a Admin, in Input) (health.View, error) {
 		return health.View{}, errors.New("view: no clock to date a member's last activity by")
 	}
 	r := &reader{a: a, in: in, server: in.Team.ServerName, rooms: map[string]map[string]string{}}
-	steps := []func(context.Context) error{r.memberships, r.lastActive, r.humans, r.watch, r.drift, r.questions}
+	steps := []func(context.Context) error{r.memberships, r.lastActive, r.presences, r.announces, r.verdicts, r.resting, r.humans, r.watch, r.drift, r.mirror, r.questions}
 	for _, step := range steps {
 		if err := step(ctx); err != nil {
 			return health.View{}, err
@@ -123,7 +131,27 @@ func Read(ctx context.Context, a Admin, in Input) (health.View, error) {
 	if p := in.Roster.Pending; p != nil {
 		r.view.Problems = append(r.view.Problems, pendingProblem(in.Team.ID, p))
 	}
+	r.view.Standby = r.standbyFacts()
 	return r.view, nil
+}
+
+// standbyFacts is the declared pair, who acts and whether either seat is gone, nil for a team that
+// declares no standby. It reads only the declaration and the roster file.
+func (r *reader) standbyFacts() *health.StandbyFacts {
+	team, f := r.in.Team, r.in.Roster
+	if len(team.Standbys) == 0 || team.Coordinator == "" {
+		return nil
+	}
+	gone := func(handle string) bool { return f.Members[handle].State != apply.MemberEnrolled }
+	standby := team.Standbys[0]
+	facts := &health.StandbyFacts{
+		Primary: team.Coordinator, Standby: standby, Acting: f.Coordinator,
+		PrimaryGone: gone(team.Coordinator), StandbyGone: gone(standby), Resting: r.rests, Returning: f.Returning,
+	}
+	if p := f.Pending; p != nil && p.Op == apply.OpFailoverSwitch && p.Switch != nil {
+		facts.Pending = failover.Switch{Demote: p.Switch.Demote, Promote: p.Switch.Promote}
+	}
+	return facts
 }
 
 func (r *reader) problem(what, fix string) {
@@ -227,27 +255,61 @@ func (r *reader) memberList() []status.Member {
 	return out
 }
 
-// lastActive dates each enrolled member's last activity (decision 3.1-a): its presence's
-// last_active_ago, which the homeserver refreshes while the member's link syncs, before the
-// view's clock. A member with none recorded keeps none; a failed read is the view's error.
+// lastActive says each enrolled member's activity (decision 3.1-a, issue 157). The homeserver
+// gives no last_active_ago while a member is active, so a member syncing now is active now and
+// has no last time; one gone idle has its presence's last_active_ago dated before the view's
+// clock; one with neither, or with none recorded, keeps neither. A failed read is the view's error.
 func (r *reader) lastActive(ctx context.Context) error {
 	nowMS := r.in.Now().UnixMilli()
 	for i, m := range r.view.Members {
 		if m.State != apply.MemberEnrolled {
 			continue
 		}
-		ago, found, err := r.a.LastActiveAgo(ctx, proto.UserID(m.Handle, r.server))
+		act, found, err := r.a.Activity(ctx, proto.UserID(m.Handle, r.server))
 		if err != nil {
 			return fmt.Errorf("view: the presence of member %s: %w", m.Handle, err)
 		}
 		if !found {
 			continue
 		}
+		if act.Now {
+			r.view.Members[i].ActiveNow = true
+			continue
+		}
+		if !act.AgoKnown {
+			continue
+		}
+		ago := act.Ago
 		at := nowMS - ago.Milliseconds()
 		if at <= 0 {
 			return fmt.Errorf("view: the presence of member %s says it was last active %s ago, before the epoch", m.Handle, ago)
 		}
 		r.view.Members[i].LastActiveMS = &at
+	}
+	return nil
+}
+
+// presences is the presence state of the declared coordinator and of each declared standby, for a
+// team that declares one: what the health tick judges a seat's absence and presence from. A seat
+// the homeserver has no presence for is left out, which the tick reads as unknown; a read it fails
+// is the view's error, so a tick that cannot read presence makes no switch.
+func (r *reader) presences(ctx context.Context) error {
+	team := r.in.Team
+	if len(team.Standbys) == 0 || team.Coordinator == "" {
+		return nil
+	}
+	for _, handle := range append([]string{team.Coordinator}, team.Standbys...) {
+		state, found, err := r.a.Presence(ctx, proto.UserID(handle, r.server))
+		if err != nil {
+			return fmt.Errorf("view: the presence of %s: %w", handle, err)
+		}
+		if !found {
+			continue
+		}
+		if r.view.Presence == nil {
+			r.view.Presence = map[string]string{}
+		}
+		r.view.Presence[handle] = state
 	}
 	return nil
 }
@@ -363,16 +425,21 @@ func (d *dry) note(roomID, what string) {
 
 // drift runs the rooms engine against the dry client (VW4).
 func (r *reader) drift(ctx context.Context) error {
-	if r.roster = r.derived(); r.roster == nil {
-		r.problem("the roster file does not make a valid roster", r.applyFix())
+	roster, err := r.deriveWhy()
+	if err != nil {
+		r.notDerived(err)
 		return nil
+	}
+	r.roster = roster
+	if err = r.kitsBehind(ctx); err != nil {
+		return err
 	}
 	d := &dry{Admin: r.a, purpose: map[string]string{}}
 	for _, room := range r.known() {
 		d.purpose[room.id] = room.purpose
 	}
 	team := rooms.Team{Server: r.server, Team: r.in.Team.ID.String(), Description: r.in.Team.Description, Colour: r.in.Team.Colour, Roster: *r.roster}
-	_, err := rooms.Converge(ctx, d, d, team, r.in.Rooms)
+	_, err = rooms.Converge(ctx, d, d, team, r.in.Rooms)
 	for _, w := range d.writes {
 		r.problem(w, r.applyFix())
 	}
@@ -389,13 +456,57 @@ func (r *reader) drift(ctx context.Context) error {
 	return nil
 }
 
+// kitsBehind is the problem for a declared channel that no run has made while apply would refuse it
+// for a member's kit, so it is never read as live.
+func (r *reader) kitsBehind(ctx context.Context) error {
+	if r.in.Team.Comms == (proto.Comms{}) || r.in.Rooms.MailIn != "" {
+		return nil
+	}
+	behind, err := apply.KitsBehind(ctx, r.a, r.in.Team, r.in.Roster, r.in.Rooms.Meta, r.in.Now())
+	if err != nil {
+		return fmt.Errorf("view: %w", err)
+	}
+	if len(behind) > 0 {
+		fix := "run each named seat on a current kit, or remove it from the team, then "
+		r.problem(apply.NotAppliedForKits(behind).Error(), fix+r.applyFix())
+	}
+	return nil
+}
+
 // derived is A's roster from the two files, nil when they do not make one.
 func (r *reader) derived() *proto.Roster {
-	roster, err := apply.DeriveRoster(r.in.Roster, r.in.Team)
+	roster, err := apply.DeriveRoster(r.in.Roster, r.in.Team, r.in.Armed)
 	if err != nil {
 		return nil
 	}
 	return &roster
+}
+
+// declarationRefused is whether apply refuses the files' roster. The refusal is reported by the
+// step that names it; a step that only stands down for it asks this, and has no error of its own.
+func (r *reader) declarationRefused() bool {
+	_, err := r.deriveWhy()
+	return err != nil
+}
+
+// deriveWhy is derived with the reason a roster is not made, for the caller that reports it.
+func (r *reader) deriveWhy() (*proto.Roster, error) {
+	roster, err := apply.DeriveRoster(r.in.Roster, r.in.Team, r.in.Armed)
+	if err != nil {
+		return nil, err
+	}
+	return &roster, nil
+}
+
+// notDerived is the problem for a roster that is not made. A team that declared the channel is told
+// that its approved declaration is not applied and why, so a refused one is never read as live.
+func (r *reader) notDerived(err error) {
+	if r.in.Team.Comms != (proto.Comms{}) {
+		r.problem("comms is approved, not applied: refused at apply, "+err.Error(),
+			"change the account the comms names (enrol it, unpark it or name another), then "+r.applyFix())
+		return
+	}
+	r.problem("the roster file does not make a valid roster", r.applyFix())
 }
 
 // questions checks the questions room item by item (VW5): the open coordinator joined, and the

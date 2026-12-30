@@ -5,6 +5,6 @@
   "teamchat.restart": {
     "v": 1,
     "target": "@myrepo.2+desk.podman:myteam.teamchat.internal",
-    "kit": 1
+    "kit": 2
   }
 }

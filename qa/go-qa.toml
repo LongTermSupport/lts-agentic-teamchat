@@ -42,3 +42,15 @@ for arch in amd64 arm64; do
   CGO_ENABLED=0 GOOS=linux GOARCH="${arch}" go build -trimpath -buildvcs=false -o /dev/null ./...
 done
 ''']
+
+# The project rules' own tests read files of other packages (the start-path scope table, the
+# declared scopes, the rule count), so a change outside qa/ can make a table stale. The module
+# tests above are narrowed to the changed packages in diff mode and skip them; this stage runs
+# them in every mode, as CI's rules job does. No -count: Go's test cache reruns them when a file
+# they read has changed.
+[[stage]]
+name = "rules-tests"
+phase = "runners"
+says = "the project rules' tests, run in every mode"
+fix = "Put each function the failing test names in the table it says, then run go -C qa test ./rules/"
+command = ["go", "-C", "qa", "test", "./rules/"]

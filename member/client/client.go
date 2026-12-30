@@ -135,6 +135,8 @@ func request(e cli.Env, inv cli.Invocation, op string, clk clock.Clock) (wire.Re
 		args = wire.VerifyArgs{Team: inv.Team, ID: inv.Args[0], Room: optionalFlag(inv, "room")}
 	case wire.OpPermalink:
 		args = wire.PermalinkArgs{Team: inv.Team, ID: inv.Args[0]}
+	case wire.OpMailNotice:
+		args = wire.MailNoticeArgs{Team: inv.Team, Event: inv.Args[0], Kind: inv.Args[1]}
 	case wire.OpMedia:
 		out, err := mediaOut(inv)
 		if err != nil {
@@ -147,7 +149,7 @@ func request(e cli.Env, inv cli.Invocation, op string, clk clock.Clock) (wire.Re
 			return wire.Request{}, 0, err
 		}
 	case wire.OpQuestions:
-		args = wire.QuestionsArgs{Team: inv.Team, All: inv.Has("all"), Waiting: inv.Has("waiting"), For: optionalFlag(inv, "for"), Digest: inv.Has("digest")}
+		args = wire.QuestionsArgs{Team: inv.Team, All: inv.Has("all"), Waiting: inv.Has("waiting"), For: optionalFlag(inv, "for"), Digest: inv.Has("digest"), Thread: optionalFlag(inv, "thread")}
 	case wire.OpDropped:
 		var err error
 		if args, err = droppedArgs(inv); err != nil {

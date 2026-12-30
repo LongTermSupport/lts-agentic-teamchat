@@ -147,28 +147,28 @@ Any rule: `.claude/hooks-daemon/bin/hooks-daemon explain-rule <ID>`. Any handler
 
 <hot-rules>
 Most often denied. ID: what is blocked - the fix.
-R-SECRET-BASH-MENTION: a Bash command whose text mentions a protected path - Use `.claude/hooks-daemon/bin/hooks-daemon secret-meta <path>` for metadata, or ask the user
+R-SECRET-BASH-MENTION: a Bash command whose text mentions a protected path - Use `.claude/hooks-daemon/bin/hooks-daemon secret-meta <path>`, as a command of its own, for metadata, or ask the user
 R-BASH-SAFE-MODE-PRELUDE-MISSING: a sequenced Bash invocation with no `set` safety prelude - Gate with `&&` or `|| exit 1`, or run the body in `bash -c 'set -euo pipefail; …'` -- a top-level `set -e` does not stop the command under the current Claude Code Bash tool
 R-SED-FILE-MODIFICATION: `sed` - Use the Edit tool (or parallel Haiku agents with Edit for bulk changes)
 R-PIPE-TO-TAIL: `| tail` - Capture full output with echd-capture (or a temp-file redirect), then read a bounded slice
 R-PIPE-TO-HEAD: `| head` - Capture full output with echd-capture (or a temp-file redirect), then read a bounded slice
 R-LINT-FAILURE: a written/authored file that fails its language's lint check - Fix the reported problems with Edit — do not re-Write the file from scratch
-R-SECRET-READ: Read/Write/Edit/NotebookEdit/Grep targeting a protected path - Use `.claude/hooks-daemon/bin/hooks-daemon secret-meta <path>` for metadata, or ask the user
-R-GH-PR-VIEW-NO-COMMENTS: `gh pr view` without `--comments` - Use --json with body and comments (--comments alone omits the body)
+R-SECRET-READ: Read/Write/Edit/NotebookEdit/Grep targeting a protected path - Use `.claude/hooks-daemon/bin/hooks-daemon secret-meta <path>`, as a command of its own, for metadata, or ask the user
+R-GH-PR-VIEW-NO-COMMENTS: `gh pr view` without `--json …comments` - Use --json with body and comments (--comments alone omits the body)
 R-SUBAGENT-CROSS-WORKTREE-WRITE: a subagent's Write/Edit/NotebookEdit into another checkout of its repository - Write only inside your own worktree; report any cross-branch need to the coordinator
 R-SUBAGENT-FULL-QA: a full-suite QA run inside a sub-agent (a declared `full_qa_patterns` command) - Run targeted QA on what you changed, commit, and hand the commit to the coordinator
-R-WRITE-OUTSIDE-PROJECT-ROOT: a write whose target is outside the repository root - Write it inside the repository — your session directory under `untracked/scratch/` for consumed, short-lived files; file anything worth keeping where git carries it
+R-WRITE-OUTSIDE-PROJECT-ROOT: a write whose target is outside the repository root - Write it inside the repository — your session directory under `untracked/scratch/ttl-24h/` for consumed, short-lived files; file anything worth keeping where git carries it
 </hot-rules>
 
 <enforced-handlers>
 Every other enforcing handler. key: what it blocks [its rule IDs]. A block message gives the rule's fix.
 absolute_path: `Read`/`Write`/`Edit` file_path requires absolute path [R-ABSOLUTE-PATH-REQUIRED]
-ancestry_preserving_merge: `git merge --squash` [R-GIT-MERGE-SQUASH R-GH-PR-MERGE-SQUASH R-GH-PR-MERGE-REBASE]
+ancestry_preserving_merge: `git merge --squash` [R-GIT-MERGE-SQUASH R-GH-PR-MERGE-SQUASH R-GH-PR-MERGE-REBASE R-GIT-REBASE-SQUASH R-GIT-COMMIT-SQUASH R-GIT-RESET-SQUASH R-GIT-MERGE-FF-DEFAULT R-GIT-PUSH-NON-MERGE-DEFAULT R-GIT-REAPPLY-DEFAULT R-GIT-PUSH-RELANDED-TOPIC R-FORGE-LINEAR-SETTING R-GH-API-DEFAULT-REF-WRITE]
 artifact_publish_blocker: publishing an artefact via the `Artifact` tool [R-ARTIFACT-PUBLISH]
 auto_approve_reads: a permission request for a tool that is not Read, Glob or Grep [R-PERMISSION-REQUEST-NON-READ-TOOL]
 auto_continue_stop: Stopping while the last QA tool run's own output indicated failure [R-STOP-QA-FAILURE R-STOP-TAUTOLOGICAL-QUESTION R-STOP-AFTER-TOOL-ERROR R-STOP-CONFIRMATION-QUESTION R-STOP-NO-REASON R-STOP-GOAL-LEDGER R-STOP-STAND-IN-MISSING]
 bash_safe_mode: a sequenced Bash invocation with no `set` safety prelude [R-BASH-SAFE-MODE-PRELUDE-MISSING]
-branch_creation_guard: creating a branch while the open work branches are past `branches.wip.cap` plus `wip.creation_grace` (at the cap itself it only warns) [R-BRANCH-WIP-CAP R-BRANCH-DORMANT R-BRANCH-PARKED-POOL R-BRANCH-MERGED-POOL]
+branch_creation_guard: creating a branch while the open work branches are past `branches.wip.cap` plus `wip.creation_grace` (it only warns below that point, so with a grace of 0 it denies at the cap) [R-BRANCH-WIP-CAP R-BRANCH-DORMANT R-BRANCH-PARKED-POOL R-BRANCH-MERGED-POOL R-BRANCH-SINGLE-BRANCH-MODE R-BRANCH-RESCUE-CAP]
 branch_reject_dispatch_gate: a branch-reject reviewer dispatch the gate cannot admit [R-BRANCH-REJECT-DISPATCH]
 branch_stop_guard: a stop that leaves a dirty worktree, unpushed commits or a merged branch behind [R-BRANCH-STOP-GUARD]
 branch_subagent_stop_guard: a stop that leaves a dirty worktree, unpushed commits or a merged branch behind [R-BRANCH-SUBAGENT-STOP-GUARD]
@@ -180,14 +180,15 @@ cron_subagent_stop_enforcer: a SubagentStop while a declared `persistent_crons` 
 curl_pipe_shell: `curl|wget ... | bash|sh|...` [R-CURL-PIPE-SHELL]
 daemon_location_guard: `cd`/`pushd` into `.claude/hooks-daemon/` [R-DAEMON-DIR-CD]
 dangerous_permissions: `chmod 777`/`chmod a+w`/`chmod o+w` [R-CHMOD-WORLD-WRITABLE]
-destructive_git: `git reset --hard` / `git reset --merge` [R-GIT-RESET-HARD R-GIT-CLEAN-FORCE R-GIT-CHECKOUT-DISCARD R-GIT-RESTORE R-GIT-STASH-DROP R-GIT-STASH-CLEAR R-GIT-PUSH-FORCE R-GIT-BRANCH-FORCE-DELETE R-GIT-COMMIT-AMEND R-GIT-CHECKOUT-FORCE R-GIT-SWITCH-FORCE R-GIT-REFLOG-EXPIRE R-GIT-GC-PRUNE-NOW R-GIT-FILTER-HISTORY R-GIT-PUSH-DELETE-REMOTE R-GIT-WORKTREE-REMOVE-FORCE R-GIT-WORKTREE-PRUNE-OTHER-SIDE R-GIT-EVACUATE-THEN-DESTROY R-GIT-DESTRUCTIVE-UNREADABLE]
+destructive_git: `git reset --hard` / `git reset --merge` [R-GIT-RESET-HARD R-GIT-CLEAN-FORCE R-GIT-CHECKOUT-DISCARD R-GIT-RESTORE R-GIT-STASH-DROP R-GIT-STASH-CLEAR R-GIT-PUSH-FORCE R-GIT-BRANCH-FORCE-DELETE R-GIT-COMMIT-AMEND R-GIT-CHECKOUT-FORCE R-GIT-SWITCH-FORCE R-GIT-REFLOG-EXPIRE R-GIT-GC-PRUNE-NOW R-GIT-FILTER-HISTORY R-GIT-PUSH-DELETE-REMOTE R-GIT-WORKTREE-REMOVE-FORCE R-GIT-WORKTREE-PRUNE-OTHER-SIDE R-GIT-EVACUATE-THEN-DESTROY R-GIT-META-WORKTREE-RAW R-GIT-REF-REWRITE R-GIT-DESTRUCTIVE-UNREADABLE]
+detached_head_commit_guard: a commit-producing git command (commit, merge, cherry-pick, revert, am, pull, rebase, update-ref HEAD, commit-tree feeding a ref) while the worktree's HEAD is detached; --dry-run and --help write no commit and are allowed [R-GIT-COMMIT-DETACHED-HEAD]
 dispatch_declaration: a `Task` dispatch prompt that declares no plan folder and no non-plan destination (strict mode) [R-DISPATCH-DECLARATION-MISSING]
 docs_qa_commit_gate: a git commit violates a block-level docs QA staged-tree check [R-DOCS-QA-COMMIT]
 docs_qa_edit: a documentation Write/Edit violates a block-level docs QA check [R-DOCS-QA-EDIT]
 error_hiding_blocker: an error-hiding pattern (bare except, || true, empty catch, result, _ := ..., ...) [R-ERROR-HIDING]
 failsafe_cron_blockage_suppressor: A delivered failsafe-cron tick, while the session is in the awaiting-human mode [R-FAILSAFE-CRON-SUPPRESSED R-FAILSAFE-CRON-BACKED-OFF R-DECLARED-CRON-SUPPRESSED]
-gh_issue_comments: `gh issue view` without `--comments` [R-GH-ISSUE-VIEW-NO-COMMENTS]
-gh_pr_comments: `gh pr view` without `--comments` [R-GH-PR-VIEW-NO-COMMENTS]
+gh_issue_comments: `gh issue view` without `--json …comments` [R-GH-ISSUE-VIEW-NO-COMMENTS]
+gh_pr_comments: `gh pr view` without `--json …comments` [R-GH-PR-VIEW-NO-COMMENTS]
 git_message_backtick: an unescaped backtick in a double-quoted git commit/tag message [R-GIT-MESSAGE-BACKTICK]
 git_stash: `git stash` / `git stash push` / `git stash save` [R-GIT-STASH-PUSH]
 github_auto_close_keywords: a GitHub closing keyword + issue reference in a git/gh message [R-GH-AUTO-CLOSE-KEYWORD]
@@ -216,9 +217,7 @@ remote_docs_provenance: a write into the remote-docs tree without valid provenan
 remote_docs_routing: a WebFetch of a URL this project already holds a fresh vendored copy of [R-REMOTE-DOCS-VENDORED-COPY]
 resume_guard: a SendMessage that would resume a stopped, cold agent at or above max_resume_tokens [R-RESUME-COLD-LARGE]
 root_recursion_guard: `grep -r`/`find`/`rg`/`du`/`ls -R`/... rooted at `/`, `/proc`, `/sys`, `/home`, `/root`, `~`, `$HOME` [R-ROOT-RECURSION-CATASTROPHIC]
-scratch_cap_guard: a command creating a directory tree under scratch while scratch is at its block cap [R-SCRATCH-CAP]
-scratch_keep_marker_guard: an agent creating, changing or removing a `.scratch-keep` marker [R-SCRATCH-KEEP-MARKER]
-scratch_unowned_entry: a new entry made directly in a scratch root, outside the session directory (only when `scratch.sweep.unowned_entry` is `block`) [R-SCRATCH-UNOWNED-ENTRY]
+scratch_unowned_entry: a new scratch entry that is not `ttl-<limit>/<unix time>-<name>`, or one already past its limit (unless `scratch.sweep.unowned_entry` is `advise` or `off`) [R-SCRATCH-UNOWNED-ENTRY]
 secret_file_guard: Read/Write/Edit/NotebookEdit/Grep targeting a protected path [R-SECRET-READ R-SECRET-BASH-MENTION R-SECRET-SCRIPT-AUTHOR]
 security_antipattern: `eval`, `exec`, `new Function`, `__import__`, `instance_eval`, `yaml.load` [R-SEC-CODE-INJECTION R-SEC-CMD-INJECTION R-SEC-DESERIALISATION R-SEC-XSS R-SEC-HARDCODED-CREDS R-SEC-UNSAFE-MEMORY]
 sed_blocker: `sed` [R-SED-FILE-MODIFICATION]

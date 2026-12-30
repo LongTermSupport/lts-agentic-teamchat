@@ -11,6 +11,7 @@ import (
 	"math/big"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
@@ -18,6 +19,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -57,6 +59,8 @@ type Config struct {
 	RemovedUserIDs []string
 	// Plain posts back at once, with no session to wait for.
 	Plain bool
+	// RoomSeatLocked is whether this seat's launcher locked it, without which mail-in is not read.
+	RoomSeatLocked bool
 	// FirstSessionStart is closed at the session's first SessionStart, which back waits for.
 	FirstSessionStart <-chan struct{}
 	// Log is link.log; nil discards.
@@ -70,6 +74,9 @@ type Config struct {
 	// Builder is QX1's builder of the question index; nil builds none, so a coordinator whose
 	// store holds no index at the position never has its questions room at the head.
 	Builder IndexBuilder
+	// Verdict is the keeper's model verdict for this run, state.ErrNoVerdict for none yet; the link
+	// posts it to the meta room (Plan 00003 Task 3.3). A nil Verdict posts none.
+	Verdict func() (*state.Verdict, error)
 }
 
 // Watcher is a source of seat directory changes.
@@ -78,6 +85,9 @@ type Watcher interface{ Changes() <-chan struct{} }
 var (
 	// errRestart starts the session again at once: the epoch moved, a freeze, a new pair.
 	errRestart = errors.New("teamsync: the session starts again")
+	// errMailMode ends a session that has found the seat is a mail account (Plan 00024 Task 1.12):
+	// Run goes on in mail mode, which syncs nothing.
+	errMailMode = errors.New("teamsync: the seat is a mail account")
 	// errUntrusted is a main room or roster the server will not give.
 	errUntrusted = errors.New("teamsync: the main room or its roster is missing or refused")
 )
@@ -105,6 +115,11 @@ type Team struct {
 	qfloor floorMarker
 	// savedRev is the roster rev last given to the engine's roster cache (n3d-D3).
 	savedRev int64
+	// commsKind is the mail account this seat is, once a bundle has said so; sticky, under mu.
+	commsKind string
+	// joinedWake is closed, and set nil, when a side room is next found joined; nil when no
+	// loop waits for it (sideWake), under mu.
+	joinedWake chan struct{}
 
 	// hmu guards health: the team goroutine sets it and noteForge, reached from the engine's
 	// worker goroutines (Refetch), sets ForgeLogin. Read it with healthNow, set it with setHealth.
@@ -129,9 +144,20 @@ type Team struct {
 	faulted *bounded[struct{}]
 	reports *sideRoom
 	meta    *sideRoom
-	flood   proto.Window
-	spent   spentChecks
-	freeze  freezeDetector
+	// mailIn is the room only the room seat tries (Plan 00024).
+	mailIn *sideRoom
+	flood  proto.Window
+	spent  spentChecks
+	freeze freezeDetector
+	// verdictHeld and verdictHeldSince are the verdict loop's hold on a word that posts only after
+	// it has held, and verdictLookAt its last look, all kept here so a session that ends and
+	// starts again within the hold does not start it over: a connection that drops every few
+	// seconds must not keep a below from ever being posted (carriedHold ends the hold after a
+	// longer gap). Only the verdict loop touches them, and a session's stop waits for its loop
+	// before the next session starts, so two loops never overlap.
+	verdictHeld      string
+	verdictHeldSince int64
+	verdictLookAt    int64
 	// budget is B 2.7.3's delivery budget, per (team, sender); factsNote the colour note said
 	// last.
 	budget    proto.Window
@@ -143,6 +169,22 @@ type Team struct {
 	// qres resolves the questions room's relations apart from main's, so a relation there
 	// naming a main event marks nothing unknown for main (QS6).
 	qres *resolver
+	// mres resolves the relations of mail-in's events: a room of its own, so a relation naming
+	// another room's event poisons nothing there.
+	mres *resolver
+	// mail is the counts of mail-in's refused events not yet told in the log.
+	mail mailLog
+	// mailPager is where the catch-up of the mail the cap held has got to: memory only, so a restart
+	// forgets it and the catch-up finds the mail again.
+	mailPager mailPager
+	// mailPages is how many pages of mail-in's history the catch-up reads in a pass.
+	mailPages int
+	// mailRefused holds the ids of mail-in events the intake refused or could not judge, so a mail met
+	// again (by the sync, then by the catch-up) is counted once; memory only, bounded.
+	mailRefused *bounded[struct{}]
+	// floorPages is how many pages of main's roster history one read of the room seat's floor goes
+	// back through (mailFloorPages by default); atomic because a test lets it go deeper while the team runs.
+	floorPages atomic.Int64
 	// judging is held while an answer, or a builder's page, is judged, written and committed
 	// (judgingHold).
 	judging chan struct{}
@@ -208,17 +250,48 @@ func New(cfg Config) (*Team, error) {
 		cfg.Jitter = cryptoJitter
 	}
 	l := newLogger(cfg.Log, cfg.Team)
-	return &Team{
-		cfg: cfg, log: l, res: newResolver(l), wake: make(chan struct{}, 1), qmoved: make(chan struct{}, 1), qres: newResolver(l),
+	t := &Team{
+		cfg: cfg, log: l, res: newResolver(l), wake: make(chan struct{}, 1), qmoved: make(chan struct{}, 1), qres: newResolver(l), mres: newResolver(l), mailPages: mailCatchUpPages,
 		pendingSaid: map[string]bool{}, markerSaid: map[string]bool{}, unheard: newBounded[struct{}](memorySize), faulted: newBounded[struct{}](memorySize),
-		reports: newSideRoom(proto.PurposeReports), meta: newSideRoom(proto.PurposeMeta),
+		reports: newSideRoom(proto.PurposeReports), meta: newSideRoom(proto.PurposeMeta), mailIn: newSideRoom(proto.PurposeMailIn),
 		flood: proto.Window{Times: map[string][]int64{}}, freeze: freezeDetector{clk: cfg.Clock},
 		onPoll: func(string) {}, onFilter: func(json.RawMessage) {}, onWait: func(time.Duration) {}, onReceiptWait: func(time.Duration) {},
 		onSideRoom: func(string, team.ReportsRoom) {}, readPair: bundle.ReadPair,
 		judging: make(chan struct{}, 1), onBuildEnd: func() {}, onBuildWait: func(time.Duration) {},
 		judge: func(j proto.Judge, v proto.Value) proto.Verdict { return j.Judge(v) },
 		pages: pageBound{size: pageSize, max: maxPages}, windowPages: maxWindowPages,
-	}, nil
+	}
+	// A seat whose bundle says it is a mail account is known as one from the start. A pair that
+	// cannot be read yet is not a verdict: Run reads it again at once and stops with its cause, and
+	// every read of a pair after this one (current) notes the kind again.
+	if p, err := t.readPair(cfg.Root, cfg.Seat); err == nil {
+		t.noteComms(p)
+	}
+	t.floorPages.Store(mailFloorPages)
+	t.mailRefused = newBounded[struct{}](memorySize)
+	return t, nil
+}
+
+// noteComms remembers the kind of mail account p's bundle names. It only ever sets: a mail account
+// whose bundle later goes missing, or is replaced by an ordinary one, stays a mail account for the
+// life of the team, so the engine never serves it the ordinary verbs on the strength of a gap.
+func (t *Team) noteComms(p bundle.Pair) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.noteCommsLocked(p)
+}
+
+func (t *Team) noteCommsLocked(p bundle.Pair) {
+	if k := p.Bundle.Bundle.CommsKind; k != "" {
+		t.commsKind = k
+	}
+}
+
+// CommsKind is the kind of mail account this seat is, "" for an ordinary seat; from memory.
+func (t *Team) CommsKind() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.commsKind
 }
 
 func cryptoJitter(d time.Duration) time.Duration {
@@ -239,6 +312,11 @@ func (t *Team) Wake() {
 
 // Run syncs the team until ctx ends or the engine removes it; a stop waits here for a Wake.
 func (t *Team) Run(ctx context.Context) error {
+	// A mail account (Plan 00024 Task 1.12) does not sync: it reads no main and no roster. The kind
+	// is the one New or an earlier read of the pair noted, so an ordinary seat pays no extra read.
+	if proto.IsMailKind(t.CommsKind()) {
+		return t.runMail(ctx)
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
 	defer wg.Wait()
@@ -252,9 +330,13 @@ func (t *Team) Run(ctx context.Context) error {
 	}
 	for {
 		err := t.session(ctx, &wg)
+		t.noteSessionEnd(ctx, err)
 		switch code, stop := stopCode(err); {
 		case ctx.Err() != nil || errors.Is(err, team.ErrRemoved):
 			return nil
+		case errors.Is(err, errMailMode):
+			// The pair that could not be read at New has been read, and it is a mail account's.
+			return t.runMail(ctx)
 		case errors.Is(err, errRestart):
 		case errors.Is(err, bundle.ErrTorn) || errors.Is(err, fs.ErrNotExist):
 			if !t.await(ctx) {
@@ -339,6 +421,18 @@ func (t *Team) stop(code string, err error) {
 	t.setHealth(func(h *team.Health) { h.Stopped, h.Verified = code, false })
 }
 
+// noteSessionEnd keeps in the health the error that ended a session and its time (Plan 00035
+// Task 2.2), so the first failure of a streak, which is neither down nor logged, can be read. A
+// session that ends because the run was cancelled or the team removed, or on a restart that was
+// asked for, ended with no error to say.
+func (t *Team) noteSessionEnd(ctx context.Context, err error) {
+	if err == nil || ctx.Err() != nil || errors.Is(err, team.ErrRemoved) || errors.Is(err, errRestart) {
+		return
+	}
+	cause, at := matrix.Cause(err), t.cfg.Clock.WallMS()
+	t.setHealth(func(h *team.Health) { h.SessionErr, h.SessionErrAtMS = cause, at })
+}
+
 // backoff is SY8's transient path: a wait of the streak's delay, which a Wake ends early, and
 // down once the streak is downAfter old.
 func (t *Team) backoff(ctx context.Context, err error) bool {
@@ -356,6 +450,7 @@ func (t *Team) backoff(ctx context.Context, err error) bool {
 		t.saidCause, t.saidAt = cause, now
 		t.setHealth(func(h *team.Health) { h.DownCause = cause })
 	}
+	t.fenceIfDue(now)
 	d := t.delay - t.cfg.Jitter(t.delay)
 	t.delay = min(2*t.delay, maxBackoff)
 	ch, stop := t.cfg.Clock.Hold(d)
@@ -370,6 +465,19 @@ func (t *Team) backoff(ctx context.Context, err error) bool {
 	return true
 }
 
+// fenceIfDue raises the fence once a failure streak that began at failStart is proto.FenceAfter
+// old, for a seat that leads while the roster declares a standby: its session is then told to
+// treat itself as not the coordinator (Plan 00002 Task 1.8c). The roles and facts it judges are
+// the last verified ones, which a failing sync leaves as they were.
+func (t *Team) fenceIfDue(now time.Duration) {
+	h := t.healthNow()
+	if h.Fenced || now-t.failStart < proto.FenceAfter || !h.Verified || !h.StandbyDeclared || !teamroles.IsCoordinator(h.Role) {
+		return
+	}
+	t.log.Printf("fenced: the sync has failed for %s while a standby is declared", proto.FenceAfter)
+	t.setHealth(func(h *team.Health) { h.Fenced = true })
+}
+
 // recovered ends a failure streak once an answer is handled.
 func (t *Team) recovered() {
 	t.authRetried = false
@@ -377,6 +485,10 @@ func (t *Team) recovered() {
 		return
 	}
 	t.failing = false
+	if t.healthNow().Fenced {
+		t.log.Printf("fence ended: a sync answer is handled")
+		t.setHealth(func(h *team.Health) { h.Fenced = false })
+	}
 	if t.healthNow().Down {
 		t.log.Printf("back up")
 		t.setHealth(func(h *team.Health) { h.Down, h.DownCause = false, "" })
@@ -416,6 +528,7 @@ func (t *Team) current() (*matrix.Client, bundle.Pair, error) {
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.noteCommsLocked(p)
 	if t.client != nil && reflect.DeepEqual(p, t.pair) {
 		return t.client, p, nil
 	}

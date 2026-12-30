@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -495,5 +496,76 @@ func TestRosterAndAddressees(t *testing.T) {
 	a.MainRoom = "!nothere:" + server
 	if _, err := Roster(t.Context(), w.client(t, worker), a); err == nil {
 		t.Fatal("a room that does not verify has a roster")
+	}
+}
+
+// rosterOf is a roster of the given humans and members, for the addressing tests.
+func rosterOf(humans []string, members map[string]proto.RosterMember) proto.Roster {
+	return proto.Roster{Humans: humans, Members: members}
+}
+
+// CoordinatorAddressees is the alarm's `to`: the open coordinator alone, and the humans only when the
+// subject is the coordinator or no open coordinator exists. Addressees does not special-case a probe
+// seat, and neither does it.
+func TestCoordinatorAddressees(t *testing.T) {
+	c, w, l, p, pk := user(coord), user(worker), user("myrepo.4+desk.podman"), user("myrepo.5+desk.podman"), user(parked)
+	alice, bob := user("alice"), user("bob")
+	members := func(coordParked bool) map[string]proto.RosterMember {
+		return map[string]proto.RosterMember{
+			c: {Role: proto.RoleCoordinator, Parked: coordParked}, w: {Role: proto.RoleWorker},
+			l: {Role: proto.RoleLiaison}, p: {Role: proto.RoleProbe}, pk: {Role: proto.RoleWorker, Parked: true},
+		}
+	}
+	noCoord := map[string]proto.RosterMember{w: {Role: proto.RoleWorker}, l: {Role: proto.RoleLiaison}}
+	for name, tc := range map[string]struct {
+		r    proto.Roster
+		self string
+		want []string
+	}{
+		"worker silent":                  {rosterOf([]string{bob, alice}, members(false)), w, []string{c}},
+		"liaison silent":                 {rosterOf([]string{bob, alice}, members(false)), l, []string{c}},
+		"probe silent":                   {rosterOf([]string{bob, alice}, members(false)), p, []string{c}},
+		"parked worker silent":           {rosterOf([]string{bob, alice}, members(false)), pk, []string{c}},
+		"coordinator silent":             {rosterOf([]string{bob, alice}, members(false)), c, []string{alice, bob}},
+		"coordinator parked":             {rosterOf([]string{bob, alice}, members(true)), w, []string{alice, bob}},
+		"parked coordinator is subject":  {rosterOf([]string{bob, alice}, members(true)), c, []string{alice, bob}},
+		"no coordinator":                 {rosterOf([]string{bob, alice}, noCoord), w, []string{alice, bob}},
+		"no humans, coordinator is self": {rosterOf(nil, members(false)), c, nil},
+		"no humans, no coordinator":      {rosterOf(nil, noCoord), w, nil},
+		"duplicate humans":               {rosterOf([]string{bob, alice, bob}, members(false)), c, []string{alice, bob}},
+		"self is a human":                {rosterOf([]string{bob, alice}, members(true)), alice, []string{bob}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := CoordinatorAddressees(tc.r, tc.self)
+			if len(got) != len(tc.want) {
+				t.Fatalf("CoordinatorAddressees = %v, want %v", got, tc.want)
+			}
+			for i := range got {
+				if got[i] != tc.want[i] {
+					t.Fatalf("CoordinatorAddressees = %v, want %v", got, tc.want)
+				}
+			}
+			if slices.Contains(got, tc.self) || !slices.IsSorted(got) || len(slices.Compact(slices.Clone(got))) != len(got) {
+				t.Fatalf("CoordinatorAddressees = %v: self present, unsorted or duplicated", got)
+			}
+		})
+	}
+}
+
+// Where an open coordinator other than the subject exists, the alarm's addressees are a strict subset
+// of Addressees: the humans are left out.
+func TestCoordinatorAddresseesIsASubsetOfAddressees(t *testing.T) {
+	c, w := user(coord), user(worker)
+	r := rosterOf([]string{user("alice"), user("bob")}, map[string]proto.RosterMember{
+		c: {Role: proto.RoleCoordinator}, w: {Role: proto.RoleWorker},
+	})
+	narrow, wide := CoordinatorAddressees(r, w), Addressees(r, w)
+	if len(narrow) >= len(wide) {
+		t.Fatalf("CoordinatorAddressees %v is not strictly narrower than Addressees %v", narrow, wide)
+	}
+	for _, id := range narrow {
+		if !slices.Contains(wide, id) {
+			t.Fatalf("%q is addressed by the alarm but not by Addressees %v", id, wide)
+		}
 	}
 }

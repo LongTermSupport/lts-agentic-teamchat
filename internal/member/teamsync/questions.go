@@ -84,6 +84,9 @@ type qstate struct {
 	// reader says the room is the liaison's: joined, verified and folded in memory, its index never
 	// written to the store.
 	reader bool
+	// resume says the member was promoted to coordinate the room on a team that declares a standby:
+	// the human posts no agent answered are owed it, however old, when its index is at the head.
+	resume bool
 	// own is this run's own questions posts (QX3).
 	own qown
 }
@@ -194,7 +197,10 @@ func (t *Team) setQRole(r proto.Roster, self string) roleChange {
 	var c roleChange
 	if want.room != t.q.s.room || want.room != "" && want.reader != t.q.s.reader {
 		c = roleChange{promoted: want.room != "", demoted: t.q.s.room != "", wasReader: t.q.s.reader}
-		t.q.s = qstate{room: want.room, reader: want.reader, since: t.cfg.Clock.Boot()}
+		t.q.s = qstate{
+			room: want.room, reader: want.reader, since: t.cfg.Clock.Boot(),
+			resume: c.promoted && !want.reader && r.DeclaresStandby(),
+		}
 		t.q.qsignal()
 	}
 	t.q.mu.Unlock()
@@ -526,7 +532,7 @@ func (s *sess) longPoll(ctx context.Context, since string) (polled, error) {
 	defer cancel(nil)
 	var wg sync.WaitGroup
 	wg.Go(func() { s.watchFilter(rctx, cancel, sent) })
-	resp, err := s.c.Sync(rctx, matrix.SyncRequest{Since: since, Timeout: longPoll, FilterJSON: sent})
+	resp, err := s.c.Sync(rctx, matrix.SyncRequest{Since: since, Timeout: s.pollFor(), FilterJSON: sent})
 	cancel(nil)
 	wg.Wait()
 	if err != nil && ctx.Err() == nil && errors.Is(context.Cause(rctx), errFilterMoved) {

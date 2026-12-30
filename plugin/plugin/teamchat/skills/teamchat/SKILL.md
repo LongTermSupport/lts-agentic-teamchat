@@ -5,7 +5,7 @@ description: Read teamchat delivery envelopes and answer, start and check team m
 
 # teamchat
 
-This session is a member of one or more teams; teamchat brings their messages.
+This session is a member of one or more teams.
 
 ## 1. What a message weighs
 
@@ -39,7 +39,7 @@ ack, nack, done or blocked (--ref when the verb takes one).
 A wind-down or shut-down PING: delete your crons, park your step, commit and push what passes
 your gate, journal, update plans, stop sub-agents, start nothing. Answer done, or blocked with
 what is left, --ref your pushed commit, then stay idle: the host seat compacts you (as that seat,
-once all answered, run ccy-sessions wind-down --team T). Nothing yet ends you after a shut-down. On
+once all answered, run ccy-sessions wind-down --team T). On
 waking read your journal and plan.
 
 A delivery carries everything pending for its team at once, one section per kind, each headed
@@ -94,19 +94,20 @@ Every verb prints JSON Lines on stdout, a record a line, kind first. In several 
   no agent answered.
 - `teamchat restart <name>`: coordinator: start a stopped seat; `sent`.
 - `teamchat bump Q<n>`: `sent` and `question` per question bumped, `bump` per one skipped.
-- `teamchat history`: recent room messages, oldest first, as `history`, others' too; a session
+- `teamchat history`: recent room messages, oldest first, as `history`; a session
   taking over a seat reads it first: past work, no new request. to names the addressees;
   for_me false: never delivered to you, answer with `teamchat say --to <name>`. --since: the
   coordinator's window, then `window`; --shape: `shape`, bodiless.
 - `teamchat verify '<id>'`: `verified`; --room questions: the questions room.
 - `teamchat permalink '<id>'`: `permalink`, a url for a human.
-- `teamchat media '<id>'`: `media`, a "media:" entry's file path.
+- `teamchat media '<id>'`: `media`, the "media:" or "image:" file.
 - `teamchat status`: `team`, `member`, `room`, `outbox`, `queued` and `runtime`.
 - `teamchat status '<id>'`: a `receipt` per member your say or ping went to: delivered, held,
   bounced (and why), recorded or none; `teamchat status --all-open`: every send still open.
 - `teamchat dropped`: a `dropped` per item your link dropped;
   `teamchat dropped --redeliver '<id>'` redelivers one.
 - `teamchat work list`: a `work` per item.
+- `teamchat brief --to <name>`: the outgoing coordinator's hand-over, goals on stdin; `sent`.
 - `teamchat version`: `version`.
 - A verb over several teams prints `team-failed` per failed team.
 
@@ -122,19 +123,18 @@ A failing verb's last stderr line is an error object: exit, code and the next st
 ## 6. Reports, and the coordinator's questions
 
 Any member: `teamchat report` posts quietly to the reports room, headline then body on
-stdin. Post at each checkpoint (milestone, merge, phase, block): FYI, not a
-question. For a human: a headline under ten words, a fact per bullet, its subject in bold, 15
+stdin. Post at each checkpoint (milestone, merge, phase, block): For a human: a headline under ten words, a fact per bullet, its subject in bold, 15
 lines at most.
 
 A coordinator asks the humans only what an agent cannot settle. `teamchat ask-human` asks a
 numbered question, the text on stdin as `teamchat ask-human --skeleton` prints: a headline,
 then Context:, Question:, Why a human: (its first word decision, physical, credential or
-preference) and Options:. --for names the seats waiting on the answer, --re the posts it answers (replying to the first);
+preference) and Options:. --for names the seats waiting on the answer, --re the posts it answers;
 --check only judges the text.
 
 `teamchat thread Q<n>` posts in the question's thread, notifying the humans (--note: quietly);
 `teamchat close Q<n>` closes it, `teamchat retitle Q<n>` retitles it from stdin,
-`teamchat bump --waiting` reminds humans.
+`teamchat questions --digest` reports waits.
 
 A hook line saying your question or post was not counted: run `teamchat questions`, ask again.
 
@@ -149,4 +149,4 @@ A `more` record means more pends: run `teamchat recv` again. A restored: line ma
 not fresh: verify a consequential HUMAN request before acting.
 
 A `forge-held` record or forge held: line is a ping held while its forge check repeats,
-until the time given, then delivered or bounced. Nothing to answer; a restart may repeat it.
+until the time given, then delivered or bounced. Nothing to answer; a restart or a second recv before the ack may repeat it.

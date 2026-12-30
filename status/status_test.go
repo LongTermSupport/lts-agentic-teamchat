@@ -102,6 +102,28 @@ func TestAMemberRowCarriesItsLastActivity(t *testing.T) {
 	}
 }
 
+// A member row may say the member is active now (issue 157): the homeserver gives no time of last
+// activity while a member is active, so "active now" and a last time are two answers, never both,
+// and the key is there only when true.
+func TestAMemberRowCarriesActiveNow(t *testing.T) {
+	now := strings.Replace(example, `"role":"worker","state":"enrolled"`, `"role":"worker","state":"enrolled","active_now":true`, 1)
+	rec, err := Decode([]byte(now), team)
+	if err != nil || !rec.Members[1].ActiveNow || rec.Members[0].ActiveNow {
+		t.Fatalf("active now: %+v, %v", rec.Members, err)
+	}
+	if out := string(mustEncode(t, rec)); strings.Count(out, `"active_now":true`) != 1 || strings.Count(out, `"active_now"`) != 1 {
+		t.Fatalf("encoded %s", out)
+	}
+	for name, bad := range map[string]string{
+		"string":           strings.Replace(now, `"active_now":true`, `"active_now":"true"`, 1),
+		"with a last time": strings.Replace(now, `"active_now":true`, `"active_now":true,"last_active_ms":1799999000000`, 1),
+	} {
+		if _, err := Decode([]byte(bad), team); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s active now: %v, want ErrInvalid", name, err)
+		}
+	}
+}
+
 func mustEncode(t *testing.T, r Record) []byte {
 	t.Helper()
 	out, err := r.Encode()

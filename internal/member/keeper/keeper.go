@@ -229,7 +229,7 @@ func production(e cli.Env, inv cli.Invocation) (Config, error) {
 		state = layout.State()
 	}
 	return Config{
-		Launch: l, Layout: layout, RuntimeParent: parent, Digest: e.Digest, Args: inv.Args,
+		Launch: l, Layout: layout, RuntimeParent: parent, Digest: e.Digest, Args: l.Words,
 		Env: e.Getenv, Cwd: cwd, Stdin: e.Stdin, Clock: clock.System(), Locks: lock.SystemClock(),
 		Runner: execx.OS{}, Execer: execx.OS{}, Starter: execx.OS{}, LinkCmd: linkCmd(state),
 		Proc: procStat{}, Pidfds: osPidfds{},

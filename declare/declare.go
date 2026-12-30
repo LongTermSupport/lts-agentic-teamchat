@@ -113,6 +113,12 @@ type Team struct {
 	URL         string
 	Humans      []string
 	Coordinator string
+	// Standbys are the seats that stand in for the coordinator (Plan 00002 Task 1.1): none, or one
+	// entry, never the coordinator itself.
+	Standbys []string
+	// Comms is the mail channel's three accounts (Plan 00024 Task 1.8), the zero value when the
+	// team declares none.
+	Comms proto.Comms
 	// Duties are the declared duty overrides by member handle, nil when the team declares none
 	// (PROPOSAL-seat-kinds.md); DutyOf is a member's duty.
 	Duties map[string]duty.Duty
@@ -121,7 +127,13 @@ type Team struct {
 	// Models are the model and effort each seat declares it runs, by member handle, nil when the
 	// team declares none (Plan 00003 Task 2.1).
 	Models map[string]SeatModel
-	Trust  proto.Forge
+	// Nicknames are the short labels a person reads in place of a seat's handle, by member handle,
+	// nil when the team declares none (Plan 00023). A label is never an address.
+	Nicknames map[string]string
+	// ReceiptSenders are, by member handle, the localpart of the account whose restart receipt
+	// counts for that seat (Plan 00013 D5), nil when the team declares none.
+	ReceiptSenders map[string]string
+	Trust          proto.Forge
 	// Colour is the colour override as stored hex (n3e-D4), empty when the team declares none.
 	Colour string
 	// ConnectionsPerSource is the most connections the team's terminator lets one source
@@ -389,7 +401,7 @@ func ValidRoute(s string) bool {
 
 var teamOptional = []string{
 	keyName, keyPurge, keyPort, keyServerName, keyDescription, keyNetworks, keyURL,
-	keyHumans, keyCoordinator, keyDuties, keyPolicy, keyModels, keyTrust, keyColour, keyCarriedFrom, keyConnectionsPerSource,
+	keyHumans, keyCoordinator, keyStandbys, keyComms, keyDuties, keyPolicy, keyModels, keyNicknames, keyReceiptSenders, keyTrust, keyColour, keyCarriedFrom, keyConnectionsPerSource,
 }
 
 // readTeam reads one team entry (DR3).
@@ -468,9 +480,13 @@ func readValues(t *Team, f fields, address string) error {
 		{keyURL, func(n node) error { t.URL, err = n.url(); return err }},
 		{keyHumans, func(n node) error { t.Humans, err = n.humans(); return err }},
 		{keyCoordinator, func(n node) error { t.Coordinator, err = n.coordinator(); return err }},
+		{keyStandbys, func(n node) error { t.Standbys, err = n.standbys(); return err }},
+		{keyComms, func(n node) error { t.Comms, err = n.comms(); return err }},
 		{keyDuties, func(n node) error { t.Duties, err = n.duties(); return err }},
 		{keyPolicy, func(n node) error { t.Policy, err = n.policy(t.Humans); return err }},
 		{keyModels, func(n node) error { t.Models, err = n.models(); return err }},
+		{keyNicknames, func(n node) error { t.Nicknames, err = n.nicknames(); return err }},
+		{keyReceiptSenders, func(n node) error { t.ReceiptSenders, err = n.receiptSenders(); return err }},
 		{keyTrust, func(n node) error { t.Trust, err = n.trust(); return err }},
 		{keyColour, func(n node) error { t.Colour, err = n.colour(); return err }},
 		{keyConnectionsPerSource, func(n node) error { t.ConnectionsPerSource, err = connectionsPerSource(n); return err }},
@@ -489,7 +505,16 @@ func readValues(t *Team, f fields, address string) error {
 	if err := checkDuties(t.Coordinator, t.Duties, f); err != nil {
 		return err
 	}
+	if err := checkStandbys(t.Coordinator, t.Standbys, t.Duties, f); err != nil {
+		return err
+	}
+	if err := checkComms(t.Comms, t.Coordinator, t.Standbys, t.Duties, f); err != nil {
+		return err
+	}
 	if err := checkModels(*t, f); err != nil {
+		return err
+	}
+	if err := checkReceiptSenders(t.Humans, t.ReceiptSenders, f); err != nil {
 		return err
 	}
 	if t.State != StatePresent {

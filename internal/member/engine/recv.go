@@ -74,7 +74,7 @@ type handout struct {
 
 // eligible is whether h's items can be handed out: held, not removed, with a store.
 func eligible(h *held, only *paths.TeamID) bool {
-	return !h.removed && !h.refused && h.store != nil && (only == nil || *only == h.id)
+	return !h.removed && !h.refused && !h.takenDown() && h.store != nil && (only == nil || *only == h.id)
 }
 
 func (e *Engine) plan(only *paths.TeamID) plan {

@@ -133,10 +133,63 @@ func TestFailuresPrintsRecordsOldestFirstFromAPlainHostProcess(t *testing.T) {
 	}
 }
 
-func TestFailuresNoRecordsIsExitZeroWithNoOutput(t *testing.T) {
+func TestFailuresNoRecordsInAReachedStoreIsExitZeroWithNoOutput(t *testing.T) {
 	w := newFailWorld(t)
+	w.record(w.state, "t1", failItemN(1), 10)
+	if code := w.run("--since", "20", "--all-members"); code != 0 || w.out.Len() != 0 {
+		t.Fatalf("exit %d with %q: %s", code, w.out.String(), w.stderr.String())
+	}
+	if !strings.Contains(w.stderr.String(), "reached 1 stores") {
+		t.Errorf("stderr %q does not say a store was reached", w.stderr.String())
+	}
+}
+
+// A record dated far ahead (a clock that stepped back) is printed read as now and named on stderr;
+// the exit stays 0, for the data is whole and only its time was bounded.
+func TestFailuresReadsARecordAheadOfTheClockAsNowAndSaysSo(t *testing.T) {
+	w := newFailWorld(t)
+	const planted = 4_000_000_000_000 // far past any clock this suite runs under
+	w.record(w.state, "t1", failItemN(1), planted)
+	if code := w.run("--since", "0", "--all-members"); code != 0 {
+		t.Fatalf("exit %d: %s", code, w.stderr.String())
+	}
+	got := w.lines()
+	if len(got) != 1 {
+		t.Fatalf("stdout %s, want the one record", w.out.String())
+	}
+	at, ok := got[0]["at_ms"].(float64)
+	if !ok || at <= 0 || at >= planted {
+		t.Fatalf("at_ms %v in %s, want the planted time read as now", got[0]["at_ms"], w.out.String())
+	}
+	if !strings.Contains(w.stderr.String(), "read as now") {
+		t.Errorf("stderr %q does not name the record read as now", w.stderr.String())
+	}
+}
+
+// A member that has never failed a delivery has a seat directory and no failures file: the host
+// reaches it and has nothing to print, which is exit 0, never the exit 3 of reaching no store.
+func TestFailuresASeatDirectoryWithNoFailuresFileIsExitZeroWithNoOutput(t *testing.T) {
+	w := newFailWorld(t)
+	if err := os.MkdirAll(filepath.Join(w.state, "t1"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if code := w.run("--since", "0", "--all-members"); code != 0 || w.out.Len() != 0 {
-		t.Fatalf("exit %d with %q", code, w.out.String())
+		t.Fatalf("exit %d with %q: %s", code, w.out.String(), w.stderr.String())
+	}
+	if !strings.Contains(w.stderr.String(), "reached 1 stores") {
+		t.Errorf("stderr %q does not say a store was reached", w.stderr.String())
+	}
+}
+
+// A host that reaches no store cannot say it has no failures: the exit is 3 and stderr names it,
+// so a caller reading only the exit code never takes it for a clean none.
+func TestFailuresReachingNoStoreIsExitThreeAndNamed(t *testing.T) {
+	w := newFailWorld(t)
+	if code := w.run("--since", "0", "--all-members"); code != 3 || w.out.Len() != 0 {
+		t.Fatalf("exit %d with %q, want 3 and no output: %s", code, w.out.String(), w.stderr.String())
+	}
+	if !strings.Contains(w.stderr.String(), "no member store was reached") {
+		t.Errorf("stderr %q does not name that no store was reached", w.stderr.String())
 	}
 }
 

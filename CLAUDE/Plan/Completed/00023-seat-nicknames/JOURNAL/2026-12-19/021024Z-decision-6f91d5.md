@@ -1,0 +1,5 @@
+## 02:10 · decision · — — Tasks 1.1, 2.1, 2.2 built: the shape, the roster key and the display name step
+
+Tasks 1.1, 2.1 and 2.2 are built, test first, each with its package tests passing: the declaration reads `nicknames` (a map by handle, as `duties` and `models` are, not a key on a member entry, which corrects the issue's first design comment), the roster member carries `nickname`, and a `nicknames` step of team apply sets the account's display name.
+
+Decided while building: the nickname is not gated, since a label decides no authority or routing. The one validator lives in the proto package, which the declaration uses. A nickname for a seat that is not a member, or whose account is gone, changes nothing and is no error. A removed nickname leaves the account's last label, because the admin API cannot say what the server's default would have been; a later task may set the handle back. Open: whether the pinned homeserver's setting that forbids a user setting their own display name also stops the admin API doing it; the fake models the API, not that setting, so it is checked on a real server before release.

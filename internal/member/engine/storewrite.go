@@ -43,6 +43,8 @@ func (e *Engine) heldFor(t paths.TeamID) (*held, error) {
 	switch {
 	case h == nil || h.removed:
 		return nil, team.ErrRemoved
+	case h.takenDown():
+		return nil, exits.New(exits.CodeUsage, &t, msgMailAlone, exits.Team(t))
 	case h.refused:
 		return nil, exits.New(exits.CodeStore, &t, msgStoreRefused, exits.Team(t))
 	}
@@ -163,9 +165,16 @@ func view(h *held, ids, relations []string, r proto.Roster) team.View {
 	for _, id := range relations {
 		related[id] = true
 	}
+	if s.MailMark != nil {
+		mark := *s.MailMark
+		v.MailMark = &mark
+	}
 	for _, p := range s.Pending {
 		if want[p.ID] {
 			v.SeenIDs[p.ID] = true
+		}
+		if p.Item == records.KindMail {
+			v.MailPending++
 		}
 	}
 	for _, l := range s.Ledger {
@@ -532,6 +541,9 @@ func addItems(s *state.Store, b team.Batch, now int64, absent bool) (map[string]
 		}
 		known[it.Pending.ID] = true
 		err := s.AddPending(p)
+		if err == nil && p.Item == records.KindMail && it.InOrder {
+			raiseMailMark(s, p)
+		}
 		switch {
 		case err == nil && p.ForgeUntil != 0:
 			// An unproven ping keeps no verdict, so it is re-fetched and checked again before it
@@ -666,11 +678,21 @@ func raiseFloors(s *state.Store, left []state.Pending) (state.Floor, bool) {
 	return after, !after.Equal(before)
 }
 
+// raiseMailMark keeps p, a mail just taken, as the store's mail mark when it is the newest one taken:
+// the mark never moves back, so mail taken out of order does not let an acknowledged one return.
+func raiseMailMark(s *state.Store, p state.Pending) {
+	if s.MailMark == nil || p.SentMS >= s.MailMark.MS {
+		s.MailMark = &state.MailMark{ID: p.ID, MS: p.SentMS}
+	}
+}
+
 // fromServer is whether p is an event the server handed, which a floor must keep fetchable; a
 // TIMEOUT is made by this member's clock and kept by the store alone, so a floor set by its time
-// would refuse an outage's events, sent before it was made, when the server returns.
+// would refuse an outage's events, sent before it was made, when the server returns. A mail row is
+// not counted either: mail-in's place is the catch-up's cursor in memory, and the store's floors are of
+// the rooms the sync position governs, so a floor named for mail-in is a store the schema refuses.
 func fromServer(p state.Pending) bool {
-	return p.Item != records.KindTimeout
+	return p.Item != records.KindTimeout && p.Item != records.KindMail
 }
 
 // wake ends every wait's sleep and pokes the delivery loop; on the state goroutine.

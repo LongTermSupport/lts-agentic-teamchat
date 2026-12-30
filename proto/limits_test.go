@@ -11,7 +11,7 @@ func TestDefaultLimitsAreA11(t *testing.T) {
 		SendPerMinute: 20, SendBurst: 10, RecvPerSenderMinute: 60, AckTimeoutS: 900,
 		HaltAckTimeoutS: 300, WindDownAckTimeoutS: 1800, HumanMaxAgeS: 86400, ReportPerHour: 6, DeliverPerSender: 10,
 		ReceiptWarnS: 600, HumanSettleS: 3, HumanCeilingS: 10, TypingCapS: 60, CoalesceQuietS: 2, CoalesceCeilingS: 10,
-		RestartReceiptS: 300,
+		RestartReceiptS: 300, LiaisonOfflineS: 600, LiaisonRelayS: 900, LiaisonHandoffS: 1800,
 	}
 	if DefaultLimits() != want {
 		t.Fatalf("DefaultLimits = %+v", DefaultLimits())
@@ -28,6 +28,7 @@ func TestLimitBoundsAreInclusive(t *testing.T) {
 		"report_per_hour": {1, 60}, "deliver_per_sender": {1, 60},
 		"receipt_warn_s": {60, 86400}, "human_settle_s": {1, 60}, "human_ceiling_s": {3, 300}, "typing_cap_s": {10, 600},
 		"coalesce_quiet_s": {1, 60}, "coalesce_ceiling_s": {2, 300}, "restart_receipt_s": {60, 3600},
+		"liaison_offline_s": {60, 3600}, "liaison_relay_s": {60, 3600}, "liaison_handoff_s": {60, 86400},
 	}
 	if len(bounds) != len(limitKeys) {
 		t.Fatalf("limitKeys has %d keys", len(limitKeys))

@@ -44,8 +44,8 @@ func TestQuestionsVerbsRequestBytes(t *testing.T) {
 		{[]string{"retitle", "Q4"}, "New headline\n", new("New headline"), wire.OpRetitle, `{"q":"Q4","team":null}`, 30 * time.Second},
 		{[]string{"bump", "--waiting"}, "", nil, wire.OpBump, `{"min_age_s":3600,"note":null,"qs":[],"team":null,"waiting":true}`, 30 * time.Second},
 		{[]string{"bump", "Q2", "Q3", "--note", "still?", "--min-age", "0"}, "", nil, wire.OpBump, `{"min_age_s":0,"note":"still?","qs":["Q2","Q3"],"team":null,"waiting":false}`, 30 * time.Second},
-		{[]string{"questions"}, "", nil, wire.OpQuestions, `{"all":false,"digest":false,"for":null,"team":null,"waiting":false}`, time.Minute},
-		{[]string{"questions", "--waiting", "--for", "repo.2", "--digest", "--all"}, "", nil, wire.OpQuestions, `{"all":true,"digest":true,"for":"repo.2","team":null,"waiting":true}`, time.Minute},
+		{[]string{"questions"}, "", nil, wire.OpQuestions, `{"all":false,"digest":false,"for":null,"team":null,"thread":null,"waiting":false}`, time.Minute},
+		{[]string{"questions", "--waiting", "--for", "repo.2", "--digest", "--all"}, "", nil, wire.OpQuestions, `{"all":true,"digest":true,"for":"repo.2","team":null,"thread":null,"waiting":true}`, time.Minute},
 	} {
 		w := newWorld(t)
 		w.stdin = strings.NewReader(tc.in)

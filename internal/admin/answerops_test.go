@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/health"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/restore"
 	"github.com/LongTermSupport/lts-agentic-teamchat/status"
@@ -58,6 +59,57 @@ func TestAnswerCarriesAViewANoticeAndTheMainRoom(t *testing.T) {
 				`{"handle":"` + sampleHandle + `","kind":"podman","role":"worker","state":"enrolled","rooms":{},"last_active_ms":1760000000000}],` +
 				`"humans":[],"problems":[]}}`,
 		},
+		"member active now": {
+			Answer{OK: true, View: &health.View{Members: []status.Member{{
+				Handle: sampleHandle, Kind: "podman", Role: "worker", State: "enrolled", Rooms: map[string]string{}, ActiveNow: true,
+			}}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[` +
+				`{"handle":"` + sampleHandle + `","kind":"podman","role":"worker","state":"enrolled","rooms":{},"active_now":true}],` +
+				`"humans":[],"problems":[]}}`,
+		},
+		"seats' presence": {
+			Answer{OK: true, View: &health.View{Presence: map[string]string{sampleHandle: "online", "myrepo.5+desk.podman": "offline"}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
+				`"presence":{"` + sampleHandle + `":"online","myrepo.5+desk.podman":"offline"}}}`,
+		},
+		"seats' model verdicts": {
+			Answer{OK: true, View: &health.View{Verdicts: map[string]string{sampleHandle: "below", "myrepo.5+desk.podman": "ok"}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
+				`"verdicts":{"` + sampleHandle + `":"below","myrepo.5+desk.podman":"ok"}}}`,
+		},
+		"seats with a kit announce": {
+			Answer{OK: true, View: &health.View{Announced: []string{sampleHandle, "myrepo.5+desk.podman"}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
+				`"announced":["` + sampleHandle + `","myrepo.5+desk.podman"]}}`,
+		},
+		"standby facts": {
+			Answer{OK: true, View: &health.View{Standby: &health.StandbyFacts{Primary: sampleHandle, Standby: "myrepo.5+desk.podman", Acting: "myrepo.5+desk.podman", StandbyGone: true}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
+				`"standby":{"primary":"` + sampleHandle + `","standby":"myrepo.5+desk.podman","acting":"myrepo.5+desk.podman","primary_gone":false,"standby_gone":true}}}`,
+		},
+		"standby facts with a recorded switch": {
+			Answer{OK: true, View: &health.View{Standby: &health.StandbyFacts{Primary: sampleHandle, Standby: "myrepo.5+desk.podman", Acting: sampleHandle, Pending: failover.Switch{Demote: sampleHandle, Promote: "myrepo.5+desk.podman"}}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
+				`"standby":{"primary":"` + sampleHandle + `","standby":"myrepo.5+desk.podman","acting":"` + sampleHandle + `","primary_gone":false,"standby_gone":false,` +
+				`"pending":{"demote":"` + sampleHandle + `","promote":"myrepo.5+desk.podman"}}}}`,
+		},
+		"standby facts of a resting team": {
+			Answer{OK: true, View: &health.View{Standby: &health.StandbyFacts{Primary: sampleHandle, Standby: "myrepo.5+desk.podman", Acting: sampleHandle, Resting: true}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
+				`"standby":{"primary":"` + sampleHandle + `","standby":"myrepo.5+desk.podman","acting":"` + sampleHandle + `","primary_gone":false,"standby_gone":false,` +
+				`"resting":true}}}`,
+		},
+		"standby facts with the primary returning": {
+			Answer{OK: true, View: &health.View{Standby: &health.StandbyFacts{Primary: sampleHandle, Standby: "myrepo.5+desk.podman", Acting: "myrepo.5+desk.podman", Returning: true}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
+				`"standby":{"primary":"` + sampleHandle + `","standby":"myrepo.5+desk.podman","acting":"myrepo.5+desk.podman","primary_gone":false,"standby_gone":false,` +
+				`"returning":true}}}`,
+		},
+		"standby facts with no one acting": {
+			Answer{OK: true, View: &health.View{Standby: &health.StandbyFacts{Primary: sampleHandle, Standby: "myrepo.5+desk.podman"}}},
+			`{"v":1,"ok":true,"changed":[],"view":{"members":[],"humans":[],"problems":[],` +
+				`"standby":{"primary":"` + sampleHandle + `","standby":"myrepo.5+desk.podman","acting":"","primary_gone":false,"standby_gone":false}}}`,
+		},
 		"posted":     {Answer{OK: true, Notice: &health.Notice{Posted: true}}, `{"v":1,"ok":true,"changed":[],"notice":{"posted":true,"why":""}}`},
 		"not posted": {Answer{OK: true, Notice: &health.Notice{Why: "the member has no token copy"}}, `{"v":1,"ok":true,"changed":[],"notice":{"posted":false,"why":"the member has no token copy"}}`},
 	}
@@ -90,14 +142,26 @@ func TestEncodeAnswerRefusesABadViewOrNotice(t *testing.T) {
 	}
 	online := false
 	for name, a := range map[string]Answer{
-		"membership word":      {OK: true, View: with(func(v *health.View) { v.Members[0].Rooms = map[string]string{"main": "joined"} })},
-		"room purpose":         {OK: true, View: with(func(v *health.View) { v.Humans[0].Rooms = map[string]string{"lobby": "join"} })},
-		"kind":                 {OK: true, View: with(func(v *health.View) { v.Members[0].Kind = "Pod Man" })},
-		"role":                 {OK: true, View: with(func(v *health.View) { v.Members[0].Role = "admin" })},
-		"member state":         {OK: true, View: with(func(v *health.View) { v.Members[0].State = "gone" })},
-		"handle":               {OK: true, View: with(func(v *health.View) { v.Members[0].Handle = "x y" })},
-		"online":               {OK: true, View: with(func(v *health.View) { v.Members[1].Online = &online })},
-		"no rooms":             {OK: true, View: with(func(v *health.View) { v.Members[0].Rooms = nil })},
+		"membership word":  {OK: true, View: with(func(v *health.View) { v.Members[0].Rooms = map[string]string{"main": "joined"} })},
+		"room purpose":     {OK: true, View: with(func(v *health.View) { v.Humans[0].Rooms = map[string]string{"lobby": "join"} })},
+		"kind":             {OK: true, View: with(func(v *health.View) { v.Members[0].Kind = "Pod Man" })},
+		"role":             {OK: true, View: with(func(v *health.View) { v.Members[0].Role = "admin" })},
+		"member state":     {OK: true, View: with(func(v *health.View) { v.Members[0].State = "gone" })},
+		"handle":           {OK: true, View: with(func(v *health.View) { v.Members[0].Handle = "x y" })},
+		"online":           {OK: true, View: with(func(v *health.View) { v.Members[1].Online = &online })},
+		"no rooms":         {OK: true, View: with(func(v *health.View) { v.Members[0].Rooms = nil })},
+		"verdict word":     {OK: true, View: with(func(v *health.View) { v.Verdicts = map[string]string{sampleHandle: "Below"} })},
+		"verdict handle":   {OK: true, View: with(func(v *health.View) { v.Verdicts = map[string]string{"x y": "below"} })},
+		"presence word":    {OK: true, View: with(func(v *health.View) { v.Presence = map[string]string{sampleHandle: "away"} })},
+		"presence handle":  {OK: true, View: with(func(v *health.View) { v.Presence = map[string]string{"x y": "online"} })},
+		"announced handle": {OK: true, View: with(func(v *health.View) { v.Announced = []string{"x y"} })},
+		"announced twice":  {OK: true, View: with(func(v *health.View) { v.Announced = []string{sampleHandle, sampleHandle} })},
+		"standby primary":  {OK: true, View: with(func(v *health.View) { v.Standby = &health.StandbyFacts{Primary: "x y", Standby: sampleHandle} })},
+		"standby standby":  {OK: true, View: with(func(v *health.View) { v.Standby = &health.StandbyFacts{Primary: sampleHandle, Standby: ""} })},
+		"standby acting": {OK: true, View: with(func(v *health.View) {
+			v.Standby = &health.StandbyFacts{Primary: sampleHandle, Standby: "myrepo.5+desk.podman", Acting: "x y"}
+		})},
+		"standby the same":     {OK: true, View: with(func(v *health.View) { v.Standby = &health.StandbyFacts{Primary: sampleHandle, Standby: sampleHandle} })},
 		"human name":           {OK: true, View: with(func(v *health.View) { v.Humans[0].Name = "Alice!" })},
 		"devices":              {OK: true, View: with(func(v *health.View) { v.Humans[0].Devices = -1 })},
 		"problem lines":        {OK: true, View: with(func(v *health.View) { v.Problems[0].Fix = "a\nb" })},
@@ -147,6 +211,9 @@ func TestDecodeAnswerReadsAViewStrictly(t *testing.T) {
 		"member room value":     view(`{"handle":"`+sampleHandle+`","kind":"podman","role":"worker","state":"enrolled","rooms":{"main":1}}`, "", ""),
 		"member active string":  view(`{"handle":"`+sampleHandle+`","kind":"podman","role":"worker","state":"enrolled","rooms":{},"last_active_ms":"1"}`, "", ""),
 		"member active zero":    view(`{"handle":"`+sampleHandle+`","kind":"podman","role":"worker","state":"enrolled","rooms":{},"last_active_ms":0}`, "", ""),
+		"member now false":      view(`{"handle":"`+sampleHandle+`","kind":"podman","role":"worker","state":"enrolled","rooms":{},"active_now":false}`, "", ""),
+		"member now string":     view(`{"handle":"`+sampleHandle+`","kind":"podman","role":"worker","state":"enrolled","rooms":{},"active_now":"true"}`, "", ""),
+		"member now and a time": view(`{"handle":"`+sampleHandle+`","kind":"podman","role":"worker","state":"enrolled","rooms":{},"active_now":true,"last_active_ms":1}`, "", ""),
 		"member active null":    view(`{"handle":"`+sampleHandle+`","kind":"podman","role":"worker","state":"enrolled","rooms":{},"last_active_ms":null}`, "", ""),
 		"human extra key":       view(member, `{"name":"alice","state":"enrolled","rooms":{},"devices":0,"last_seen_ms":0,"x":1}`, ""),
 		"human devices string":  view(member, `{"name":"alice","state":"enrolled","rooms":{},"devices":"0","last_seen_ms":0}`, ""),

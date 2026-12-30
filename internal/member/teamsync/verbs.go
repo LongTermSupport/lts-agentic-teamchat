@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
@@ -109,8 +110,8 @@ func readQuestionsMessage(raw json.RawMessage, r proto.Roster, server string) (m
 }
 
 // readMessage judges an event's authenticity by its sender's class in the roster: a human's
-// message as DecodeHuman reads it, an agent's or the admin's content as DecodeContent does.
-// Addressing is not judged.
+// message as DecodeHuman reads it, an agent's or the admin's content as DecodeContent does, an
+// agent's only where Roster.TakesFromAgent takes it. Addressing is not judged.
 func readMessage(raw json.RawMessage, r proto.Roster, server string) (message, bool) {
 	v, err := proto.Parse(raw)
 	if err != nil || str(v, "type") != proto.MessageType {
@@ -141,7 +142,7 @@ func readMessage(raw json.RawMessage, r proto.Roster, server string) (message, b
 		default:
 			m.kind = records.KindNotice
 		}
-		return m, reason == ""
+		return m, reason == "" && r.TakesFromAgent(m.sender, c.Key)
 	case proto.SenderNone, proto.SenderLiaison:
 	}
 	return message{}, false
@@ -161,6 +162,10 @@ func (t *Team) roomOf(room string, a proto.Anchors, r proto.Roster) (string, err
 	case proto.PurposeReports:
 		if r.Rooms.Reports != "" && isLiaison && liaison == a.Self {
 			return r.Rooms.Reports, nil
+		}
+	case proto.PurposeMailIn:
+		if r.Rooms.MailIn != "" && r.Comms.KindOf(a.Self) == proto.KindRoomSeat && t.cfg.RoomSeatLocked {
+			return r.Rooms.MailIn, nil
 		}
 	default:
 		// Any other room is refused below, as a room this member does not read.
@@ -198,6 +203,11 @@ func (t *Team) verify(ctx context.Context, id string, room *string) (records.Ver
 		return records.Verified{}, err
 	}
 	a := anchorsOf(t.cfg.Team, pair)
+	// A mail account is in one room and cannot read main: it believes that room, and the roster
+	// mirror in it, and no roster from main (Plan 00024 Task 1.12).
+	if kind := pair.Bundle.Bundle.CommsKind; proto.IsMailKind(kind) {
+		return t.verifyMail(ctx, c, id, room, a, kind)
+	}
 	r, err := t.rosterFor(ctx, c, a)
 	if err != nil {
 		return records.Verified{}, err
@@ -266,7 +276,7 @@ func (t *Team) findEvent(ctx context.Context, c *matrix.Client, id string, room 
 // is QS2's. Any other room is refused.
 func (t *Team) getEvent(ctx context.Context, c *matrix.Client, purpose, roomID, id string, r proto.Roster, self string) (json.RawMessage, error) {
 	switch purpose {
-	case proto.PurposeMain:
+	case proto.PurposeMain, proto.PurposeMailIn:
 		return c.GetEvent(ctx, roomID, id)
 	case proto.PurposeQuestions:
 		return t.getQuestionsEvent(ctx, c, roomID, id, r, self)
@@ -374,7 +384,10 @@ func questionNamed(n int64, text string) team.InQuestion {
 // event.
 func (t *Team) History(ctx context.Context, q team.HistoryQuery) ([]records.Record, error) {
 	out, err := t.history(ctx, q)
-	return out, t.verbErr(err)
+	if err != nil {
+		return out, t.verbErr(err)
+	}
+	return t.withSummary(q, out), nil
 }
 
 func (t *Team) history(ctx context.Context, q team.HistoryQuery) ([]records.Record, error) {
@@ -473,6 +486,9 @@ func historyTo(m message, a proto.Anchors) ([]string, bool) {
 	return to, room || slices.Contains(ids, a.Self)
 }
 
+// errUnlocked refuses a read of mail-in by a seat its launcher did not lock.
+var errUnlocked = errors.New("the seat's launcher did not lock it, so mail-in is not read")
+
 // gone is err as a Refetch whose item can never be judged again.
 func gone(err error) error { return fmt.Errorf("%w: %w", team.ErrItemGone, err) }
 
@@ -499,6 +515,10 @@ func (t *Team) Refetch(ctx context.Context, room, id string) (proto.Verdict, err
 		return proto.Verdict{}, err
 	}
 	roomID, res, err := t.refetchRoom(room, s.a, s.roster)
+	// Not gone: the item stays pending for a run whose launcher locked the seat.
+	if errors.Is(err, errUnlocked) {
+		return proto.Verdict{}, err
+	}
 	if err != nil {
 		return proto.Verdict{}, gone(err)
 	}
@@ -534,7 +554,7 @@ func (t *Team) Refetch(ctx context.Context, room, id string) (proto.Verdict, err
 		Replay: true,
 	}
 	switch room {
-	case proto.PurposeMain:
+	case proto.PurposeMain, proto.PurposeMailIn:
 	case proto.PurposeQuestions:
 		if s.roster.Sender(s.a.Self, s.a.Server) != proto.SenderCoordinator {
 			// A member that does not coordinate holds a questions item only as a relayed post
@@ -558,17 +578,25 @@ func (t *Team) Refetch(ctx context.Context, room, id string) (proto.Verdict, err
 // that room's relations (a room's own, as the sync's): main, or the questions room the roster
 // names; any other room is refused.
 func (t *Team) refetchRoom(room string, a proto.Anchors, r proto.Roster) (string, *resolver, error) {
+	var res *resolver
+	switch room {
+	case proto.PurposeMain:
+		res = t.res
+	case proto.PurposeQuestions:
+		res = t.qres
+	case proto.PurposeMailIn:
+		if !t.cfg.RoomSeatLocked {
+			return "", nil, errUnlocked
+		}
+		res = t.mres
+	default:
+		return "", nil, exits.New(exits.CodeUsage, &t.cfg.Team, notARoom, exits.Name(room))
+	}
 	id, err := t.roomOf(room, a, r)
 	if err != nil {
 		return "", nil, err
 	}
-	switch room {
-	case proto.PurposeMain:
-		return id, t.res, nil
-	case proto.PurposeQuestions:
-		return id, t.qres, nil
-	}
-	return "", nil, exits.New(exits.CodeUsage, &t.cfg.Team, notARoom, exits.Name(room))
+	return id, res, nil
 }
 
 // Notices is the team's matrix calls for the ends; it works before Run and after it returns.
@@ -599,6 +627,17 @@ func (n notices) Messages(ctx context.Context, roomID string, req matrix.Message
 	return c.Messages(ctx, roomID, req)
 }
 
+func (n notices) GetEvent(ctx context.Context, roomID, eventID string) (json.RawMessage, error) {
+	if r, ok := n.t.Roster(); ok && !n.t.cfg.RoomSeatLocked && roomID == r.Rooms.MailIn {
+		return nil, errUnlocked
+	}
+	c, _, err := n.t.current()
+	if err != nil {
+		return nil, err
+	}
+	return c.GetEvent(ctx, roomID, eventID)
+}
+
 func (n notices) Send(ctx context.Context, roomID, eventType, txnID string, content json.RawMessage) (string, error) {
 	c, _, err := n.t.current()
 	if err != nil {
@@ -621,6 +660,14 @@ func (n notices) Presence(ctx context.Context, userID string) (string, bool, err
 		return "", false, err
 	}
 	return c.Presence(ctx, userID)
+}
+
+func (n notices) LastActiveAgo(ctx context.Context, userID string) (time.Duration, bool, error) {
+	c, _, err := n.t.current()
+	if err != nil {
+		return 0, false, err
+	}
+	return c.LastActiveAgo(ctx, userID)
 }
 
 // Anchors are the pair's, empty when it cannot be read.

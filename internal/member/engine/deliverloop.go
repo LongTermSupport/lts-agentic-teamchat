@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"maps"
 	"math"
 	"slices"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/inbox"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -47,6 +49,9 @@ type job struct {
 	names namer
 	items []state.Pending
 	known map[string]bool
+	// images are the human image posts among the items whose image is not fetched yet, taken from
+	// the state goroutine's content (issue 151).
+	images []imageWant
 }
 
 // looked is one team the turn's look can deliver for.
@@ -206,7 +211,7 @@ func (e *Engine) look() ([]looked, time.Duration) {
 			// The team's items wait out the coalesce window (Plan 00267 Tasks 7.1, 7.5), its
 			// trailing facts with them.
 			at = hold
-			if fd, has := h.delivery.factsAt(h.health.Stopped, len(h.forgeHolds(wall, true)) > 0); has && fd > now {
+			if fd, has := h.delivery.factsAt(h.health.Stopped, h.untold(wall)); has && fd > now {
 				at = min(at, fd)
 			}
 			l = looked{}
@@ -243,13 +248,26 @@ func lookAt(h *held, now time.Duration, wall int64) (looked, time.Duration) {
 		}
 		l.items = append(l.items, p)
 		l.known[p.ID] = known
+		if h.wantsImage(p) {
+			l.images = append(l.images, imageWant{id: p.ID, room: p.Room})
+		}
 	}
-	if at, has := h.delivery.factsAt(h.health.Stopped, len(h.forgeHolds(wall, true)) > 0); has {
+	if at, has := h.delivery.factsAt(h.health.Stopped, h.untold(wall)); has {
 		if l.factsDue = now >= at; !l.factsDue && (due == 0 || at < due) {
 			due = at
 		}
 	}
 	return l, due
+}
+
+// wantsImage is whether p is a human's image post whose image has not been fetched yet.
+func (h *held) wantsImage(p state.Pending) bool {
+	v, ok := h.content[p.ID]
+	if !ok || p.Item != records.KindHuman || !v.Human.Image {
+		return false
+	}
+	_, done := h.images[p.ID]
+	return !done
 }
 
 // maxHeldWait bounds the loop's wait for a held item's slot, whatever time a store gives it:
@@ -288,11 +306,12 @@ func (j *job) plan() plan {
 // line's outcome persisted after it.
 func (e *Engine) deliver(ctx context.Context, j *job) pace {
 	got := e.refetch(ctx, j.plan())
+	pics := e.fetchImages(ctx, j, got)
 	var (
 		d dial
 		p pace
 	)
-	if err := e.do(ctx, func() { d, p = e.prepare(j, got) }); err != nil || d.built.Text == "" {
+	if err := e.do(ctx, func() { d, p = e.prepare(j, got, pics) }); err != nil || d.built.Text == "" {
 		return p
 	}
 	conn, closeConn, p := e.connect(ctx, d.target)
@@ -331,11 +350,12 @@ func (e *Engine) deliver(ctx context.Context, j *job) pace {
 
 // prepare is step 4, on the state goroutine: the re-fetched items judged again, then the
 // delivery built. No text means nothing to dial: the failed slots are dropped in one write.
-func (e *Engine) prepare(j *job, got map[key]fetched) (dial, pace) {
+func (e *Engine) prepare(j *job, got map[key]fetched, pics map[string]imageOutcome) (dial, pace) {
 	h := e.teams[j.id]
 	if h != j.h || !eligible(h, nil) || !e.liveLocked() {
 		return dial{}, paceNone
 	}
+	maps.Copy(h.images, pics)
 	now := e.cfg.Clock.Boot()
 	for _, f := range got {
 		if f.err != nil && !errors.Is(f.err, team.ErrItemGone) {
@@ -354,23 +374,30 @@ func (e *Engine) prepare(j *job, got map[key]fetched) (dial, pace) {
 		e.publish()
 	}
 	wall := e.cfg.Clock.WallMS()
-	t := h.delivery.take(h.health.Stopped, j.names, h.forgeHolds(wall, true))
+	t := h.delivery.take(h.health.Stopped, j.names, h.forgeHolds(wall, true), h.notGiven())
 	for _, id := range t.unshown {
 		e.logf("team %s: held fetch %s is not shown: a field of it fails its grammar", j.id, id)
 	}
 	f := t.facts
 	f.Receipts, f.Holds = h.store.Unfetched(), holds(e.sess.transcript)
+	f.Demoted = teamroles.IsWorker(h.health.Role)
+	// MailBacklog is at most the page in hand or the held ids the sync keeps (its bound mailHeldKept, 4096),
+	// so the conversion cannot overflow and the count is far inside a count's slot (proto.maxCount).
+	f.MailUnread = int(h.health.MailBacklog)
 	built, err := deliver.Build(j.id, h.handle(), deliveryItems(h, wall), f, j.names.sender, func() (string, error) { return newNonce(h.store) })
 	if err != nil {
 		e.logf("team %s: its trailing facts are dropped, they do not render: %v", j.id, err)
 		h.delivery.drop(h.health.Stopped)
 		h.delivery.toldForge(t.forge)
+		h.delivery.toldNotGiven(t.notGiven)
 		return dial{}, paceSlot
 	}
 	if built.Text == "" {
 		e.dropFailed(h, built.Failed)
 		return dial{}, paceSlot
 	}
+	// A message the delivery names as not shown is not named again as not given, once written.
+	t.notGiven = append(t.notGiven, built.Delivery.NotShown...)
 	return dial{
 		target: inbox.Target{Socket: e.sess.socket, Token: e.sess.token}, transcript: e.sess.transcript,
 		built: built, told: t,
@@ -489,6 +516,9 @@ func (e *Engine) await(j *job, d dial, size int64) (bool, bool) {
 		e.floorRaised(j.id, floor)
 	}
 	e.countRender(h, failed)
+	if len(ids) > 0 {
+		e.alarmDelivered(d.built.Delivery.Nonce)
+	}
 	return true, len(ids) > 0
 }
 

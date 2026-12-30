@@ -475,17 +475,25 @@ var healthInReport = map[string]struct {
 	base, changed team.Health
 	why           string
 }{
-	"LastSyncOKMS": {base: team.Health{}, changed: team.Health{LastSyncOKMS: 9}},
-	"Down":         {base: team.Health{}, changed: team.Health{Down: true}},
-	"DownCause":    {base: team.Health{Down: true, DownCause: "a"}, changed: team.Health{Down: true, DownCause: "b"}},
-	"Stopped":      {base: team.Health{}, changed: team.Health{Stopped: exits.CodeToken}},
-	"Role":         {why: "the seat's role in its team, not whether the team is reached"},
-	"Colour":       {why: "a drawing fact of the status line"},
-	"Description":  {why: "a drawing fact of the status line"},
-	"Coordinator":  {why: "a hook fact, the roster's coordinator"},
-	"Verified":     {why: "main is verified before the first sync answer, which last_sync_ok_ms carries"},
-	"Questions":    {why: "the questions room, a room record of status; a seat is joined without it"},
-	"ForgeLogin":   {why: "a team record's problem in status; the forge checks only hold pings, the seat stays joined"},
+	"LastSyncOKMS":    {base: team.Health{}, changed: team.Health{LastSyncOKMS: 9}},
+	"Down":            {base: team.Health{}, changed: team.Health{Down: true}},
+	"DownCause":       {base: team.Health{Down: true, DownCause: "a"}, changed: team.Health{Down: true, DownCause: "b"}},
+	"Stopped":         {base: team.Health{}, changed: team.Health{Stopped: exits.CodeToken}},
+	"Role":            {why: "the seat's role in its team, not whether the team is reached"},
+	"Colour":          {why: "a drawing fact of the status line"},
+	"Description":     {why: "a drawing fact of the status line"},
+	"Coordinator":     {why: "a hook fact, the roster's coordinator"},
+	"StandingFor":     {why: "a hook fact, whom a leading standby stands in for; the notice tells it, the report's reach is not changed by it"},
+	"Returning":       {why: "a hook fact, the roster's returning marker beside StandingFor"},
+	"StandbyDeclared": {why: "a hook fact, whether the roster declares a standby; it only decides the fence"},
+	"Fenced":          {why: "a hook fact, told to the session as a notice; the team's reach shows in last_sync_ok_ms and down"},
+	"Verified":        {why: "main is verified before the first sync answer, which last_sync_ok_ms carries"},
+	"Questions":       {why: "the questions room, a room record of status; a seat is joined without it"},
+	"ForgeLogin":      {why: "a team record's problem in status; the forge checks only hold pings, the seat stays joined"},
+	"MailFault":       {why: "a team record's problem in status; the seat stays joined, and says why it reads no mail"},
+	"SessionErr":      {why: "the last error that ended a session, kept in the health for a test to read; a team that stays unreached is shown down by the keeper's cause"},
+	"SessionErrAtMS":  {why: "the wall time of SessionErr, a diagnosis beside it and no fact of the team's reach"},
+	"MailBacklog":     {why: "the room seat's `mail unread:` line in its delivery, a number alone; a count that moves with every pass is no field of a report"},
 }
 
 func TestEveryHealthFieldReachesTheReportOrSaysWhyNot(t *testing.T) {
@@ -652,5 +660,19 @@ func TestAFailedAddIsNotShownOnceTheTeamIsHeld(t *testing.T) {
 	}
 	if teams != 1 {
 		t.Fatalf("status holds %d team records of dev, want the one held team's", teams)
+	}
+}
+
+// A room seat whose mail backlog is deeper than it reads is stuck until the backlog shrinks by
+// other means, so status names it, with what it means and what to do.
+func TestStatusNamesWhyTheRoomSeatReadsNoMailWithANextStep(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	w.held(ops)
+	w.e.SetHealth(ops, team.Health{MailFault: "no roster event in main's history names this seat as the room seat"})
+	_, out := w.serve(t.Context(), wire.OpStatus, wire.TeamsArgs{})
+	got := teamRecordOf(t, out, ops)
+	if len(got.Problems) != 1 || !strings.Contains(got.Problems[0].What, "mail") || got.Problems[0].Fix == "" {
+		t.Fatalf("a mail backlog's problems = %+v", got.Problems)
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -29,8 +30,9 @@ const (
 	MaxLine = 1024
 	// MaxFile bounds the failures file a reader takes: 256 lines of MaxLine, rounded up.
 	MaxFile = 512 << 10
-	// MaxFutureMS is how far past now a record's time may be before it is refused: two minutes,
-	// for the host and the member share one clock.
+	// MaxFutureMS is how far past now a record's time may be before a reader names it: two
+	// minutes, for the host and the member share one clock. Such a record is kept, read as now
+	// (Clamp), never dropped: a clock that stepped back makes honest records read as future.
 	MaxFutureMS = 2 * 60 * 1000
 	// MaxNamed bounds the problems a collection names one by one; the rest are counted.
 	MaxNamed = 20
@@ -49,6 +51,22 @@ type Record struct {
 	Reason string `json:"reason"`
 	AtMS   int64  `json:"at_ms"`
 	Item   string `json:"item"`
+	// Clamped is set by a reader on a record whose time was more than MaxFutureMS ahead and was
+	// read as now; it is never written.
+	Clamped bool `json:"-"`
+}
+
+// Clamp is r with a time ahead of nowMS read as nowMS, so what a consumer reads never passes now
+// and its high-water mark cannot be pushed past every real failure. A time more than MaxFutureMS
+// ahead also sets Clamped, for the reader to name.
+func Clamp(r Record, nowMS int64) Record {
+	if r.AtMS > nowMS+MaxFutureMS {
+		r.Clamped = true
+	}
+	if r.AtMS > nowMS {
+		r.AtMS = nowMS
+	}
+	return r
 }
 
 // Encode writes rs to w, one JSON object per line.
@@ -64,7 +82,7 @@ func Encode(w io.Writer, rs []Record) error {
 }
 
 // Validate is whether r is a record of team's, as a reader at nowMS may trust it.
-func Validate(r Record, team paths.TeamID, nowMS int64) error {
+func Validate(r Record, team paths.TeamID) error {
 	h, agent := proto.ParseHandle(r.Seat)
 	switch {
 	case r.V != Version:
@@ -75,8 +93,8 @@ func Validate(r Record, team paths.TeamID, nowMS int64) error {
 		return fmt.Errorf("seat %q is not a seat ID", clip(r.Seat))
 	case r.Reason != ReasonBounced && r.Reason != ReasonNoReceipt:
 		return fmt.Errorf("reason %q is not bounced or no-receipt", clip(r.Reason))
-	case r.AtMS <= 0 || r.AtMS > nowMS+MaxFutureMS:
-		return fmt.Errorf("at_ms %d is not a time up to two minutes ahead", r.AtMS)
+	case r.AtMS <= 0:
+		return fmt.Errorf("at_ms %d is not a time", r.AtMS)
 	case !proto.ValidEventID(r.Item):
 		return fmt.Errorf("item %q is not an event ID", clip(r.Item))
 	}
@@ -85,10 +103,15 @@ func Validate(r Record, team paths.TeamID, nowMS int64) error {
 
 // clip bounds a value quoted back from an untrusted file.
 func clip(s string) string {
-	if len(s) > 40 {
-		return s[:40] + "..."
+	s = strings.ToValidUTF8(s, "?")
+	if len(s) <= 40 {
+		return s
 	}
-	return strings.ToValidUTF8(s, "?")
+	n := 40
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n] + "..."
 }
 
 // Add appends r to one store's list unless its item and seat are there already, which are never

@@ -124,7 +124,7 @@ func teamFuncs() map[string]func(TeamID) string {
 		"TLSDir": TLSDir, "LeafCertFile": LeafCertFile, "LeafKeyFile": LeafKeyFile, "CtlState": CtlState,
 		"RosterFile": RosterFile, "RoomsFile": RoomsFile, "GuestTokenDir": GuestTokenDir, "TeamLock": TeamLock,
 		"StatusTeamDir": StatusTeamDir, "StampFile": StampFile, "StatusFile": StatusFile,
-		"ApprovedFile": ApprovedFile, "LXCOnlineFile": LXCOnlineFile, "LXCRecord": LXCRecord,
+		"ApprovedFile": ApprovedFile, "LXCOnlineFile": LXCOnlineFile, "FailoverFile": FailoverFile, "LXCRecord": LXCRecord,
 		"ElementProfile": ElementProfile, "UnitsRecord": UnitsRecord, "ServerNameFile": ServerNameFile,
 		"ServerDropInFile": ServerDropInFile, "TLSDropInFile": TLSDropInFile,
 		"HomeserverDatabase": HomeserverDatabase, "HomeserverBackups": HomeserverBackups,

@@ -1,6 +1,7 @@
 package wiring
 
 import (
+	"strings"
 	"syscall"
 	"testing"
 
@@ -39,6 +40,19 @@ func TestE2EAnAbsentSessionHoldsThenDelivers(t *testing.T) {
 	cs.awaitStatus(said, proto.ReceiptHeld, proto.ReasonAbsent, ks)
 	ks.startAnswered()
 	cs.awaitStatus(said, proto.ReceiptDelivered, "", ks)
+}
+
+// A timed-out wait is only worth reading if it says where the member stopped: the failure text of
+// a session carries its own status answer beside the logs, so a red run on a loaded runner names
+// the team's state and the outbox instead of leaving a guess (issues 2 and 143).
+func TestE2EASessionsFailureTextCarriesItsStatus(t *testing.T) {
+	k := newWorld(t, fakeServer(t))
+	ks := k.claude(k.desiredFlags(state.InboundAccept)...)
+	ks.seatedIn()
+	got := ks.describe()
+	if want := "teamchat status --team " + teamName + ": exit 0"; !strings.Contains(got, want) {
+		t.Fatalf("the failure text has no %q:\n%s", want, got)
+	}
 }
 
 // statusReads is how many times the socket-write row reads C's status after the write.

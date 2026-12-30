@@ -7,14 +7,17 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
-// The host and a member share one clock, so a record is trusted only a little ahead of now: a
-// record two hours ahead is dropped and named, one a minute ahead is kept.
-func TestLoadDropsARecordAheadOfTheClockByMoreThanTwoMinutes(t *testing.T) {
+// A record dated ahead of the clock is kept, never dropped: a clock that stepped back (a time
+// sync, a resume) makes honest records read as future, and dropping them would hide failures a
+// consumer has not read. Its time is read as now, so a consumer's high-water mark never passes
+// now; the ones beyond two minutes are marked for the reader to name.
+func TestLoadKeepsARecordAheadOfTheClockReadAsNow(t *testing.T) {
 	state := t.TempDir()
 	a := seatDir(t, state, "t1")
 	near := rec("t1", item(1), testSeat, nowMS+60_000)
@@ -33,14 +36,46 @@ func TestLoadDropsARecordAheadOfTheClockByMoreThanTwoMinutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(recs) != 1 || recs[0].Item != item(1) {
-		t.Fatalf("kept %+v, want the record a minute ahead only", recs)
+	if len(dropped) != 0 {
+		t.Fatalf("dropped %v, want nothing dropped for a time ahead", dropped)
 	}
-	if len(dropped) != 1 || !strings.Contains(dropped[0], "line 2 dropped") {
-		t.Fatalf("dropped %v, want line 2 named", dropped)
+	if len(recs) != 2 || recs[0].Item != item(1) || recs[1].Item != item(2) {
+		t.Fatalf("kept %+v, want both records in order", recs)
+	}
+	if recs[0].AtMS != nowMS || recs[1].AtMS != nowMS {
+		t.Fatalf("times %d and %d, want both read as now %d", recs[0].AtMS, recs[1].AtMS, nowMS)
+	}
+	if recs[0].Clamped || !recs[1].Clamped {
+		t.Fatalf("marked %v and %v, want only the one beyond two minutes", recs[0].Clamped, recs[1].Clamped)
 	}
 	if MaxFutureMS != 2*60*1000 {
 		t.Fatalf("MaxFutureMS = %d, want two minutes", MaxFutureMS)
+	}
+}
+
+// A file written under a clock an hour ahead is not the file's fault once the clock is back: the
+// next record is added to it, it is not set aside, and the records it held are kept.
+func TestAppendAfterTheClockSteppedBackKeepsTheFileAndTheOrder(t *testing.T) {
+	state := t.TempDir()
+	a := seatDir(t, state, "t1")
+	hour := time.Hour.Milliseconds()
+	fileText(t, a, lineOf(t, rec("t1", item(1), testSeat, nowMS+hour))+lineOf(t, rec("t1", item(2), testSeat, nowMS+hour+10)))
+	root := openSeat(t, a.Dir())
+	added, aside, err := Append(root, a, mustTeam(t, "t1"), nowMS, rec("t1", item(3), testSeat, nowMS))
+	if err != nil || !added || aside != "" {
+		t.Fatalf("added %v aside %q err %v, want the record added and the file kept", added, aside, err)
+	}
+	recs, dropped, err := Load(root, a, mustTeam(t, "t1"), nowMS)
+	if err != nil || len(dropped) != 0 {
+		t.Fatalf("load: %v dropped %v", err, dropped)
+	}
+	if len(recs) != 3 || recs[0].Item != item(1) || recs[1].Item != item(2) || recs[2].Item != item(3) {
+		t.Fatalf("records %+v, want the three in order", recs)
+	}
+	for _, r := range recs {
+		if r.AtMS > nowMS {
+			t.Fatalf("record %s at %d is past now %d", r.Item, r.AtMS, nowMS)
+		}
 	}
 }
 

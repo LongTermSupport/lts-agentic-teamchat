@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
@@ -47,13 +48,19 @@ func (w *world) coordinating(ops paths.TeamID, posts ...int) *fakeTeam {
 // sendRoster) as the event id, posted at ts; the fake keeps its raw event for a fetch.
 func countQuestion(t *testing.T, f *fakeTeam, ops paths.TeamID, id, sender string, ts int64) {
 	t.Helper()
+	countQuestionText(t, f, ops, id, sender, ts, strings.Replace(askBody, "MIT or CC-BY?", "MIT or CC-BY for "+id+"?", 1))
+}
+
+// countQuestionText is countQuestion for a question whose whole text is text.
+func countQuestionText(t *testing.T, f *fakeTeam, ops paths.TeamID, id, sender string, ts int64, text string) {
+	t.Helper()
 	r := coordinatorRoster(ops)
 	if sender != agent(ops, 1) {
 		r = sendRoster(ops)
 	}
 	f.q.mu.Lock()
 	defer f.q.mu.Unlock()
-	out, err := proto.Composer{Server: paths.ServerName(ops), Self: sender, Roster: r, Questions: f.q.idx}.Question(proto.QuestionPost{Text: strings.Replace(askBody, "MIT or CC-BY?", "MIT or CC-BY for "+id+"?", 1)})
+	out, err := proto.Composer{Server: paths.ServerName(ops), Self: sender, Roster: r, Questions: f.q.idx}.Question(proto.QuestionPost{Text: text})
 	check(t, err)
 	dc, reason := proto.DecodeContent(out.Content, proto.QuestionKeys)
 	if reason != "" {
@@ -100,7 +107,8 @@ type sentEv struct {
 		} `json:"m.in_reply_to"`
 	} `json:"m.relates_to"`
 	Question struct {
-		Why string `json:"why"`
+		Why     string `json:"why"`
+		Handoff string `json:"handoff"`
 	} `json:"teamchat.question"`
 	Thread struct {
 		N    int64  `json:"n"`
@@ -118,8 +126,6 @@ func (s sentEv) mentioned() []string {
 	}
 	return s.Mentions.UserIDs
 }
-
-func (s sentEv) fallingBack() bool { return s.Rel.FallingBack != nil && *s.Rel.FallingBack }
 
 // sentContent is the i-th content the team's homeserver was sent.
 func sentContent(t *testing.T, f *fakeTeam, i int) sentEv {
@@ -412,26 +418,84 @@ func TestThreadNotifiesByDefaultAndNoteIsQuiet(t *testing.T) {
 	refusedCode(t, "blank", firstOf(w.q(wire.OpThread, wire.ThreadArgs{Q: "Q1"}, new("  "))), exits.CodeBody)
 }
 
-// reply to a human post attached to Q<n> at the top level: the answer in Q<n>'s thread, then the
-// link-back, a top-level reply naming the answer's permalink and mentioning the human.
-func TestReplyToATopLevelAttachedPostLinksBack(t *testing.T) {
+// Issue 159: the only thing under a human's top-level post is a link-only message teamchat writes
+// itself from question numbers: the agent names the threads, never writes there.
+func TestReplyToATopLevelPostWithQuestionNamesPostsOnlyLinks(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
 	ops := tid(t, "ops")
 	f := w.coordinating(ops, qHumanTopEv)
 	countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall)
 	humanPost(t, f, ops, evID(qHumanTopEv), "Q1: MIT", "", startWall+1)
-	a := w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv)}, new("MIT it is."))
-	if a.d.Error != nil || a.out.kinds() != "sent,sent" {
+	a := w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv)}, new("Q1"))
+	if a.d.Error != nil || a.out.kinds() != "sent" {
 		t.Fatalf("reply = %v, records %s", a.d.Error, a.out.kinds())
 	}
-	answer, link := sentContent(t, f, 0), sentContent(t, f, 1)
-	if answer.Rel.EventID != evID(qOwnEv) || answer.Rel.InReplyTo.EventID != evID(qHumanTopEv) || !slices.Equal(answer.mentioned(), []string{alice(ops)}) {
-		t.Errorf("the answer = %v", answer)
+	link := sentContent(t, f, 0)
+	if link.Rel.InReplyTo.EventID != evID(qHumanTopEv) || link.Rel.RelType != "" || link.Thread.Link != evID(qOwnEv) ||
+		!strings.Contains(link.Body, proto.Permalink(qRoom, evID(qOwnEv))) || !slices.Equal(link.mentioned(), []string{alice(ops)}) {
+		t.Errorf("the links = %v", link)
 	}
-	answerID := *recordsOf[records.Sent](a)[0].ID
-	if link.Rel.InReplyTo.EventID != evID(qHumanTopEv) || link.Rel.RelType != "" || link.Thread.Link != answerID ||
-		!strings.Contains(link.Body, proto.Permalink(qRoom, answerID)) || !slices.Equal(link.mentioned(), []string{alice(ops)}) {
-		t.Errorf("the link-back = %v", link)
+}
+
+// Under a human's top-level post nothing else is posted: free text, names with words, a question
+// that is not kept and a question twice are each refused before anything is sent, and the
+// refusal names the route.
+func TestReplyToATopLevelPostWithAnythingElseIsRefused(t *testing.T) {
+	for name, text := range map[string]string{
+		"free text":              "MIT it is.",
+		"a name with words":      "Q1 is done",
+		"a question not kept":    "Q9",
+		"a question named twice": "Q1 Q1",
+	} {
+		w := newWorld(t, state.DeliverySocket)
+		ops := tid(t, "ops")
+		f := w.coordinating(ops, qHumanTopEv)
+		countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall)
+		humanPost(t, f, ops, evID(qHumanTopEv), "Q1: MIT", "", startWall+1)
+		d := firstOf(w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv)}, &text))
+		if d.Error == nil {
+			t.Errorf("%s: the reply was accepted", name)
+			continue
+		}
+		switch name {
+		case "free text", "a name with words":
+			refusedCode(t, name, d, exits.CodeUsage)
+			if m := d.Error.Message; !strings.Contains(m, "teamchat ask-human --re "+evID(qHumanTopEv)) || !strings.Contains(m, "teamchat thread") {
+				t.Errorf("%s: the refusal = %q, want it to name the route", name, m)
+			}
+		case "a question not kept":
+			if m := d.Error.Message; !strings.Contains(m, "keeps no question Q9") {
+				t.Errorf("%s: the refusal = %q, want it to name Q9", name, m)
+			}
+		case "a question named twice":
+			if m := d.Error.Message; !strings.Contains(m, "Q1 is named twice") {
+				t.Errorf("%s: the refusal = %q, want it to name Q1", name, m)
+			}
+		}
+		if sent := f.notices.sent(); len(sent) != 0 {
+			t.Errorf("%s: a refused reply sent %d posts", name, len(sent))
+		}
+	}
+}
+
+// The same questions in another order are the same answer: the names are read as a sorted set,
+// so the links message, and the duplicate key built from its body, do not differ by order.
+func TestQuestionNamesAreASortedSet(t *testing.T) {
+	for text, want := range map[string][]int64{
+		"Q12 Q15":    {12, 15},
+		"Q15,Q12":    {12, 15},
+		"Q15\nQ12\t": {12, 15},
+		"Q3":         {3},
+	} {
+		got, ok := questionNames(text)
+		if !ok || !slices.Equal(got, want) {
+			t.Errorf("questionNames(%q) = %v %v, want %v", text, got, ok, want)
+		}
+	}
+	for _, text := range []string{"", "Q12;Q15", "Q12 and Q15", "q12", "Q012", "Q0", "Q+1", "12"} {
+		if got, ok := questionNames(text); ok {
+			t.Errorf("questionNames(%q) = %v, want a refusal", text, got)
+		}
 	}
 }
 
@@ -510,27 +574,24 @@ func TestReplyInATrimmedClosedQuestionsThreadIsNotPostedOutside(t *testing.T) {
 	}
 }
 
-// The coordinator's input to OD-Q3: a reply to an unattached post starts a thread at a top-level
-// post, and stays in the thread of a post a human posted in a thread.
-func TestReplyToAnUnattachedPostIsAThreadPost(t *testing.T) {
+// Issue 150: a human's post that is in no question thread is never answered by a direct reply.
+// The reply is refused, by name, pointing at ask-human --re with the post's id, and sends
+// nothing; a post a human made in a thread of their own, which no question holds, is the same.
+func TestReplyToAPostInNoQuestionThreadIsRefusedNamingAskHuman(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
 	ops := tid(t, "ops")
 	f := w.coordinating(ops, qLooseEv, qLooseThreadEv)
 	humanPost(t, f, ops, evID(qLooseEv), "about the docs", "", startWall)
 	humanPost(t, f, ops, evID(qLooseThreadEv), "the licence part", evID(qLooseEv), startWall+1)
-	if a := w.reply(wire.ReplyArgs{ID: evID(qLooseEv)}, new("Which question?")); a.d.Error != nil {
-		t.Fatalf("reply = %v", a.d.Error)
+	for _, post := range []int{qLooseEv, qLooseThreadEv} {
+		d := firstOf(w.reply(wire.ReplyArgs{ID: evID(post)}, new("Which question?")))
+		refusedCode(t, "a reply to a post in no question thread", d, exits.CodeUsage)
+		if m := d.Error.Message; !strings.Contains(m, "teamchat ask-human --re "+evID(post)) {
+			t.Errorf("the refusal = %q, want it to name ask-human --re %s", m, evID(post))
+		}
 	}
-	top := sentContent(t, f, 0).Rel
-	if top.RelType != "m.thread" || top.EventID != evID(qLooseEv) || top.FallingBack == nil || !*top.FallingBack || top.InReplyTo.EventID != evID(qLooseEv) {
-		t.Errorf("the reply to a top-level post = %+v", top)
-	}
-	if a := w.reply(wire.ReplyArgs{ID: evID(qLooseThreadEv)}, new("Which one?")); a.d.Error != nil {
-		t.Fatalf("reply in a thread = %v", a.d.Error)
-	}
-	in := sentContent(t, f, 1)
-	if in.Rel.RelType != "m.thread" || in.Rel.EventID != evID(qLooseEv) || in.Rel.FallingBack == nil || in.fallingBack() || in.Rel.InReplyTo.EventID != evID(qLooseThreadEv) {
-		t.Errorf("the reply in a human's thread = %+v", in.Rel)
+	if sent := f.notices.sent(); len(sent) != 0 {
+		t.Errorf("a refused reply sent %d posts", len(sent))
 	}
 }
 
@@ -561,12 +622,12 @@ func TestR68ACoordinatorsReplyFindsAQuestionsPostItsLedgerLacks(t *testing.T) {
 	countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall)
 	humanPost(t, f, ops, evID(qHumanTopEv), "Q1: MIT", "", startWall+1)
 	f.holdIn(evID(qHumanTopEv), proto.PurposeQuestions)
-	a := w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv)}, new("MIT it is."))
-	if a.d.Error != nil || a.out.kinds() != "sent,sent" {
+	a := w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv)}, new("Q1"))
+	if a.d.Error != nil || a.out.kinds() != "sent" {
 		t.Fatalf("reply = %v, records %s", a.d.Error, a.out.kinds())
 	}
-	if answer := sentContent(t, f, 0); answer.Rel.EventID != evID(qOwnEv) || answer.Rel.InReplyTo.EventID != evID(qHumanTopEv) {
-		t.Errorf("the answer = %+v, want it in Q1's thread replying to the post", answer.Rel)
+	if links := sentContent(t, f, 0); links.Thread.Link != evID(qOwnEv) || links.Rel.InReplyTo.EventID != evID(qHumanTopEv) {
+		t.Errorf("the links = %+v, want them under the post, naming Q1", links.Rel)
 	}
 	if got, want := f.refetchRooms(), []string{proto.PurposeMain, proto.PurposeQuestions}; !slices.Equal(got, want) {
 		t.Errorf("fetched from %v, want %v", got, want)
@@ -633,27 +694,21 @@ func TestReplyToAnEditAnswersTheOriginal(t *testing.T) {
 	humanPost(t, f, ops, evID(qHumanTopEv), "Q1: MIT", "", startWall+4)
 	humanEdit(t, f, ops, evID(qHumanTopEditEv), evID(qHumanTopEv), "Q1: MIT, please", startWall+5)
 
-	if a := w.reply(wire.ReplyArgs{ID: evID(qLooseEditEv)}, new("Which question?")); a.d.Error != nil {
-		t.Fatalf("reply to a top-level post's edit = %v", a.d.Error)
+	// A post in no question thread is refused (issue 150), and the refusal names the original's id,
+	// which is the post a question is opened for.
+	for edit, original := range map[int]int{qLooseEditEv: qLooseEv, qLooseThreadEditEv: qLooseThreadEv} {
+		d := firstOf(w.reply(wire.ReplyArgs{ID: evID(edit)}, new("Which question?")))
+		refusedCode(t, "a reply to the edit of a post in no question thread", d, exits.CodeUsage)
+		if m := d.Error.Message; !strings.Contains(m, "teamchat ask-human --re "+evID(original)) {
+			t.Errorf("the refusal = %q, want it to name the original %s", m, evID(original))
+		}
 	}
-	if top := sentContent(t, f, 0).Rel; top.RelType != "m.thread" || top.EventID != evID(qLooseEv) || !sentContent(t, f, 0).fallingBack() ||
-		top.InReplyTo.EventID != evID(qLooseEv) {
-		t.Errorf("the reply to a top-level post's edit = %+v, want the original's thread", top)
-	}
-	if a := w.reply(wire.ReplyArgs{ID: evID(qLooseThreadEditEv)}, new("Which one?")); a.d.Error != nil {
-		t.Fatalf("reply to an edit in a thread = %v", a.d.Error)
-	}
-	if in := sentContent(t, f, 1); in.Rel.RelType != "m.thread" || in.Rel.EventID != evID(qLooseEv) || in.fallingBack() ||
-		in.Rel.InReplyTo.EventID != evID(qLooseThreadEv) {
-		t.Errorf("the reply to an edit in a human's thread = %+v, want the original's thread", in.Rel)
-	}
-	a := w.reply(wire.ReplyArgs{ID: evID(qHumanTopEditEv)}, new("MIT it is."))
-	if a.d.Error != nil || a.out.kinds() != "sent,sent" {
+	a := w.reply(wire.ReplyArgs{ID: evID(qHumanTopEditEv)}, new("Q1"))
+	if a.d.Error != nil || a.out.kinds() != "sent" {
 		t.Fatalf("reply to an attached post's edit = %v, records %s", a.d.Error, a.out.kinds())
 	}
-	answer, link := sentContent(t, f, 2), sentContent(t, f, 3)
-	if answer.Rel.EventID != evID(qOwnEv) || answer.Rel.InReplyTo.EventID != evID(qHumanTopEv) || link.Rel.InReplyTo.EventID != evID(qHumanTopEv) {
-		t.Errorf("the answer %+v and link-back %+v, want both to the original", answer.Rel, link.Rel)
+	if links := sentContent(t, f, 0); links.Rel.InReplyTo.EventID != evID(qHumanTopEv) {
+		t.Errorf("the links %+v, want them under the original", links.Rel)
 	}
 }
 
@@ -686,6 +741,37 @@ func TestCloseRetitlesOnlyItsOwnRoot(t *testing.T) {
 	refusedCode(t, "one unknown", firstOf(w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q3", "Q9"}}, nil)), exits.CodeNotFound)
 	if len(f.notices.sent()) != sends {
 		t.Error("close sent before every name was judged")
+	}
+}
+
+// Issue 162: a close that cannot complete leaves the state as it was. The closed marker is
+// prefixed to the headline, which the form caps at proto.MaxHeadline code points, so a headline
+// the marker does not fit after is refused before the closing post, naming how to shorten it; one
+// that fits still closes, at the limit.
+func TestCloseRefusesAHeadlineTheClosedMarkerDoesNotFitBeforeAnythingIsSent(t *testing.T) {
+	fits := proto.MaxHeadline - utf8.RuneCountInString(proto.ClosedTitle)
+	body := func(headline string) string {
+		return headline + "\nContext: the site goes public.\nQuestion: MIT or CC-BY?\nWhy a human: decision on the licence"
+	}
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	f := w.coordinating(ops)
+	countQuestionText(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall, body(strings.Repeat("x", fits+1)))
+	d := firstOf(w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, nil))
+	if d.Error == nil {
+		t.Fatal("a close whose marked headline passes the limit was accepted")
+	}
+	if m := d.Error.Message; !strings.Contains(m, "Q1") || !strings.Contains(m, "teamchat retitle") {
+		t.Errorf("the refusal = %q, want it to name Q1 and teamchat retitle", m)
+	}
+	if sent := f.notices.sent(); len(sent) != 0 {
+		t.Errorf("a refused close sent %d posts: the state was changed", len(sent))
+	}
+	w2 := newWorld(t, state.DeliverySocket)
+	f2 := w2.coordinating(ops)
+	countQuestionText(t, f2, ops, evID(qOwnEv), agent(ops, 1), startWall, body(strings.Repeat("x", fits)))
+	if a := w2.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, nil); a.d.Error != nil {
+		t.Errorf("a headline that fits with the marker was refused: %v", a.d.Error)
 	}
 }
 
@@ -835,10 +921,78 @@ func TestACancelledCloseLeavesItsPostInTheOutbox(t *testing.T) {
 	if held := len(w.store(ops).Outbox.Sending); held != 1 {
 		t.Fatalf("the outbox holds %d sends after the cancelled close, want the closing post", held)
 	}
-	refusedCode(t, "closed", firstOf(w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, nil)), exits.CodeTarget)
+	// The index reads Q1 closed from the placement of the post still queued: a retry is not told
+	// the close is settled (it is not), and posts nothing a second time (issue #98, Plan 00022).
+	again := w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, nil)
+	if again.d.Error != nil || again.out.kinds() != "sent,question" {
+		t.Fatalf("the retry of a queued close = %v, records %s, want it answered as queued", again.d.Error, again.out.kinds())
+	}
+	if sent := recordsOf[records.Sent](again); sent[0].ID != nil || !sent[0].Queued {
+		t.Fatalf("the retry's sent = %+v, want it queued", sent[0])
+	}
+	if held := len(w.store(ops).Outbox.Sending); held != 1 {
+		t.Fatalf("the outbox holds %d sends after the retry, want the one closing post and no second", held)
+	}
 	w.clk.Advance(retryHold)
 	w.until(w.sendsLeft(ops))
 	if body := sentContent(t, f, 0).Body; body != "Q1 closed." {
 		t.Errorf("the post that reached the homeserver = %q, want the closing post", body)
 	}
+	if n := distinctTxns(f.notices.sent()); n != 1 {
+		t.Errorf("%d distinct posts were sent, want the closing post once (its failed try and its retry share a txn)", n)
+	}
+	refusedCode(t, "closed once sent", firstOf(w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, nil)), exits.CodeTarget)
+}
+
+// distinctTxns is how many different posts the sends in txns made: a post tried again is sent
+// again under its own txn, which the homeserver reads as one event.
+func distinctTxns(txns []string) int {
+	seen := map[string]bool{}
+	for _, x := range txns {
+		seen[x] = true
+	}
+	return len(seen)
+}
+
+// A reopen whose caller stops waiting leaves its post queued and the index reading the question
+// open; a retry is not told the question is not closed (it is, to the homeserver), posts nothing a
+// second time, and once the post is sent a further reopen is refused as before (issue #98).
+func TestARetryOfAQueuedReopenAnswersQueued(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	f := w.coordinating(ops)
+	countQuestion(t, f, ops, evID(qOtherEv), agent(ops, 3), startWall)
+	if a := w.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, nil); a.d.Error != nil {
+		t.Fatalf("close = %v", a.d.Error)
+	}
+	f.notices.mu.Lock()
+	f.notices.sendErrs = []error{matrix.StatusError("PUT", "/send", 502, "")}
+	f.notices.mu.Unlock()
+	ctx, cancel := context.WithCancel(t.Context())
+	reopened := make(chan answer, 1)
+	go func() { reopened <- w.request(ctx, wire.OpReopen, wire.ReopenArgs{Q: "Q1"}, nil) }()
+	w.awaitDue(retryHold)
+	cancel()
+	if a := <-reopened; a.d.Error != nil || a.out.kinds() != "sent,question" {
+		t.Fatalf("reopen = %v, records %s", a.d.Error, a.out.kinds())
+	}
+	if held := len(w.store(ops).Outbox.Sending); held != 1 {
+		t.Fatalf("the outbox holds %d sends after the cancelled reopen, want the reopening post", held)
+	}
+	again := w.q(wire.OpReopen, wire.ReopenArgs{Q: "Q1"}, nil)
+	if again.d.Error != nil || again.out.kinds() != "sent,question" {
+		t.Fatalf("the retry of a queued reopen = %v, records %s, want it answered as queued", again.d.Error, again.out.kinds())
+	}
+	if sent := recordsOf[records.Sent](again); sent[0].ID != nil || !sent[0].Queued {
+		t.Fatalf("the retry's sent = %+v, want it queued", sent[0])
+	}
+	if held := len(w.store(ops).Outbox.Sending); held != 1 {
+		t.Fatalf("the outbox holds %d sends after the retry, want the one reopening post and no second", held)
+	}
+	w.clk.Advance(retryHold)
+	w.until(w.sendsLeft(ops))
+	if n := distinctTxns(f.notices.sent()); n != 2 {
+		t.Errorf("%d distinct posts were sent, want the close and the reopening once each", n)
+	}
+	refusedCode(t, "open once sent", firstOf(w.q(wire.OpReopen, wire.ReopenArgs{Q: "Q1"}, nil)), exits.CodeTarget)
 }

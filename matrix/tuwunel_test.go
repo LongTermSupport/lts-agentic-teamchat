@@ -259,7 +259,7 @@ func presenceCycle(ctx context.Context, t *testing.T, member, observer *Client, 
 	}
 	syncAs("")
 	want("after a default sync", "online")
-	activeAgo(ctx, t, observer, uid, "after a default sync")
+	activeNow(ctx, t, observer, uid, "after a default sync")
 	syncAs("offline")
 	want("after a sync with set_presence=offline", "offline")
 	syncAs("")
@@ -274,14 +274,35 @@ func presenceCycle(ctx context.Context, t *testing.T, member, observer *Client, 
 	activeAgo(ctx, t, observer, uid, "once the timers set it offline")
 }
 
-// activeAgo is M54a against Tuwunel (decision 3.1-a): the presence read answers last_active_ago,
-// and it outlives the timers that set a member offline, which is what the view reads as the
-// member's last activity.
+// tuwunelVersionsChecked are the Tuwunel releases this suite was last run against, the pinned
+// one and the newest, with the same result on both (issue 157). A presence answer that differs
+// between releases is found by running the suite on the new one, so a release is added here only
+// after a run; the suite logs the list so a run says what it claims.
+var tuwunelVersionsChecked = []string{"1.9.4", "2.1.1"}
+
+// activeNow is the presence answer for a member that is syncing (issue 157): Tuwunel says it is
+// currently active and gives no last_active_ago, so the observer reads it as active now, not as a
+// member with no recorded activity.
+func activeNow(ctx context.Context, t *testing.T, observer *Client, uid, when string) {
+	t.Helper()
+	t.Logf("Tuwunel releases this suite was run against: %v", tuwunelVersionsChecked)
+	act, found, err := observer.Activity(ctx, uid)
+	if err != nil || !found || !act.Now || act.AgoKnown {
+		t.Fatalf("activity %s = %+v, %v, %v; want active now, with no last_active_ago", when, act, found, err)
+	}
+}
+
+// activeAgo is M54a against Tuwunel (decision 3.1-a): once the member is not active the presence
+// read answers last_active_ago, and it outlives the timers that set a member offline, which is
+// what the view reads as the member's last activity.
 func activeAgo(ctx context.Context, t *testing.T, observer *Client, uid, when string) {
 	t.Helper()
 	limit := time.Duration(presenceIdleS+presenceOfflineS+30) * time.Second
 	if ago, found, err := observer.LastActiveAgo(ctx, uid); err != nil || !found || ago > limit {
 		t.Fatalf("last_active_ago %s = %v, %v, %v; want found, at most %v", when, ago, found, err, limit)
+	}
+	if act, _, err := observer.Activity(ctx, uid); err != nil || act.Now || !act.AgoKnown {
+		t.Fatalf("activity %s = %+v, %v; want not active now, with a last time", when, act, err)
 	}
 }
 

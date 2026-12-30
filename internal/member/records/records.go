@@ -52,6 +52,8 @@ const (
 	KindPermalink  = "permalink"
 	KindWork       = "work"
 	KindMedia      = "media"
+	// KindMail is the kind of a mail the room seat is owed (Plan 00024 Task 1.6): an item and a record.
+	KindMail = "mail"
 )
 
 // Kinds is every record kind.
@@ -59,7 +61,7 @@ var Kinds = []string{
 	KindHuman, KindPeer, KindPing, KindTimeout, KindNotice, KindFact, KindOutbox, KindSent,
 	KindQueued, KindPending, KindQuestion, KindBump, KindUnattached, KindHistory, KindShape, KindWindow, KindVerified, KindMore, KindTeam,
 	KindMember, KindRoom, KindRuntime, KindTeamFailed, KindVersion, KindReceipt, KindDropped, KindForgeHeld,
-	KindPermalink, KindWork, KindMedia,
+	KindPermalink, KindWork, KindMedia, KindMail,
 }
 
 // QuestionNone is the `question` of a human post in the questions room that no question holds;
@@ -134,6 +136,17 @@ type Peer struct {
 	Restored bool         `json:"restored"`
 }
 
+// Mail is a mail item of the room seat: the text of a message the team's mail reader account posted in
+// the mail-in room, outside text with no authority, so it carries no reply, link or verb.
+type Mail struct {
+	Team     paths.TeamID `json:"team"`
+	ID       string       `json:"id"`
+	From     string       `json:"from"`
+	SentMS   int64        `json:"sent_ms"`
+	Text     string       `json:"text"`
+	Restored bool         `json:"restored"`
+}
+
 // Ping is a PING item; Ref, Branch and Re are null where the verb has none.
 type Ping struct {
 	Team     paths.TeamID `json:"team"`
@@ -195,13 +208,19 @@ type Carried struct {
 	PossibleDuplicate bool    `json:"possible_duplicate"`
 }
 
-// Fact is one of A 13.1's trailing lines as a record.
+// FactSummary names the fact that ends a liaison's read of the reports room (Plan 00004 Task 3.1):
+// its Text is the open thread index and the reports read, as plain lines.
+const FactSummary = "summary"
+
+// Fact is one of A 13.1's trailing lines as a record. Text is set only by the summary fact and is
+// left out of the line otherwise.
 type Fact struct {
 	Team  paths.TeamID `json:"team"`
 	Fact  string       `json:"fact"`
 	From  *string      `json:"from"`
 	Count *int64       `json:"count"`
 	ID    *string      `json:"id"`
+	Text  *string      `json:"text,omitempty"`
 }
 
 // Outbox is one ping this member sent that expects or recently had an answer.
@@ -480,10 +499,13 @@ type Team struct {
 	Live bool `json:"live"`
 	// LiveGap is the first fact socket delivery lacks to be live, absent once it is live and for a
 	// delivery that is not socket (issue 134).
-	LiveGap string     `json:"live_gap,omitempty"`
-	Pending int64      `json:"pending"`
-	Down    bool       `json:"down"`
-	Counts  TeamCounts `json:"counts"`
+	LiveGap string `json:"live_gap,omitempty"`
+	Pending int64  `json:"pending"`
+	// Awaiting is how many items were written to the session's socket and await the delivery's
+	// proof, which pending does not count (issue 97). Absent for none.
+	Awaiting int64      `json:"awaiting,omitempty"`
+	Down     bool       `json:"down"`
+	Counts   TeamCounts `json:"counts"`
 	// Problems are what is wrong with this seat's team and what to run, absent for none: a bad
 	// bundle (the team is stopped) and a missing forge login (Plan 00282 Task 2.10).
 	Problems []TeamProblem `json:"problems,omitempty"`
@@ -543,6 +565,9 @@ type Member struct {
 	Present  bool         `json:"present"`
 	Presence string       `json:"presence"`
 	Kit      *int64       `json:"kit"`
+	// Nickname is the label the roster gives the seat (Plan 00023), absent for none. The handle
+	// stays the identity.
+	Nickname string `json:"nickname,omitempty"`
 }
 
 // Room is one of a team's side rooms. Check names the failed check of an untrusted room, or the
@@ -723,6 +748,9 @@ func (Human) Kind() string { return KindHuman }
 func (Peer) Kind() string { return KindPeer }
 
 // Kind is the record kind.
+func (Mail) Kind() string { return KindMail }
+
+// Kind is the record kind.
 func (Ping) Kind() string { return KindPing }
 
 // Kind is the record kind.
@@ -808,6 +836,7 @@ func (Media) Kind() string { return KindMedia }
 
 func (Human) record()      {}
 func (Peer) record()       {}
+func (Mail) record()       {}
 func (Ping) record()       {}
 func (Timeout) record()    {}
 func (Notice) record()     {}

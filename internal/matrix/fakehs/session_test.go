@@ -268,8 +268,9 @@ func TestSendAndRedactTransactionIDsAreApart(t *testing.T) {
 	}
 }
 
-// A presence read answers last_active_ago: the time since the account's last sync or presence
-// PUT, as Tuwunel keeps it; none before either.
+// A presence read answers as Tuwunel does (issue 157): an account that is online is
+// currently_active and has no last_active_ago; any other presence is not currently_active and
+// gives last_active_ago, the time since the account's last sync or presence PUT. None before either.
 func TestPresenceAnswersLastActiveAgo(t *testing.T) {
 	now := fixedNow()
 	tm := newTeamWith(t, Options{Now: func() time.Time { return now }})
@@ -280,13 +281,14 @@ func TestPresenceAnswersLastActiveAgo(t *testing.T) {
 	tm.ok(tm.call(tm.agent, "GET", "/_matrix/client/v3/sync", url.Values{"timeout": {"0"}}, nil))
 	now = now.Add(90 * time.Second)
 	got := tm.ok(tm.call(tm.other, "GET", path, nil, nil))
-	if got["presence"] != "online" || got["last_active_ago"] != float64(90000) {
-		t.Fatalf("after a sync 90 s ago: %v", got)
+	if _, has := got["last_active_ago"]; got["presence"] != "online" || got["currently_active"] != true || has {
+		t.Fatalf("online after a sync 90 s ago: %v, want currently_active and no last_active_ago", got)
 	}
 	tm.ok(tm.call(tm.agent, "PUT", path, nil, map[string]any{"presence": "offline"}))
 	now = now.Add(time.Second)
-	if got := tm.ok(tm.call(tm.other, "GET", path, nil, nil)); got["presence"] != "offline" || got["last_active_ago"] != float64(1000) {
-		t.Fatalf("after a PUT a second ago: %v", got)
+	got = tm.ok(tm.call(tm.other, "GET", path, nil, nil))
+	if got["presence"] != "offline" || got["currently_active"] != false || got["last_active_ago"] != float64(1000) {
+		t.Fatalf("offline after a PUT a second ago: %v, want not currently_active and 1000", got)
 	}
 }
 

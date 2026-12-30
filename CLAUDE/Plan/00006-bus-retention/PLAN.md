@@ -42,18 +42,22 @@ the question index (`proto/questions_state.go`, `Highest`).
 - Forced compaction (RocksDB's own `ttl` compacts the purge's tombstones).
 - Changing Tuwunel; a missing server feature is an upstream issue, not a patch here.
 - Per-kind room lifetimes (Decision D1) and retention of media beyond what Phase 0 proves is stored.
-- Recovering a question left open past the retention: it is accepted as lost (D4).
+- Recovering a question the purge dropped: under the interim D4 an open question is exempt and is not dropped; if the owner chooses the other D4, a question left open past the retention is lost.
 - Declaration approval tooling and unit installation, which sit outside this repository.
 
 ## Decisions (owner may change)
 
 Each is the issue's recommended default, taken because the owner is away.
 
+The team's coordinator ruled on 2026-12-16, as engineering calls (not the owner's): D1, D2, D3, D6
+and D7 are settled as written below, to be built. D4 and D5 are awaiting the owner; until the owner
+answers they are built as D4 and D5 say below.
+
 - **D1 Value per team, not per kind**: one `retention_days` for main, reports, questions (and meta). Reason: the issue recommends it and a per-kind override can be added later without a wire change.
 - **D2 Ceiling a constant**: `MaxRetentionDays = 14` in the validator (`declare`), raised only by a reviewed commit; a value above it is an error, never clamped. Reason: the owner set 14 as the ceiling.
 - **D3 WAL archive**: delete archived WAL files older than 86400 seconds, once per day, while the homeserver runs. Reason: the server has no key for it and the archive is not read by anything (Phase 0 re-proves this).
-- **D4 Questions room**: purge up to the newest question's ask event at most, so the highest number survives; a question open past the retention is accepted as lost. Reason: numbers are never reused (#25) and the loss is bounded and visible.
-- **D5 Backups kept at 7**: the existing keep list stays; the purge notes that old rows leave a backup only when it is itself pruned. Reason: no new knob, and the issue says no compaction.
+- **D4 Questions room (awaiting the owner)**: the interim, which loses nothing: an open question is exempt from the purge, and the number of exempt items is shown in status so growth is visible. The highest question number survives either way (numbers are never reused, #25). The first version of this decision was to purge up to the newest question's ask event and accept an open question past the retention as lost; the owner may choose that instead, and it is a small change to flip. Reason: storage stays bounded by the exemption count being visible, and nothing a human asked is dropped before the owner decides.
+- **D5 Backups kept at 7 (awaiting the owner)**: built as it is today: the existing keep list stays and there is no forced compaction; the purge notes that old rows leave a backup only when it is itself pruned. The owner may want a shorter life for a purged message in a backup, which is the privacy side of this decision. Reason: no new knob, and the issue says no compaction.
 - **D6 Alert thresholds**: team directory over 1 GiB, filesystem under 10% free. Reason: the issue's numbers; the filesystem rule exists in `Tick.disk` as `max(total/10, MinFree)` and stays as it is.
 - **D7 Purge identity**: the purge calls the admin HTTP route as a homeserver admin the host already holds, from `teamchat-admin`; no secret in argv (stdin or a named environment variable).
 
@@ -125,7 +129,7 @@ Success: a team bounds itself without an operator.
 - **Rows leave backups only when the backup is pruned**: disk shrinks after the seventh backup passes; documented, not forced.
 - **WAL deletion under a running server**: Task 0.2 and 4.3 prove it first; Phase 4 may be parked.
 - **The route's behaviour changes with the pinned Tuwunel version**: the tagged tests fail loudly on an upgrade.
-- **An open question older than the retention is lost**: accepted (D4); the questions room topic and the owner documentation say so.
+- **An open question older than the retention**: under the interim D4 it is exempt from the purge and counted in status, so the room can grow past the bound by the open questions; if the owner chooses the other D4 it is lost, and the questions room topic and the owner documentation say so.
 - **Admin credential reach**: the purge identity (D7) is a standing admin on each homeserver; it is held as the existing host files are, never in argv.
 
 ## Delivery & Milestones

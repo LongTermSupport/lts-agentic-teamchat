@@ -61,6 +61,9 @@ var fills = map[string]string{
 	"<ref>":  "commit:example-org/myrepo@" + strings.Repeat("0", 40),
 	"Q<n>":   "Q4",
 	"<VERB>": verbSlot,
+	// The room seat's one post: an event id and a kind from the table.
+	"'<event-id>'": "'$" + strings.Repeat("h", 43) + "'",
+	"'<kind>'":     "'" + proto.MailNew + "'",
 }
 
 var placeholderRE = regexp.MustCompile(`'<[a-zA-Z-]+>'|Q<n>|<[a-zA-Z-]+>`)
@@ -113,6 +116,23 @@ func agentVerbs() map[string]cli.Verb {
 	return agent
 }
 
+// roomSeatVerbs are the verbs that are not agent verbs and are named in one seat's own text and
+// nowhere else: the comms room seat's frame names its one post. The shared skill names every agent
+// verb and none of these (TestTheSkillNamesWhatTheBinaryHas), so a room seat's command is parsed with
+// the parser like any other, and no other text may name a verb outside the agent verbs.
+var roomSeatVerbs = map[string]bool{"mail-notice": true}
+
+// scanVerbs are the verbs a text may name as a command: the agent verbs and the room seat's.
+func scanVerbs() map[string]cli.Verb {
+	known := agentVerbs()
+	for _, v := range cli.Verbs() {
+		if roomSeatVerbs[v.Name] {
+			known[v.Name] = v
+		}
+	}
+	return known
+}
+
 // lifecycleWords are the first words of the verbs that are not for agents.
 func lifecycleWords() map[string]bool {
 	words := map[string]bool{}
@@ -162,7 +182,7 @@ func (f found) String() string { return "teamchat " + strings.Join(f.args, " ") 
 // word that is no verb must be one of the prose words; a lifecycle verb in agent-facing text
 // is wrong.
 func scan(text string) ([]found, []string) {
-	agent, lifecycle := agentVerbs(), lifecycleWords()
+	agent, lifecycle := scanVerbs(), lifecycleWords()
 	matches := teamchatRE.FindAllStringSubmatchIndex(text, -1)
 	out := make([]found, 0, len(matches))
 	var wrong []string
@@ -249,7 +269,7 @@ func parses(t *testing.T, where string, args []string) {
 	switch {
 	case err != nil:
 		t.Errorf("%s: teamchat %s: %v", where, strings.Join(args, " "), err)
-	case !inv.Verb.Agent:
+	case !inv.Verb.Agent && !roomSeatVerbs[inv.Verb.Name]:
 		t.Errorf("%s: teamchat %s is not an agent verb", where, strings.Join(args, " "))
 	}
 }
@@ -431,8 +451,20 @@ func TestTheSkillNamesWhatTheBinaryHas(t *testing.T) {
 			t.Errorf("SKILL.md misses the verb %s", name)
 		}
 	}
+	for verb := range roomSeatVerbs {
+		if strings.Contains(skill, verb) {
+			t.Errorf("SKILL.md names the verb %s, which only the room seat's own text names", verb)
+		}
+	}
 	for _, k := range records.Kinds {
-		if !kinds[k] {
+		switch {
+		case k == records.KindMail:
+			// Only the comms room seat is ever given a mail record, and the shared skill is at its
+			// byte limit: the room seat's own text names the kind. The shared skill stays clear of it.
+			if kinds[k] {
+				t.Errorf("SKILL.md names the record kind %s, which only the room seat's own text names", k)
+			}
+		case !kinds[k]:
 			t.Errorf("SKILL.md misses the record kind %s", k)
 		}
 	}

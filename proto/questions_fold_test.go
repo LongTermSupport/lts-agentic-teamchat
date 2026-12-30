@@ -177,6 +177,22 @@ func TestQuestionIndexAttachmentOfChangesNothing(t *testing.T) {
 	}
 }
 
+// Issue 150: a question opened with --re is a room reply to the post it answers, which takes the
+// post off the unattached list. That question thread is how a top-level post is answered.
+func TestAQuestionThatRepliesToAnUnattachedPostTakesItOffTheList(t *testing.T) {
+	r := newQuestionRoom(t, 0)
+	r.post(qid('u'), aliceID, 8000, humanPost("what about lunch", ""))
+	r.post(qid('v'), aliceID, 7000, humanPost("or tea", ""))
+	asked := strings.Replace(questionPost(1, goodQuestion, `,"re":["`+qid('u')+`"]`), `"teamchat.question"`,
+		`"m.relates_to":{"m.in_reply_to":{"event_id":"`+qid('u')+`"}},"teamchat.question"`, 1)
+	if !r.index.Feed(r.judged(qid('q'), coordID, 6000, asked)) {
+		t.Fatal("the index did not count the question")
+	}
+	if got := r.index.Unattached(); len(got) != 1 || got[0].ID != qid('v') {
+		t.Errorf("Unattached() after the question = %+v, want only the post it did not answer", got)
+	}
+}
+
 func TestQuestionIndexUnattachedPostsAndTheirReplies(t *testing.T) {
 	r := newQuestionRoom(t, 0)
 	r.post(qid('a'), coordID, 9000, questionPost(1, goodQuestion, ""))

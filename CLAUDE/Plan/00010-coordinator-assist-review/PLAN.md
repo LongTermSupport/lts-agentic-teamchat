@@ -67,3 +67,7 @@ takes in [issue 102](https://github.com/LongTermSupport/lts-agentic-teamchat/iss
 
 - The review is done except Task 1.2, which waits on Plan 00008's counters, and Task 3.1, the report to the
   coordinator for the owner.
+
+## Owner decisions
+
+- **Task 3.1, the ranked list and issue 103:** decide which proposals of the ranked list in [ANALYSIS.md](ANALYSIS.md) are built, and whether issue 103 closes. Options: (a) the owner picks from the list and issue 103 closes on the owner's word once the picks are filed; (b) close it now with the list as delivered. Recommended: (a).

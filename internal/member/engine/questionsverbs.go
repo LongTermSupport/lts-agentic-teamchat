@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
@@ -21,6 +23,7 @@ const (
 	msgQNoneCoordinated exits.Template = "this member coordinates no team held, so it keeps no questions; run status"
 	msgAskNoText        exits.Template = "ask-human reads the question on stdin; teamchat ask-human --skeleton prints its form"
 	msgThreadNoText     exits.Template = "thread reads its post on stdin"
+	msgThreadPast       exits.Template = "{} is past its limit of 20 posts or 2 days: close it with teamchat close, then ask it afresh with teamchat ask-human, its context summing up {} and linking [[{}]]"
 
 	msgThreadLiaisonNote  exits.Template = "a liaison posts a quiet --note in a question's thread and nothing else: it waits on no one, notifies no one and carries no authority"
 	msgThreadQuietNotify  exits.Template = "--quiet contradicts --notify: one posts without the mention, the other with it"
@@ -34,7 +37,9 @@ const (
 	msgAskNoLiaison       exits.Template = "team {} has no active liaison to hand the question to; ask without --handoff"
 	msgAskDirectWait      exits.Template = "team {} hands its questions to its liaison; --direct is allowed after {} more seconds of an unanswered question"
 	msgAskHandoffDirect   exits.Template = "--handoff and --direct are opposites; give one"
+	msgAskPresence        exits.Template = "team {}: the presence of its liaison {} could not be read, so whether to hand the question over is not known; retry"
 	msgQForm              exits.Template = "the question does not follow the form (a headline, then Context: and Question: and Why a human: sections, then Options: numbered 1. to 9.); teamchat ask-human --skeleton prints it"
+	msgAskListLine        exits.Template = "line {} of the question runs a list together in one line; a human reads it on a client that shows it as one wall of text, so lay the items out one to a line, each its own block, with a bold lead line"
 	msgQWhy               exits.Template = "the Why a human: section starts with one of decision, physical, credential, preference"
 	msgQDuplicate         exits.Template = "{} is open with the same question; post in its thread with teamchat thread"
 	msgQOpenLimit         exits.Template = "team {} has 64 questions open; close some first"
@@ -42,13 +47,18 @@ const (
 	msgQHeadline          exits.Template = "the headline is one line of 1 to 120 characters"
 	msgQName              exits.Template = "{} is not a question name; name one as Q<n>"
 	msgQNotKept           exits.Template = "team {} keeps no question {}; run teamchat questions --all"
-	msgQClosed            exits.Template = "{} is closed already"
-	msgQNotClosed         exits.Template = "{} is not closed; only a closed question is reopened"
-	msgQOtherSeat         exits.Template = "{} was asked by another seat; only its sender can edit it"
-	msgQUnposted          exits.Template = "{} is not posted yet; retitle it once it is"
-	msgQNotHuman          exits.Template = "team {} has no human post {} in questions"
-	msgQBumpUsage         exits.Template = "bump takes question names or --waiting, and a --min-age of 0 or more"
-	msgQPartial           exits.Template = "questions answered for some teams only; read the team-failed records"
+	msgQNamedTwice        exits.Template = "{} is named twice; name each question once"
+	// msgQCloseTooLong is a close refused before any post (issue 162): the closed marker the retitle
+	// prefixes would take the headline past its limit.
+	msgQCloseTooLong   exits.Template = "{} has a headline too long for the closed marker, so it is not closed: shorten it first with teamchat retitle {}, then close it"
+	msgQClosed         exits.Template = "{} is closed already"
+	msgQNotClosed      exits.Template = "{} is not closed; only a closed question is reopened"
+	msgQOtherSeat      exits.Template = "{} was asked by another seat; only its sender can edit it"
+	msgQUnposted       exits.Template = "{} is not posted yet; retitle it once it is"
+	msgQNotHuman       exits.Template = "team {} has no human post {} in questions"
+	msgQBumpUsage      exits.Template = "bump takes question names or --waiting, and a --min-age of 0 or more"
+	msgQThreadNoDigest exits.Template = "--thread names where --digest posts; give both"
+	msgQPartial        exits.Template = "questions answered for some teams only; read the team-failed records"
 )
 
 // questionsTeam is the team a questions verb acts on (2.x): resolved as a report's, and only a
@@ -270,7 +280,13 @@ func (e *Engine) askHuman(ctx context.Context, a wire.AskArgs, stdin *string, wh
 	if stdin == nil {
 		return doneOf(exits.New(exits.CodeUsage, &st.id, msgAskNoText))
 	}
-	text := *stdin
+	text, err := e.expandMarkup(ctx, st, *stdin)
+	if err != nil {
+		return doneOf(err)
+	}
+	if line, found := ListInOneLine(text); found {
+		return doneOf(exits.New(exits.CodeBody, &st.id, msgAskListLine, exits.Count(int64(line))))
+	}
 	asked, err := askedBy(st, a.For)
 	if err != nil {
 		return doneOf(err)
@@ -279,10 +295,14 @@ func (e *Engine) askHuman(ctx context.Context, a wire.AskArgs, stdin *string, wh
 	if a.RemindAfterS != nil {
 		post.RemindAfterS = *a.RemindAfterS
 	}
+	away, err := e.liaisonAway(ctx, st)
+	if err != nil {
+		return doneOf(err)
+	}
 	var n int64
 	s, v, err := e.qpost(ctx, st, state.SendQuestion, a.Check, func(c proto.Composer, v team.QuestionsView) (proto.Outgoing, error) {
 		n = v.Index.Next()
-		handoff, err := handoffRoute(st, c, v.Index, a)
+		handoff, err := handoffRoute(st, c, away, v.Index, a)
 		if err != nil {
 			return proto.Outgoing{}, err
 		}
@@ -318,15 +338,56 @@ func (e *Engine) askHuman(ctx context.Context, a wire.AskArgs, stdin *string, wh
 // handoffRoute is whether ask-human hands its question to the liaison (Plan 00004 D3): by default
 // when the team has an active liaison, when asked to with --handoff, and not when --direct is
 // given, which is refused until a question has waited out the hand-off timeout.
-func handoffRoute(st sendTeam, c proto.Composer, index *proto.QuestionIndex, a wire.AskArgs) (bool, error) {
+func handoffRoute(st sendTeam, c proto.Composer, away string, index *proto.QuestionIndex, a wire.AskArgs) (bool, error) {
+	roster := c.Roster.AsParked(away)
 	if a.Direct {
-		if wait, ok := proto.DirectAllowed(c.Roster, index, c.NowMs); !ok {
+		if wait, ok := proto.DirectAllowed(roster, index, c.NowMs); !ok {
 			return false, exits.New(exits.CodeTarget, &st.id, msgAskDirectWait, exits.Team(st.id), exits.Words(strconv.FormatInt(wait, 10)))
 		}
 		return false, nil
 	}
-	_, active := c.Roster.Liaison()
+	_, active := roster.Liaison()
 	return a.Handoff || active, nil
+}
+
+// liaisonAway is the handle of the team's liaison when the homeserver's presence of its account
+// says it is absent, else "" (Plan 00004 D10, issue 148): present is online, or last active within
+// the roster's liaison_offline_s; an account with no presence recorded, or none of a last activity
+// while it is not online, is absent. A presence that cannot be read is no verdict and fails the
+// verb by name, so the question is never handed over or kept back on a guess. A team with no
+// non-parked liaison reads nothing.
+func (e *Engine) liaisonAway(ctx context.Context, st sendTeam) (string, error) {
+	l, ok := st.roster.Liaison()
+	if !ok {
+		return "", nil
+	}
+	fail := func(cause error) (string, error) {
+		e.logf("team %s: the presence of its liaison %s was not read: %v", st.id, l, cause)
+		return "", exits.New(exits.CodeUnreachable, &st.id, msgAskPresence, exits.Team(st.id), exits.Name(l))
+	}
+	if st.tm == nil {
+		return fail(errors.New("the team is not held"))
+	}
+	n := st.tm.Notices()
+	ctx, cancel := context.WithTimeout(ctx, presenceWait)
+	defer cancel()
+	p, found, err := n.Presence(ctx, l)
+	switch {
+	case err != nil:
+		return fail(err)
+	case !found:
+		return l, nil
+	case p == presenceOnline:
+		return "", nil
+	}
+	ago, found, err := n.LastActiveAgo(ctx, l)
+	switch {
+	case err != nil:
+		return fail(err)
+	case !found || ago > time.Duration(st.roster.Limits.LiaisonOfflineS)*time.Second:
+		return l, nil
+	}
+	return "", nil
 }
 
 // openerText is the first post in Q<n>'s thread, which ask-human posts as soon as the question
@@ -443,10 +504,17 @@ func (e *Engine) thread(ctx context.Context, a wire.ThreadArgs, stdin *string, w
 	if stdin == nil {
 		return doneOf(exits.New(exits.CodeUsage, &st.id, msgThreadNoText))
 	}
-	text := *stdin
+	text, err := e.expandMarkup(ctx, st, *stdin)
+	if err != nil {
+		return doneOf(err)
+	}
 	s, v, err := e.qpost(ctx, st, state.SendThread, false, func(c proto.Composer, v team.QuestionsView) (proto.Outgoing, error) {
-		if _, err := keptQuestion(st, v, n); err != nil {
+		q, err := keptQuestion(st, v, n)
+		if err != nil {
 			return proto.Outgoing{}, err
+		}
+		if !a.Note && pastThreadLimit(v.Index, q, c.NowMs) {
+			return proto.Outgoing{}, threadPast(st, n)
 		}
 		o, err := c.Thread(proto.ThreadPost{N: n, Text: text, Note: a.Note, Notify: a.Notify, Quiet: a.Quiet})
 		return o, threadError(st, text, whole, err)
@@ -455,6 +523,28 @@ func (e *Engine) thread(ctx context.Context, a wire.ThreadArgs, stdin *string, w
 		return doneOf(err)
 	}
 	return writeRecords(out, sentRecord(st.id, s), questionAfter(st, v, n, s, false, !a.Note))
+}
+
+// threadMaxPosts and threadMaxAgeMs are how much a question's thread holds before it is asked
+// afresh: a long thread is read from nowhere.
+const (
+	threadMaxPosts = 20
+	threadMaxAgeMs = 2 * 24 * 60 * 60 * 1000
+)
+
+// pastThreadLimit is whether q's open thread takes no new waiting post. A reply to a human's
+// post is another verb, and is not limited.
+func pastThreadLimit(x *proto.QuestionIndex, q proto.IndexedQuestion, nowMs int64) bool {
+	if q.Closed {
+		return false
+	}
+	return x.ThreadPosts(q.N) >= threadMaxPosts || q.AskedMs > 0 && nowMs-q.AskedMs >= threadMaxAgeMs
+}
+
+// threadPast refuses a waiting post into question n's full thread.
+func threadPast(st sendTeam, n int64) error {
+	name := exits.Name(proto.QuestionName(int(n)))
+	return exits.New(exits.CodeUsage, &st.id, msgThreadPast, name, name, name)
 }
 
 // threadChoice refuses a thread's notify flags that contradict it, naming both, before any team
@@ -526,28 +616,20 @@ func (e *Engine) unkeptQuestion(ctx context.Context, st sendTeam, id, root strin
 	return rv.Content.Question.N, nil
 }
 
-// replyQuestions is QR1 with the link-back (2.3): a human post attached to Q<n> is answered in
-// Q<n>'s thread, then, when the post is not in that thread, linked back to at the top level; an
-// unattached post is answered in its own thread, or in a new one rooted at it. fetched is the
+// replyQuestions is QR1 with the link-back (2.3): a human's top-level post is answered by links
+// to question threads alone (replyTopLevel); a human post in a thread attached to Q<n> is
+// answered in Q<n>'s thread, then, when the post is not in that thread, linked back to at the
+// top level; one in another human thread is answered in a new thread rooted at it. fetched is the
 // post as reply's lookup already fetched it, nil when the store held the id.
 func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fetched *proto.Verdict, text string, quiet bool, out RecordWriter) wire.Done {
-	v, err := questionsPost(ctx, st, id, fetched)
+	id, v, err := answeredHumanPost(ctx, st, id, fetched)
 	if err != nil {
 		return doneOf(err)
 	}
-	// An edit answers as the post it revises (R10): the homeserver refuses a thread rooted at
-	// an edit, and the human's thread is the original's (A 7.5 accepts an edit only of a post
-	// of the same sender in this room).
-	if original := v.Human.Revises; v.Class == proto.SenderHuman && original != "" {
-		id = original
-		if v, err = st.tm.Refetch(ctx, proto.PurposeQuestions, id); err != nil {
-			return doneOf(fetchErr(ctx, st.id, id, err))
-		}
-	}
-	if v.Class != proto.SenderHuman || v.Event.Sender == "" {
-		return doneOf(exits.New(exits.CodeNotFound, &st.id, msgQNotHuman, exits.Team(st.id), exits.Name(id)))
-	}
 	human := v.Event.Sender
+	if v.Human.ThreadRoot == "" {
+		return e.replyTopLevel(ctx, st, id, human, text, quiet, out)
+	}
 	unkept, err := e.unkeptQuestion(ctx, st, id, v.Human.ThreadRoot)
 	if err != nil {
 		return doneOf(err)
@@ -563,6 +645,10 @@ func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fet
 		}
 		n = attached
 		post := proto.ThreadPost{N: attached, Answers: id, To: human, Text: text, Quiet: quiet}
+		if attached == 0 && unkept == 0 {
+			// A post in no question thread is answered by opening one for it (issue 150).
+			return proto.Outgoing{}, exits.New(exits.CodeUsage, &st.id, msgReplyNoThread, exits.Name(id), exits.Name(id))
+		}
 		if attached == 0 {
 			post.Root, post.N = v.Human.ThreadRoot, unkept
 		} else if q, ok := qv.Index.Question(attached); ok {
@@ -589,6 +675,74 @@ func (e *Engine) replyQuestions(ctx context.Context, st sendTeam, id string, fet
 	return writeRecords(out, append(recs, sentRecord(st.id, link))...)
 }
 
+// answeredHumanPost is the human post a questions reply answers, as a verdict, and its id: the post
+// itself, or for an edit the original it revises (R10: the homeserver refuses a thread rooted at an
+// edit, and the human's thread is the original's; A 7.5 accepts an edit only of a post of the same
+// sender in this room). A post that is not a human's is refused.
+func answeredHumanPost(ctx context.Context, st sendTeam, id string, fetched *proto.Verdict) (string, proto.Verdict, error) {
+	v, err := questionsPost(ctx, st, id, fetched)
+	if err != nil {
+		return "", proto.Verdict{}, err
+	}
+	if original := v.Human.Revises; v.Class == proto.SenderHuman && original != "" {
+		id = original
+		if v, err = st.tm.Refetch(ctx, proto.PurposeQuestions, id); err != nil {
+			return "", proto.Verdict{}, fetchErr(ctx, st.id, id, err)
+		}
+	}
+	if v.Class != proto.SenderHuman || v.Event.Sender == "" {
+		return "", proto.Verdict{}, exits.New(exits.CodeNotFound, &st.id, msgQNotHuman, exits.Team(st.id), exits.Name(id))
+	}
+	return id, v, nil
+}
+
+// replyTopLevel is the one answer to a human's top-level post (issue 159): the text names question
+// threads and nothing else, and teamchat writes the link-only message itself once each is kept.
+// Any other text is refused, the refusal naming how a thread is opened and named.
+func (e *Engine) replyTopLevel(ctx context.Context, st sendTeam, id, human, text string, quiet bool, out RecordWriter) wire.Done {
+	qs, ok := questionNames(text)
+	if !ok {
+		return doneOf(exits.New(exits.CodeUsage, &st.id, msgReplyTopLevel, exits.Name(id), exits.Name(id), exits.Name(id)))
+	}
+	for i := 1; i < len(qs); i++ { // sorted, so a question named twice is next to itself
+		if qs[i] == qs[i-1] {
+			return doneOf(exits.New(exits.CodeUsage, &st.id, msgQNamedTwice, exits.Name(proto.QuestionName(int(qs[i])))))
+		}
+	}
+	s, _, err := e.qpost(ctx, st, state.SendThread, false, func(c proto.Composer, qv team.QuestionsView) (proto.Outgoing, error) {
+		for _, n := range qs {
+			if _, kept := qv.Index.Question(n); !kept {
+				return proto.Outgoing{}, exits.New(exits.CodeNotFound, &st.id, msgQNotKept, exits.Team(st.id), exits.Name(proto.QuestionName(int(n))))
+			}
+		}
+		return c.ThreadLinks(proto.ThreadLinksPost{Post: id, To: human, Room: qv.Room, Qs: qs, Quiet: quiet})
+	})
+	if err != nil {
+		return doneOf(err)
+	}
+	return writeRecords(out, sentRecord(st.id, s))
+}
+
+// questionNames is the question numbers a text names and nothing else: `Q12`, `Q12 Q15`,
+// `Q12,Q15`. Any other word, a number written another way, or no name at all is not a naming.
+func questionNames(text string) ([]int64, bool) {
+	fields := strings.FieldsFunc(text, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' || r == '\t' || r == '\r' })
+	if len(fields) == 0 {
+		return nil, false
+	}
+	qs := make([]int64, 0, len(fields))
+	for _, f := range fields {
+		digits, found := strings.CutPrefix(f, "Q")
+		n, err := strconv.ParseInt(digits, 10, 64)
+		if !found || err != nil || n < 1 || digits != strconv.FormatInt(n, 10) {
+			return nil, false
+		}
+		qs = append(qs, n)
+	}
+	slices.Sort(qs)
+	return qs, true
+}
+
 // closeQuestions is 2.4: each named question closed by a quiet post, then retitled when this
 // seat posted its root. Every name is judged before any send.
 func (e *Engine) closeQuestions(ctx context.Context, a wire.CloseArgs, stdin *string, out RecordWriter) wire.Done {
@@ -604,33 +758,71 @@ func (e *Engine) closeQuestions(ctx context.Context, a wire.CloseArgs, stdin *st
 	if err != nil {
 		return doneOf(err)
 	}
-	note := ""
-	if stdin != nil {
-		note = *stdin
+	note, err := e.expandOptional(ctx, st, stdin)
+	if err != nil {
+		return doneOf(err)
 	}
+	var closed []int64
 	if _, err := st.tm.Questions(ctx, func(v team.QuestionsView) ([]team.Placement, error) {
 		for _, n := range ns {
 			q, err := keptQuestion(st, v, n)
 			if err != nil {
 				return nil, err
 			}
+			if err := closeFits(st, q, n); err != nil {
+				return nil, err
+			}
 			if q.Closed {
-				return nil, exits.New(exits.CodeTarget, &st.id, msgQClosed, exits.Name(proto.QuestionName(int(n))))
+				closed = append(closed, n)
 			}
 		}
 		return nil, nil
 	}); err != nil {
 		return doneOf(err)
 	}
+	queued, err := e.queuedPosts(st, closed, false, msgQClosed)
+	if err != nil {
+		return doneOf(err)
+	}
+	recs, err := e.closeEach(ctx, st, ns, queued, note)
+	if err != nil {
+		return doneOf(err)
+	}
+	return writeRecords(out, recs...)
+}
+
+// closeFits is whether the closed marker fits the headline of a question this seat posted: the
+// retitle after the closing post is refused past proto.MaxHeadline, which left a question closed
+// in state and open in its title (issue 162), so the close is refused before any post. A question
+// already closed has its marker, and one of another seat's is not retitled.
+func closeFits(st sendTeam, q proto.IndexedQuestion, n int64) error {
+	if q.Closed || q.From != st.self || q.EventID == "" ||
+		utf8.RuneCountInString(q.Headline)+utf8.RuneCountInString(proto.ClosedTitle) <= proto.MaxHeadline {
+		return nil
+	}
+	return exits.New(exits.CodeBody, &st.id, msgQCloseTooLong, exits.Name(proto.QuestionName(int(n))), exits.Name(proto.QuestionName(int(n))))
+}
+
+// closeEach closes each question in ns in turn; one whose closing post is still queued (in queued)
+// is answered as queued and posts nothing again.
+func (e *Engine) closeEach(ctx context.Context, st sendTeam, ns []int64, queued map[int64]state.Sending, note string) ([]records.Record, error) {
 	var recs []records.Record
 	for _, n := range ns {
-		rs, err := e.closeOne(ctx, st, n, note)
+		var (
+			rs  []records.Record
+			err error
+		)
+		if ent, ok := queued[n]; ok {
+			rs, err = e.queuedRetry(ctx, st, n, ent)
+		} else {
+			rs, err = e.closeOne(ctx, st, n, note)
+		}
 		if err != nil {
-			return doneOf(err)
+			return nil, err
 		}
 		recs = append(recs, rs...)
 	}
-	return writeRecords(out, recs...)
+	return recs, nil
 }
 
 // closeOne is one question's closing post, its retitle when this seat posted its root, and
@@ -658,6 +850,58 @@ func (e *Engine) closeOne(ctx context.Context, st sendTeam, n int64, note string
 	return append(recs, r), nil
 }
 
+// queuedPosts judges the questions in ns, which the index reads as already in the state a verb
+// would put them in (closed for close, open for reopen). The index also reads a question so from
+// the placement of an own post still in the outbox (QX3), which is not the homeserver's state. A
+// question whose closing (reopening, with reopen) post is still queued is returned with that
+// entry, and the verb answers it as queued; any other is refused with msg, as the index says.
+func (e *Engine) queuedPosts(st sendTeam, ns []int64, reopen bool, msg exits.Template) (map[int64]state.Sending, error) {
+	queued := map[int64]state.Sending{}
+	if len(ns) == 0 {
+		return queued, nil
+	}
+	store, err := e.Load(st.id, st.self)
+	if err != nil {
+		return nil, err
+	}
+	for _, n := range ns {
+		ent, ok := queuedFlagPost(store, n, reopen)
+		if !ok {
+			return nil, exits.New(exits.CodeTarget, &st.id, msg, exits.Name(proto.QuestionName(int(n))))
+		}
+		queued[n] = ent
+	}
+	return queued, nil
+}
+
+// queuedFlagPost is the entry of s's outbox that is an own post in question n's thread closing it
+// (reopening it, with reopen), false when none is queued.
+func queuedFlagPost(s state.Store, n int64, reopen bool) (state.Sending, bool) {
+	for _, ent := range s.Outbox.Sending {
+		switch ent.Room {
+		case proto.PurposeQuestions:
+			p, ok := team.PlacementOf(ent.Txn, ent.Content)
+			if ok && p.Thread != nil && p.Thread.N == n && (reopen && p.Thread.Reopen || !reopen && p.Thread.Close) {
+				return ent, true
+			}
+		case proto.PurposeMain, proto.PurposeReports:
+			// The other rooms' sends are never a post in a question's thread.
+		}
+	}
+	return state.Sending{}, false
+}
+
+// queuedRetry is a retry's answer when its post is still queued: the sent record the first call
+// gave (queued, no id) and the question as the index reads it, and nothing posted a second time.
+func (e *Engine) queuedRetry(ctx context.Context, st sendTeam, n int64, ent state.Sending) ([]records.Record, error) {
+	view, err := indexView(ctx, st)
+	if err != nil {
+		return nil, err
+	}
+	s := qsent{since: ent.SinceMS}
+	return []records.Record{sentRecord(st.id, s), questionAfter(st, view, n, s, false, false)}, nil
+}
+
 // reopenQuestion is the coordinator's reopen of one closed question: a quiet reopening post, then
 // the retitle back (the closed prefix gone) when this seat posted its root. The question is
 // judged before anything is sent.
@@ -670,21 +914,33 @@ func (e *Engine) reopenQuestion(ctx context.Context, a wire.ReopenArgs, stdin *s
 	if err != nil {
 		return doneOf(err)
 	}
-	note := ""
-	if stdin != nil {
-		note = *stdin
+	note, err := e.expandOptional(ctx, st, stdin)
+	if err != nil {
+		return doneOf(err)
 	}
+	var open []int64
 	if _, err := st.tm.Questions(ctx, func(v team.QuestionsView) ([]team.Placement, error) {
 		q, err := keptQuestion(st, v, n)
 		if err != nil {
 			return nil, err
 		}
 		if !q.Closed {
-			return nil, exits.New(exits.CodeTarget, &st.id, msgQNotClosed, exits.Name(proto.QuestionName(int(n))))
+			open = append(open, n)
 		}
 		return nil, nil
 	}); err != nil {
 		return doneOf(err)
+	}
+	queued, err := e.queuedPosts(st, open, true, msgQNotClosed)
+	if err != nil {
+		return doneOf(err)
+	}
+	if ent, ok := queued[n]; ok {
+		rs, err := e.queuedRetry(ctx, st, n, ent)
+		if err != nil {
+			return doneOf(err)
+		}
+		return writeRecords(out, rs...)
 	}
 	s, v, err := e.qpost(ctx, st, state.SendThread, false, func(c proto.Composer, _ team.QuestionsView) (proto.Outgoing, error) {
 		o, err := c.Thread(proto.ThreadPost{N: n, Text: note, Reopen: true})
@@ -800,6 +1056,10 @@ func (e *Engine) bump(ctx context.Context, a wire.BumpArgs, out RecordWriter) wi
 	if err != nil {
 		return doneOf(err)
 	}
+	bumpNote, err := e.expandOptional(ctx, st, a.Note)
+	if err != nil {
+		return doneOf(err)
+	}
 	var sent, bumps []records.Record
 	for _, j := range targets {
 		name := proto.QuestionName(int(j.n))
@@ -808,8 +1068,8 @@ func (e *Engine) bump(ctx context.Context, a wire.BumpArgs, out RecordWriter) wi
 			continue
 		}
 		text := name + " still waiting: " + j.headline
-		if a.Note != nil && *a.Note != "" {
-			text += "\n\n" + *a.Note
+		if bumpNote != "" {
+			text += "\n\n" + bumpNote
 		}
 		s, _, err := e.qpost(ctx, st, state.SendThread, false, func(c proto.Composer, _ team.QuestionsView) (proto.Outgoing, error) {
 			o, err := c.Thread(proto.ThreadPost{N: j.n, Text: text})
@@ -843,6 +1103,8 @@ func (e *Engine) bumpTargets(ctx context.Context, st sendTeam, ns []int64, a wir
 				j.why = records.BumpAnswered
 			case now-q.WaitingMs < a.MinAgeS*1000:
 				j.why = records.BumpYoung
+			case pastThreadLimit(v.Index, q, now):
+				return nil, threadPast(st, n)
 			}
 			targets = append(targets, j)
 		}
@@ -880,8 +1142,11 @@ func cmpInt64(a, b int64) int {
 // questions is QL1 with 2.6's --waiting, --for and --digest: the questions of each team this
 // member coordinates (the flag's, or every one held).
 func (e *Engine) questions(ctx context.Context, a wire.QuestionsArgs, out RecordWriter) wire.Done {
-	if a.Digest {
-		return e.digest(ctx, a.Team, out)
+	switch {
+	case a.Digest:
+		return e.digestVerb(ctx, a, out)
+	case a.Thread != nil:
+		return doneOf(exits.New(exits.CodeUsage, a.Team, msgQThreadNoDigest))
 	}
 	teams, err := e.coordinated(ctx, a.Team)
 	if err != nil {

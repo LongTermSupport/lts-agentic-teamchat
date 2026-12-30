@@ -84,6 +84,8 @@ type Config struct {
 	NewEnds func(engine.EndsConfig) team.Ends
 	// Forge is the link's one forge checker, shared by its sends and every team (n3d-D20).
 	Forge team.Forge
+	// Hooks, when set, is told each hook accepted and each refused, by kind.
+	Hooks HookObserver
 
 	// started, when set, is told the link once it is ready (tests).
 	started func(*link)
@@ -349,7 +351,7 @@ func (l *link) build(launch wire.Launch) term.ExitCode {
 	l.session, err = newSession(sessionDeps{
 		runRoot: l.cfg.RunRoot, stateRoot: l.cfg.StateRoot, layout: l.cfg.Layout, run: l.cfg.Run,
 		proc: l.cfg.Proc, clock: l.cfg.Clock, inbox: l.cfg.Inbox, claudeDir: claudeDir,
-		cwd: launch.Cwd, onClaude: l.tellClaude, onStarted: l.tellStarted, log: l.cfg.Log,
+		cwd: launch.Cwd, onClaude: l.tellClaude, onStarted: l.tellStarted, onRefused: l.oweSecondClaude, log: l.cfg.Log,
 	})
 	if err != nil {
 		return refuse(l.cfg.Log, "read session.json", err)
@@ -362,9 +364,10 @@ func (l *link) build(launch wire.Launch) term.ExitCode {
 		Root: l.cfg.StateRoot, RunRoot: l.cfg.RunRoot, Layout: l.cfg.Layout, Run: l.cfg.Run,
 		Clock: l.cfg.Clock, Log: l.cfg.Log, NewTeam: l.cfg.NewTeam, NewEnds: l.cfg.NewEnds,
 		Delivery: l.delivery, Plain: !l.caps.SessionStart, FirstSessionStart: l.first,
-		OnState: l.onState, Runtime: l.runtime, Forge: l.cfg.Forge,
+		OnState: l.onState, Runtime: l.runtime, Forge: l.cfg.Forge, Verdict: l.verdictSource,
 		Inbox: dialer, Unusable: l.session.Unusable(), OnUnusable: l.onUnusable,
 		OnTeams: l.onTeams, SeatHolds: l.seatHolds, SessionTaken: l.debt.taken,
+		SecondClaude: l.session.Refused(), FirstClaudeGone: l.session.ClaudeGone,
 	})
 	l.setGeneration(launch.Generation)
 	if err != nil {

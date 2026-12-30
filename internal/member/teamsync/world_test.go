@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -16,6 +18,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/rooms"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
@@ -30,6 +33,22 @@ import (
 // the run: the longest test takes seconds, and a loaded arm64 runner under the race detector a
 // few times that.
 const testBudget = 5 * time.Minute
+
+// watchdogReport is what the watchdog ends a hung run with: the test and its budget, the cpus the run
+// had and the host's load (or why it could not be read), and the stack of every goroutine, so the
+// failure names the wait the run was in and shows whether the runner was starved.
+func watchdogReport(name string, budget time.Duration) string {
+	var load string
+	if raw, err := os.ReadFile("/proc/loadavg"); err != nil {
+		load = fmt.Sprintf("unreadable: %v", err)
+	} else {
+		load = strings.TrimSpace(string(raw))
+	}
+	stacks := make([]byte, 4<<20)
+	stacks = stacks[:runtime.Stack(stacks, true)]
+	return fmt.Sprintf("%s: still running after %s, a wait for an event that did not come\ncpus: %d (GOMAXPROCS %d)\nload: %s\n\n%s",
+		name, budget, runtime.NumCPU(), runtime.GOMAXPROCS(0), load, stacks)
+}
 
 type noWait struct{}
 
@@ -67,21 +86,50 @@ type world struct {
 	ends   *fakeEnds
 	log    *syncBuffer
 	watch  *fakeWatcher
+	// puts counts the kit announce posts the server has received, raised as each arrives.
+	puts *testwait.Counter
+	// comms is whether the team declares the comms channel (Plan 00024): peer is the reader, me the
+	// sender and deaf the room seat, and the two comms rooms exist.
+	comms bool
+	// seatRun is the run the last seatReadingPages started.
+	seatRun *running
+	// verdictTeam is the team startVerdictTeam started, for the state a failed clock wait reports.
+	verdictTeam *Team
+	// syncAway is set while a test keeps the member's sync from the homeserver, so the looks do not
+	// wait for it to be held.
+	syncAway bool
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
+	return buildWorld(t, false)
+}
+
+// newCommsWorld is newWorld for a team that declares the comms channel.
+func newCommsWorld(t *testing.T) *world {
+	t.Helper()
+	return buildWorld(t, true)
+}
+
+func buildWorld(t *testing.T, comms bool) *world {
+	t.Helper()
 	clk := clock.NewFake(time.Hour, startMS)
+	puts := testwait.NewCounter("kit announce posts")
 	srv := fakehs.New(fakehs.Options{
 		ServerName: server, Quirks: fakehs.TuwunelQuirks(), Hold: clk.Hold,
 		Now: func() time.Time { return time.UnixMilli(clk.WallMS()).UTC() },
+		OnRequest: func(r fakehs.Request) {
+			if r.Method == http.MethodPut && strings.Contains(r.Path, "/send/") && strings.Contains(r.Path, "kitannounce") {
+				puts.Add()
+			}
+		},
 	})
 	check(t, srv.Start())
 	// The waits of this package end on t.Context(), which ends with the test, so a wait whose event
 	// never comes holds the test to the package timeout. The watchdog ends the run at once, naming
 	// the test, when a test outlasts its budget (issue 104).
 	dog := time.AfterFunc(testBudget, func() {
-		panic(fmt.Sprintf("%s: still running after %s, a wait for an event that did not come", t.Name(), testBudget))
+		panic(watchdogReport(t.Name(), testBudget))
 	})
 	t.Cleanup(func() {
 		dog.Stop()
@@ -93,7 +141,12 @@ func newWorld(t *testing.T) *world {
 		}
 	})
 	w := emptyWorld(t, srv.URL())
-	w.clk, w.srv = clk, srv
+	w.clk, w.srv, w.puts, w.comms = clk, srv, puts, comms
+	if dumpAsked(os.LookupEnv) {
+		// A repro aid of Plan 00035, removed in the fix commit: the record of every run, pass or
+		// fail, and only with the variable set.
+		t.Cleanup(func() { fmt.Fprint(os.Stderr, runRecord(t.Name(), clk.Trace(256), w.verdictTeam)) })
+	}
 	srv.AddUser(proto.AdminLocalpart, "pw", true)
 	for _, local := range accounts {
 		srv.AddUser(local, "pw", false)
@@ -116,6 +169,9 @@ func (w *world) populate(mint func(userID string) (string, error)) {
 	t := w.t
 	t.Helper()
 	w.roster = baseRoster()
+	if w.comms {
+		w.roster.Comms = proto.Comms{Reader: user(peer), Sender: user(me), RoomSeat: user(deaf)}
+	}
 	rec := &recorder{}
 	if _, err := rooms.Converge(t.Context(), w.admin(), rec, rooms.Team{Server: server, Team: teamName, Roster: w.roster}, proto.RoomIDs{}); err != nil {
 		t.Fatalf("Converge: %v", err)
@@ -126,6 +182,11 @@ func (w *world) populate(mint func(userID string) (string, error)) {
 		token, err := mint(user(local))
 		check(t, err)
 		w.tokens[local] = token
+		// The reader and the sender of a declared channel are in no room but their own (Plan 00024):
+		// the converge rule does not invite them to main, so they do not join it.
+		if w.comms && (local == peer || local == me) {
+			continue
+		}
 		if _, err := w.client(local).Join(t.Context(), w.main); err != nil {
 			t.Fatalf("%s joins main: %v", local, err)
 		}
@@ -184,11 +245,25 @@ func (w *world) asCoordinator() {
 func (w *world) bundle() seat.Bundle {
 	issuer, err := paths.ParseDigest("0123456789abcdef")
 	check(w.t, err)
-	return seat.Bundle{
+	b := seat.Bundle{
 		V: seat.BundleVersion, Team: w.team, ServerName: server, UserID: user(w.self), AdminID: proto.AdminID(server),
 		MainRoom: w.main, BaseURL: w.base,
 		DeviceID: paths.SeatDevice, IssuedMS: startMS - 1000, Issuer: issuer,
 	}
+	// The sender of a declared channel is in mail-out and no other room: its bundle names that room
+	// and says so (Plan 00024 Task 1.12).
+	if w.comms && w.self == me {
+		b.MainRoom, b.CommsKind = w.ids.MailOut, proto.PurposeMailOut
+	}
+	return b
+}
+
+// writeMirror is the roster mirror the admin writes in both mail rooms at the world's clock, as the
+// heartbeat does.
+func (w *world) writeMirror() {
+	w.t.Helper()
+	team := rooms.Team{Server: server, Team: teamName, Roster: w.roster}
+	check(w.t, rooms.WriteMirror(w.t.Context(), w.admin(), team, w.ids, w.clk.WallMS()))
 }
 
 // place writes the pair, token then seat.json, each by rename as GU3 does; a released time
@@ -301,7 +376,7 @@ func (w *world) newTeam(opts ...option) *Team {
 	close(first)
 	cfg := Config{
 		Team: w.team, Seat: w.seat, Root: w.root, Run: runID(w.t, linkRun), Engine: w.eng, Ends: w.ends,
-		Clock: w.clk, Watcher: w.watch, FirstSessionStart: first, Log: w.log,
+		Clock: w.clk, Watcher: w.watch, FirstSessionStart: first, Log: w.log, RoomSeatLocked: true,
 		Jitter: func(time.Duration) time.Duration { return 0 },
 	}
 	for _, o := range opts {
@@ -404,13 +479,15 @@ type fakeEngine struct {
 	store      *state.Store
 	related    map[string]proto.Related
 	persistErr func(team.Batch) error
-	health     []team.Health
-	resets     []int64
-	begun      int
-	views      int
-	persisted  int
-	batches    chan team.Batch
-	healthed   chan struct{}
+	// viewErr fails the next View, once.
+	viewErr   error
+	health    []team.Health
+	resets    []int64
+	begun     int
+	views     int
+	persisted int
+	batches   chan team.Batch
+	healthed  chan struct{}
 	// own are the outbox's pings View gives as OwnPings.
 	own map[string]proto.OwnPing
 	// saves are the revs SaveRoster was given, contents their contents; saveErr fails each.
@@ -449,6 +526,10 @@ func (e *fakeEngine) View(_ paths.TeamID, ids, relations []string, _ proto.Roste
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.views++
+	if err := e.viewErr; err != nil {
+		e.viewErr = nil
+		return team.View{}, err
+	}
 	v := team.View{SeenIDs: map[string]bool{}, Events: map[string]proto.Related{}, OwnPings: maps.Clone(e.own)}
 	if e.store == nil {
 		return v, nil
@@ -457,11 +538,18 @@ func (e *fakeEngine) View(_ paths.TeamID, ids, relations []string, _ proto.Roste
 		if slices.Contains(ids, p.ID) {
 			v.SeenIDs[p.ID] = true
 		}
+		if p.Item == records.KindMail {
+			v.MailPending++
+		}
 	}
 	for _, l := range e.store.Ledger {
 		if slices.Contains(ids, l.ID) {
 			v.SeenIDs[l.ID] = true
 		}
+	}
+	if e.store.MailMark != nil {
+		mark := *e.store.MailMark
+		v.MailMark = &mark
 	}
 	for _, id := range relations {
 		if r, ok := e.related[id]; ok {
@@ -497,6 +585,9 @@ func (e *fakeEngine) Persist(_ context.Context, b team.Batch) (state.Floor, erro
 		if !slices.ContainsFunc(s.Pending, func(p state.Pending) bool { return p.ID == it.Pending.ID }) {
 			s.Pending = append(s.Pending, it.Pending)
 		}
+		if it.InOrder {
+			raiseFakeMailMark(s, it.Pending)
+		}
 	}
 	// The questions keys as the engine's one writer leaves them (QX5, QS9): written only by a
 	// batch that holds them, dropped only by a demotion's.
@@ -519,6 +610,14 @@ func (e *fakeEngine) Persist(_ context.Context, b team.Batch) (state.Floor, erro
 	e.mu.Unlock()
 	e.batches <- b
 	return floor, nil
+}
+
+// raiseFakeMailMark is a stand-in for the engine's mail mark rule, which the engine's own tests prove:
+// the newest mail taken is the mark, and it never moves back.
+func raiseFakeMailMark(s *state.Store, p state.Pending) {
+	if p.Item == records.KindMail && (s.MailMark == nil || p.SentMS >= s.MailMark.MS) {
+		s.MailMark = &state.MailMark{ID: p.ID, MS: p.SentMS}
+	}
 }
 
 func (e *fakeEngine) ResetPosition(_ context.Context, _ paths.TeamID, epoch int64) error {
@@ -684,6 +783,10 @@ func (f *fakeEnds) Back(_ context.Context, _ paths.TeamID, _ team.Notices, run s
 func (*fakeEnds) End(context.Context, team.End, []team.EndTeam) []error { return nil }
 
 func (*fakeEnds) Leave(context.Context, paths.TeamID, team.Notices, string) error { return nil }
+
+func (*fakeEnds) Silent(context.Context, paths.TeamID, team.Notices, team.SilentNotice) error {
+	return nil
+}
 
 func (f *fakeEnds) runs() ([]state.StoreRun, []state.StoreRun) {
 	f.mu.Lock()

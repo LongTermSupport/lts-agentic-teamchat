@@ -676,6 +676,35 @@ func (s *Server) getEvent(r *request, args []string) (any, error) {
 	return e.client(true, s.unsigned(e, r)), nil
 }
 
+// getContext is the spec's GET /context with limit 0: the event, and the place to read on from it, a
+// token that excludes the event as a /messages token does, so a forward read from `end` holds what came
+// after. The shape is the specification's; H4 recorded no context exchange, so it is not Tuwunel's
+// recorded one. An event the user cannot see is as one that does not exist, 404, as for GET /event. A
+// limit past 0, a filter or a lazy-loading state are not modelled.
+func (s *Server) getContext(r *request, args []string) (any, error) {
+	for key := range r.query {
+		if key != "limit" {
+			return nil, unmodelled("GET context with %s", key)
+		}
+	}
+	if limit, ok := queryValue(r, "limit"); !ok || limit != "0" {
+		return nil, unmodelled("GET context with a limit other than 0")
+	}
+	rm, err := s.findRoom(args[0])
+	if err != nil || rm.membership(r.userID) != membershipJoin {
+		return nil, notFound("Event not found.")
+	}
+	e, err := findEvent(rm, args[1])
+	if err != nil {
+		return nil, err
+	}
+	token := strconv.Itoa(e.pos)
+	return map[string]any{
+		"start": token, "end": token, "event": e.client(true, s.unsigned(e, r)),
+		"events_before": []any{}, "events_after": []any{}, "state": []any{},
+	}, nil
+}
+
 var receiptTypes = []string{"m.read", "m.read.private", "m.fully_read"}
 
 // receipt is the spec's POST /receipt/{type}/{eventId}; a receipt on an event the room does not

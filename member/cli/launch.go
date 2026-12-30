@@ -59,6 +59,9 @@ type Launch struct {
 	ResumeRecorded bool
 	Cmd            []string
 	Claude         int
+	// Words are the arguments after `run` as given, `--` and CMD included: the re-exec into another
+	// kit runs `run --kit K` and these. Invocation.Args is empty for run, so nothing else holds them.
+	Words []string
 	// Role, Floor and FloorEffort are the launch frame's floor (Plan 00003 Task 2.2): the seat's
 	// wire role and the effective floor of that role, the model in the policy's spelling and the
 	// effort, all "" when the launcher gives none.
@@ -139,7 +142,7 @@ func ParseLaunch(args []string) (Launch, error) {
 	if sep < 0 {
 		return Launch{}, usage(msgLaunchNoSeparator)
 	}
-	l := Launch{Cmd: slices.Clone(args[sep+1:]), Claude: -1}
+	l := Launch{Cmd: slices.Clone(args[sep+1:]), Claude: -1, Words: slices.Clone(args)}
 	if len(l.Cmd) == 0 {
 		return Launch{}, usage(msgLaunchNoCmd)
 	}

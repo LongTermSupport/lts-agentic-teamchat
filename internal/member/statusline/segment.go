@@ -8,9 +8,11 @@ import (
 	"strings"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/duty"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/colour"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/lock"
+	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/client"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -64,12 +66,10 @@ func segment(getenv func(string) string, clk clock.Clock, recorded string) strin
 	if ok && st.Desired == state.DesiredRefused {
 		ws.note("teamchat membership refused")
 	}
-	if ok && st.UnusableHookStdin > 0 {
-		text := "teamchat hook input unusable: " + strconv.FormatInt(st.UnusableHookStdin, 10)
-		if h := st.UnusableHookLast; h != nil {
-			text += " (last: " + h.Event + ", " + h.Reason + ", " + strconv.FormatInt(h.Bytes, 10) + " bytes)"
+	if ok {
+		for _, text := range sessionNotes(st) {
+			ws.note(text)
 		}
-		ws.note(text)
 	}
 	if facts.verdict != "" {
 		ws.note(facts.verdict)
@@ -81,6 +81,35 @@ func segment(getenv func(string) string, clk clock.Clock, recorded string) strin
 		return ""
 	}
 	return wrapped(ws, columns(getenv("COLUMNS")))
+}
+
+// sessionNotes are the red notes about the session's hooks that status.json holds, in order: the
+// unusable hook input, then a refused second Claude Code.
+func sessionNotes(st state.Status) []string {
+	var notes []string
+	if st.UnusableHookStdin > 0 {
+		text := "teamchat hook input unusable: " + strconv.FormatInt(st.UnusableHookStdin, 10)
+		if h := st.UnusableHookLast; h != nil {
+			text += " (last: " + h.Event + ", " + h.Reason + ", " + strconv.FormatInt(h.Bytes, 10) + " bytes)"
+		}
+		notes = append(notes, text)
+	}
+	if st.SecondClaude != nil {
+		notes = append(notes, secondNote(*st.SecondClaude))
+	}
+	return notes
+}
+
+// secondNote is the note for a refused second Claude Code (issue 183): while the run's own Claude
+// Code lives, that only its conversation receives deliveries; once it has ended, that a new run is
+// what takes deliveries again.
+func secondNote(s state.StatusSecondClaude) string {
+	pid := strconv.Itoa(s.PID)
+	if s.FirstGone {
+		return "teamchat second Claude Code refused (pid " + pid + ") and the first has ended: start a new run"
+	}
+	return "teamchat second Claude Code refused (pid " + pid + ", at least " + strconv.FormatInt(s.Count, 10) +
+		" times): only the first conversation receives deliveries"
 }
 
 // words are the segment's words in order.
@@ -146,20 +175,44 @@ func verdictNote(root *homefs.Root, run paths.Run) string {
 	return ""
 }
 
+// roleForm is the role letter of a team's piece and, for a failover, the mark that follows it: a
+// standby that is not leading is (s); the standby leading in the primary's place is (c) with
+// "standing in"; the primary a stand-in has replaced is (w) with "away" (Plan 00002 Task 1.9). The
+// letter is "role?" while the role is not known, and a duty that fits its role has no mark.
+func roleForm(t state.StatusTeam) (string, string) {
+	if t.Role == nil {
+		return "role?", ""
+	}
+	letter, ok := letters[*t.Role]
+	if !ok {
+		letter = "role?"
+	}
+	if t.Duty == nil {
+		return letter, ""
+	}
+	switch {
+	case *t.Duty == duty.Standby && teamroles.IsWorker(*t.Role):
+		return "s", ""
+	case *t.Duty == duty.Standby && teamroles.IsCoordinator(*t.Role):
+		return letter, "(standing in)"
+	case *t.Duty == duty.Coordinator && teamroles.IsWorker(*t.Role):
+		return letter, "(away)"
+	}
+	return letter, ""
+}
+
 // piece is one team's text: `<team>: <member> (<r>)` and its marks.
 func piece(t state.StatusTeam) string {
 	member := "member?"
 	if t.Member != nil {
 		member = *t.Member
 	}
-	role := "role?"
-	if t.Role != nil {
-		if l, ok := letters[*t.Role]; ok {
-			role = l
-		}
-	}
+	role, roleMark := roleForm(t)
 	var b strings.Builder
 	b.WriteString(t.Team.String() + ": " + member + " (" + role + ")")
+	if roleMark != "" {
+		b.WriteString(" " + roleMark)
+	}
 	for _, m := range []struct {
 		on   bool
 		mark string

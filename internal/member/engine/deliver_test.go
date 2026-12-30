@@ -423,12 +423,20 @@ func TestTheAwaitingEntryIsPersistedBeforeTheUserLine(t *testing.T) {
 		s := dw.e.teams[a].store
 		return len(s.Awaiting) == 1 && s.Awaiting[0].Written == state.WrittenYes
 	})
-	mu.Lock()
-	defer mu.Unlock()
-	checkPhases(t, got, state.Awaiting{
-		Nonce: nonce, IDs: []string{evID(1)}, Transcript: state.TranscriptMark{Path: dw.transcript, Offset: size},
-		AtMS: dw.clk.Boot().Milliseconds(), Written: state.WrittenUnknown,
-	})
+	// The lock guards the map the callback fills, and is held for the check alone: the store and
+	// the status are read after it, since reading them waits on the engine's goroutine, which is
+	// the one that runs the callback and takes the same lock.
+	func() {
+		mu.Lock()
+		defer mu.Unlock()
+		checkPhases(t, got, state.Awaiting{
+			Nonce:      nonce,
+			IDs:        []string{evID(1)},
+			Transcript: state.TranscriptMark{Path: dw.transcript, Offset: size},
+			AtMS:       dw.clk.Boot().Milliseconds(),
+			Written:    state.WrittenUnknown,
+		})
+	}()
 	s := dw.store(a)
 	if len(s.Ledger) != 1 || s.Ledger[0].ID != evID(1) || s.Ledger[0].From != alice(a) || s.Ledger[0].Item != records.KindHuman {
 		t.Fatalf("the ledger: %+v", s.Ledger)
@@ -813,7 +821,8 @@ func TestAFailedSlotIsNotShown(t *testing.T) {
 	}
 }
 
-// A failed slot that is not a HUMAN one sends nothing, and still leaves pending.
+// A failed slot that is not a HUMAN one leaves pending, and the session is told only that it
+// was not given (issue 41).
 func TestAFailedAgentSlotIsDropped(t *testing.T) {
 	dw := newDeliveryWorld(t, state.DeliverySocket)
 	a := tid(t, "alpha")
@@ -823,11 +832,13 @@ func TestAFailedAgentSlotIsDropped(t *testing.T) {
 	bad.Verdict.Content.Relation.InReplyTo = "not an event id"
 	dw.persist(a, bad)
 	dw.facts(false)
-	dw.until(func() bool { return len(dw.e.teams[a].store.Pending) == 0 })
-	dw.settle()
-	if n := dw.dial.dialCount(); n != 0 {
-		t.Fatalf("%d dials for a delivery with nothing to show", n)
+	// The drop took the delivery's turn, so the line goes at the next one.
+	dw.advance(paceWait)
+	ev := dw.next()
+	if want := "\nnot given: '" + evID(1) + "' from "; !strings.Contains(ev.text, want) || !strings.Contains(ev.text, "(render)") {
+		t.Fatalf("the delivery: %q", ev.text)
 	}
+	dw.until(func() bool { return len(dw.e.teams[a].store.Pending) == 0 })
 	if u := dw.unusableSeen(); len(u) != 1 || u[0].Render != 1 {
 		t.Fatalf("unusable counts told: %+v", u)
 	}
@@ -885,6 +896,27 @@ func TestAStopIsToldOnce(t *testing.T) {
 	dw.advance(paceWait)
 	if ev := dw.next(); !strings.Contains(ev.text, "\nstopped: ") {
 		t.Fatalf("a second stop not told: %q", ev.text)
+	}
+}
+
+// The room seat's backlog, which its sync keeps in the team's health, is the number alone of a
+// `mail unread:` line in the delivery it rides in; it makes no delivery of its own, and with none
+// waiting there is no line.
+func TestTheMailBacklogRidesInADeliveryAsANumber(t *testing.T) {
+	dw := newDeliveryWorld(t, state.DeliverySocket)
+	a := tid(t, "alpha")
+	dw.live(a)
+	dw.e.SetHealth(a, team.Health{MailBacklog: 3})
+	dw.persist(a, humanItem(a, 1, startWall, "one"))
+	dw.facts(false)
+	if ev := dw.next(); !strings.Contains(ev.text, "\nmail unread: 3\n") && !strings.HasSuffix(ev.text, "\nmail unread: 3") {
+		t.Fatalf("the delivery with a backlog of 3: %q", ev.text)
+	}
+	dw.e.SetHealth(a, team.Health{})
+	dw.persist(a, humanItem(a, 2, startWall+1, "two"))
+	dw.advance(paceWait)
+	if ev := dw.next(); strings.Contains(ev.text, "mail unread") {
+		t.Fatalf("a delivery with no backlog names one: %q", ev.text)
 	}
 }
 

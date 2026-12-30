@@ -67,11 +67,15 @@ var argKeys = map[string][]string{
 	apply.OpHumanPassword: {keyTeamFile, keyName},
 	apply.OpHumanLogout:   {keyTeamFile, keyName},
 	apply.OpHumanDevices:  {keyTeamFile, keyName},
+
+	apply.OpFailoverSwitch:    {keyTeamFile, keyDemote, keyPromote, keyArmed, keyRoot, keyOwner},
+	apply.OpFailoverReturning: {keyTeamFile, keyOn, keyArmed, keyRoot, keyOwner},
+	OpMirrorBeat:              {keyTeamFile, keyRoot, keyOwner},
 }
 
 // optionalArgKeys are the args an op takes beside argKeys' only when given: an add of the next
 // seat may name the seat parts it avoids (SPEC-seat-add S20).
-var optionalArgKeys = map[string][]string{apply.OpMemberAdd: {keyAvoid}}
+var optionalArgKeys = map[string][]string{apply.OpMemberAdd: {keyAvoid, keyUntil, keyNote}}
 
 // seatNext is the seat of an add whose number the child chooses (SPEC-seat-add S20).
 const seatNext = "next"
@@ -84,11 +88,19 @@ const (
 	keyPrefix     = "prefix"
 	keySeat       = "seat"
 	keyAvoid      = "avoid"
+	keyUntil      = "until"
+	keyNote       = "note"
 	keyKind       = "kind"
 	keyHumanText  = "human_text"
 	keyCredential = "credential"
 	keyRun        = "run"
 	keySinceMS    = "since_ms"
+	keyDemote     = "demote"
+	keyPromote    = "promote"
+	keyOn         = "on"
+	keyArmed      = "armed"
+	keyRoot       = "root"
+	keyOwner      = "owner"
 )
 
 // Serve runs one request in the child and answers it (CV1, CV2).
@@ -121,6 +133,12 @@ func Serve(ctx context.Context, open Opener, req Request) Answer {
 		return serveCarry(ctx, open, req.Op, team, args)
 	case apply.OpHumanPassword, apply.OpHumanLogout, apply.OpHumanDevices:
 		return serveHuman(ctx, open, req.Op, req.Team, team, args)
+	case apply.OpFailoverSwitch:
+		return serveSwitch(ctx, open, team, args)
+	case apply.OpFailoverReturning:
+		return serveReturning(ctx, open, team, args)
+	case OpMirrorBeat:
+		return serveMirror(ctx, open, team, args)
 	}
 	var mr apply.MemberRequest
 	if req.Op != apply.OpRoleApply {
@@ -135,7 +153,34 @@ func Serve(ctx context.Context, open Opener, req Request) Answer {
 	if req.Op == apply.OpRoleApply {
 		return answerOf(apply.RoleApply(ctx, o.Deps, team))
 	}
-	return answerOf(apply.RunMember(ctx, o.Deps, team, mr))
+	res, err := apply.RunMember(ctx, o.Deps, team, mr)
+	return mailRoomed(team, res, answerOf(res, err))
+}
+
+// mailRoomed is a member answer whose room, for the reader and the sender of the declared mail
+// channel, is their own mail room and not main: they are in that one room and cannot read main
+// (Plan 00024 Task 1.12). The root builds the bundle's kind from the declaration; the child
+// supplies only the room. A channel account whose room is not known is a failure, never main.
+func mailRoomed(team declare.Team, res apply.Result, a Answer) Answer {
+	if a.Credential == nil {
+		return a
+	}
+	room := ""
+	switch res.Handle {
+	case "":
+		return a
+	case team.Comms.Reader:
+		room = res.Rooms.MailIn
+	case team.Comms.Sender:
+		room = res.Rooms.MailOut
+	default:
+		return a
+	}
+	if room == "" {
+		return failure(ClassConfig, "the mail room of "+res.Handle+" is not known, so no bundle can name it")
+	}
+	a.MainRoom = room
+	return a
 }
 
 // servedArgs are the exact args of an op Serve serves, from the first table that has it.
@@ -224,6 +269,7 @@ func memberRequest(op string, args map[string]proto.Value) (apply.MemberRequest,
 	str(keyPrefix, &mr.Prefix)
 	str(keyKind, &mr.Kind)
 	str(keyCredential, &mr.Credential)
+	errs = append(errs, temporaryArgs(args, &mr))
 	if v, given := args[keyHumanText]; given {
 		if v.Kind() != proto.KindBool {
 			errs = append(errs, errors.New("human_text is not a boolean"))
@@ -246,6 +292,24 @@ func memberRequest(op string, args map[string]proto.Value) (apply.MemberRequest,
 		mr.Avoid = avoid
 	}
 	return mr, errors.Join(errs...)
+}
+
+// temporaryArgs reads an add's end date and note into mr, each only when given and valid.
+func temporaryArgs(args map[string]proto.Value, mr *apply.MemberRequest) error {
+	var errs []error
+	read := func(key string, valid func(string) bool, into *string) {
+		v, given := args[key]
+		switch {
+		case !given:
+		case v.Kind() != proto.KindString || !valid(v.Str()):
+			errs = append(errs, fmt.Errorf("%s is not valid", key))
+		default:
+			*into = v.Str()
+		}
+	}
+	read(keyUntil, apply.ValidUntil, &mr.Until)
+	read(keyNote, apply.ValidNote, &mr.Note)
+	return errors.Join(errs...)
 }
 
 // avoidList is an add's avoid: an array of at most apply.MaxAvoid distinct seat parts

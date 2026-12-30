@@ -54,6 +54,10 @@ func (*fakeNotices) Messages(context.Context, string, matrix.MessagesRequest) (m
 	return matrix.MessagesPage{}, nil
 }
 
+func (*fakeNotices) GetEvent(context.Context, string, string) (json.RawMessage, error) {
+	return nil, matrix.ErrNotFound
+}
+
 func (*fakeNotices) Send(context.Context, string, string, string, json.RawMessage) (string, error) {
 	return "", nil
 }
@@ -68,6 +72,11 @@ func (n *fakeNotices) SetPresence(_ context.Context, userID, presence string) er
 // Presence is never asked by the link's ends; status asks it, through the engine.
 func (*fakeNotices) Presence(context.Context, string) (string, bool, error) {
 	return "", false, nil
+}
+
+// LastActiveAgo is never asked by the link's ends.
+func (*fakeNotices) LastActiveAgo(context.Context, string) (time.Duration, bool, error) {
+	return 0, false, nil
 }
 
 func (n *fakeNotices) Anchors() proto.Anchors            { return proto.Anchors{Self: n.self} }
@@ -126,6 +135,7 @@ func (*fakeTeam) History(context.Context, team.HistoryQuery) ([]records.Record, 
 }
 
 func (f *fakeTeam) Notices() team.Notices                       { return f.notices }
+func (*fakeTeam) CommsKind() string                             { return "" }
 func (*fakeTeam) Wake()                                         {}
 func (*fakeTeam) FlushFloor(context.Context) error              { return nil }
 func (*fakeTeam) FlushOwed(context.Context, []state.Owed) error { return nil }
@@ -179,6 +189,10 @@ func (e *fakeEnds) Leave(_ context.Context, t paths.TeamID, _ team.Notices, txn 
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.leave = append(e.leave, t.String()+" "+txn)
+	return nil
+}
+
+func (*fakeEnds) Silent(context.Context, paths.TeamID, team.Notices, team.SilentNotice) error {
 	return nil
 }
 

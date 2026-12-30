@@ -73,6 +73,8 @@ func itemRecord(t paths.TeamID, p state.Pending, v proto.Verdict, in team.InQues
 			text = v.Content.Body
 		}
 		return records.Peer{Team: t, ID: p.ID, From: n.name(p.From), SentMS: p.SentMS, Text: text, Restored: p.Restored}
+	case records.KindMail:
+		return records.Mail{Team: t, ID: p.ID, From: n.name(p.From), SentMS: p.SentMS, Text: v.MailBody, Restored: p.Restored}
 	case records.KindPing:
 		r := records.Ping{
 			Team: t, ID: p.ID, From: n.name(p.From), SentMS: p.SentMS, Verb: v.Content.Ping.Verb,

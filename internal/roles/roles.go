@@ -37,6 +37,10 @@ type Contract struct {
 	Role      Role
 	OnWire    bool
 	NeedsHost bool
+	// VerdictSender is whether a verdict of a seat of this role is accepted: the roster classes it as
+	// a coordinator or a worker. HoldsFloor is whether a seat of this role holds a model floor, so is
+	// judged and told of a verdict below it. Each role chooses both (Plan 00003 Task 3.7).
+	VerdictSender, HoldsFloor bool
 	// Default and Absolute are the floor a team gets when it declares none, and the floor no team
 	// may go below.
 	Default, Absolute modelladder.Floor
@@ -56,16 +60,17 @@ func (c Contract) AbsoluteFloor() (modelladder.Floor, bool) {
 // absolute floor is sonnet at medium: the smallest family never deploys (D3). No other role has a
 // floor at rollout, so no existing coordinator is demoted by an upgrade (D4).
 var contracts = []Contract{
-	{Role: Coordinator, OnWire: true},
-	{Role: Worker, OnWire: true},
+	{Role: Coordinator, OnWire: true, VerdictSender: true},
+	{Role: Worker, OnWire: true, VerdictSender: true, HoldsFloor: true},
 	{Role: Liaison, OnWire: true},
-	{Role: Reviewer},
-	{Role: Collaborator},
+	{Role: Reviewer, HoldsFloor: true},
+	{Role: Collaborator, HoldsFloor: true},
 	{
-		Role:      Deployer,
-		NeedsHost: true,
-		Default:   modelladder.Floor{Family: modelladder.Opus, Versioned: true, Major: 5, Minor: 5, Effort: modelladder.Medium},
-		Absolute:  modelladder.Floor{Family: modelladder.Sonnet, Effort: modelladder.Medium},
+		Role:       Deployer,
+		NeedsHost:  true,
+		HoldsFloor: true,
+		Default:    modelladder.Floor{Family: modelladder.Opus, Versioned: true, Major: 5, Minor: 5, Effort: modelladder.Medium},
+		Absolute:   modelladder.Floor{Family: modelladder.Sonnet, Effort: modelladder.Medium},
 	},
 }
 
@@ -126,15 +131,16 @@ func Parse(s string) (Role, bool) {
 }
 
 // OfDuty is the role a seat of duty d has on the wire: the coordinator duty is the coordinator role,
-// the liaison duty is the liaison role, and the worker and host duties are workers (a host seat is
-// a worker unless it is declared a deployer).
+// the liaison duty is the liaison role, and the worker, host and standby duties are workers (a host
+// seat is a worker unless it is declared a deployer, and a standby is one until the host tick
+// makes it the coordinator).
 func OfDuty(d duty.Duty) Role {
 	switch d {
 	case duty.Coordinator:
 		return Coordinator
 	case duty.Liaison:
 		return Liaison
-	case duty.Worker, duty.Host:
+	case duty.Worker, duty.Host, duty.Standby:
 		return Worker
 	}
 	return Worker

@@ -38,6 +38,12 @@ type HookTeam struct {
 	Failed                                 *string
 	Down                                   bool
 	Current                                bool
+	// StandingFor and Returning are the TeamRole's: whom the team's coordinator stands in for and
+	// whether that primary is returning.
+	StandingFor string
+	Returning   bool
+	// Fenced is the TeamRole's: the seat's sync has failed past proto.FenceAfter while it leads.
+	Fenced bool
 	// Uncounted are the own questions posts not counted whose hook line is owed (QX3), oldest
 	// first, after UncountedUnknown more whose numbers this link does not know (a restart).
 	Uncounted        []proto.Dropped
@@ -47,6 +53,11 @@ type HookTeam struct {
 	Handover bool
 	// LiaisonActive is whether the team's verified roster has a liaison that is not parked.
 	LiaisonActive bool
+	// RoomSeat is whether this seat is the team's comms room seat (Plan 00024 Task 1.6).
+	RoomSeat bool
+	// RoomSeatLocked is whether the tool guard locks the seat: its bundle is a room seat's, or
+	// the roster names it.
+	RoomSeatLocked bool
 }
 
 // TeamRole is one held team as the membership notice names it (DV6); Role is "" until the
@@ -60,7 +71,17 @@ type HookTeam struct {
 type TeamRole struct {
 	Team                                   paths.TeamID
 	Role, Handle, Coordinator, Description string
-	Current, Down                          bool
+	// StandingFor is the declared primary's handle when the team's coordinator leads as its
+	// standby, and Returning that the primary is returning (Plan 00002 Tasks 1.8a, 1.9b); the
+	// membership notice tells it to the coordinator only.
+	StandingFor   string
+	Returning     bool
+	Current, Down bool
+	// Fenced is whether the seat leads on a team that declares a standby and its sync has failed
+	// for proto.FenceAfter (Plan 00002 Task 1.8c).
+	Fenced bool
+	// RoomSeat is whether this seat is the team's comms room seat (Plan 00024 Task 1.6).
+	RoomSeat bool
 }
 
 // hookState is what the engine keeps for the hooks: the desired membership's last read, the
@@ -114,7 +135,8 @@ func hookTeam(h *held, live bool) HookTeam {
 	r := teamRole(h)
 	ht := HookTeam{
 		Team: h.id, Handle: r.Handle, Role: r.Role, Coordinator: r.Coordinator, Description: r.Description, Current: r.Current,
-		Down: h.health.Down, LiaisonActive: liaisonActive(h),
+		Down: h.health.Down, LiaisonActive: liaisonActive(h), StandingFor: r.StandingFor, Returning: r.Returning, Fenced: r.Fenced,
+		RoomSeat: r.RoomSeat, RoomSeatLocked: r.RoomSeat || h.kind() == proto.KindRoomSeat,
 	}
 	if f, ok := failures[h.health.Stopped]; ok {
 		ht.Failed = &f
@@ -227,7 +249,22 @@ func teamRole(h *held) TeamRole {
 	if h.health.Description != nil {
 		r.Description = *h.health.Description
 	}
+	if h.health.StandingFor != nil {
+		r.StandingFor, r.Returning = *h.health.StandingFor, h.health.Returning
+	}
+	r.Fenced = h.health.Fenced
+	r.RoomSeat = roomSeat(h)
 	return r
+}
+
+// roomSeat is whether the team's verified roster names this seat its comms room seat. The bundle's kind
+// is not asked: it is a file, and the frame that tells the seat what to do takes the server's word.
+func roomSeat(h *held) bool {
+	if h.team == nil {
+		return false
+	}
+	roster, verified := h.team.Notices().Roster()
+	return verified && roster.Comms.RoomSeat != "" && roster.Comms.RoomSeat == h.userID
 }
 
 // tellTeams tells OnTeams the held teams when they differ from the last told; on the state
@@ -257,6 +294,25 @@ func (e *Engine) SetUnusable(ctx context.Context, u state.Unusable) error {
 		e.unusable.HookStdin, e.unusable.HookLast = u.HookStdin, u.HookLast
 		e.publish()
 	})
+}
+
+// SetSecondClaude takes the second Claude Code the link last refused (issue 183), which the link
+// records in session.json, for status.json and status; each telling replaces the last.
+func (e *Engine) SetSecondClaude(ctx context.Context, r state.RefusedClaude) error {
+	return e.do(ctx, func() {
+		e.second = &r
+		e.publish()
+	})
+}
+
+// secondShown is the refused second Claude Code as status shows it, nil for none, with whether
+// the run's own Claude Code is gone asked now.
+func (e *Engine) secondShown() *state.StatusSecondClaude {
+	if e.second == nil {
+		return nil
+	}
+	gone := e.cfg.FirstClaudeGone != nil && e.cfg.FirstClaudeGone()
+	return &state.StatusSecondClaude{PID: e.second.PID, AtMS: e.second.AtMS, Count: e.second.Count, FirstGone: gone}
 }
 
 // runningWait counts a wait request until the func it returns is called.

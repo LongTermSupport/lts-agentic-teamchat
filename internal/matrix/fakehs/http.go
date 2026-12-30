@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -39,6 +40,12 @@ type webState struct {
 	closing  bool
 	active   sync.WaitGroup
 	requests []Request
+	// flying is the requests received whose handler has not ended, oldest first, and seq numbers
+	// them; both are under mu.
+	flying []flight
+	seq    uint64
+	// onRequest is Options.OnRequest, set once by New and read without the lock.
+	onRequest func(Request)
 }
 
 // Start serves the server over HTTP on 127.0.0.1: at a free port the first time, and at the
@@ -146,16 +153,60 @@ func (s *Server) Requests() []Request {
 	return append([]Request(nil), s.web.requests...)
 }
 
-// enter records r and counts it in flight, unless the server is stopping.
-func (w *webState) enter(r *http.Request, path string) bool {
+// InFlight is the requests received and not yet answered, oldest first: a request is in flight
+// from the moment it is recorded until its handler has ended, whether by an answer, by the
+// connection dropped, or by its caller gone. It is not the requests being processed: a request
+// held at a gate or by a fault is in flight.
+func (s *Server) InFlight() []Request {
+	w := &s.web
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	out := make([]Request, 0, len(w.flying))
+	for _, f := range w.flying {
+		out = append(out, f.req)
+	}
+	return out
+}
+
+// flight is a request in flight and the number that finds it again when its handler ends.
+type flight struct {
+	id  uint64
+	req Request
+}
+
+// enter records r and counts it in flight, unless the server is stopping; the number it returns
+// is for leave.
+func (w *webState) enter(r *http.Request, path string) (uint64, bool) {
+	req := Request{Method: r.Method, Path: path, Query: r.URL.Query(), Header: r.Header.Clone()}
+	id, ok := w.record(req)
+	if !ok {
+		return 0, false
+	}
+	if w.onRequest != nil {
+		w.onRequest(req)
+	}
+	return id, true
+}
+
+// record keeps req and counts it in flight under the lock, unless the server is stopping.
+func (w *webState) record(req Request) (uint64, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.closing {
-		return false
+		return 0, false
 	}
 	w.active.Add(1)
-	w.requests = append(w.requests, Request{Method: r.Method, Path: path, Query: r.URL.Query(), Header: r.Header.Clone()})
-	return true
+	w.requests = append(w.requests, req)
+	w.seq++
+	w.flying = append(w.flying, flight{id: w.seq, req: req})
+	return w.seq, true
+}
+
+// leave takes the request id out of those in flight, under the lock, with no wait inside it.
+func (w *webState) leave(id uint64) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.flying = slices.DeleteFunc(w.flying, func(f flight) bool { return f.id == id })
 }
 
 func wirePath(r *http.Request) string {
@@ -191,11 +242,13 @@ func drop(w http.ResponseWriter) {
 
 func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	path := wirePath(r)
-	if !s.web.enter(r, path) {
+	id, entered := s.web.enter(r, path)
+	if !entered {
 		drop(w)
 		return
 	}
 	defer s.web.active.Done()
+	defer s.web.leave(id) // runs before active.Done: a Stop that has waited sees none in flight
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxHTTPBody+1))
 	if err != nil {
 		drop(w)

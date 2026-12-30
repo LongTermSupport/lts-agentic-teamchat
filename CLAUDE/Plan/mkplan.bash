@@ -68,6 +68,8 @@
 # and `git checkout --ours/--theirs` discards the other side's entries.
 
 set -euo pipefail
+# A git hook names its own repository in these, and they win over git -C.
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE
 
 readonly COUNTER_KEY="hooksdaemon.latestPlanNumber"
 readonly NUMBER_WIDTH=5
@@ -205,17 +207,32 @@ is_usable_git_dir() {
     [[ -d "$candidate" ]]
 }
 
+# Print the common git dir of the checkout $1 is in; non-zero when git cannot name it.
+# A git older than 2.31 does not know the path-format option, echoes it back and
+# exits 0, so the exit status alone proves nothing: an answer that is not one
+# absolute directory is retried with the plain form, resolved from $1.
+common_git_dir() {
+    local answer plain
+    if answer="$(git -C "$1" rev-parse --path-format=absolute --git-common-dir)" &&
+        is_usable_git_dir "$answer"; then
+        printf '%s\n' "$answer"
+        return 0
+    fi
+    plain="$(git -C "$1" rev-parse --git-common-dir)" && [[ -n "$plain" ]] &&
+        (cd "$1" && cd "$plain" && pwd -P)
+}
+
 # Print the scaffold lock file's path. It lives in the repository's common git
-# dir when git answers with exactly one absolute path naming an existing
-# directory, else the plan dir. Old git does not know the path-format option,
-# echoes it back and exits 0, so the exit status alone proves nothing about
-# the answer.
+# dir when git can name that, else in the plan dir.
 scaffold_lock_dir() {
     local plan_dir="$1" answer
-    if answer="$(git -C "$plan_dir" rev-parse --path-format=absolute --git-common-dir)" \
-        && is_usable_git_dir "$answer"; then
+    if answer="$(common_git_dir "$plan_dir")"; then
         printf '%s/%s\n' "$answer" "$COMMON_DIR_LOCK_BASENAME"
     else
+        # A warning, not a failure: the run can still be safe on its own, but the
+        # shared lock is gone, so say so. git's own message is already on stderr.
+        printf 'mkplan: warning: could not resolve the common git dir of %s; using the plan-dir lock, which concurrent runs in other worktrees will not share\n' \
+            "$plan_dir" >&2
         printf '%s/%s\n' "$plan_dir" "$LOCK_BASENAME"
     fi
 }
@@ -439,6 +456,54 @@ resolve_plan_dir() {
     plan_dir="$(cd -P "$(dirname "$source_path")" && pwd)"
 }
 
+# Set repo_root to the repository of the folder $1; $2 says what cannot be done without one.
+# Git passes over a .git it cannot use and answers for the repository around it, so such a
+# .git between the folder and the answer stops the script.
+find_repository() {
+    local dir="$1"
+    if ! repo_root="$(git -C "$dir" rev-parse --show-toplevel)"; then
+        die "$dir is not inside a git repository — $2"
+    fi
+    while [[ "$dir" != "$repo_root" && "$dir" != "/" ]]; do
+        if [[ -e "$dir/.git" || -L "$dir/.git" ]]; then
+            die "git cannot use $dir/.git and answers for the repository around it, $repo_root — $2. Repair or remove $dir/.git first"
+        fi
+        dir="$(dirname "$dir")"
+    done
+}
+
+# Print the folder of the project $1 (a plan dir) belongs to when that project is only a
+# subfolder of the repository $2, else nothing. The project is the nearest folder above the
+# plan dir with a .claude, else the one above a plan dir in the default place.
+nested_project_root() {
+    local dir="$1" root="$2"
+    while [[ "$dir" != "$root" && "$dir" != "/" ]]; do
+        if [[ -d "$dir/.claude" ]]; then
+            printf '%s' "$dir"
+            return
+        fi
+        dir="$(dirname "$dir")"
+    done
+    if [[ "$1" == "$root"/*/CLAUDE/Plan ]]; then
+        printf '%s' "${1%/CLAUDE/Plan}"
+    fi
+}
+
+# A project copy without a repository of its own is numbered from the repository git finds
+# above it (GitHub #1148). Stop where that repository ignores the copy: the plan could never be
+# committed there. Name the repository otherwise. An explicit MKPLAN_PLAN_DIR is a choice.
+check_enclosing_repository() {
+    local project ignored=0
+    [[ -z "${MKPLAN_PLAN_DIR:-}" ]] || return 0
+    project="$(nested_project_root "$1" "$2")"
+    [[ -n "$project" ]] || return 0
+    git -C "$2" check-ignore --quiet -- "$project" || ignored=$?
+    if (( ignored == 0 )); then
+        die "$project has no git repository of its own, and the repository around it, $2, ignores it: the plan would take its number from there and could not be committed. Run 'git init' in $project, or set MKPLAN_PLAN_DIR=$1 to go on all the same"
+    fi
+    printf 'mkplan: %s uses the plan counter of the repository %s\n' "$project" "$2" >&2
+}
+
 # --- hybrid storage (Plan 00649) --------------------------------------------
 # With plan_workflow.storage: hybrid, NEW plans live on the orphan `plans`
 # branch, checked out in one shared worktree, and show up in the plan dir as
@@ -468,24 +533,85 @@ plans_cli() {
     "$meta_cli" plans "$@" --project-root "$repo_root"
 }
 
+# Print the checkout whose config decides the plan storage, for a common git dir
+# whose last component is not `.git` (a submodule's .git/modules/<name>, a bare
+# repository, a separate git dir). $1 is the checkout mkplan runs in, $2 the
+# absolute common dir. The common dir's own core.worktree names the main checkout
+# (relative to the common dir); failing that, a checkout whose git dir IS the
+# common dir is the main checkout itself. Anything else has no main checkout this
+# script can find (a bare repository has none at all): the worktree's own config
+# decides, and stderr says so. Never silent, never a refusal (the owner's rule).
+main_checkout_of_common_dir() {
+    local checkout="$1" common_dir="$2" worktree="" git_dir="" status=0
+    worktree="$(git config --file "$common_dir/config" --get core.worktree)" || status=$?
+    # Defensive: a config git cannot parse makes git refuse the repository before
+    # this point, so exit 2+ here is rare; it still never passes in silence.
+    if ((status > 1)); then
+        printf 'mkplan: warning: could not read core.worktree from %s/config (git config exit %s)\n' \
+            "$common_dir" "$status" >&2
+    elif ((status == 0)) && [[ -n "$worktree" ]]; then
+        [[ "${worktree:0:1}" == "/" ]] || worktree="$common_dir/$worktree"
+        if [[ -d "$worktree" ]]; then
+            (cd "$worktree" && pwd -P)
+            return 0
+        fi
+        printf 'mkplan: warning: core.worktree in %s/config names %s, which is not a directory\n' \
+            "$common_dir" "$worktree" >&2
+    fi
+    if git_dir="$(git -C "$checkout" rev-parse --absolute-git-dir)" && [[ "$git_dir" == "$common_dir" ]]; then
+        printf '%s\n' "$checkout"
+        return 0
+    fi
+    printf 'mkplan: warning: %s has no main checkout mkplan can find (its common git dir %s is a bare repository, a separate git dir or names no usable core.worktree); its own config decides the plan storage\n' \
+        "$checkout" "$common_dir" >&2
+    printf '%s\n' "$checkout"
+}
+
 # Sets the global meta_dir: the plans worktree (a resolved path) in hybrid mode,
 # empty otherwise. A CLI failure is fatal: guessing "tree" would put a plan in
 # the wrong store.
 resolve_meta_dir() {
     local storage
     meta_dir=""
-    find_daemon_cli "$1" || return 0
     # The cheap text check comes first: a tree-mode project (the default) never
     # starts the Python CLI on a mkplan run. Only a config that asks for the
-    # plans branch needs the CLI, and then a CLI failure is fatal: guessing
-    # "tree" there would put the plan in the wrong store.
-    local config_file="$1/.claude/hooks-daemon.yaml" config_text=""
+    # plans branch needs the CLI, and then a missing or failing CLI is fatal:
+    # guessing "tree" there would put the plan in the wrong store, and take a
+    # number the plans branch could not use.
+    # The clone's config is the MAIN checkout's (where the shared plans worktree sits),
+    # whichever worktree this is: a linked worktree on an older branch must not decide
+    # the storage differently. The daemon's own readers use the same rule.
+    # A failed lookup is never hidden: git's own message stays on stderr. Inside a
+    # checkout, a common dir git cannot name at all stops the run, since no config
+    # can be chosen with any reason; a common dir that is found but has no main
+    # checkout falls back to the worktree's own config with a warning (see
+    # main_checkout_of_common_dir). The --git-dir probe is defensive: callers have
+    # already refused a directory outside any checkout.
+    local config_root="$1" common_dir=""
+    if common_dir="$(common_git_dir "$1")"; then
+        :
+    elif git -C "$1" rev-parse --git-dir >/dev/null; then
+        die "git could not resolve the common git dir of $1; refusing to guess which config decides the plan storage"
+    else
+        common_dir=""
+    fi
+    if [[ -n "$common_dir" ]]; then
+        if [[ "${common_dir##*/}" == ".git" ]]; then
+            config_root="${common_dir%/*}"
+        else
+            config_root="$(main_checkout_of_common_dir "$1" "$common_dir")" ||
+                die "could not work out which checkout's config decides the plan storage for $1"
+        fi
+    fi
+    local config_file="$config_root/.claude/hooks-daemon.yaml" config_text=""
     if [[ -f "$config_file" ]]; then
         config_text="$(<"$config_file")"
     fi
     if ! [[ "$config_text" =~ (^|$'\n')[[:space:]]*storage:[[:space:]]*(hybrid|meta_branch) ]]; then
         return 0
     fi
+    find_daemon_cli "$1" ||
+        die "plan_workflow.storage asks for the plans branch but no hooks-daemon CLI was found (looked for $1/bin/hooks-daemon and $1/.claude/hooks-daemon/bin/hooks-daemon); install or repair the daemon, then run mkplan again"
     storage="$(plans_cli query storage)" ||
         die "plan_workflow.storage asks for the plans branch but $meta_cli failed; fix it (for a missing venv: $meta_cli repair)"
     case "$storage" in
@@ -563,10 +689,11 @@ USAGE
 
 Example (write the BODY first, e.g. with the Write tool; the script writes
 the "## HH:MM · category · REF" heading itself):
-  mkplan.bash --journal 427 finding untracked/scratch/entry.md --title "short title"
-  mkplan.bash --journal 427 correction untracked/scratch/fix.md --ref 09:50
-The body file is scratch: once appended, the journal entry is what git keeps,
-and the scratch sweep removes the body after 24 hours by default.
+  mkplan.bash --journal 427 finding untracked/scratch/ttl-60m/<unix>-entry/entry.md --title "short title"
+  mkplan.bash --journal 427 correction untracked/scratch/ttl-60m/<unix>-fix/fix.md --ref 09:50
+The body file is scratch, in an entry made by `hooks-daemon scratch new <name> --ttl 60m`:
+once appended, the journal entry is what git keeps, and the sweep removes the body when
+its limit is up.
 USAGE
 }
 
@@ -713,9 +840,7 @@ run_journal_mode() {
 
     resolve_plan_dir
     local repo_root
-    if ! repo_root="$(git -C "$plan_dir" rev-parse --show-toplevel)"; then
-        die "$plan_dir is not inside a git repository — cannot resolve the plan folder"
-    fi
+    find_repository "$plan_dir" "cannot resolve the plan folder"
 
     # Locate the plan folder for this number: direct child, or one level
     # inside a non-numbered subdir (Completed/, archive/...). Read-only.
@@ -736,11 +861,42 @@ run_journal_mode() {
             done
         fi
     done
+    # A plan on the plans branch is linked into the plan dir only while it sits
+    # at the top of the meta worktree; once archived there (Completed/) it has
+    # no link, so look in the meta worktree itself (Plan 00649).
+    # The plans store is consulted only when the tree scan found nothing, or found a
+    # link into it: a plan that is a real tree folder needs no daemon CLI at all.
+    meta_dir=""
+    if [[ ${#matches[@]} -eq 0 || ( ${#matches[@]} -eq 1 && -L "${matches[0]%/}" ) ]]; then
+        resolve_meta_dir "$repo_root"
+    fi
+    if [[ ${#matches[@]} -eq 0 && -n "$meta_dir" ]]; then
+        # A checkout that never ran `plans mount` (another seat's plans are not here
+        # yet) mounts on demand, as creating a plan does; the scan then sees them.
+        # There is deliberately no "does this number exist on plans?" pre-check before
+        # the mount: the local copy of origin/plans can be stale, so it would say "not
+        # found" for a plan another seat pushed since the last fetch. (The highest
+        # plans number already counts Completed/, so that is not the reason.)
+        if [[ ! -d "$meta_dir/.git" && ! -f "$meta_dir/.git" ]]; then
+            printf 'mkplan: plan %s is not in this checkout; mounting the plans branch to look for it\n' \
+                "$plan_arg" >&2
+            plans_cli mount --quiet >&2 || die "plans mount failed"
+        fi
+        for top in "$meta_dir"/*/; do
+            if [[ "${top%/}" =~ /[0-9]+-[^/]*$ ]]; then
+                _journal_note_plan_match "${top%/}" "$plan_number" "$plan_slug"
+            else
+                for sub in "$top"*/; do
+                    _journal_note_plan_match "${sub%/}" "$plan_number" "$plan_slug"
+                done
+            fi
+        done
+    fi
     if (( ! nullglob_was_set )); then
         shopt -u nullglob
     fi
     if [[ ${#matches[@]} -eq 0 ]]; then
-        die "no plan folder found for '$plan_arg' (number $plan_number${plan_slug:+, name $plan_slug}) under $plan_dir -- accepted: the number in any zero-padding (22, 022, 00022) or the full folder name (022-old, 00022-my-plan)"
+        die "no plan folder found for '$plan_arg' (number $plan_number${plan_slug:+, name $plan_slug}) under $plan_dir${meta_dir:+ or $meta_dir} -- accepted: the number in any zero-padding (22, 022, 00022) or the full folder name (022-old, 00022-my-plan)"
     fi
     if [[ ${#matches[@]} -gt 1 ]]; then
         die "multiple plan folders match number $plan_number: ${matches[*]} -- name one by its full folder name"
@@ -794,10 +950,10 @@ run_journal_mode() {
 
     printf 'mkplan: wrote a %s entry to %s\n' "$category" "${journal_file#"$repo_root"/}" >&2
 
-    # A plan on the plans branch is reached through a link in the plan dir (a
-    # tree plan is a real folder): commit the entry there (Plan 00649).
-    resolve_meta_dir "$repo_root"
-    if [[ -n "$meta_dir" && -L "$plan_folder" ]]; then
+    # A plan on the plans branch is reached through a link in the plan dir, or
+    # found in the meta worktree itself when archived there (a tree plan is a
+    # real folder in the plan dir): commit the entry on plans (Plan 00649).
+    if [[ -n "$meta_dir" && ( -L "$plan_folder" || "$plan_folder" == "$meta_dir"/* ) ]]; then
         plans_cli commit -m "Plan $padded_number journal: $category" "$journal_file" >&2 \
             || die "could not commit the journal entry on the plans branch"
     fi
@@ -960,10 +1116,13 @@ run_resolve_conflict_mode() {
     if [[ ! -f "$abs" ]]; then
         die "day-file not found: $arg"
     fi
-    if ! repo_root="$(git -C "$dir" rev-parse --show-toplevel)"; then
-        die "$dir is not inside a git repository"
-    fi
+    find_repository "$dir" "cannot resolve the conflict"
     rel="${abs#"$repo_root"/}"
+    local ignored=0
+    git -C "$repo_root" check-ignore --quiet -- "$rel" || ignored=$?
+    if (( ignored == 0 )); then
+        die "the repository $repo_root ignores $rel, so the resolved file could not be staged"
+    fi
 
     # Global, not local: the EXIT trap runs after this function has returned.
     resolve_scratch="$(mktemp -d)"
@@ -1058,11 +1217,11 @@ resolve_plan_dir
 
 # The counter lives in the enclosing repo's git config — resolve it from the
 # plan dir (not CWD) so the script works from anywhere, including nested repos.
-if ! repo_root="$(git -C "$plan_dir" rev-parse --show-toplevel)"; then
-    die "$plan_dir is not inside a git repository — cannot resolve the plan counter"
-fi
+repo_root=""
+find_repository "$plan_dir" "cannot resolve the plan counter"
 
 plan_rel="${plan_dir#"$repo_root"/}"
+check_enclosing_repository "$plan_dir" "$repo_root"
 
 # Hybrid storage (Plan 00649): the plans worktree must exist before a number is
 # taken, and its plan numbers (local and origin's) count towards the next one.
@@ -1070,6 +1229,8 @@ meta_highest=0
 resolve_meta_dir "$repo_root"
 if [[ -n "$meta_dir" ]]; then
     plans_cli mount --quiet >&2 || die "plans mount failed"
+    # Refuse an index the new row cannot go into while nothing is made yet.
+    plans_cli index-check >&2 || die "the plans index cannot take a new row; fix the reason above, then run mkplan again"
     fetch_meta_branch
     meta_highest="$(plans_cli query highest)" || die "could not read the plans branch's highest plan number"
 fi
@@ -1282,8 +1443,14 @@ write_counter "$repo_root" "$new_counter"
 if [[ -n "$meta_dir" ]]; then
     release_lock
     plans_cli mount --quiet >&2 || die "plans mount failed after creating $target"
-    plans_cli commit -m "Plan $padded: create $name" "$target" >&2 \
-        || die "could not commit the new plan on the plans branch: $target"
+    # The plan is committed now, so its index row has to be in the same commit
+    # (plan QA's index-at-birth judges every plans commit).
+    plans_cli index-add "$padded-$name" >&2 \
+        || die "could not add the index row for $padded-$name on the plans branch"
+    # The folder and its index row are written but not committed. Both must go in
+    # ONE commit, or a later plan's commit sweeps up the row alone.
+    plans_cli commit -m "Plan $padded: create $name" "$target" "$meta_dir/README.md" >&2 \
+        || die "could not commit the new plan on the plans branch: $target and its index row are written but not committed; fix the reason above, then run: hooks-daemon plans commit -m 'Plan $padded: create $name' $target $meta_dir/README.md"
     # A rejected or offline push never loses the plan: it is committed locally,
     # and the next `plans push` publishes it.
     if ! plans_cli push >&2; then
@@ -1320,8 +1487,9 @@ Next steps (not done automatically):
   - Add a row to $plan_rel/README.md under "Active Plans" (if the project keeps one).
 DONE
 if [[ -n "$meta_dir" ]]; then
-    printf '  - This plan lives on the plans branch: its index row goes in %s/README.md,\n' "$meta_dir" >&2
-    printf '    committed with hooks-daemon plans commit (not in %s/README.md).\n' "$plan_rel" >&2
+    printf '  - This plan lives on the plans branch: its index row is already in %s/README.md\n' "$meta_dir" >&2
+    printf '    and committed with it, so add NO row to %s/README.md; edit that row there when\n' "$plan_rel" >&2
+    printf '    the status changes, and commit it with hooks-daemon plans commit.\n' >&2
 fi
 
 printf '%s\n' "$link_target"

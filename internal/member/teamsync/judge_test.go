@@ -202,7 +202,7 @@ func TestAWorkerWithoutHumanTextTakesItsCoordinatorsSay(t *testing.T) {
 func TestItemKind(t *testing.T) {
 	for k, want := range map[string]string{
 		proto.KindHuman: records.KindHuman, proto.KindPeer: records.KindPeer, proto.KindPing: records.KindPing,
-		proto.KindTimeout: records.KindTimeout, proto.KindNotice: records.KindNotice,
+		proto.KindTimeout: records.KindTimeout, proto.KindNotice: records.KindNotice, proto.KindMail: records.KindMail,
 	} {
 		if got := itemKind(k); got != want {
 			t.Errorf("itemKind(%s) = %s", k, got)

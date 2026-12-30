@@ -78,6 +78,32 @@ func TestFailureRecordedOnceForABounce(t *testing.T) {
 	}
 }
 
+// A send warned for want of a receipt that is then bounced is one failure of one item and seat:
+// the record kept is the first, never rewritten or doubled, through the writer's dedupe.
+func TestABounceAfterANoReceiptWarningKeepsTheOneFirstRecord(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	w.sending(ops)
+	id := posted(t, w.say(&ops, "hello", "repo.2"))
+	at := w.sentOf(ops, id)[0].AtMS
+	w.advanceTo(at + warnMS)
+	w.until(func() bool { return len(w.e.teams[ops].delivery.noReceipt) == 1 })
+	first := w.failuresOf(ops)
+	if len(first) != 1 || first[0].Reason != failed.ReasonNoReceipt {
+		t.Fatalf("records %+v, want the one no-receipt", first)
+	}
+	check(t, w.e.Heard(t.Context(), ops, []state.Heard{bouncedOf(ops, id, 2, at+warnMS+10)}))
+	got := w.failuresOf(ops)
+	if len(got) != 1 || got[0] != first[0] {
+		t.Fatalf("records %+v after the bounce, want the first one unchanged", got)
+	}
+	w.restart()
+	w.readd(ops)
+	if got := w.failuresOf(ops); len(got) != 1 || got[0] != first[0] {
+		t.Fatalf("records %+v after a restart, want the first one unchanged", got)
+	}
+}
+
 // A restart request is no delivery to a seat: neither its warning nor its outcome is a failure.
 func TestNoFailureRecordedForAPlainDeliveredSend(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)

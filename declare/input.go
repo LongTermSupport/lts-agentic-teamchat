@@ -135,6 +135,12 @@ func (t Team) members() []proto.Member {
 	if t.Coordinator != "" {
 		members = append(members, proto.M(keyCoordinator, proto.Str(t.Coordinator)))
 	}
+	if len(t.Standbys) > 0 {
+		members = append(members, proto.M(keyStandbys, strArray(t.Standbys)))
+	}
+	if t.Comms != (proto.Comms{}) {
+		members = append(members, proto.M(keyComms, commsObject(t.Comms)))
+	}
 	if len(t.Duties) > 0 {
 		members = append(members, proto.M(keyDuties, dutiesValue(t.Duties)))
 	}
@@ -143,6 +149,12 @@ func (t Team) members() []proto.Member {
 	}
 	if len(t.Models) > 0 {
 		members = append(members, proto.M(keyModels, modelsValue(t.Models)))
+	}
+	if len(t.Nicknames) > 0 {
+		members = append(members, proto.M(keyNicknames, nicknamesValue(t.Nicknames)))
+	}
+	if len(t.ReceiptSenders) > 0 {
+		members = append(members, proto.M(keyReceiptSenders, receiptSendersValue(t.ReceiptSenders)))
 	}
 	members = append(members, proto.M(keyTrust, t.Trust.Encode()))
 	if t.Colour != "" {
@@ -194,7 +206,7 @@ func DecodeTeamFile(raw []byte) (Team, error) {
 	if err = fileVersion(n); err != nil {
 		return Team{}, err
 	}
-	f, err := n.object(teamFileKeys, keyCoordinator, keyDuties, keyPolicy, keyModels, keyColour, keyCarriedFrom)
+	f, err := n.object(teamFileKeys, keyCoordinator, keyStandbys, keyComms, keyDuties, keyPolicy, keyModels, keyNicknames, keyReceiptSenders, keyColour, keyCarriedFrom)
 	if err != nil {
 		return Team{}, err
 	}

@@ -9,13 +9,16 @@ package main
 
 import (
 	"github.com/LongTermSupport/go-qa-ci/driver"
+	kitrules "github.com/LongTermSupport/lts-agentic-go-kit/qa/rules"
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/qa/rules"
 )
 
+// analyzers is the project's rules and, from the kit's qa module, the two on what an exit answer
+// stands for: only those two, not the kit's whole set.
 func analyzers() []*analysis.Analyzer {
-	return rules.All()
+	return append(rules.All(), kitrules.ExitAnswer, kitrules.ExitFoldedToAbsence)
 }
 
 func main() {

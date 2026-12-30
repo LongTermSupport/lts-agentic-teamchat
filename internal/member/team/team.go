@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/notice"
@@ -38,6 +39,12 @@ type Batch struct {
 	// HeldBack is B 2.7.3's delivery budget: agent sender user id -> the items over its
 	// budget in this batch, which never entered pending (n3e-D1).
 	HeldBack map[string]int64
+	// MailHeld is how many of the reader's mail an answer carried that the room seat's cap left no
+	// room for: they are not taken, and stay on the homeserver for the catch-up, in order.
+	MailHeld int64
+	// MailWaiting are the mail notices the room seat posted that this batch took, for the acting
+	// coordinator: a trailing fact held in memory, never written to the store.
+	MailWaiting []proto.MailWaiting
 	// Questions is the `questions` key as the questions room's fold leaves it (QX5, n3f-D19): an
 	// answer's SY5 write whose filter held the room and whose questions timeline was folded, or a
 	// QX1 page's write. Nil leaves the key as it was, which is every other write's.
@@ -140,6 +147,9 @@ type Item struct {
 	// delivery budget, a forge check still to run), "" for one not held; the engine owes its
 	// sender a held receipt with it (Plan 00267 C2).
 	Held string
+	// InOrder is set on a mail taken with every older mail of its room already taken: the store's
+	// mail mark is raised by such a mail alone, since the mark says everything up to it is taken.
+	InOrder bool
 }
 
 // Counts are a batch's counters (UH1), counted once per event. DroppedBy splits Dropped by its
@@ -191,6 +201,12 @@ type View struct {
 	// Events are ledger and outbox entries, filled by SY4a's rule.
 	Events   map[string]proto.Related
 	OwnPings map[string]proto.OwnPing
+	// MailPending is how many pending rows are mail (state.MaxMailPending bounds it): the room
+	// seat's intake takes no more than the cap leaves.
+	MailPending int
+	// MailMark is the newest mail the store took, nil for none: a restart's catch-up of mail-in takes
+	// nothing at or before it, in the room's order.
+	MailMark *state.MailMark
 }
 
 // Seen is whether id is in pending or the ledger.
@@ -224,6 +240,16 @@ type Health struct {
 	Colour      *string
 	Description *string
 	Coordinator *string
+	// StandingFor is, when the team's coordinator leads as a declared standby, the declared
+	// primary's handle, for a worker's frame as for the stand-in's own, and Returning is the
+	// roster's returning marker beside it; they are read at the same verification as the facts
+	// above (Plan 00002 Tasks 1.8a, 1.9b).
+	StandingFor *string
+	Returning   bool
+	// StandbyDeclared is whether the roster declares a standby, read with the facts above. Fenced
+	// is whether this seat leads, a standby is declared and its sync has failed for proto.FenceAfter:
+	// the team goroutine raises it and a sync answer handled ends it (Plan 00002 Task 1.8c).
+	StandbyDeclared, Fenced bool
 	// Verified is whether Role and the facts above come from a verification of main this team
 	// goroutine made since it last stopped: written with them in one SetHealth, false from a
 	// stop until the next verification (issue 192). A reader states the role or the
@@ -233,6 +259,12 @@ type Health struct {
 	// DownCause is the cause link.log last named for the team down, "" while it is up: the
 	// keeper's report.json carries it, so the host can say why a joined team is not reached.
 	DownCause string
+	// SessionErr is the last error that ended a session, "" before one has, and SessionErrAtMS the
+	// wall time it was met (Plan 00035 Task 2.2): the first failure of a streak is neither down nor
+	// logged, so this is where a test or an operator reads why a session ended. A session that ends
+	// with no failure to say (cancelled, removed, an asked restart) leaves the earlier error as it was.
+	SessionErr     string
+	SessionErrAtMS int64
 	// Questions is the questions room as this member stands to it (QS2, QS8), the zero value
 	// for a member that is not the coordinator.
 	Questions QuestionsHealth
@@ -240,6 +272,12 @@ type Health struct {
 	// are held unresolved. It stays true after gh is fixed until the next forge check is
 	// answered, which clears it.
 	ForgeLogin bool
+	// MailFault is why the room seat cannot read its mail (Plan 00024 Task 1.6), "" for none: today
+	// the floor of its mail cannot be found in main's roster history. It clears when the floor is found.
+	MailFault string
+	// MailBacklog is how many mails the room seat knows of and has not taken (Plan 00024 Task 1.6):
+	// held by the cap or not yet read. A count in memory only; it is the room seat's `mail unread:` line.
+	MailBacklog int64
 }
 
 // The states of the questions room for a coordinator (the `room` record's `state` and `check`).
@@ -356,6 +394,11 @@ type HistoryQuery struct {
 type Team interface {
 	// Run runs until ctx ends or a permanent stop.
 	Run(ctx context.Context) error
+	// CommsKind is "mail-in" or "mail-out" for a team whose seat is a mail account (Plan 00024
+	// Task 1.12), and "" for every other seat. It is from memory and never blocks, and once a mail
+	// bundle has been seen it stays set for the life of the team, so a bundle that goes missing or
+	// is replaced does not turn a mail account into an ordinary seat.
+	CommsKind() string
 	// Refetch judges a restored item again (B 2.7.3); ErrItemGone when it never can be.
 	Refetch(ctx context.Context, room, id string) (proto.Verdict, error)
 	// Verify is LN6 in the room named (main or questions), or main then questions for nil (R10).
@@ -391,8 +434,8 @@ type Team interface {
 	// MetaRoom is the meta room's state as the team last found it, from memory: the agents'
 	// room, where receipts are posted and read (issue 528).
 	MetaRoom() ReportsRoom
-	// ReadReceipts is the receipts to this member posted in the meta room at or after sinceMS,
-	// oldest first (Plan 00267 C5). It makes the team's requests, so it is not for the engine's
+	// ReadReceipts is the receipts to this member posted in the meta room for sends asked about
+	// from sinceMS, a local time, with a margin before it, oldest first (Plan 00267 C5). It makes the team's requests, so it is not for the engine's
 	// state goroutine.
 	ReadReceipts(ctx context.Context, sinceMS int64) ([]state.Heard, error)
 	// Kits is each member's highest kit seen since the link started, by user id, from memory
@@ -486,6 +529,10 @@ type Notices interface {
 	SetPresence(ctx context.Context, userID, presence string) error
 	// Presence is an account's presence as the homeserver answers it, found=false for none.
 	Presence(ctx context.Context, userID string) (string, bool, error)
+	// LastActiveAgo is how long ago an account was last active, found=false for none recorded.
+	LastActiveAgo(ctx context.Context, userID string) (time.Duration, bool, error)
+	// GetEvent is one event of a room by its id, matrix.ErrNotFound for none.
+	GetEvent(ctx context.Context, roomID, eventID string) (json.RawMessage, error)
 	Anchors() proto.Anchors
 	// Roster is false until a verification.
 	Roster() (proto.Roster, bool)
@@ -506,6 +553,22 @@ type Ends interface {
 	End(ctx context.Context, how End, teams []EndTeam) []error
 	// Leave is LN8's left, released.
 	Leave(ctx context.Context, t paths.TeamID, n Notices, txn string) error
+	// Silent posts the liveness alarm's `silent` notice about this seat to the team's coordinator
+	// alone (the humans when the seat is the coordinator or the coordinator is parked or absent).
+	// One episode is one event: a second call with the same EpisodeMS posts nothing new.
+	Silent(ctx context.Context, t paths.TeamID, n Notices, s SilentNotice) error
+}
+
+// SilentNotice is one silent episode as the alarm tells it: Reason is one of proto.SilentReasons,
+// Text the notice's body after the member's handle (the ages and counts a reader needs), and
+// EpisodeMS the wall time the episode began, in milliseconds, which makes the notice's
+// transaction id.
+type SilentNotice struct {
+	Reason, Text string
+	EpisodeMS    int64
+	// Detail is the notice's structured detail: the oldest unproven delivery, the count and the
+	// ages the coordinator's delivery shows.
+	Detail *proto.SilentDetail
 }
 
 // End is how the session ended: How is one of wire's End kinds, or "keeper-died" (LN1).

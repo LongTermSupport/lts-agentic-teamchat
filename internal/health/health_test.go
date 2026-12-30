@@ -270,6 +270,21 @@ type world struct {
 	bounds matrix.Timers
 	// stamps, when set, are the teams the tick is given in place of teams (production's Stamps).
 	stamps Teams
+	// failover, when set, is the failover seam, and boot the host's boot clock it is judged by.
+	failover Failover
+	boot     *boot
+	// guard, when set, is the failover step's guard; the default admits every team.
+	guard func(paths.TeamID) error
+	// diags are the causes the tick gave its diagnostic sink, in order.
+	diags []diagEntry
+	// diagErr is what the sink's write answers: nil unless a test makes the output fail.
+	diagErr error
+	// recordSwitch is the tick's record of the host's failover switch; nil gives the tick none.
+	recordSwitch func() error
+	// mirror, when set, is the roster mirror's seam (Plan 00024).
+	mirror Mirror
+	// primed is the failover runs file after the priming tick.
+	primed []byte
 }
 
 func newWorld(t *testing.T, names ...string) *world {
@@ -324,6 +339,13 @@ func lockRecord(run string, failed bool) []byte {
 	return []byte(`{"v":1,"run":"` + run + `","started_ms":1}`)
 }
 
+// diagEntry is one cause the tick gave its diagnostic sink.
+type diagEntry struct {
+	team paths.TeamID
+	what string
+	err  error
+}
+
 func (w *world) tick(t *testing.T) *Tick {
 	t.Helper()
 	var timers matrix.Timers = w.timers
@@ -334,14 +356,31 @@ func (w *world) tick(t *testing.T) *Tick {
 	if w.stamps != nil {
 		teams = w.stamps
 	}
-	tick, err := New(Config{
+	cfg := Config{
 		Clock: w.clock, Teams: teams, Units: w.units, Prober: w.prober, Viewer: w.viewer,
 		Backups: w.backups, Restores: w.restores, Space: w.space, Guests: w.guests, Announcer: w.announcer, Locks: w.locks, Leaves: w.leaves,
 		Reach: w.reaches.get, Timers: timers,
 		StatusPath:    func(team paths.TeamID) string { return filepath.Join(w.dir, team.String(), "status.json") },
 		LXCOnlinePath: func(team paths.TeamID) string { return filepath.Join(w.dir, team.String(), "lxc-online.json") },
 		GID:           -1,
-	})
+		RecordSwitch:  w.recordSwitch,
+	}
+	if w.failover != nil {
+		cfg.Failover, cfg.Boot, cfg.Period = w.failover, w.boot.read, time.Minute
+		cfg.FailoverPath = func(team paths.TeamID) string { return filepath.Join(w.dir, team.String(), "failover.json") }
+		cfg.FailoverGuard = func(paths.TeamID) error { return nil }
+		cfg.Diag = func(team paths.TeamID, what string, err error) error {
+			w.diags = append(w.diags, diagEntry{team: team, what: what, err: err})
+			return w.diagErr
+		}
+		if w.guard != nil {
+			cfg.FailoverGuard = w.guard
+		}
+	}
+	if w.mirror != nil {
+		cfg.Mirror = w.mirror
+	}
+	tick, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,8 +2,10 @@ package seat
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -200,6 +202,27 @@ func TestEntriesRemoveAndExists(t *testing.T) {
 	}
 	if _, err := d.entries(root + "/x"); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("entries of a missing directory: %v", err)
+	}
+}
+
+// entries is sorted by name, whatever order the filesystem lists in: the ledger carry picks the
+// first by name among equal times and relies on it (issue 178). Many names made in reverse order
+// leave no chance that the raw listing is sorted by luck.
+func TestEntriesAreSortedWhateverTheListingOrder(t *testing.T) {
+	d, root := newDir(t)
+	var want []string
+	for i := 199; i >= 0; i-- {
+		name := fmt.Sprintf("n%03d", (i*37)%200)
+		writeFile(t, root+"/x/"+name, "")
+		want = append(want, name)
+	}
+	slices.Sort(want)
+	got, err := d.entries(root + "/x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("entries are not the names in sorted order: first %q, want %q", got[0], want[0])
 	}
 }
 

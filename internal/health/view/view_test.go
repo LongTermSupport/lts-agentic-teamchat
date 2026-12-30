@@ -16,6 +16,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
 	"github.com/LongTermSupport/lts-agentic-teamchat/duty"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/health"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/reissue"
@@ -110,11 +111,13 @@ func newServer(t *testing.T) (*fakehs.Server, *matrix.Admin) {
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	srv, a := newServer(t)
-	for _, h := range []string{coord, worker} {
-		srv.AddUser(h, pw, false)
-	}
-	raw, err := json.Marshal(teamDoc())
+	return newWorldOf(t, nil, nil)
+}
+
+// approvedInput is doc decoded as the declaration and approved whole, as `team approve` would.
+func approvedInput(t *testing.T, doc map[string]any) (declare.Input, declare.Gated) {
+	t.Helper()
+	raw, err := json.Marshal(doc)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,15 +129,55 @@ func newWorld(t *testing.T) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return in, g
+}
+
+// newWorldOf is newWorld with the extra members enrolled as well and the team document tweaked
+// before it is decoded.
+func newWorldOf(t *testing.T, extra []string, tweak func(doc map[string]any)) *world {
+	t.Helper()
+	srv, a := newServer(t)
+	handles := append([]string{coord, worker}, extra...)
+	for _, h := range handles {
+		srv.AddUser(h, pw, false)
+	}
+	in, g := approvedInput(t, teamDoc())
 	w := &world{srv: srv, admin: a, dir: t.TempDir(), in: in}
-	deps := apply.Deps{Admin: a, Approvals: approvals{"alpha": &g}, Now: fixedNow, RosterPath: w.path(rosterName), RoomsPath: w.path(roomsName)}
-	if _, err = apply.Run(t.Context(), deps, in); err != nil {
+	// The world is a host whose failover switch is on: its roster names a declared standby.
+	if err := failover.SetArmed(w.path(armedName), true); err != nil {
+		t.Fatal(err)
+	}
+	deps := apply.Deps{Admin: a, Approvals: approvals{"alpha": &g}, Now: fixedNow, RosterPath: w.path(rosterName), RoomsPath: w.path(roomsName), ArmedPath: w.path(armedName)}
+	if _, err := apply.Run(t.Context(), deps, in); err != nil {
 		t.Fatalf("first apply: %v", err)
 	}
 	w.editRoster(t, func(f *apply.RosterFile) {
 		f.Members[coord] = apply.Member{State: apply.MemberEnrolled, Kind: "podman", HumanText: true, Cred: "password"}
 		f.Members[worker] = apply.Member{State: apply.MemberEnrolled, Kind: "podman", HumanText: true, Cred: "password"}
+		for _, h := range extra {
+			f.Members[h] = apply.Member{State: apply.MemberEnrolled, Kind: "podman", HumanText: true, Cred: "password"}
+		}
 	})
+	if tweak != nil {
+		doc := teamDoc()
+		tweak(doc)
+		tweaked, tg := approvedInput(t, doc)
+		if tweaked.Team.Comms != (proto.Comms{}) {
+			// A channel is applied only once every member that reads main has announced.
+			mid, err := apply.Run(t.Context(), deps, in)
+			if err != nil {
+				t.Fatalf("apply before the channel: %v", err)
+			}
+			w.rooms = mid.Rooms
+			for _, h := range []string{coord, worker} {
+				w.join(t, h, w.rooms.Main)
+				w.announce(t, h)
+			}
+		}
+		in, g = tweaked, tg
+		deps.Approvals = approvals{"alpha": &g}
+		w.in = in
+	}
 	res, err := apply.Run(t.Context(), deps, in)
 	if err != nil {
 		t.Fatalf("second apply: %v", err)
@@ -145,12 +188,20 @@ func newWorld(t *testing.T) *world {
 	}
 	w.join(t, coord, w.rooms.Main, w.rooms.Reports, w.rooms.Questions)
 	w.join(t, worker, w.rooms.Main, w.rooms.Reports, w.rooms.Questions)
+	for _, h := range extra {
+		// A mail account is invited to its own rooms, not these (Plan 00024).
+		if c := w.in.Team.Comms; c != (proto.Comms{}) && slices.Contains([]string{c.Reader, c.Sender, c.RoomSeat}, h) {
+			continue
+		}
+		w.join(t, h, w.rooms.Main, w.rooms.Reports, w.rooms.Questions)
+	}
 	return w
 }
 
 const (
 	teamName   = "team.json"
 	rosterName = "roster.json"
+	armedName  = "failover-armed.json"
 	roomsName  = "rooms.json"
 )
 
@@ -204,6 +255,7 @@ func (w *world) input(t *testing.T) Input {
 		t.Fatalf("Load: %v", err)
 	}
 	in.Now = fixedNow
+	in.Armed = true // the world is a host whose failover switch is on
 	return in
 }
 
@@ -220,6 +272,20 @@ func (w *world) read(t *testing.T) health.View {
 		}
 	}
 	return v
+}
+
+// Plan 00002 Task 4.9: the roster published while the host's switch was on names the standby; once
+// the switch is off the view derives none, so the stale roster is drift with the apply fix, and it
+// stays drift until the team is applied.
+func TestAStaleArmedRosterIsDriftOnceTheHostSwitchIsOff(t *testing.T) {
+	w := newWorldOf(t, nil, withStandby)
+	in := w.input(t)
+	in.Armed = false
+	v, err := Read(t.Context(), w.admin, in)
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	wantProblems(t, v, "room main: state teamchat.roster differs | ccy-teams apply alpha")
 }
 
 func whats(ps []status.Problem) []string {
@@ -275,6 +341,28 @@ func TestAConvergedTeamHasNoProblem(t *testing.T) {
 	}
 	if alice.Rooms["main"] != "invite" || alice.Rooms["questions"] != "invite" {
 		t.Fatalf("alice's rooms %v", alice.Rooms)
+	}
+}
+
+// Plan 00004 Task 5.2: the board gives a liaison its own role, apart from a worker, with the duty
+// the team declared for it.
+func TestALiaisonIsShownApartFromWorkers(t *testing.T) {
+	const liaison = "myrepo.3+desk.podman"
+	w := newWorldOf(t, []string{liaison}, func(doc map[string]any) {
+		team, ok := doc["team"].(map[string]any)
+		if !ok {
+			t.Fatal("the team document has no team object")
+		}
+		team["duties"] = map[string]any{liaison: "liaison"}
+	})
+	v := w.read(t)
+	roles := map[string]string{}
+	for _, m := range v.Members {
+		roles[m.Handle] = m.Role
+	}
+	want := map[string]string{coord: proto.RoleCoordinator, worker: proto.RoleWorker, liaison: proto.RoleLiaison}
+	if !maps.Equal(roles, want) {
+		t.Fatalf("roles %v, want %v", roles, want)
 	}
 }
 
@@ -336,6 +424,39 @@ func TestAMembersLastActivityIsItsPresence(t *testing.T) {
 	for _, m := range w.read(t).Members {
 		if m.Handle == "myrepo.3+desk.podman" && m.LastActiveMS != nil {
 			t.Fatalf("a member never seen syncing has a last activity: %d", *m.LastActiveMS)
+		}
+	}
+}
+
+// VW1 (issue 157): the homeserver gives no last_active_ago while a member is active, so a member
+// that is syncing is active now and has no last time, a member never seen has neither, and a
+// member gone idle has a last time and is not active now.
+func TestAnActiveMemberIsActiveNowNotUnknown(t *testing.T) {
+	w := newWorld(t)
+	if _, err := w.seat(t, worker).Sync(t.Context(), matrix.SyncRequest{}); err != nil {
+		t.Fatalf("%s syncs: %v", worker, err)
+	}
+	w.editRoster(t, func(f *apply.RosterFile) {
+		f.Members["myrepo.3+desk.podman"] = apply.Member{State: apply.MemberEnrolled, Kind: "podman", HumanText: true, Cred: "password"}
+	})
+	w.srv.AddUser("myrepo.3+desk.podman", pw, false)
+	seen := map[string]status.Member{}
+	for _, m := range w.read(t).Members {
+		seen[m.Handle] = m
+	}
+	if m := seen[worker]; !m.ActiveNow || m.LastActiveMS != nil {
+		t.Fatalf("a member syncing now: active_now %v, last active %v; want active now and no last time", m.ActiveNow, m.LastActiveMS)
+	}
+	if m := seen["myrepo.3+desk.podman"]; m.ActiveNow || m.LastActiveMS != nil {
+		t.Fatalf("a member never seen: active_now %v, last active %v; want neither", m.ActiveNow, m.LastActiveMS)
+	}
+	w.srv.Inject(fakehs.Fault{
+		Method: http.MethodGet, Path: "/presence/%40myrepo.2", Status: http.StatusOK,
+		Body: []byte(`{"presence":"unavailable","currently_active":false,"last_active_ago":4000}`),
+	})
+	for _, m := range w.read(t).Members {
+		if m.Handle == worker && (m.ActiveNow || m.LastActiveMS == nil) {
+			t.Fatalf("an idle member: active_now %v, last active %v; want a last time and not active now", m.ActiveNow, m.LastActiveMS)
 		}
 	}
 }

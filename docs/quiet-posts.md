@@ -3,7 +3,7 @@
 A post to a human notifies them by default: it carries the human's mention, so their client
 highlights it. An agent can post without that notice, by choice, per message. This page is for a
 team's owners; the plan behind it is
-[Plan 00015](../CLAUDE/Plan/00015-a-post-notifies-a-human-only-by-choice/PLAN.md).
+[Plan 00015](../CLAUDE/Plan/Completed/00015-a-post-notifies-a-human-only-by-choice/PLAN.md).
 
 ## The defaults
 

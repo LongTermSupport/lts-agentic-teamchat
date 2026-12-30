@@ -19,6 +19,7 @@ import (
 	"io"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
@@ -69,6 +70,9 @@ type Config struct {
 	OnTeams func([]TeamRole)
 	// Forge checks a send's reference at the forge (n3d-D11); required (n3d-D33).
 	Forge team.Forge
+	// Verdict is the keeper's model verdict for this run, which every team's link posts to the meta
+	// room (Plan 00003 Task 3.3); nil posts none.
+	Verdict func() (*state.Verdict, error)
 	// SeatHolds is what holds the seat the link keeps from being healthy (the session's facts it
 	// owes the engine, a signal or notice it cannot tell): each is shown as the seat down and one
 	// problem, until the link lets it go and calls Refresh. Read on the state goroutine, so it
@@ -77,6 +81,17 @@ type Config struct {
 	// SessionTaken is told the number of the session's facts the engine took, on the state
 	// goroutine, before the status that shows them taken; it must not block. Nil allowed.
 	SessionTaken func(seq int64)
+	// SecondClaude is the second Claude Code session.json holds as refused, shown from the first
+	// status (issue 183); nil for none. SetSecondClaude replaces it.
+	SecondClaude *state.RefusedClaude
+	// FirstClaudeGone is whether the run's own Claude Code has ended, asked each time status is
+	// built and published while a refusal is shown, on the state goroutine, so it must not
+	// block: the link's reads one /proc stat file. It is true only when the end is proven; nil, or
+	// one that cannot tell, says false.
+	FirstClaudeGone func() bool
+	// SilentAfter is how long a seat with something owed may show no sign of life before its
+	// coordinator is told (the liveness alarm); 0 is silentAfter, 15 minutes.
+	SilentAfter time.Duration
 }
 
 // SeatHold is one thing holding a seat from being healthy, as status shows it: the cause, and
@@ -114,6 +129,8 @@ type TeamConfig struct {
 	Receipts team.Receipts
 	// Forge is the link's one forge checker, Config.Forge (n3d-D20).
 	Forge team.Forge
+	// Verdict is Config.Verdict: the keeper's model verdict the team's link posts; nil posts none.
+	Verdict func() (*state.Verdict, error)
 }
 
 // RecordWriter is where a request's records go, in order.
@@ -168,6 +185,8 @@ type Engine struct {
 	sess     sessionFacts
 	stall    stall
 	unusable state.Unusable
+	// second is the second Claude Code the link refused, nil for none (issue 183).
+	second *state.RefusedClaude
 	// statusPace paces status.json's writes (SL1).
 	statusPace statusPacer
 
@@ -187,6 +206,11 @@ type Engine struct {
 	warnBusy bool
 	// coalescing is the window a delivery waits out (coalesce.go), set once by New.
 	coalescing window
+	// alarm is the liveness alarm's tracker and timer (alarm.go).
+	alarm alarmState
+	// hookQ is the hook observations queued for the state goroutine, hookWake its wake (alarm.go).
+	hookQ    hookQueue
+	hookWake chan struct{}
 }
 
 // New is an engine over cfg; its goroutine runs from Run.
@@ -212,8 +236,8 @@ func New(cfg Config) (*Engine, error) {
 		cfg: cfg, ops: make(chan func()), done: make(chan struct{}),
 		teams: map[paths.TeamID]*held{}, refused: map[paths.TeamID]paths.RunID{}, addFailed: map[paths.TeamID]struct{}{},
 		desired: state.DesiredApplied, acks: map[string]bool{}, recvRows: map[string]map[paths.TeamID][]state.SentKey{}, recvForge: map[string]map[paths.TeamID][]string{}, sent: map[paths.TeamID]wire.State{},
-		kick: make(chan struct{}, 1), members: make(chan memberReq), hit: hitPoint, unusable: cfg.Unusable,
-		coalescing: coalesce,
+		kick: make(chan struct{}, 1), members: make(chan memberReq), hit: hitPoint, unusable: cfg.Unusable, second: cfg.SecondClaude,
+		coalescing: coalesce, alarm: newAlarm(cfg), hookWake: make(chan struct{}, 1),
 	}
 	e.ends = cfg.NewEnds(EndsConfig{Engine: e, Run: cfg.Run, Clock: cfg.Clock, Log: cfg.Log})
 	return e, nil
@@ -228,6 +252,9 @@ func (e *Engine) Run(ctx context.Context) error {
 	var loop sync.WaitGroup
 	defer close(e.done)
 	defer loop.Wait()
+	e.alarm.ctx, e.alarm.wg = ctx, &loop
+	defer e.disarmAlarm()
+	defer e.stopRetries()
 	if e.delivers() {
 		loop.Go(func() { e.deliverLoop(ctx) })
 		e.startProof(ctx, &loop)
@@ -238,7 +265,10 @@ func (e *Engine) Run(ctx context.Context) error {
 	for {
 		select {
 		case op := <-e.ops:
+			e.drainHooks()
 			op()
+		case <-e.hookWake:
+			e.drainHooks()
 		case <-ctx.Done():
 			return nil
 		}

@@ -36,6 +36,24 @@ type Status struct {
 	// count is 0.
 	UnusableHookLast *UnusableHook `json:"unusable_hook_last"`
 	Teams            []StatusTeam  `json:"teams"`
+	// SecondClaude is the last second Claude Code the link refused (issue 183), with whether the
+	// run's own is gone; the key is omitted until one was, so a status written before it reads as
+	// it was.
+	SecondClaude *StatusSecondClaude `json:"second_claude,omitempty"`
+}
+
+// StatusSecondClaude is a refused second Claude Code as status.json shows it: its pid, when it
+// was last refused, how many times (a floor, see RefusedClaude), and whether the run's own Claude
+// Code, the only conversation that receives deliveries, has ended since.
+type StatusSecondClaude struct {
+	PID       int   `json:"pid"`
+	AtMS      int64 `json:"at_ms"`
+	Count     int64 `json:"count"`
+	FirstGone bool  `json:"first_gone"`
+}
+
+func (s StatusSecondClaude) valid() bool {
+	return Process{PID: s.PID}.valid() && validMS(s.AtMS) && s.Count >= 1 && s.Count <= maxRefusedCount
 }
 
 // StatusTeam is one held team's row: its role (null until the roster names one), the seat's
@@ -55,10 +73,14 @@ type StatusTeam struct {
 	Live     bool         `json:"live"`
 	// LiveGap is the first fact socket delivery lacks to be live, absent once it is live and
 	// for a delivery that is not socket (issue 134).
-	LiveGap string  `json:"live_gap,omitempty"`
-	Pending int64   `json:"pending"`
-	Missing int64   `json:"missing"`
-	Member  *string `json:"member"`
+	LiveGap string `json:"live_gap,omitempty"`
+	Pending int64  `json:"pending"`
+	// Awaiting is how many items were written to the session's socket and await the delivery's
+	// proof: pending does not count them, so pending 0 beside a count here is items written and
+	// not yet proven, never nothing arrived (issue 97). Absent for none.
+	Awaiting int64   `json:"awaiting,omitempty"`
+	Missing  int64   `json:"missing"`
+	Member   *string `json:"member"`
 	// Handle is this session's full handle there, null until the link knows it; its short
 	// name is Member.
 	Handle  *string `json:"handle"`
@@ -98,18 +120,20 @@ func (s Status) check(c *rules) {
 	c.need(s.UnusableHookStdin >= 0, "unusable_hook_stdin is negative")
 	c.need(validLast(s.UnusableHookStdin, s.UnusableHookLast),
 		"unusable_hook_last is not null exactly when unusable_hook_stdin is 0, or not a hook event, reason and size")
+	c.need(s.SecondClaude == nil || s.SecondClaude.valid(), "second_claude is not a pid, a time and a count of one or more")
 	c.need(s.Teams != nil && len(s.Teams) <= maxTeams, "teams is not a list of at most 64 teams")
 	seen := map[paths.TeamID]bool{}
 	for _, t := range s.Teams {
 		c.need(!seen[t.Team], "teams holds a team twice")
 		seen[t.Team] = true
 		c.need(optionalOf(t.Role, roles), "a team's role is not coordinator, worker, liaison, probe or null")
-		c.need(t.Duty == nil || t.Duty.Valid(), "a team's duty is not coordinator, worker, host or null")
+		c.need(t.Duty == nil || t.Duty.Valid(), "a team's duty is not coordinator, worker, host, liaison, standby or null")
 		c.need(optionalOf(t.Failed, failures), "a team's failed is not unauthorized, forbidden, trust, bundle or null")
 		c.need(slices.Contains(deliveries, t.Delivery), "a team's delivery is not socket, wait or none")
 		c.need(!t.Live || t.Delivery == DeliverySocket, "a team's live is true for a delivery that is not socket")
 		c.need(t.LiveGap == "" || (!t.Live && t.Delivery == DeliverySocket), "a team's live_gap is set for a team that is live or does not deliver by socket")
 		c.need(t.Pending >= 0 && t.Pending <= capPending, "a team's pending is not a count its store holds")
+		c.need(t.Awaiting >= 0 && t.Awaiting <= capPending, "a team's awaiting is not a count its store holds")
 		c.need(t.Missing >= 0 && t.Missing <= capMissed, "a team's missing is not a count its store holds")
 		c.need(t.Member == nil || proto.ValidShortName(*t.Member), "a team's member is not <repo>.<seat> or null")
 		c.need(validHandleOf(t.Handle, t.Member), "a team's handle is not an agent handle whose short name is its member, or null")

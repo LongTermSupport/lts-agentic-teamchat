@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/failover"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/teamlock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
@@ -54,11 +55,43 @@ type Teams interface {
 }
 
 // View is the child's read of a team (section 4 of the spec): its members (online unset), its
-// humans, and the problems it found.
+// humans, the problems it found, and, for a team that declares a standby, the presence state of the
+// declared coordinator and of the standby by handle (a seat the homeserver has none for is left out).
 type View struct {
 	Members  []status.Member
 	Humans   []status.Human
 	Problems []status.Problem
+	Presence map[string]string
+	// Announced is, for a team that declares a standby, the declared seats with a kit announce in
+	// the meta room no older than proto.KitAnnounceFresh, sorted; a seat not in it runs a kit the
+	// host cannot tell stands in, or one restarted onto a kit that posts none.
+	Announced []string
+	// Verdicts is the model verdict word each enrolled seat's newest verdict event in the meta room
+	// says, by handle, only for a seat whose newest event is no older than proto.ModelVerdictFresh
+	// (Plan 00003 Task 3.3). A seat with none, or only an older one, is left out and decides nothing.
+	Verdicts map[string]string
+	// Roles is the roster's own role of each enrolled member, by handle: the record's role of a member
+	// (Members) is a projection of its duty and says worker for a suspended seat.
+	Roles map[string]string
+	// Standby is the declared pair and who acts, nil for a team that declares no standby.
+	Standby *StandbyFacts
+}
+
+// StandbyFacts are what the declaration and the roster say of a declared standby: the declared
+// coordinator and standby, the seat that acts as coordinator now ("" for none), and whether either
+// is gone, which is not an enrolled member of the team.
+type StandbyFacts struct {
+	Primary, Standby, Acting string
+	PrimaryGone, StandbyGone bool
+	// Resting is that the team is resting (Plan 00002 Task 0.3): its main room's newest real post
+	// is a coordinator's wind-down or shut-down. A resting team gets no coordinator switch.
+	Resting bool
+	// Returning is the roster's returning marker (Plan 00002 Task 1.12a): the primary is back, and
+	// the stand-in acting hands back after the wait.
+	Returning bool
+	// Pending is the coordinator switch the roster records and has not finished; its Promote is
+	// empty when none is.
+	Pending failover.Switch
 }
 
 // Viewer starts the child's read-only view of a team. A failure wraps ErrViewFiles when the
@@ -138,10 +171,38 @@ type Config struct {
 	LXCOnlinePath func(paths.TeamID) string
 	// GID is the owner group the status record is given.
 	GID int
+	// Failover, Boot, Period and FailoverPath switch the coordinator failover decision on
+	// (Plan 00002): the seam that carries a decision out, the host's boot clock, the period the
+	// tick runs at and the path of the tick's runs file (paths.FailoverFile). They are given
+	// together; with none the tick decides no switch.
+	Failover     Failover
+	Boot         BootClock
+	Period       time.Duration
+	FailoverPath func(paths.TeamID) string
+	// FailoverGuard is asked under the team lock before the failover step acts, and refuses while
+	// a restore, a carry or a drill import is recorded; it is given with the rest. A guard that
+	// cannot tell is a refusal.
+	FailoverGuard func(paths.TeamID) error
+	// Diag receives the cause of a failover step that could not go on, by the problem's own words:
+	// a problem names its cause as a fixed class and never carries an error's text, so the cause
+	// goes here, to the tick's diagnostic output, and the write's own error comes back: a sink that
+	// cannot be written to is a problem of its own. It is given with the rest.
+	Diag func(team paths.TeamID, what string, err error) error
+	// RecordSwitch records the host's failover switch where every roster derivation reads it
+	// (Plan 00002 Task 4.9). RunAll, the timer's run, calls it once before it ticks any team and
+	// is the only caller, so an operator's verb in another environment never flips the record;
+	// nil records nothing.
+	RecordSwitch func() error
+	// Mirror is the roster mirror's heartbeat (Plan 00024): called each tick under the team lock,
+	// after the failover step. nil beats nothing, as for a host with no mail channel.
+	Mirror Mirror
 }
 
 // Tick is the health tick.
-type Tick struct{ cfg Config }
+type Tick struct {
+	cfg        Config
+	failoverOn bool
+}
 
 // New is a tick; a config that lacks a part is refused.
 func New(cfg Config) (*Tick, error) {
@@ -149,7 +210,11 @@ func New(cfg Config) (*Tick, error) {
 	if slices.Contains(parts, nil) || cfg.StatusPath == nil || cfg.LXCOnlinePath == nil || cfg.Reach == nil {
 		return nil, errors.New("health: every part of the config is required")
 	}
-	return &Tick{cfg: cfg}, nil
+	on, err := cfg.failoverConfigured()
+	if err != nil {
+		return nil, err
+	}
+	return &Tick{cfg: cfg, failoverOn: on}, nil
 }
 
 // Outcome is one team's tick: written, dropped (and why) or failed (and the error).
@@ -163,6 +228,11 @@ type Outcome struct {
 // RunAll ticks every stamped team, at most MaxParallel at once; a team's failure is its own
 // outcome and never stops another's (HT1, DC7). The outcomes are in the stamps' order.
 func (t *Tick) RunAll(ctx context.Context) ([]Outcome, error) {
+	if t.cfg.RecordSwitch != nil {
+		if err := t.cfg.RecordSwitch(); err != nil {
+			return nil, fmt.Errorf("health: recording the host's failover switch: %w", err)
+		}
+	}
 	teams, err := t.cfg.Teams.Stamped(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("health: the stamped teams: %w", err)
@@ -347,6 +417,9 @@ func (t *Tick) locked(ctx context.Context, team Team, f *facts) Outcome {
 			return Outcome{Team: team.ID, Result: ResultFailed, Err: err}
 		}
 	}
+	problems = append(problems, verdictProblems(f.view)...)
+	problems = append(problems, t.failoverStep(ctx, team, f)...)
+	problems = append(problems, t.mirrorStep(ctx, team, f)...)
 	rec := t.record(team, f, members, problems)
 	if err := status.Write(path, rec, t.cfg.GID); err != nil {
 		return Outcome{Team: team.ID, Result: ResultFailed, Err: err}

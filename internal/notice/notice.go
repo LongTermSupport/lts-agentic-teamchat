@@ -230,5 +230,18 @@ func Addressees(r proto.Roster, self string) []string {
 	return slices.DeleteFunc(to, func(id string) bool { return id == self })
 }
 
+// CoordinatorAddressees is the `to` of a notice that goes to the coordinator alone: the coordinator
+// when it is not parked and not the subject, otherwise the humans. It never contains the subject.
+func CoordinatorAddressees(r proto.Roster, self string) []string {
+	var to []string
+	if coordinator, open := r.Coordinator(); open && coordinator != self {
+		to = []string{coordinator}
+	} else {
+		to = slices.Clone(r.Humans)
+	}
+	slices.Sort(to)
+	return slices.DeleteFunc(slices.Compact(to), func(id string) bool { return id == self })
+}
+
 // display is the notice's body: the subject's handle and A 7.4's gloss.
 func display(handle string) string { return handle + ": the member's session ended without a goodbye" }

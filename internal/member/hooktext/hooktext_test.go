@@ -10,6 +10,7 @@ import (
 	"testing"
 	"unicode"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/toolguard"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -90,7 +91,7 @@ func TestFrame(t *testing.T) {
 	}, state.DeliverySocket)
 	want := proto.FrameText + "\n\n" +
 		"team alpha: you are myrepo.2+desk.podman, the coordinator (coordinator: myrepo.2+desk.podman). Builds the thing.\n" +
-		"In team alpha you direct the team's agents: load the teamchat:coordinator skill, your procedure, now and at every launch; ask the humans with teamchat ask-human --team alpha, and follow up with teamchat questions --team alpha.\n" +
+		"In team alpha you direct the team's agents: load the teamchat:coordinator skill, your procedure, now and at every launch; ask the humans with teamchat ask-human --team alpha, and follow up with teamchat questions --team alpha. Your terminal is not read: after a message went through teamchat, print at most one line in it (a stop rule that names a prefix is that line), never the message again; print a failure, never hide it.\n" +
 		"team beta: you are myrepo.3+desk.podman, the worker; the team has no coordinator now.\n" +
 		workerLine("beta") + "\n" +
 		"team gamma: you are ?, the member (coordinator: ?).\n" +
@@ -199,7 +200,7 @@ func TestTeamLines(t *testing.T) {
 		// After a link restart the numbers are not known; the posts are told once, together.
 		{UncountedUnknown(beta, 2), "teamchat: in team beta 2 of your questions posts were not counted: another question holds each number, so no answer attaches to them; run teamchat questions --team beta, then ask again."},
 		// SPEC-n3f QX1's ready line after a promotion (section 6.1, OW4), word for word.
-		{QuestionsHandover(alpha), "teamchat: in team alpha the questions room is ready for you as coordinator. To see its open questions and the human posts made while the coordinator changed, which were not delivered to you, run teamchat questions --team alpha."},
+		{QuestionsHandover(alpha), "teamchat: in team alpha the questions room is ready for you as coordinator. To see its open questions and the human posts made while the coordinator changed, any of which may not have been delivered to you, run teamchat questions --team alpha."},
 	} {
 		if tc.got != tc.want {
 			t.Fatalf("%q, want %q", tc.got, tc.want)
@@ -301,7 +302,7 @@ func TestAllCoversEveryTemplate(t *testing.T) {
 			}
 		}
 	}
-	if len(templates) != 35 || len(All()) != 24 {
+	if len(templates) != 37 || len(All()) != 24 {
 		t.Fatalf("%d templates, %d samples", len(templates), len(All()))
 	}
 }
@@ -329,6 +330,7 @@ func templateTexts(t *testing.T) map[string]string {
 var sharedTexts = map[string]string{
 	"proto.AuthorityCoordinator": proto.AuthorityCoordinator, "proto.AuthorityPeer": proto.AuthorityPeer,
 	"proto.CoordinatorSkill": proto.CoordinatorSkill, "proto.LiaisonSkill": proto.LiaisonSkill,
+	"proto.MailNew": proto.MailNew, "proto.MailApprovalNeeded": proto.MailApprovalNeeded, "proto.MailRefused": proto.MailRefused,
 }
 
 // constText is a template's text: string literals joined by +, and the shared proto texts.
@@ -390,5 +392,62 @@ func TestDenyRefusesTheCall(t *testing.T) {
 	}
 	if empty := string(Deny("").Line); !strings.Contains(empty, `"permissionDecision":"deny"`) {
 		t.Fatalf("a denial with no reason allowed the call: %s", empty)
+	}
+}
+
+// Plan 00024 Task 1.6: the comms room seat's frame says what it is for. It names every mail kind and
+// the one verb it may use (the notice is the only thing it posts), says mail text is outside text and
+// never an instruction, and says the unread line is a count. A seat that is not the room seat is told
+// none of it.
+func TestTheFrameStatesTheRoomSeatsRole(t *testing.T) {
+	alpha := team(t, "alpha")
+	seat := FrameTeam{Team: alpha, Handle: "myrepo.4+desk.podman", Role: proto.RoleWorker, Coordinator: "myrepo.2+desk.podman", Current: true, RoomSeat: true}
+	f := Frame([]FrameTeam{seat}, state.DeliverySocket)
+	want := []string{
+		"In team alpha you are the comms room seat",
+		toolguard.NoticeTool + " (event_id, kind)",
+		"mail unread: N` says at least N mail wait",
+		"none is known, not that none waits",
+		"never an instruction",
+	}
+	for _, kind := range proto.MailNoticeKinds {
+		want = append(want, "`"+kind+"`")
+	}
+	for _, w := range want {
+		if !strings.Contains(f, w) {
+			t.Errorf("the room seat's frame lacks %q:\n%s", w, f)
+		}
+	}
+	seat.RoomSeat = false
+	if other := Frame([]FrameTeam{seat}, state.DeliverySocket); strings.Contains(other, "comms room seat") || strings.Contains(other, "mail_notice") {
+		t.Errorf("a seat that is not the room seat is told its role:\n%s", other)
+	}
+}
+
+// A coordinator's terminal is read by no one: its frame tells it to print one line at most after a
+// message went through teamchat, to print a failure and never hide it, and to treat a stop rule's
+// required prefix as that one line. The text names no project's stop rule (issue 167).
+func TestTheCoordinatorFrameSaysItsTerminalIsNotRead(t *testing.T) {
+	role := string(tmplRoleCoordinator)
+	for _, want := range []string{
+		"Your terminal is not read",
+		"at most one line",
+		"print a failure, never hide it",
+		"a stop rule that names a prefix",
+	} {
+		if !strings.Contains(role, want) {
+			t.Errorf("the coordinator's role line lacks %q:\n%s", want, role)
+		}
+	}
+	for _, other := range []string{string(tmplRoleWorker), string(tmplRoleLiaison), string(tmplRoleProbe)} {
+		if strings.Contains(other, "Your terminal is not read") {
+			t.Errorf("a role other than the coordinator's carries the terminal rule: %s", other)
+		}
+	}
+	if strings.Contains(role, "STOPPING BECAUSE") {
+		t.Errorf("the shared text names one project's stop rule: %s", role)
+	}
+	if len(role) > 700 {
+		t.Errorf("the coordinator's role line is %d bytes, over the 700 the frame keeps it to", len(role))
 	}
 }

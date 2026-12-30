@@ -259,8 +259,8 @@ func TestLastActiveAgo(t *testing.T) {
 	if _, err := alice.Sync(t.Context(), SyncRequest{}); err != nil {
 		t.Fatalf("sync: %v", err)
 	}
-	if ago, found, err := bob.LastActiveAgo(t.Context(), alice.uid); err != nil || !found || ago != 0 {
-		t.Fatalf("after a sync = %v, %v, %v; want found, 0", ago, found, err)
+	if ago, found, err := bob.LastActiveAgo(t.Context(), alice.uid); err != nil || found || ago != 0 {
+		t.Fatalf("after a sync, while the account is currently active = %v, %v, %v; want not found (Activity says it is active)", ago, found, err)
 	}
 	inject(srv, http.MethodGet, "/presence/", http.StatusOK, `{"presence":"offline","last_active_ago":90000}`)
 	if ago, found, err := bob.LastActiveAgo(t.Context(), alice.uid); err != nil || !found || ago != 90*time.Second {
@@ -281,6 +281,52 @@ func TestLastActiveAgo(t *testing.T) {
 	}
 	before := len(srv.Requests())
 	if _, _, err := bob.LastActiveAgo(t.Context(), ""); !errors.Is(err, ErrInvalid) {
+		t.Errorf("an empty user ID: %v, want ErrInvalid", err)
+	}
+	if len(srv.Requests()) != before {
+		t.Error("a refused read reached the server")
+	}
+}
+
+// TestActivity is the presence read that tells "active now" from "not known" (issue 157): the
+// homeserver gives currently_active and no last_active_ago while an account is active, and
+// last_active_ago once it is not. An answer with neither says nothing of activity; a
+// currently_active that is not a boolean is malformed.
+func TestActivity(t *testing.T) {
+	srv := newServer(t)
+	alice, bob := user(t, srv, "alice"), user(t, srv, "bob")
+	if got, found, err := bob.Activity(t.Context(), alice.uid); err != nil || found || got != (Activity{}) {
+		t.Fatalf("before any sync = %+v, %v, %v; want not found", got, found, err)
+	}
+	if _, err := alice.Sync(t.Context(), SyncRequest{}); err != nil {
+		t.Fatalf("sync: %v", err)
+	}
+	if got, found, err := bob.Activity(t.Context(), alice.uid); err != nil || !found || !got.Now || got.AgoKnown {
+		t.Fatalf("after a sync = %+v, %v, %v; want active now", got, found, err)
+	}
+	inject(srv, http.MethodGet, "/presence/", http.StatusOK, `{"presence":"unavailable","currently_active":false,"last_active_ago":4000}`)
+	if got, found, err := bob.Activity(t.Context(), alice.uid); err != nil || !found || got.Now || !got.AgoKnown || got.Ago != 4*time.Second {
+		t.Fatalf("an idle answer = %+v, %v, %v; want 4s ago", got, found, err)
+	}
+	inject(srv, http.MethodGet, "/presence/", http.StatusOK, `{"presence":"offline","last_active_ago":90000}`)
+	if got, found, err := bob.Activity(t.Context(), alice.uid); err != nil || !found || got.Now || !got.AgoKnown || got.Ago != 90*time.Second {
+		t.Fatalf("an answer with no currently_active = %+v, %v, %v; want 90s ago", got, found, err)
+	}
+	inject(srv, http.MethodGet, "/presence/", http.StatusOK, `{"presence":"online"}`)
+	if got, found, err := bob.Activity(t.Context(), alice.uid); err != nil || !found || got.Now || got.AgoKnown {
+		t.Fatalf("an answer with neither = %+v, %v, %v; want found and unknown", got, found, err)
+	}
+	for _, body := range []string{
+		`{"presence":"online","currently_active":"yes"}`, `{"presence":"online","last_active_ago":-1}`,
+		`{"presence":"away","currently_active":true}`, `[]`,
+	} {
+		inject(srv, http.MethodGet, "/presence/", http.StatusOK, body)
+		if got, found, err := bob.Activity(t.Context(), alice.uid); !errors.Is(err, ErrUnreachable) || found || got != (Activity{}) {
+			t.Errorf("answer %s = %+v, %v, %v; want ErrUnreachable", body, got, found, err)
+		}
+	}
+	before := len(srv.Requests())
+	if _, _, err := bob.Activity(t.Context(), ""); !errors.Is(err, ErrInvalid) {
 		t.Errorf("an empty user ID: %v, want ErrInvalid", err)
 	}
 	if len(srv.Requests()) != before {

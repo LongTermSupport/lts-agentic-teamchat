@@ -56,6 +56,24 @@ func TestBuildSummaryOfNothingSaysSoAndNeverGuesses(t *testing.T) {
 	}
 }
 
+// A summary whose questions were not read says they are not known: it never says none is open and
+// gives no count of the answered or closed.
+func TestSummaryWithQuestionsNotKnownSaysSoAndGivesNoCount(t *testing.T) {
+	s := BuildSummary(nil, []ReportFact{{Sender: "a", Body: "built", Ms: 5}}, summaryNow)
+	s.QuestionsUnknown = true
+	text := s.Text()
+	for _, want := range []string{"open questions are not known", "a: built"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("Text %q lacks %q", text, want)
+		}
+	}
+	for _, not := range []string{"no question is open", "answered", "closed"} {
+		if strings.Contains(text, not) {
+			t.Errorf("Text %q holds %q", text, not)
+		}
+	}
+}
+
 func TestSummaryTextNamesWhatItHolds(t *testing.T) {
 	reports := []ReportFact{{Sender: "@a:h", Body: "built the thing", Ms: 5}}
 	text := BuildSummary(summaryQuestions(), reports, summaryNow).Text()

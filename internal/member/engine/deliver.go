@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/deliver"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/records"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
@@ -87,12 +88,18 @@ type deliveryState struct {
 	// noReceipt are the sends warned of (receiptwarn.go), oldest first, held until a delivery
 	// carries them.
 	noReceipt []proto.NoReceipt
+	// mailWaiting are the room seat's notices taken, oldest first, held in memory until a delivery
+	// carries them, at most proto.MaxTrailingLines in one.
+	mailWaiting []proto.MailWaiting
 	// forgeRefs are the references of the held fetches this link judged, and forgeTold the held
 	// fetches already told to the session, by item id (forgeholdfact.go); memory only.
 	forgeRefs map[string]string
 	forgeTold map[string]bool
 	// forgeUnshown are the held fetches already named in the log as unable to render.
 	forgeUnshown map[string]bool
+	// notGivenTold are the refused messages already named to the session, by event id
+	// (notgivenfact.go); memory only.
+	notGivenTold map[string]bool
 }
 
 // hold keeps a persisted batch's trailing facts, with its answered lines (answeredLines).
@@ -108,6 +115,7 @@ func (d *deliveryState) hold(b team.Batch, answered []proto.Answered) {
 		d.gapSpan = d.gapSpan.with(d.gap, b.GapSinceMS, b.GapUntilMS)
 	}
 	d.gap = d.gap || b.Gap
+	d.mailWaiting = append(d.mailWaiting, b.MailWaiting...)
 }
 
 // gapSpan is the times between which held gaps lost messages: known only while every gap held
@@ -132,9 +140,10 @@ func (g gapSpan) with(held bool, sinceMS, untilMS int64) gapSpan {
 func (d *deliveryState) stopDue(stopped string) bool { return stopped != "" && stopped != d.stopTold }
 
 // factsAt is when the team's trailing facts alone are due as a delivery (n3e-D14: at most once
-// per trailingEvery); false with no fact held. forge is whether a held fetch is yet to be told.
-func (d *deliveryState) factsAt(stopped string, forge bool) (time.Duration, bool) {
-	if len(d.answered) == 0 && len(d.heldBack) == 0 && len(d.noReceipt) == 0 && !forge && !d.gap && !d.stopDue(stopped) {
+// per trailingEvery); false with no fact held. untold is whether a held fetch or a refused message
+// is yet to be told.
+func (d *deliveryState) factsAt(stopped string, untold bool) (time.Duration, bool) {
+	if len(d.answered) == 0 && len(d.heldBack) == 0 && len(d.noReceipt) == 0 && len(d.mailWaiting) == 0 && !untold && !d.gap && !d.stopDue(stopped) {
 		return 0, false
 	}
 	if !d.trailingSent {
@@ -150,18 +159,25 @@ type told struct {
 	heldBack  map[string]int64
 	stopped   string
 	noReceipt int
+	// mailWaiting is how many of the held mail waiting lines the delivery carried.
+	mailWaiting int
 	// forge are the held fetches the delivery named, by item id.
 	forge []string
+	// notGiven are the refused messages the delivery named, by event id.
+	notGiven []string
 	// unshown are the held fetches that cannot render as a line and were not yet named: the
 	// caller logs each once.
 	unshown []string
 }
 
 // take is the facts for a delivery now, each answer's sender named; held-back lines sorted by
-// sender. forge are the held fetches yet to be told, their senders named here too.
-func (d *deliveryState) take(stopped string, n namer, forge []proto.ForgeHold) told {
+// sender. forge and notGiven are the held fetches and refused messages yet to be told, their
+// senders named here too.
+func (d *deliveryState) take(stopped string, n namer, forge []proto.ForgeHold, notGiven []proto.NotGiven) told {
 	t := told{answered: len(d.answered), heldBack: maps.Clone(d.heldBack), noReceipt: len(d.noReceipt)}
 	t.facts = deliver.Facts{Gap: d.gap, NoReceipt: slices.Clone(d.noReceipt)}
+	t.facts.MailWaiting = slices.Clone(d.mailWaiting[:min(len(d.mailWaiting), proto.MaxTrailingLines)])
+	t.mailWaiting = len(t.facts.MailWaiting)
 	for _, f := range forge {
 		f.From = n.from(f.From)
 		if !f.Renders() {
@@ -182,6 +198,7 @@ func (d *deliveryState) take(stopped string, n namer, forge []proto.ForgeHold) t
 		t.forge = append(t.forge, f.ID)
 		t.facts.ForgeHolds = append(t.facts.ForgeHolds, f)
 	}
+	t.name(notGiven, n)
 	if d.gap && !d.gapSpan.unknown {
 		t.facts.GapSinceMS, t.facts.GapUntilMS = d.gapSpan.sinceMS, d.gapSpan.untilMS
 	}
@@ -198,16 +215,32 @@ func (d *deliveryState) take(stopped string, n namer, forge []proto.ForgeHold) t
 	return t
 }
 
+// name puts the refused messages in the delivery, their senders named by n. One that renders
+// under no sender is counted told and left to `teamchat dropped`.
+func (t *told) name(notGiven []proto.NotGiven, n namer) {
+	for _, x := range notGiven {
+		if x.From = n.from(x.From); !x.Renders() {
+			x.From = unnamedSender
+		}
+		t.notGiven = append(t.notGiven, x.ID)
+		if x.Renders() {
+			t.facts.NotGiven = append(t.facts.NotGiven, x)
+		}
+	}
+}
+
 // sent takes out what a fully written delivery told; one of facts alone starts the minute.
 func (d *deliveryState) sent(t told, factsOnly bool, now time.Duration) {
 	d.answered = slices.Clone(d.answered[min(t.answered, len(d.answered)):])
 	d.noReceipt = slices.Clone(d.noReceipt[min(t.noReceipt, len(d.noReceipt)):])
+	d.mailWaiting = slices.Clone(d.mailWaiting[min(t.mailWaiting, len(d.mailWaiting)):])
 	for from, n := range t.heldBack {
 		if d.heldBack[from] -= n; d.heldBack[from] <= 0 {
 			delete(d.heldBack, from)
 		}
 	}
 	d.toldForge(t.forge)
+	d.toldNotGiven(t.notGiven)
 	if t.facts.Gap {
 		d.gap, d.gapSpan = false, gapSpan{}
 	}
@@ -221,7 +254,7 @@ func (d *deliveryState) sent(t told, factsOnly bool, now time.Duration) {
 
 // drop forgets facts that do not render, so they never hold the team's deliveries.
 func (d *deliveryState) drop(stopped string) {
-	d.answered, d.heldBack, d.gap, d.gapSpan, d.noReceipt = nil, nil, false, gapSpan{}, nil
+	d.answered, d.heldBack, d.gap, d.gapSpan, d.noReceipt, d.mailWaiting = nil, nil, false, gapSpan{}, nil, nil
 	if stopped != "" {
 		d.stopTold = stopped
 	}
@@ -323,6 +356,7 @@ func deliveryItems(h *held, wall int64) []deliver.Item {
 			it.Timeout = timeoutOf(p, h.store.Outbox.Pings)
 		} else if known {
 			it.Verdict = &v
+			it.Image, it.ImageRefused = h.images[p.ID].path, h.images[p.ID].refused
 		}
 		out = append(out, it)
 	}
@@ -369,12 +403,14 @@ func (h *held) rememberAll(added map[string]proto.Verdict) {
 // dropContent forgets the content of an item that was delivered; its first line stays quotable.
 func (h *held) dropContent(id string) {
 	delete(h.content, id)
+	delete(h.images, id)
 }
 
 // forgetItem drops an item that is never to be shown, its content and its quote both: a redacted
 // or dropped item is not quotable.
 func (h *held) forgetItem(id string) {
 	delete(h.content, id)
+	delete(h.images, id)
 	if _, ok := h.quotes.text[id]; !ok {
 		return
 	}
@@ -693,4 +729,64 @@ func (e *Engine) sendNotice(ctx context.Context, m notice, what string) (bool, e
 	case <-e.done:
 		return false, ErrStopped
 	}
+}
+
+// imageWait bounds the images of one delivery together: an image not fetched within it is told as
+// failed, never held back and never dropped without a word (issue 151).
+const imageWait = 30 * time.Second
+
+// imageWant is a human's image post to fetch for a delivery.
+type imageWant struct{ id, room string }
+
+// imageOutcome is what became of an image post's fetch: the path of the file, or the proto.Image*
+// reason it was refused. Exactly one is set.
+type imageOutcome struct{ path, refused string }
+
+// imageRefusal is the closed reason (proto.Image*) for a media fetch that failed with err, from
+// its exit, so an entry never carries the failure's own words.
+func imageRefusal(err error) string {
+	e, ok := errors.AsType[*exits.Error](err)
+	if !ok {
+		return proto.ImageFailed
+	}
+	switch e.Code {
+	case exits.CodeSize:
+		return proto.ImageTooBig
+	case exits.CodeSchema:
+		return proto.ImageNotImage
+	case exits.CodeNotFound:
+		return proto.ImageGone
+	}
+	return proto.ImageFailed
+}
+
+// fetchImages fetches, through the team's own media call, each human image post of j (those its
+// look found, and the restored ones its re-fetch has just judged), one after another within
+// imageWait. It runs off the state goroutine, being network work; prepare stores what it returns.
+func (e *Engine) fetchImages(ctx context.Context, j *job, got map[key]fetched) map[string]imageOutcome {
+	wants := append([]imageWant(nil), j.images...)
+	for _, p := range j.items {
+		if f, ok := got[key{j.id, p.ID}]; ok && f.err == nil && f.v.Human.Image && !j.known[p.ID] {
+			wants = append(wants, imageWant{id: p.ID, room: p.Room})
+		}
+	}
+	out := make(map[string]imageOutcome, len(wants))
+	if len(wants) == 0 {
+		return out
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stop := e.cfg.Clock.AfterFunc(imageWait, cancel)
+	defer stop()
+	for _, w := range wants {
+		room := w.room
+		m, err := j.tm.Media(ctx, w.id, &room, nil)
+		if err != nil {
+			e.logf("team %s: the image of %s was not fetched: %v", j.id, w.id, err)
+			out[w.id] = imageOutcome{refused: imageRefusal(err)}
+			continue
+		}
+		out[w.id] = imageOutcome{path: m.Path}
+	}
+	return out
 }

@@ -9,6 +9,8 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -103,8 +105,16 @@ type fakeNotices struct {
 	messagesErr error
 	txns        []string
 	contents    [][]byte
-	// rooms are the rooms the sends went to, in the order of txns.
+	// rooms are the rooms the sends went to, in the order of txns, and types the event types.
 	rooms []string
+	types []string
+	// pages are canned /messages answers by room, newest first, one page each, served when the
+	// notices have no homeserver behind them.
+	pages map[string][]json.RawMessage
+	// paged are canned /messages answers by room as successive pages, newest first, and reads
+	// counts the pages served from them.
+	paged map[string][][]json.RawMessage
+	reads map[string]int
 	own   map[string]proto.Related
 	// gate, when set, holds every Send once it has recorded its txn, until it is closed: the
 	// PUT has reached the server and its answer is not yet read.
@@ -114,6 +124,8 @@ type fakeNotices struct {
 	presence    map[string]string
 	presenceErr error
 	asked       []string
+	// lastActive is how long ago each account was last active, none for an account not in it.
+	lastActive map[string]time.Duration
 }
 
 func (n *fakeNotices) Presence(_ context.Context, userID string) (string, bool, error) {
@@ -133,16 +145,93 @@ func (n *fakeNotices) setPresence(p map[string]string, err error) {
 	n.presence, n.presenceErr = p, err
 }
 
+// LastActiveAgo is how long ago an account was last active, as the homeserver answers it: found is
+// false for an account with none recorded; presenceErr fails it as it fails Presence.
+func (n *fakeNotices) LastActiveAgo(_ context.Context, userID string) (time.Duration, bool, error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.presenceErr != nil {
+		return 0, false, n.presenceErr
+	}
+	ago, found := n.lastActive[userID]
+	return ago, found, nil
+}
+
+// setLastActive sets how long ago each account was last active.
+func (n *fakeNotices) setLastActive(a map[string]time.Duration) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.lastActive = a
+}
+
 func (*fakeNotices) RoomState(context.Context, string) ([]json.RawMessage, error) { return nil, nil }
 
 func (n *fakeNotices) Messages(ctx context.Context, room string, req matrix.MessagesRequest) (matrix.MessagesPage, error) {
 	n.mu.Lock()
 	hs, err := n.hs, n.messagesErr
+	canned, paged := n.pages[room], n.paged[room]
 	n.mu.Unlock()
-	if err != nil || hs == nil {
+	if err != nil {
 		return matrix.MessagesPage{}, err
 	}
+	if hs == nil && paged != nil {
+		return n.pageOf(room, req.From, paged)
+	}
+	if hs == nil {
+		return matrix.MessagesPage{Chunk: slices.Clone(canned)}, nil
+	}
 	return hs.Messages(ctx, room, req)
+}
+
+// pageOf is the page of paged that the token from names, the first for none, its end naming the
+// next one.
+func (n *fakeNotices) pageOf(
+	room, from string, paged [][]json.RawMessage,
+) (matrix.MessagesPage, error) {
+	at := 0
+	if from != "" {
+		var err error
+		if at, err = strconv.Atoi(from); err != nil {
+			return matrix.MessagesPage{}, err
+		}
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.reads == nil {
+		n.reads = map[string]int{}
+	}
+	n.reads[room]++
+	page := matrix.MessagesPage{Chunk: slices.Clone(paged[at])}
+	if at+1 < len(paged) {
+		page.End = strconv.Itoa(at + 1)
+	}
+	return page, nil
+}
+
+// GetEvent is the canned event of room with the id, as the homeserver answers it: not found for
+// none.
+func (n *fakeNotices) GetEvent(ctx context.Context, room, id string) (json.RawMessage, error) {
+	n.mu.Lock()
+	hs, failed, canned := n.hs, n.messagesErr, n.pages[room]
+	n.mu.Unlock()
+	if failed != nil {
+		return nil, failed
+	}
+	if hs != nil {
+		return hs.GetEvent(ctx, room, id)
+	}
+	for _, raw := range canned {
+		var ev struct {
+			ID string `json:"event_id"`
+		}
+		if err := json.Unmarshal(raw, &ev); err != nil {
+			return nil, err
+		}
+		if ev.ID == id {
+			return raw, nil
+		}
+	}
+	return nil, matrix.ErrNotFound
 }
 
 func (n *fakeNotices) Send(ctx context.Context, room, eventType, txn string, content json.RawMessage) (string, error) {
@@ -154,6 +243,7 @@ func (n *fakeNotices) Send(ctx context.Context, room, eventType, txn string, con
 	n.txns = append(n.txns, txn)
 	n.contents = append(n.contents, content)
 	n.rooms = append(n.rooms, room)
+	n.types = append(n.types, eventType)
 	count := len(n.txns)
 	n.mu.Unlock()
 	if gate != nil {
@@ -257,10 +347,21 @@ type fakeTeam struct {
 	media      records.Media
 	mediaErr   error
 	mediaAsked mediaAsk
+	mediaCalls int
+
+	// commsKind makes the team a mail account's (Plan 00024 Task 1.12).
+	commsKind string
 
 	ran   bool
 	block bool
 	ended bool
+}
+
+// CommsKind is the kind of mail account the test gave the team, "" for an ordinary seat.
+func (f *fakeTeam) CommsKind() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.commsKind
 }
 
 // VerifyReports answers from reportsAnswers.
@@ -418,6 +519,10 @@ func (fakeEnds) End(context.Context, team.End, []team.EndTeam) []error { return 
 
 func (fakeEnds) Leave(context.Context, paths.TeamID, team.Notices, string) error { return nil }
 
+func (fakeEnds) Silent(context.Context, paths.TeamID, team.Notices, team.SilentNotice) error {
+	return nil
+}
+
 // recorder is a request's record writer.
 type recorder struct {
 	recs     []records.Record
@@ -465,7 +570,19 @@ type world struct {
 	runtimeErr error
 	// mains are the main rooms of the teams on fakehs; any other team's is mainRoom.
 	mains map[paths.TeamID]string
+	// kinds are the teams whose bundle says they are a mail account, and of which kind.
+	kinds map[paths.TeamID]string
 	forge *fakeForge
+}
+
+// mailSeat makes id's bundle, when the test writes it, a mail account's of the given kind.
+func (w *world) mailSeat(id paths.TeamID, kind string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.kinds == nil {
+		w.kinds = map[paths.TeamID]string{}
+	}
+	w.kinds[id] = kind
 }
 
 func newWorld(t *testing.T, delivery string) *world {
@@ -586,11 +703,12 @@ func (w *world) bundle(id paths.TeamID) []byte {
 	if m, ok := w.mains[id]; ok {
 		main = m
 	}
+	kind := w.kinds[id]
 	w.mu.Unlock()
 	b := seat.Bundle{
 		V: seat.BundleVersion, Team: id, ServerName: server, UserID: agent(id, 1), AdminID: "@admin:" + server,
 		MainRoom: main, BaseURL: "http://127.0.0.1:8448",
-		DeviceID: paths.SeatDevice, IssuedMS: startWall, Issuer: issuer,
+		DeviceID: paths.SeatDevice, IssuedMS: startWall, Issuer: issuer, CommsKind: kind,
 	}
 	data, err := b.Encode()
 	check(w.t, err)

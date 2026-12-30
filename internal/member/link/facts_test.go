@@ -28,10 +28,12 @@ type factsWorld struct {
 	proc    *fakeProc
 	s       *Session
 	claudes []state.Process
-	starts  int
-	cfgDir  string
-	runtime string
-	inbox   paths.InboxEnv
+	// owedRefusals are the refusals the session told the link to owe the engine.
+	owedRefusals []state.RefusedClaude
+	starts       int
+	cfgDir       string
+	runtime      string
+	inbox        paths.InboxEnv
 }
 
 func newFactsWorld(t *testing.T) *factsWorld {
@@ -55,6 +57,7 @@ func (w *factsWorld) open(t *testing.T) *Session {
 		inbox: w.inbox, claudeDir: w.cfgDir, cwd: "/work/my.repo_x",
 		onClaude:  func(p state.Process) { w.claudes = append(w.claudes, p) },
 		onStarted: func() { w.starts++ },
+		onRefused: func(r state.RefusedClaude) { w.owedRefusals = append(w.owedRefusals, r) },
 		log:       w.log,
 	})
 	check(t, err)

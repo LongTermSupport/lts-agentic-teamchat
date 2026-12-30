@@ -6,17 +6,21 @@ package wiring
 import (
 	"context"
 	"errors"
+	"os"
 	"sync"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/brief"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/ends"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/engine"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/hook"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/keeper"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/link"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/roommcp"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/statusline"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/teamsync"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/tlsverb"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/toolguard"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/whoami"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/work"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
@@ -28,7 +32,7 @@ import (
 var clientVerbs = []string{
 	"recv", "wait", "inbox", "status", "verify", "history", "reply", "batch", "say", "ping", "restart", "report",
 	"ask-human", "thread", "close", "reopen", "retitle", "bump", "questions", "dropped",
-	"permalink", "media",
+	"permalink", "media", "mail-notice",
 }
 
 // Verbs are the verbs cmd/teamchat passes in cli.Env.Verbs: every name of cli.Outside.
@@ -43,6 +47,8 @@ func Verbs() map[string]cli.RunFunc {
 		"reach":             client.Reach,
 		"tls":               tlsverb.Main,
 		"work":              work.Main,
+		"brief":             brief.Main,
+		"room-mcp":          roommcp.Main,
 	}
 	for _, name := range clientVerbs {
 		v[name] = client.Main(name)
@@ -73,7 +79,8 @@ func teamsyncConfig(c engine.TeamConfig, w teamsync.Watcher) teamsync.Config {
 		Team: c.Team, Seat: c.Seat, Root: c.Root, Run: c.Run, Engine: c.Engine, Ends: c.Ends,
 		Clock: c.Clock, Watcher: w, RemovedUserIDs: c.RemovedUserIDs, Plain: c.Plain,
 		FirstSessionStart: c.FirstSessionStart, Log: c.Log, Receipts: c.Receipts, Forge: c.Forge,
-		Builder: teamsync.NewBuilder(),
+		Builder: teamsync.NewBuilder(), Verdict: c.Verdict,
+		RoomSeatLocked: os.Getenv(toolguard.LockEnv) != "",
 	}
 }
 

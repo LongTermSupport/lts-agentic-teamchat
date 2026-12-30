@@ -130,7 +130,7 @@ func TestComposeLinkBack(t *testing.T) {
 	if !at(t, out.Content, keyRelatesTo).Equal(ReplyTo(qid('t')).Encode()) || at(t, out.Content, KeyThread, "link").Str() != qid('c') {
 		t.Errorf("the link-back's relation and link: %s", out.Content.Compact())
 	}
-	want := "Q1: answered in its thread: https://matrix.to/#/" + questionsRoom + "/" + qid('c')
+	want := "Q1: answered in [its thread](<https://matrix.to/#/" + questionsRoom + "/" + qid('c') + ">)"
 	if at(t, out.Content, "body").Str() != want || at(t, out.Content, "msgtype").Str() != MsgText ||
 		!slices.Equal(userIDs(t, out.Content), []string{aliceID}) {
 		t.Errorf("the link-back's body and mentions: %s", out.Content.Compact())
@@ -144,6 +144,68 @@ func TestComposeLinkBack(t *testing.T) {
 		if _, err := c.LinkBack(bad); refusalOf(err) == "" {
 			t.Errorf("%s: composed (%v)", name, err)
 		}
+	}
+}
+
+// Issue 159: the only thing an agent posts under a human's top-level post is a message teamchat
+// writes itself, after it has checked that each named question exists: the existing link form
+// (a question number and an event), so a seat on an older kit reads it as it reads any link.
+func TestComposeThreadLinks(t *testing.T) {
+	r := linked(t)
+	r.post(qid('b'), coordID, 6500, questionPost(2, goodQuestion, ""))
+	c := composer(t, coordID)
+	c.Questions = r.index
+	out := mustSend(t)(c.ThreadLinks(ThreadLinksPost{Post: qid('t'), Qs: []int64{1, 2}, To: aliceID, Room: questionsRoom}))
+	if !at(t, out.Content, keyRelatesTo).Equal(ReplyTo(qid('t')).Encode()) || at(t, out.Content, KeyThread, "n").Int() != 1 || at(t, out.Content, KeyThread, "link").Str() != qid('a') {
+		t.Errorf("the links' relation, question and event: %s", out.Content.Compact())
+	}
+	want := "Q1, Q2: answered in their threads: [thread of Q1](<" + Permalink(questionsRoom, qid('a')) + ">), [thread of Q2](<" + Permalink(questionsRoom, qid('b')) + ">)"
+	if at(t, out.Content, "body").Str() != want || at(t, out.Content, "msgtype").Str() != MsgText ||
+		!slices.Equal(userIDs(t, out.Content), []string{aliceID}) {
+		t.Errorf("the links' body and mentions: %s", out.Content.Compact())
+	}
+	for name, bad := range map[string]ThreadLinksPost{
+		"no question":         {Post: qid('t'), To: aliceID, Room: questionsRoom},
+		"a question not kept": {Post: qid('t'), Qs: []int64{1, 9}, To: aliceID, Room: questionsRoom},
+		"a question twice":    {Post: qid('t'), Qs: []int64{1, 1}, To: aliceID, Room: questionsRoom},
+		"a post not held":     {Post: qid('z'), Qs: []int64{1}, To: aliceID, Room: questionsRoom},
+		"to an agent":         {Post: qid('t'), Qs: []int64{1}, To: workerID, Room: questionsRoom},
+	} {
+		if _, err := c.ThreadLinks(bad); refusalOf(err) == "" {
+			t.Errorf("%s: composed (%v)", name, err)
+		}
+	}
+	w := composer(t, workerID)
+	w.Questions = r.index
+	if _, err := w.ThreadLinks(ThreadLinksPost{Post: qid('t'), Qs: []int64{1}, To: aliceID, Room: questionsRoom}); refusalOf(err) == "" {
+		t.Errorf("a worker composed the links (%v)", err)
+	}
+}
+
+// Issue 159: the links message answers a human post that was attached to no question (or to
+// another), so it clears that post from the unattached list; a post left there would keep
+// showing as unanswered after the human was answered.
+func TestThreadLinksClearAnUnattachedPost(t *testing.T) {
+	r := linked(t)
+	r.post(qid('s'), aliceID, 6000, humanPost("cheers", ""))
+	if got := r.index.Unattached(); len(got) != 1 || got[0].ID != qid('s') {
+		t.Fatalf("Unattached() before = %+v", got)
+	}
+	r.post(qid('m'), coordID, 5000, linkBack(qid('a'), qid('s')))
+	if got := r.index.Unattached(); len(got) != 0 {
+		t.Errorf("Unattached() after the links = %+v, want none", got)
+	}
+}
+
+// The index is role-blind: an agent's plain reply to an unattached post clears it whatever the
+// agent's role, and a link does the same, so a link adds no way to clear a post that a plain reply
+// does not already give. A human's post, which is no agent's, clears nothing.
+func TestAHumanLinkLikePostClearsNoUnattachedPost(t *testing.T) {
+	r := linked(t)
+	r.post(qid('s'), aliceID, 6000, humanPost("cheers", ""))
+	r.post(qid('m'), aliceID, 5000, linkBack(qid('a'), qid('s')))
+	if got := r.index.Unattached(); len(got) != 1 || got[0].ID != qid('s') {
+		t.Errorf("Unattached() after a human's link-shaped post = %+v, want the post still listed", got)
 	}
 }
 

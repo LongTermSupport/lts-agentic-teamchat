@@ -154,7 +154,7 @@ func TestMembershipNotice(t *testing.T) {
 		"teamchat: team myteam is for: "+docsDescription,
 		"teamchat: in team myteam you are a worker; the coordinator is "+envCoord+".",
 		"teamchat: in team otherteam you are the coordinator: load the teamchat:coordinator skill, your procedure, now. "+
-			"Human posts made in the questions room while the coordinator changed are not delivered to you; to see them, run teamchat questions --team otherteam.",
+			"Human posts made in the questions room while the coordinator changed may not have been delivered to you; to see the open ones, run teamchat questions --team otherteam.",
 		"teamchat: this session's teams are now: myteam, otherteam.",
 	)...)
 }

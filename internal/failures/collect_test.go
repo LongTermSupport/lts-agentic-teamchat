@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/homefs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -142,12 +143,63 @@ func TestCollectNamesAnUnreadableStoreAndStillReturnsTheRest(t *testing.T) {
 
 func TestCollectRootThatIsAbsent(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "none")
-	if got := Collect(Source{States: []Root{{Path: missing, Optional: true}}}, query()); len(got.Problems) != 0 || got.Reached != 0 {
-		t.Fatalf("an optional root that is absent: %+v", got)
+	got := Collect(Source{States: []Root{{Path: missing, Optional: true}}}, query())
+	if len(got.Problems) != 1 || got.Reached != 0 || !strings.Contains(got.Problems[0], ReachedNone) {
+		t.Fatalf("an optional root that is absent leaves no store reached, which is a problem: %+v", got)
 	}
-	got := Collect(statesOf(missing), query())
+	got = Collect(statesOf(missing), query())
 	if len(got.Problems) != 1 || !strings.Contains(got.Problems[0], missing) {
-		t.Fatalf("a named root that is absent is a problem: %+v", got)
+		t.Fatalf("a named root that is absent is the one problem, and already says why nothing was reached: %+v", got)
+	}
+}
+
+// Records dated beyond two minutes ahead are read as now and counted in a note, never a problem:
+// the data is whole, only its times were bounded, so the result is not partial.
+func TestCollectNamesTheRecordsItReadAsNow(t *testing.T) {
+	root := t.TempDir()
+	hour := time.Hour.Milliseconds()
+	writeFailures(t, seatDir(t, root, "t1"), "t1", rec("t1", item(1), testSeat, nowMS+hour), rec("t1", item(2), testSeat, nowMS+hour+1))
+	writeFailures(t, seatDir(t, root, "t2"), "t2", rec("t2", item(3), testSeat, nowMS-5))
+	got := Collect(statesOf(root), query())
+	if len(got.Problems) != 0 || len(got.Records) != 3 {
+		t.Fatalf("a time ahead is no problem: %+v", got)
+	}
+	for _, r := range got.Records {
+		if r.AtMS > nowMS {
+			t.Fatalf("record %s at %d is past now %d", r.Item, r.AtMS, nowMS)
+		}
+	}
+	if len(got.Notes) != 1 || !strings.Contains(got.Notes[0], "2 records") || !strings.Contains(got.Notes[0], "as now") {
+		t.Fatalf("notes %v, want one naming the 2 records read as now", got.Notes)
+	}
+	if clean := Collect(statesOf(root), Query{NowMS: nowMS + 2*hour}); len(clean.Notes) != 0 {
+		t.Fatalf("a clock past the records needs no note: %v", clean.Notes)
+	}
+}
+
+// A host where no member store was reached cannot say there are no failures: the result names
+// that as a problem, so a caller reading only the exit code cannot take it for a clean none.
+func TestCollectNoStoreReachedIsAProblemNotANone(t *testing.T) {
+	empty := t.TempDir()
+	got := Collect(statesOf(empty), query())
+	if got.Reached != 0 || len(got.Records) != 0 || len(got.Problems) != 1 || !strings.Contains(got.Problems[0], ReachedNone) {
+		t.Fatalf("an existing root holding no member store: %+v", got)
+	}
+	root := t.TempDir()
+	writeFailures(t, seatDir(t, root, "t1"), "t1", rec("t1", item(1), testSeat, 20))
+	if got := Collect(statesOf(root), query()); got.Reached == 0 || len(got.Problems) != 0 {
+		t.Fatalf("a reached store is no problem: %+v", got)
+	}
+}
+
+// A seat directory that holds no failures file is a healthy host's normal state, the member never
+// having failed a delivery: the store is reached, holds nothing, and is no problem.
+func TestCollectASeatDirectoryWithNoFailuresFileIsReachedAndHoldsNothing(t *testing.T) {
+	root := t.TempDir()
+	seatDir(t, root, "t1")
+	got := Collect(statesOf(root), query())
+	if got.Reached != 1 || len(got.Records) != 0 || len(got.Problems) != 0 {
+		t.Fatalf("a seat directory with no failures file: %+v, want reached 1, no records, no problem", got)
 	}
 }
 

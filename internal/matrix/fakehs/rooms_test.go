@@ -63,6 +63,39 @@ func TestEventsCarryTheirOwnTransactionIDOnly(t *testing.T) {
 	tm.refused(tm.call(tm.agent, "GET", tm.roomPath("state/teamchat.nothing/"), nil, nil), 404, "M_NOT_FOUND", "Event not found.")
 }
 
+// GET /context with limit 0 names the event and gives a token that reads on from it: a forward read
+// from `end` holds the events after the event named and not the event. The shape is the
+// specification's; H4 recorded no context exchange, so it is not Tuwunel's recorded one. An event
+// the user cannot see, or that does not exist, is 404 as for GET /event.
+func TestAContextLookupGivesAPlaceToReadOnFrom(t *testing.T) {
+	tm := newTeam(t)
+	first := text(t, tm.ok(tm.send(tm.agent, "one", map[string]any{"msgtype": "m.text", "body": "one"}))["event_id"])
+	second := text(t, tm.ok(tm.send(tm.agent, "two", map[string]any{"msgtype": "m.text", "body": "two"}))["event_id"])
+	third := text(t, tm.ok(tm.send(tm.agent, "three", map[string]any{"msgtype": "m.text", "body": "three"}))["event_id"])
+	got := tm.ok(tm.call(tm.agent, "GET", tm.roomPath("context/"+q(second)), url.Values{"limit": {"0"}}, nil))
+	event, isObj := got["event"].(map[string]any)
+	if !isObj || event["event_id"] != second {
+		t.Fatalf("the context holds the event %v, want %s", got["event"], second)
+	}
+	end := text(t, got["end"])
+	page := tm.ok(tm.call(tm.agent, "GET", tm.roomPath("messages"), url.Values{"dir": {"f"}, "from": {end}, "limit": {"10"}}, nil))
+	chunk, isList := page["chunk"].([]any)
+	if !isList {
+		t.Fatalf("the page has no chunk: %v", page)
+	}
+	var ids []string
+	for _, c := range chunk {
+		if ev, ok := c.(map[string]any); ok && ev["type"] == "m.room.message" {
+			ids = append(ids, text(t, ev["event_id"]))
+		}
+	}
+	if len(ids) != 1 || ids[0] != third {
+		t.Fatalf("a forward read from the context's end gave %v, want only %s (not %s or %s)", ids, third, first, second)
+	}
+	tm.refused(tm.call(tm.agent, "GET", tm.roomPath("context/%24nope"), url.Values{"limit": {"0"}}, nil), 404, "M_NOT_FOUND", "Event not found.")
+	tm.refused(tm.call(tm.outsider, "GET", tm.roomPath("context/"+q(second)), url.Values{"limit": {"0"}}, nil), 404, "M_NOT_FOUND", "Event not found.")
+}
+
 // Tuwunel 1.9.4 (src/api/client/room/event.rs) answers an event a user cannot see 404
 // M_NOT_FOUND, as it does an event that does not exist, never 403: an invited member that has
 // not joined, and a stranger, are told the event is not there.

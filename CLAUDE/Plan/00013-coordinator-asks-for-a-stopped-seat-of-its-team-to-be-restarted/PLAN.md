@@ -89,14 +89,14 @@ them, and one change on the LXC start path.
 - [x] ✅ **Task 2.2**: The sub-agent table row (`internal/member/subagent/classify.go`) as denied;
   the existing test that fails on an unclassified verb proves it. (Done in its own commit; the
   table's reverse check passes once the verb of 2.1 exists.)
-- [ ] 🟨 **Task 2.3**: The coordinator sees the receipt, or after a bound an unanswered note, in
+- [x] ✅ **Task 2.3**: The coordinator sees the receipt, or after a bound an unanswered note, in
   `teamchat status` and the delivery; the bound is a roster limit with a default. A receipt counts
   only from the sender the team record names for that host (D5). (Built: the request is a row of
   the sent list for its seat, so `status '<id>'`, the delivery's STATUS section and the
   `no receipt:` fact carry it; the bound is the roster limit `restart_receipt_s`, default 300,
   60 to 3600; the team record gains the optional member field `receipt_sender`, and the receipt is
-  read from the meta room only from that sender, per request against its seat. Remains: the
-  admin and declaration side writing `receipt_sender` into a team record.)
+  read from the meta room only from that sender, per request against its seat. The declaration
+  side writing `receipt_sender` into a team record is Task 4.3.)
 
 ### Phase 3: the LXC start path
 
@@ -128,18 +128,26 @@ them, and one change on the LXC start path.
   (accepted: nothing a request or the roster carries can reach it); and a parked coordinator
   passes the member-side judge, since the host's `JudgeRestart` is the one check for it, so it
   holds only once the host half lands.
-- [ ] ⬜ **Task 4.3**: Nothing writes `receipt_sender` into a team record yet, so no receipt counts:
-  the declaration and record side of Decision D5 (the admin and `declare` side, with a frozen
-  fixture), built with the host half.
+- [x] ✅ **Task 4.3**: The declaration and record side of Decision D5: the team key
+  `receipt_senders` (member handle to an account localpart; `declare/receiptsenders.go`, carried in
+  `team.json`, written only when declared) and `apply.DeriveRoster` writing the roster member's
+  `receipt_sender` from it. Purely additive: no existing fixture changed; the roster fixture
+  `proto/testdata/roster-receipt-sender.json` already froze the member field.
 
 ## Success Criteria
 
-- [ ] A coordinator's request for a declared seat of its team reaches the meta room and the host
+- [x] A coordinator's request for a declared seat of its team reaches the meta room and the host
   function judges it; a worker, a sub-agent, a self-target and another team's seat are each refused
   by name.
-- [ ] An LXC seat with no recorded conversation is not started fresh unless marked.
-- [ ] Every new test was seen red before its code; the go-qa gate is green.
+- [x] An LXC seat with no recorded conversation is not started fresh unless marked.
+- [ ] Every new test was seen red before its code; the go-qa gate is green. (The gate is green on
+  `main`. A red run is recorded in the journal for Tasks 3.2 and 4.3 only, and cannot be shown
+  after the fact for the others: closing the plan needs the owner to accept that.)
 
 ## Delivery & Milestones
 
 - Issue 113 and the host administrators' agreement to build the host half (on the issue).
+
+## Owner decisions
+
+- **Task 4.3, the `receipt_sender` writer:** the writer unit is the admin and `declare` side that writes the optional member field `receipt_sender` into a team record (frozen fixture), the one thing that makes a receipt count (Task 2.3); it needs no owner decision to start, because D5 is settled by the host administrators' answer on issue 113, so it waits only on the host half. Decision for the owner: when to build it. Options: (a) now, ahead of the host half, so the host administrators have a field to name; (b) with the host half. Recommended: (a).

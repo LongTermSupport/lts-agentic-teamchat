@@ -59,9 +59,11 @@ func isHookOp(op string) bool {
 // verdict on the call for each team the session holds a role in, from the engine's view as it is
 // now (the roster's liaison read at this call, never kept). Any team's refusal refuses the call, as
 // Claude Code's deny with the rule's name; no refusal is {}. A team whose role is not known yet
-// holds no role to judge by. A call that names no tool, or that the guard cannot judge, is
-// refused for a liaison, never passed. The op records nothing.
+// holds no role to judge by, unless the seat is its room seat. A call that names no tool, or that
+// the guard cannot judge, is refused for a liaison or the room seat, never passed. The op records
+// nothing.
 func (l *link) preToolUse(ctx context.Context, a wire.HookArgs) hookReply {
+	l.toolHook()
 	v, err := l.eng.HookView(ctx)
 	if err != nil {
 		return hookReply{err: fmt.Errorf("pre-tool-use: the engine's view: %w", err)}
@@ -73,17 +75,30 @@ func (l *link) preToolUse(ctx context.Context, a wire.HookArgs) hookReply {
 	if a.Command != nil {
 		command = *a.Command
 	}
+	marked, liaison, markErr := l.liaisonMark(v)
+	reply := l.judgeCall(v, tool, command, marked && !liaison)
+	reply.err = markErr
+	return reply
+}
+
+// judgeCall is the guard's answer to the call over the teams' roles. A seat marked guarded (a
+// liaison or a room seat) that no team says is one now, its role not told yet (unknownGuarded), is
+// refused every call: it cannot be judged, and it is not let through (issue 147).
+func (l *link) judgeCall(v engine.HookView, tool, command string, unknownGuarded bool) hookReply {
+	if unknownGuarded {
+		return answered(hooktext.Deny("teamchat's tool guard refuses this call: the seat is marked a liaison or a room seat and its role is not known yet"))
+	}
 	for _, t := range v.Teams {
-		if t.Role == "" {
+		if t.Role == "" && !t.RoomSeatLocked {
 			continue
 		}
-		if tool == "" && teamroles.IsLiaison(t.Role) {
-			return answered(hooktext.Deny("toolguard: the call names no tool, so a liaison's call cannot be judged"))
+		if tool == "" && (t.RoomSeatLocked || teamroles.IsLiaison(t.Role)) {
+			return answered(hooktext.Deny("toolguard: the call names no tool, so a liaison's or a room seat's call cannot be judged"))
 		}
 		if tool == "" {
 			continue
 		}
-		verdict, err := toolguard.Decide(toolguard.Input{Role: t.Role, Tool: tool, Command: command, LiaisonActive: t.LiaisonActive})
+		verdict, err := toolguard.Decide(toolguard.Input{Role: t.Role, Tool: tool, Command: command, LiaisonActive: t.LiaisonActive, RoomSeat: t.RoomSeatLocked})
 		switch {
 		case err != nil:
 			return answered(hooktext.Deny(err.Error()))
@@ -94,6 +109,42 @@ func (l *link) preToolUse(ctx context.Context, a wire.HookArgs) hookReply {
 	return answered(hooktext.Empty())
 }
 
+// liaisonMark keeps the run's guard mark in step with the teams' roles and says what it holds
+// (issue 147): the mark is written once the seat is a team's liaison or room seat, kept while any
+// team's role is still unknown, and cleared once every role is known and it is neither. marked is
+// whether the mark is there after this call, and liaison whether the seat is one of the two now.
+func (l *link) liaisonMark(v engine.HookView) (marked, liaison bool, err error) {
+	unknown := len(v.Teams) == 0
+	for _, t := range v.Teams {
+		switch {
+		case t.RoomSeatLocked:
+			liaison = true
+		case t.Role == "":
+			unknown = true
+		case teamroles.IsLiaison(t.Role):
+			liaison = true
+		}
+	}
+	mark := l.cfg.Layout.Run(l.cfg.Run).LiaisonMark()
+	has, err := l.cfg.RunRoot.Exists(mark)
+	if err != nil {
+		return true, liaison, fmt.Errorf("the liaison mark: %w", err)
+	}
+	switch {
+	case liaison && !has:
+		if err = l.cfg.RunRoot.Create(mark, []byte("liaison\n"), 0o600); err != nil {
+			return true, liaison, fmt.Errorf("write the liaison mark: %w", err)
+		}
+		return true, liaison, nil
+	case !liaison && !unknown && has:
+		if err = l.cfg.RunRoot.Unlink(mark); err != nil {
+			return true, liaison, fmt.Errorf("clear the liaison mark: %w", err)
+		}
+		return false, liaison, nil
+	}
+	return has, liaison, nil
+}
+
 func answered(a hooktext.Answer) hookReply { return hookReply{line: a.Line, answered: true} }
 
 // serveHook is a hook op (HK1-HK3, n3e-D18): the args decoded strictly, the keeper's pid
@@ -102,12 +153,18 @@ func answered(a hooktext.Answer) hookReply { return hookReply{line: a.Line, answ
 func (l *link) serveHook(ctx context.Context, req wire.Request, peer int) hookReply {
 	a, err := wire.DecodeHookArgs(req.Op, req.Args)
 	if xe, ok := errors.AsType[*exits.Error](err); ok {
+		l.refused(KindSchema)
 		return hookReply{done: wire.Done{Exit: int(xe.Exit), Error: xe}, answered: true}
 	}
 	if err == nil && req.Op == wire.OpHookPreToolUse {
 		return l.preToolUse(ctx, a)
 	}
-	if err != nil || !l.session.AwaitPID(ctx) {
+	if err != nil {
+		l.refused(KindOther)
+		return hookReply{}
+	}
+	if !l.session.AwaitPID(ctx) {
+		l.refused(KindNoPID)
 		return hookReply{}
 	}
 	l.hooks.mu.Lock()
@@ -175,12 +232,13 @@ func factsOf(op string, a wire.HookArgs, peer int) Facts {
 // counts.
 func (l *link) answerHook(ctx context.Context, op string, a wire.HookArgs, usable bool, peer int) (hooktext.Answer, error) {
 	if op == wire.OpHookSessionEnd {
-		return l.sessionEnd(a, usable, peer), nil
+		ans, err := l.sessionEnd(a, usable, peer)
+		return ans, l.settle(usable, false, err)
 	}
 	if usable {
 		facts := factsOf(op, a, peer)
 		if err := l.session.AcceptFacts(facts); err != nil {
-			return hooktext.Empty(), fmt.Errorf("%s refused: %w", op, err)
+			return hooktext.Empty(), l.settle(usable, false, fmt.Errorf("%s refused: %w", op, err))
 		}
 		l.logf("link: hook %s (%s): facts accepted: %s, %s, %s", hookEvent(op), facts.Source,
 			told("socket", facts.Socket), told("transcript", facts.Transcript), told("token", strOrEmpty(a.Token)))
@@ -190,17 +248,20 @@ func (l *link) answerHook(ctx context.Context, op string, a wire.HookArgs, usabl
 		missed := fmt.Errorf("%s: the engine's view: %w; the session's facts are owed to the engine until it takes them, and the seat is shown down until it does", op, err)
 		if op == wire.OpHookSessionStart {
 			frame, told := l.bareFrame()
-			return frame, errors.Join(missed, told)
+			return frame, l.settle(usable, true, errors.Join(missed, told))
 		}
-		return hooktext.Empty(), missed
+		return hooktext.Empty(), l.settle(usable, true, missed)
 	}
+	var ans hooktext.Answer
 	switch op {
 	case wire.OpHookSessionStart:
-		return l.sessionStart(ctx, v)
+		ans, err = l.sessionStart(ctx, v)
 	case wire.OpHookPrompt:
-		return l.prompt(ctx, v)
+		ans, err = l.prompt(ctx, v)
+	default:
+		ans, err = l.stop(v, a.StopHookFalse)
 	}
-	return l.stop(v, a.StopHookFalse)
+	return ans, l.settle(usable, true, err)
 }
 
 // tellSession owes the engine the accepted socket and transcript, the token (told the keeper
@@ -319,7 +380,8 @@ func frameTeams(v engine.HookView) []hooktext.FrameTeam {
 	teams := make([]hooktext.FrameTeam, 0, len(v.Teams))
 	for _, t := range v.Teams {
 		teams = append(teams, hooktext.FrameTeam{
-			Team: t.Team, Handle: t.Handle, Role: t.Role, Coordinator: t.Coordinator, Description: t.Description, Current: framedCurrent(t),
+			Team: t.Team, Handle: t.Handle, Role: t.Role, Coordinator: t.Coordinator, Description: t.Description,
+			StandingFor: t.StandingFor, Current: framedCurrent(t), RoomSeat: t.RoomSeat,
 		})
 	}
 	return teams
@@ -335,7 +397,7 @@ func (l *link) bareFrame() (hooktext.Answer, error) {
 	for _, r := range l.mem.teams {
 		v.Teams = append(v.Teams, engine.HookTeam{
 			Team: r.Team, Handle: r.Handle, Role: r.Role, Coordinator: r.Coordinator, Description: r.Description,
-			Current: r.Current, Down: r.Down,
+			StandingFor: r.StandingFor, Current: r.Current, Down: r.Down, RoomSeat: r.RoomSeat,
 		})
 	}
 	l.mem.mu.Unlock()
@@ -555,18 +617,31 @@ func (l *link) refusals(v engine.HookView, all bool) []string {
 	return lines
 }
 
+// errNoFactsJudged is a session end's note to settle that it judged no facts: it is told to the
+// observers as neither accepted nor refused, and answerHook's error is nil.
+var errNoFactsJudged = errors.New("the session end judged no facts")
+
+// endJudged is whether a session end's facts are judged: any reason but a clear or resume, which
+// are {} and nothing else, so they are no sign that the session's own Claude Code ran the hook.
+func endJudged(a wire.HookArgs) bool {
+	return a.Reason != nil && *a.Reason != state.SourceClear && *a.Reason != state.SourceResume
+}
+
 // sessionEnd is HK3: a clear or resume is {} and nothing else; any other reason is recorded,
 // with the facts, in one session.json write; no network.
-func (l *link) sessionEnd(a wire.HookArgs, usable bool, peer int) hooktext.Answer {
-	if !usable || a.Reason == nil || *a.Reason == state.SourceClear || *a.Reason == state.SourceResume {
-		return hooktext.Empty()
+func (l *link) sessionEnd(a wire.HookArgs, usable bool, peer int) (hooktext.Answer, error) {
+	if !usable {
+		return hooktext.Empty(), nil
+	}
+	if !endJudged(a) {
+		return hooktext.Empty(), errNoFactsJudged
 	}
 	reason := endReason(*a.Reason)
 	err := l.session.acceptWith(factsOf(wire.OpHookSessionEnd, a, peer), func(n *state.Session) { n.EndReason = &reason })
 	if err != nil {
-		l.logf("link: SessionEnd refused: %v", err)
+		return hooktext.Empty(), fmt.Errorf("SessionEnd refused: %w", err)
 	}
-	return hooktext.Empty()
+	return hooktext.Empty(), nil
 }
 
 // endReason is session.json's end_reason for Claude Code's SessionEnd reason.

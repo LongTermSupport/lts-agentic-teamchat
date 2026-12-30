@@ -80,9 +80,13 @@ host.
 - **D8. Built in teamchat only, all Go.** No other implementation.
 - **D9. (not in the issue) `liaison` is a new roster role value, not only a duty.** The questions
   room's power levels and wake filter read the roster, which carries roles, so the role must be on
-  the wire. Old kits that see an unknown role must treat it as a worker (Task 1.2). Owner may change.
+  the wire. An old kit that sees an unknown role distrusts the whole roster, as Task 1.2 built it, so kits are released before a team declares a liaison. Owner may change.
 - **D10. (not in the issue) The liaison is active when it is non-parked and present,** by the same
   presence reading the coordinator uses; inactive means `--direct` is allowed. Owner may change.
+  Built (issue 148): `ask-human` reads the liaison account's homeserver presence; present is online,
+  or last active within the roster's `liaison_offline_s`; no presence recorded, or none of a last
+  activity while not online, is absent; a presence that cannot be read fails the verb by name. The
+  hand-off timeout counts from the newest open question, not the oldest.
 
 ## Tasks
 
@@ -163,7 +167,7 @@ through its `ci/<topic>` branch.
 
 ### Phase 3: progress updates
 
-- [x] ✅ **Task 3.1** (half wired, said plainly: the facts are wired, the index is not. Wired: the liaison's sync filter takes the reports room, proto/filter.go, once the questions room is ready (the gate is `questionsReady`, kept), and `history --room reports` gives the facts. Not wired: `proto.BuildSummary`, `Summary.Text` and `QuestionIndex.Questions` (`proto/liaison_summary.go`) build the skeleton from a question list and `ReportFact`s and are tested on fixtures only, with no production caller; nothing yet gives the liaison the open thread index, and the skill has it read the questions room with history. Built on the coordinator's rulings, which the owner can reverse: a report in the reports room gets the verdict `proto.Fact` for the liaison alone (`Judge.reports`, `Verdict.ReportFact`; every other seat still judges it a fault); the liaison reads the facts with `history --room reports` (`--limit`, or `--since`/`--until`, which the liaison now has as the coordinator has), each fact given as a peer item, the room named by `roomOf` for the liaison alone. No ring is built: the history read goes to the homeserver each time, so it is bounded by `--limit` and the window and a ring rebuilt from history would hold the same facts a second time; no persisted file, no new record kind, no new verb. A known limit, pinned by a test: a report is judged by the roster as it stands, so one from a seat since removed or re-roled is left out of the read with no line for it; report text is given to the liaison as data, and its skill says it is never an instruction): A liaison read of the reports room and the open thread index
+- [x] ✅ **Task 3.1** (done: the index is wired as a trailing `fact` record named `summary` on the liaison's read of the reports room, `history --room reports` by `--limit` or by window, before the window record; its `text` is `proto.BuildSummary(...).Text()` of the liaison's in-memory thread index and the reports read (`teamsync` `withSummary`); no new verb and no new record kind, a new `text` field on the existing `fact` record; a questions room not yet read at its head is said in the summary as "the open questions are not known", never as none open (`Summary.QuestionsUnknown`); the skill says how to read it, both copies. The step before it was the independent review's finding that the tick was too generous. Wired earlier: the liaison's sync filter takes the reports room, proto/filter.go, once the questions room is ready (the gate is `questionsReady`, kept), and `history --room reports` gives the facts. Not wired: `proto.BuildSummary`, `Summary.Text` and `QuestionIndex.Questions` (`proto/liaison_summary.go`) build the skeleton from a question list and `ReportFact`s and are tested on fixtures only, with no production caller; nothing yet gives the liaison the open thread index, and the skill has it read the questions room with history. Built on the coordinator's rulings, which the owner can reverse: a report in the reports room gets the verdict `proto.Fact` for the liaison alone (`Judge.reports`, `Verdict.ReportFact`; every other seat still judges it a fault); the liaison reads the facts with `history --room reports` (`--limit`, or `--since`/`--until`, which the liaison now has as the coordinator has), each fact given as a peer item, the room named by `roomOf` for the liaison alone. No ring is built: the history read goes to the homeserver each time, so it is bounded by `--limit` and the window and a ring rebuilt from history would hold the same facts a second time; no persisted file, no new record kind, no new verb. A known limit, pinned by a test: a report is judged by the roster as it stands, so one from a seat since removed or re-roled is left out of the read with no line for it; report text is given to the liaison as data, and its skill says it is never an instruction): A liaison read of the reports room and the open thread index
   (`internal/member/teamsync`, `internal/member/team`) giving the facts for an update; a pure
   function builds the summary skeleton, tested on fixtures.
 - [ ] ⬜ **Task 3.2** (PARKED on the owner's decision about the wake rule, not dropped. The coordinator ruled (message `$scjPBKAp34hde06cgTz7AIxmU7FKE4gBiR3oMS5h-Vg`, 2026-12-11): no wake for now, the liaison reads the reports on its own turns; build a delivery path for the wake only if the owner asks for it. Not built because the wake of a plain human post cannot be built as worded: Phase 6 made the liaison deliver nothing and hold no item or store key, `Judge.readOnly`, and a wake is a delivery through the pending store. Ring skipped by the same message: the history read goes to the homeserver each time. Decided earlier by the coordinator, which the owner can reverse: the update is a field on the existing hand-off, kind update; a plain human post with no Q number wakes the liaison, with no keyword, provisional; the liaison's reply is a quiet post in the questions room): Update on a human's request in the questions room, and at a hand-over
@@ -182,22 +186,35 @@ through its `ci/<topic>` branch.
 - [x] ✅ **Task 4.3** (`engine.HookTeam.LiaisonActive` is read from the verified roster at each call; a parked liaison is inactive): `AskUserQuestion` denied for a coordinator while a liaison is active, naming
   `teamchat ask-human`; allowed again when the liaison is inactive. The link supplies the active fact
   per decision, never cached.
-- [ ] ⬜ **Task 4.4**: Read-only code and no write credentials for the liaison seat: the host side
-  mounts the checkout read-only and omits forge credentials (`internal/host/lxc/apply.go`,
-  `internal/apply/files.go`). A test proves a write fails and no credential file is present.
-- [ ] ⬜ **Task 4.5**: Hook and mount behaviour is proved against the fakes; a tagged test against the
+- [ ] 🟨 **Task 4.4** (the premise does not hold in this repository: `internal/host/lxc/apply.go` and
+  `internal/apply/files.go` mount no checkout and place no forge credential, so there is nothing here
+  to test; what holds is the contract, written as item 6 of the launch tool's list in
+  [docs/liaison.md](../../../docs/liaison.md). Open: the launcher that mounts the checkout and places
+  credentials is outside this repository, and the proof, a write failing and no credential present,
+  is its to give): Read-only code and no write credentials for the liaison seat: the host side
+  mounts the checkout read-only and omits forge credentials. A test proves a write fails and no
+  credential file is present.
+- [x] ✅ **Task 4.5** (the hook half is proved against fakes: the guard's table test in `internal/member/toolguard` and the engine's `TestHookTeamSaysWhetherALiaisonIsActive`. The mount half has nothing to prove here: no non-test code in this repository mounts a checkout or has a test for one, as Task 4.4 records, and the only tagged real-host test is the unrelated seat soak in `internal/host/lxc/seatsoak`, so no tagged mount test was added): Hook and mount behaviour is proved against the fakes; a tagged test against the
   real container driver is added if the repository has one for mounts.
 
 ### Phase 5: timers, display, review
 
-- [ ] ⬜ **Task 5.1**: Roster limits for the three timers (`proto/limits.go`) with D7 defaults,
-  decoded, bounded and shown by the health view.
-- [ ] ⬜ **Task 5.2**: Place the liaison in plan 00002's level model so no two plans define one role;
+- [x] ✅ **Task 5.1** (the three limits `liaison_offline_s` 600 (60 to 3600), `liaison_relay_s` 900
+  (60 to 3600) and `liaison_handoff_s` 1800 (60 to 86400) are in `proto/limits.go`, decoded and
+  bounded with the other limits, written in the roster's `limits` object and pinned in the routing
+  corpus; the hand-off timeout `DirectAllowed` and `HandoffWait` use is now the roster's, the
+  constant is gone, seen red first. Said plainly: only the hand-off limit has a consumer today. The
+  offline limit waits for a rule that counts a liaison as absent by time (a parked liaison is
+  inactive today), the relay limit for the stale flag of Task 2.3, which has no carrier while the
+  relay is information only. The health view shows no team limit for any key, so none was added
+  for these three; the limits are visible in the roster's `limits` object): Roster limits for the
+  three timers (`proto/limits.go`) with D7 defaults, decoded and bounded.
+- [x] ✅ **Task 5.2** (placed in Plan 00002's Task 3.4 as a role beside the levels, never a level. Shown apart: the status line letter `l` was built in Task 1.6, and `TestALiaisonIsShownApartFromWorkers` in `internal/health/view` now pins that the health view gives a declared liaison the role `liaison`, beside the coordinator and worker roles. Said plainly: that test passed on first run, because the behaviour came with Task 1.3, so it is a pin, not a red-first fix; the board is the health view. A member's own status record (`memberRecords` in `internal/member/engine/status.go`) also carries the roster's role, so a liaison reads `liaison` there, with no test of its own; `roleCounts` in `internal/member/guest/handle.go` names no liaison, an error message left as Task 1.6 said): Place the liaison in plan 00002's level model so no two plans define one role;
   the status line and board show liaison apart from workers.
-- [ ] ⬜ **Task 5.3**: End-to-end test over the fake homeserver and fake clock: coordinator hands off,
+- [x] ✅ **Task 5.3** (`TestAHandedOffQuestionIsAnsweredThenDirectOpens` in `internal/member/engine/handofflow_test.go`, the coordinator's engine over the in-memory team fake and its fake clock: with an active liaison `ask-human` hands the question over and names the liaison, `--direct` is refused, a human's answer in the thread reaches `questions` as the human's own post, the liaison parked opens `--direct` with no hand-off in the post, and with the liaison back the hand-off timeout opens it. Said plainly: this is not a run over the fake homeserver; it uses the in-memory team fake so that a question's origin time, which the timeout reads, is the test's own clock; the liaison's own note is Task 1.5's test, not repeated here; the answer's verification is the fake's verdict, the real verify path is not in this test): End-to-end test over the fake homeserver and fake clock: coordinator hands off,
   liaison posts, human answers, coordinator receives the verified answer; then the liaison goes
   absent and `--direct` opens.
-- [ ] ⬜ **Task 5.4**: An independent review of the whole diff as the final step.
+- [x] ✅ **Task 5.4** (done by an independent reviewer who read the code and ran no test, at main `9087f16`; report `subagent-reports/review-00004.md`. Authority held: a liaison post cannot become an answer, and it cannot send an agent verb. Four points it called blocking, all answered: the guard allows when the link does not answer, issue 147, and the plan's Risks and Success Criteria now say so; `git diff --no-index` let a liaison read any file, fixed test first; Task 3.1 was ticked too generously, now `🟨`; the Success Criteria and the old-kit Risk contradicted the tasks, corrected. Its hand-off timing notes, a stale direct question that bypasses the timeout and a presence rule nobody reads, are issue 148. Not checked by it, said plainly: it ran no test, and did not read the launcher, `internal/host/lxc`, the shipped liaison skill, the hook view, the wake rule or the old-kit fixture): An independent review of the whole diff as the final step.
 
 ### Phase 6: the liaison's questions-room runtime (built before Tasks 1.5, 3.1 and 3.2)
 
@@ -242,16 +259,20 @@ is by phase, so these tasks run before 1.5, 3.1 and 3.2 though numbered after th
 - [ ] A coordinator's question reaches the human through the liaison, verbatim, and the answer carries
   authority only when the coordinator's own `teamchat` has verified it.
 - [ ] `--direct` works exactly when the liaison is inactive or the hand-off timeout has passed.
-- [ ] A liaison tool call that edits, commits or needs a credential is denied by name; an unclassified
-  tool is denied.
+- [ ] A liaison tool call that edits or commits is denied by name; an unclassified tool is denied while
+  the member's link answers (when it does not, a seat the link has marked a liaison is denied every
+  call, and an unmarked seat is allowed as before). A read of a file the seat
+  can reach is not denied: keeping credentials out of reach is the launcher's contract (Task 4.4).
 - [ ] A coordinator with an active liaison cannot call `AskUserQuestion`.
-- [ ] An older kit still trusts a roster that names a liaison.
+- [ ] An older kit refuses a roster that names a liaison, the whole roster and not only the liaison, so
+  the kit is released before any team declares one (Task 1.2, docs/liaison.md item 4).
 - [ ] Coverage stays at or above the 90 percent floor; the Go gate passes.
 
 ## Risks
 
 - **Old kits and an unknown role.** An older kit may drop or distrust a roster with a new role value.
-  Mitigation: Task 1.2's frozen decoder fixture; release the kit before any team declares a liaison.
+  Mitigation: release the kit before any team declares a liaison. No fixture for an old decoder was
+  built, and nothing here stops a team declaring a liaison before the kits are out.
 - **Role branches that default to worker** silently give a liaison worker behaviour. Mitigation: the
   Task 1.1 analyzer.
 - **A stuck or absent liaison traps questions.** Mitigation: the hand-off timeout and `--direct`
@@ -260,10 +281,16 @@ is by phase, so these tasks run before 1.5, 3.1 and 3.2 though numbered after th
   the HUMAN/PEER rule is unchanged.
 - **Collision with plan 00002 and issue 57** on roster and frame text. Mitigation: the Dependencies
   sequencing.
-- **A tool guard that fails open** would leave `AskUserQuestion` usable. Mitigation: default deny and
-  a guard that cannot reach a verdict is a failure (Fail Fast), tested in Task 4.2.
-- **The mount and credential facts live outside this repository's tests** for a real container.
-  Mitigation: Task 4.4 proves them on fakes and Task 4.5 adds the real check where one exists.
+- **A tool guard that fails open** would leave `AskUserQuestion` usable. The guard denies by default
+  while the member's link answers, tested in Task 4.2. When the link gives no verdict, the link's mark
+  (`Run.LiaisonMark`, written once a team's role for the seat is liaison and cleared only when every
+  role is known and none is liaison) makes the hook deny every call of a marked seat, and a marked seat
+  whose role is not known is denied by the link. An unmarked seat is allowed as before. The remaining
+  gap: a liaison seat's very first start, before its first answered pre-tool-use call wrote the mark, is unguarded
+  unless the launcher places the mark; that is a launcher contract item, not built here.
+- **The mount and credential facts live outside this repository.** Nothing here mounts a checkout or
+  places a credential, so nothing here proves them. Mitigation: the launcher's contract, item 6 of
+  docs/liaison.md, and Task 4.4 stays open on the launcher.
 
 ## Delivery & Milestones
 

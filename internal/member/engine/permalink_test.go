@@ -190,3 +190,24 @@ func TestPermalinkBeforeTheQuestionsRoomIsTakenUpIsNotFound(t *testing.T) {
 		t.Fatalf("permalink before the questions room = %+v", a.d)
 	}
 }
+
+// A question name links to the newest post of its thread; a number with no question, and a
+// question whose thread holds no post yet, are not found.
+func TestPermalinkOfAQuestionNameIsItsThreadsNewestPost(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	f := w.coordinating(ops)
+	countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), w.clk.WallMS())
+	for name, says := range map[string]string{"Q1": reasonEmptyThread, "Q9": reasonNoQuestion} {
+		a := w.permalink(wire.PermalinkArgs{ID: name})
+		if a.d.Error == nil || a.d.Error.Code != exits.CodeNotFound || !strings.Contains(a.d.Error.Message, says) {
+			t.Errorf("permalink %s = %+v, want not found: %s", name, a.d, says)
+		}
+	}
+	threadFold(t, f, ops, proto.ThreadPost{N: 1, Text: openerText(1), Note: true}, evID(qOwnEv+1), w.clk.WallMS()+1)
+	got := permalinkOf(t, w.permalink(wire.PermalinkArgs{ID: "Q1"}))
+	want := records.Permalink{Team: ops, ID: "Q1", Room: proto.PurposeQuestions, URL: qLink(ops, qOwnEv+1)}
+	if got != want {
+		t.Errorf("permalink Q1\n got %+v\nwant %+v", got, want)
+	}
+}

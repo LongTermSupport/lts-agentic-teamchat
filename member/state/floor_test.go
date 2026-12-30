@@ -122,3 +122,29 @@ func TestTheStoreKeepsAFloorsIDs(t *testing.T) {
 		t.Errorf("a whole millisecond kept the old IDs: %v", back.FloorIDs)
 	}
 }
+
+// The mail-in mark (Plan 00024 Task 1.6) is the newest mail the room seat took: its event id and time,
+// kept past the ledger's window, so a restart's catch-up takes nothing at or before it, however
+// old the room is. The store keeps it, and refuses one that is not an event id and a time.
+func TestTheStoreKeepsTheMailInMark(t *testing.T) {
+	s := fullStore(t)
+	s.MailMark = &MailMark{ID: evA, MS: 100}
+	data, err := s.encode()
+	if err != nil {
+		t.Fatalf("a store with a mail mark is refused: %v", err)
+	}
+	var back Store
+	if err := json.Unmarshal(data, &back); err != nil {
+		t.Fatal(err)
+	}
+	if back.MailMark == nil || *back.MailMark != *s.MailMark {
+		t.Errorf("the mark read back as %+v", back.MailMark)
+	}
+	for name, m := range map[string]MailMark{"no id": {MS: 100}, "free text as the id": {ID: "$not an id", MS: 100}, "a negative time": {ID: evA, MS: -1}} {
+		bad := fullStore(t)
+		bad.MailMark = &m
+		if _, err := bad.encode(); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}

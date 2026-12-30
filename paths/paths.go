@@ -74,6 +74,7 @@ const (
 	SkillName            = PluginName + ":" + Product
 	CoordinatorSkillName = PluginName + ":coordinator"
 	LiaisonSkillName     = PluginName + ":liaison"
+	OutputStyleName      = PluginName + ":seat"
 	TmuxSocket           = Product
 	TmuxSession          = Product
 )
@@ -371,6 +372,16 @@ func ApprovedFile(t TeamID) string { return StatusTeamDir(t) + "/approved.json" 
 
 // LXCOnlineFile is the team's record of its LXC members online.
 func LXCOnlineFile(t TeamID) string { return StatusTeamDir(t) + "/lxc-online.json" }
+
+// FailoverArmedFile is the host's coordinator-failover switch as the admin parent last recorded it,
+// where every roster derivation, the child verbs' included, reads it: the verbs run with a bare
+// environment and cannot read the switch themselves. It is host-wide and is not carried, backed up or
+// restored.
+const FailoverArmedFile = StatusRoot + "/failover-armed.json"
+
+// FailoverFile is the health tick's own record of the presence runs it judges a coordinator's
+// standby from. It is the tick's and is not carried, backed up or restored.
+func FailoverFile(t TeamID) string { return StatusTeamDir(t) + "/failover.json" }
 
 // LXCRecord is the team's LXC record.
 func LXCRecord(t TeamID) string { return LXCRecordDir + "/" + t.text() + ".json" }
@@ -701,6 +712,11 @@ func (r Run) Holds() string { return r.Dir() + "/holds.json" }
 // model and its effort, which the session's frame states; absent for a launch with no floor.
 func (r Run) Floor() string { return r.Dir() + "/floor" }
 
+// LiaisonMark is present while the link has found the seat to be a team's liaison or room seat. The tool-guard
+// hook reads it when the link gives no verdict, and then denies every call: a liaison is guarded
+// even when the link is down. Written by the link, never by a session.
+func (r Run) LiaisonMark() string { return r.Dir() + "/liaison" }
+
 // StateHome is the XDG state home: $XDG_STATE_HOME when it is absolute (the XDG spec ignores a
 // relative one), else <home>/.local/state.
 func StateHome(home, xdgStateHome string) (string, error) {
@@ -791,9 +807,16 @@ func (s Store) SessionSeat(n SessionName, t TeamID) Seat {
 	return Seat{dir: s.Session(n) + "/" + t.text()}
 }
 
-// ReleasedSession is where a released session seat directory is moved, never read again.
+// ReleasedSessions is the directory a session's released seat directories are moved into, one
+// per team and claim, named as ReleasedSession names them.
+func (s Store) ReleasedSessions(n SessionName) string {
+	return s.Released() + "/sessions/" + n.text()
+}
+
+// ReleasedSession is where a released session seat directory is moved. A release never reads it
+// again; the next take of the same session and team reads its work.json alone (issue 178).
 func (s Store) ReleasedSession(n SessionName, t TeamID, c ClaimID) Seat {
-	return Seat{dir: s.Released() + "/sessions/" + n.text() + "/" + t.text() + "-" + c.text()}
+	return Seat{dir: s.ReleasedSessions(n) + "/" + t.text() + "-" + c.text()}
 }
 
 // ReleasedPool is where a released held/ or a replaced pool record is moved, never read again.

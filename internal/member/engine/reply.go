@@ -32,7 +32,13 @@ const (
 	msgFetchFailed    exits.Template = "team {}'s homeserver did not answer for {}; try again later"
 	msgReplyVerbQuiet exits.Template = "--quiet contradicts --verb: an answer to a ping mentions no human, so there is nothing to silence"
 	msgReplyQuestions exits.Template = "a reply to a post in questions takes neither --verb nor --to-coordinator"
-	msgReplyRoom      exits.Template = "{} is a post in a room reply does not answer in; reply answers in main or questions"
+	// msgReplyNoThread is the rule that a human's post in no question thread is answered by a
+	// question thread opened for it, never by a direct reply (issue 150).
+	msgReplyNoThread exits.Template = "post {} is in no question thread, so it is not answered by a reply: open one with teamchat ask-human --re {}"
+	msgReplyRoom     exits.Template = "{} is a post in a room reply does not answer in; reply answers in main or questions"
+	// msgReplyTopLevel is the rule that nothing but links to question threads goes under a human's
+	// top-level post, and teamchat writes those from question numbers alone (issue 159).
+	msgReplyTopLevel exits.Template = "post {} is a human's top-level post: it is answered in question threads, never by text under it; open one with teamchat ask-human --re {}, or add to one with teamchat thread Q<n>, then name the threads: echo 'Q12 Q15' | teamchat reply {}"
 )
 
 // replied is what a reply knows of the item it answers, from the store or from a fetch: its
@@ -83,6 +89,9 @@ func (e *Engine) prepReply(ctx context.Context, a wire.ReplyArgs, stdin *string)
 		if a.Verb != nil || a.ToCoordinator {
 			return prepared{}, exits.New(exits.CodeUsage, &t, msgReplyQuestions)
 		}
+		if text, err = e.expandAnswer(ctx, st, text); err != nil {
+			return prepared{}, err
+		}
 		return prepared{later: func(ctx context.Context, out RecordWriter) wire.Done {
 			return e.replyQuestions(ctx, st, a.ID, it.post, text, a.Quiet, out)
 		}}, nil
@@ -105,6 +114,9 @@ func (e *Engine) prepReply(ctx context.Context, a wire.ReplyArgs, stdin *string)
 		if c != st.self && !slices.Contains(to, c) {
 			to = append(to, c)
 		}
+	}
+	if text, err = e.expandForHumans(ctx, st, to, text); err != nil {
+		return prepared{}, err
 	}
 	return prepared{st: st, kind: state.SendText, compose: func(c proto.Composer) (proto.Outgoing, error) {
 		return c.Text(proto.Text{To: to, Text: text, Quiet: a.Quiet}, a.ID, text)

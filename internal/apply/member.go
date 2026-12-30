@@ -15,6 +15,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
 	teamroles "github.com/LongTermSupport/lts-agentic-teamchat/internal/roles"
@@ -83,6 +86,32 @@ type MemberRequest struct {
 	Kind               string
 	HumanText          bool
 	Credential         string
+	// Until and Note are what an add records of a temporary seat (ValidUntil, ValidNote).
+	Until, Note string
+}
+
+// MaxNote is the longest note an add records, in bytes.
+const MaxNote = 200
+
+// untilLayout is an end date's one form.
+const untilLayout = "2006-01-02"
+
+// ValidUntil is whether s is an end date: a day of the calendar as 2026-01-31.
+func ValidUntil(s string) bool {
+	_, err := time.Parse(untilLayout, s)
+	return err == nil
+}
+
+// ValidNote is whether s is a note: one line of printable text, at most MaxNote bytes.
+func ValidNote(s string) bool {
+	return s != "" && len(s) <= MaxNote && utf8.ValidString(s) &&
+		strings.IndexFunc(s, func(r rune) bool { return !unicode.IsPrint(r) }) < 0
+}
+
+// Past is whether the member's end date is over at now: the day itself still counts, in UTC.
+// A member with no end date is never past.
+func (m Member) Past(now time.Time) bool {
+	return m.Until != "" && now.UTC().Format(untilLayout) > m.Until
 }
 
 // MaxAvoid is the most seat parts one `add --seat next` avoids (SPEC-seat-add S15).
@@ -234,7 +263,8 @@ func deactivated(h string) error {
 }
 
 // retryOf is whether req asks again for the pending operation p (MO5): the same verb on its
-// handle. An add asked again with another human_text is refused, before any change.
+// handle. An add asked again with another human_text, end date or note is refused, before any
+// change.
 func (r *run) retryOf(req MemberRequest, handle string, p *Pending) (bool, error) {
 	if p.Op != req.Op {
 		return false, nil
@@ -245,8 +275,8 @@ func (r *run) retryOf(req MemberRequest, handle string, p *Pending) (bool, error
 	if req.Op != OpMemberAdd {
 		return true, nil
 	}
-	if m := r.files.roster.Members[p.Handle]; m.HumanText != req.HumanText {
-		return false, refusedf("member.add of %s is pending with human_text %t: ask again with the same arguments, or any other verb finishes it", p.Handle, m.HumanText)
+	if m := r.files.roster.Members[p.Handle]; m.HumanText != req.HumanText || m.Until != req.Until || m.Note != req.Note {
+		return false, refusedf("member.add of %s is pending with human_text %t, end date %q and note %q: ask again with the same arguments, or any other verb finishes it", p.Handle, m.HumanText, m.Until, m.Note)
 	}
 	return true, nil
 }
@@ -417,7 +447,7 @@ func (r *run) start(ctx context.Context, req MemberRequest, h string) error {
 		if seat, numbered := mustHandle(h).SeatNumber(); numbered {
 			f.Counters[req.Prefix] = max(f.Counters[req.Prefix], int64(seat))
 		}
-		m = Member{State: MemberClaimed, Kind: req.Kind, HumanText: req.HumanText, SinceMS: r.now()}
+		m = Member{State: MemberClaimed, Kind: req.Kind, HumanText: req.HumanText, SinceMS: r.now(), Until: req.Until, Note: req.Note}
 		r.note("member " + h + " claimed")
 	case OpMemberRetire:
 		m.State, m.SinceMS = MemberRetired, r.now()
@@ -471,12 +501,35 @@ func (r *run) finishPending(ctx context.Context, p *Pending) error {
 		if err := r.finishRole(ctx, p); err != nil {
 			return err
 		}
-		if err := r.roles(ctx); err != nil {
+		if err := r.assignActing(ctx); err != nil {
 			return err
 		}
 		return r.clear(StepRoles)
+	case p.Op == OpFailoverSwitch:
+		return r.finishSwitch(ctx, p)
 	}
 	return r.resume(ctx, p, "")
+}
+
+// finishSwitch completes a recorded coordinator switch with no new reading: a role step the crash
+// left is finished first, then the one function that assigns the acting seat makes the rest of the
+// recorded change, and the record is cleared.
+func (r *run) finishSwitch(ctx context.Context, p *Pending) error {
+	switch {
+	case isRoleStep(p.Step):
+		if err := r.finishRole(ctx, p); err != nil {
+			return err
+		}
+	case p.Step != StepRecord:
+		return refusedf("the pending failover.switch has a step %q this build did not write", p.Step)
+	}
+	if r.recordedTarget() == "" {
+		r.res.Notes = append(r.res.Notes, "the recorded switch to "+p.Switch.Promote+" was not made: it is not an enrolled seat that reads human text and that the declaration names")
+	}
+	if err := r.assignActing(ctx); err != nil {
+		return err
+	}
+	return r.clear(StepRoles)
 }
 
 func (r *run) clear(step string) error {
@@ -547,7 +600,7 @@ func (r *run) step(ctx context.Context, p *Pending, cred string) error {
 		if err := r.checkRoles(ctx); err != nil {
 			return err
 		}
-		return r.roles(ctx)
+		return r.assignActing(ctx)
 	}
 	return refusedf("the pending operation %q has no step %q", p.Op, p.Step)
 }
@@ -577,7 +630,7 @@ func (r *run) account(ctx context.Context, p *Pending) error {
 	case found && r.files.roster.Members[p.Handle].State == MemberClaimed:
 		r.note("member " + p.Handle + " account adopted")
 	case !found:
-		if _, err := r.d.Admin.CreateAccount(ctx, id, rand.Text(), ""); err != nil {
+		if _, err := r.d.Admin.CreateAccount(ctx, id, rand.Text(), r.team.Nicknames[p.Handle]); err != nil {
 			return failed(StepAccount, err)
 		}
 		r.note("member " + p.Handle + " account created")
@@ -700,7 +753,7 @@ func (r *run) promoteWanted(ctx context.Context, p *Pending) error {
 		r.res.Notes = append(r.res.Notes, "coordinator "+p.Handle+" is declared but does not read human text, which a coordinator must: change the declaration or the member's human_text")
 		return nil
 	}
-	return r.roles(ctx)
+	return r.assignActing(ctx)
 }
 
 func (r *run) roleApply(ctx context.Context) error {
@@ -716,7 +769,7 @@ func (r *run) roleApply(ctx context.Context) error {
 	if err := r.checkRoles(ctx); err != nil {
 		return err
 	}
-	if err := r.roles(ctx); err != nil {
+	if err := r.assignActing(ctx); err != nil {
 		return err
 	}
 	if r.files.roster.Pending == nil {
@@ -729,9 +782,13 @@ func (r *run) roleApply(ctx context.Context) error {
 // written, and posts it to main under a transaction ID derived from p, so a re-post is stored
 // once (MO7).
 func (r *run) notice(ctx context.Context, p *Pending, event, handle, role string) error {
-	roster, err := DeriveRoster(r.files.roster, r.team)
+	armed, err := r.d.Armed()
 	if err != nil {
 		return refused(p.Step, err)
+	}
+	roster, err := DeriveRoster(r.files.roster, r.team, armed)
+	if err != nil {
+		return refusedRoster(p.Step, r.team, err)
 	}
 	subject := r.userID(handle)
 	to := slices.Clone(roster.Humans)

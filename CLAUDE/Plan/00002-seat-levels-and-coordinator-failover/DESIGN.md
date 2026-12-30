@@ -87,17 +87,17 @@ human post in the index that no coordinator has answered.
 
 ## 2. Facts, checked against this repository
 
-| Fact                                                                  | Verdict                                                                                                                                                     |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The tick can read another member's presence                           | The view child already reads `last_active_ago` as the control user (`internal/health/view/view.go:241`); it needs the presence state added, not a new child |
-| An old kit trusts a roster with an unknown key                        | True for the decoder (`proto/roster.go:88`); `Encode` writes a fixed key set, so the new key must be encoded. No old-decoder fixture exists yet             |
-| The roster file survives backup, carry and restore                    | Strictly decoded and versioned (`internal/apply/files.go`, backup, carry, restore); a new field must pass all four                                          |
-| The fake homeserver ages presence                                     | False: `internal/matrix/fakehs/session.go` answers the last set value; it needs the two timers                                                              |
-| Presence after a homeserver kill, and what else marks a member online | Not knowable from code; a tagged test against the real server (Task 0.2)                                                                                    |
-| The tick can tell the homeserver restarted                            | Not proven; unit state code exists (`internal/units`), a start-time change needs a fake-systemd test                                                        |
-| A declaration writer for hot edits                                    | Outside this repository; so are launch, duty hand-off to a seat on another machine, and the board display                                                   |
-| Declared crons attach to a seat                                       | Not in this repository; the skill can only say the acting seat runs them                                                                                    |
-| Wind-down state                                                       | Only a verb (`proto/verbs.go`); no host-side "resting" fact exists                                                                                          |
+| Fact                                                                  | Verdict                                                                                                                                                                                                                                                                                                                                                |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The tick can read another member's presence                           | The view child already reads `last_active_ago` as the control user (`internal/health/view/view.go:241`); it needs the presence state added, not a new child                                                                                                                                                                                            |
+| An old kit trusts a roster with an unknown key                        | True for the decoder (`proto/roster.go:88`); `Encode` writes a fixed key set, so the new key must be encoded. No old-decoder fixture exists yet                                                                                                                                                                                                        |
+| The roster file survives backup, carry and restore                    | Strictly decoded and versioned (`internal/apply/files.go`, backup, carry, restore); a new field must pass all four                                                                                                                                                                                                                                     |
+| The fake homeserver ages presence                                     | False: `internal/matrix/fakehs/session.go` answers the last set value; it needs the two timers                                                                                                                                                                                                                                                         |
+| Presence after a homeserver kill, and what else marks a member online | Proven on a real server, Tuwunel v1.9.4 (the pinned version) and v2.1.1, the same on both: only a sync marks online, a member sets only its own presence, a kill leaves nobody online (`matrix/presence_facts_tuwunel_test.go`); a presence read omits `last_active_ago` while the member is active, and the view says "active now" for it (issue 157) |
+| The tick can tell the homeserver restarted                            | Not proven; unit state code exists (`internal/units`), a start-time change needs a fake-systemd test                                                                                                                                                                                                                                                   |
+| A declaration writer for hot edits                                    | Outside this repository; so are launch, duty hand-off to a seat on another machine, and the board display                                                                                                                                                                                                                                              |
+| Declared crons attach to a seat                                       | Not in this repository; the skill can only say the acting seat runs them                                                                                                                                                                                                                                                                               |
+| Wind-down state                                                       | Only a verb (`proto/verbs.go`); no stored "resting" fact exists, and none is added: resting is derived from the main room (OQ5)                                                                                                                                                                                                                        |
 
 Nothing for levels, standby, failover or a controller exists in code today. Reusable: the single
 coordinator invariant and demote-before-promote (`proto/roster.go:467`, `internal/apply/apply.go:331`),
@@ -116,6 +116,11 @@ Role assignment from the declaration appears in three places (`internal/apply/ap
 | `coordinator` changed to a third seat                  | allowed; it becomes the primary through the hand-back rows    |
 | a non-acting standby is removed or replaced            | allowed                                                       |
 
+The declaration (`declare`, Task 1.1) decides alone the first and third rows, and it consumes the
+standbys entry in the first. It cannot tell an acting stand-in from a non-acting one, so the second
+row's refusal, and the fourth's allowance, belong to the host tick (Task 1.5): until then a standby
+is removed or replaced whenever the declaration is approved so.
+
 ## 4. Open questions
 
 Recommended answer first. OQ1 and OQ7 were answered yes by the owner (Task 0.1), and the owner is
@@ -131,6 +136,16 @@ told of each switch; OQ3 gates Phase 3 only.
   humans and cross-machine work cannot be split. The issue says one lead per machine, so this is the owner's.
 - **OQ4, role names.** Keep `coordinator`, add `standby`; settle level names when levels are built.
 - **OQ5, a wound-down team.** No takeover for a resting team; it starts when a coordinator next works.
+  A resting team is derived, never stored, so there is no new write path to forge or to forget
+  (Task 0.3). A team rests when the newest post in its main room that is not a receipt, a notice or
+  the tick's own is a coordinator's `wind-down` or `shut-down` ping. Any later post ends the rest: a
+  human's, because a human speaking means someone is there, and an agent's, because work resumed. A
+  team never wound down never rests. The tick reads that room as the control user, a read it does
+  not make today (the view reads presence and room state, never a room's messages). If the read fails the tick cannot say whether the
+  team rests, so it makes no switch and puts a problem in the status record: unknown is never
+  "not resting". A resting team gets no switch, and its runs are kept as they were, so the readings
+  start again once someone posts; a switch the roster already records is half made and is still
+  finished.
 - **OQ6, what a stand-in may do.** Everything a coordinator may, on and off the bus, but it does not
   change the primary's plans unless told.
 - **OQ7, may the online indicator decide a takeover.** Yes, for this one use, at 10 readings. Reverses

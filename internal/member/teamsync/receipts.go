@@ -26,6 +26,10 @@ func (s *sess) startReceipts(ctx context.Context) func() {
 	wg.Go(func() { s.receipts(ctx) })
 	wg.Go(func() { s.owed(ctx) })
 	wg.Go(func() { s.heard(ctx) })
+	wg.Go(func() { s.announce(ctx) })
+	if s.t.cfg.Verdict != nil {
+		wg.Go(func() { s.verdicts(ctx) })
+	}
 	return func() {
 		cancel()
 		wg.Wait()
@@ -62,15 +66,15 @@ func (s *sess) receipts(ctx context.Context) {
 				delay = 0
 			}
 		}
-		if !s.waitReceipts(ctx, changed, retry, &delay) {
+		if !s.waitReceipts(ctx, changed, nil, retry, &delay) {
 			return
 		}
 	}
 }
 
-// waitReceipts waits for the receipts to change or, after a failure, for the next backoff; false
-// when ctx ended.
-func (s *sess) waitReceipts(ctx context.Context, changed <-chan struct{}, retry bool, delay *time.Duration) bool {
+// waitReceipts waits for the receipts to change, a meta room to be joined (joined, nil for a wait
+// that has no use for it) or, after a failure, for the next backoff; false when ctx ended.
+func (s *sess) waitReceipts(ctx context.Context, changed, joined <-chan struct{}, retry bool, delay *time.Duration) bool {
 	t := s.t
 	var wake <-chan time.Time
 	if retry {
@@ -83,6 +87,7 @@ func (s *sess) waitReceipts(ctx context.Context, changed <-chan struct{}, retry 
 	}
 	select {
 	case <-changed:
+	case <-joined:
 	case <-wake:
 	case <-ctx.Done():
 		return false
@@ -134,6 +139,7 @@ func (s *sess) owed(ctx context.Context) {
 	delay := time.Duration(0)
 	for {
 		owed, changed := t.cfg.Receipts.PendingOwed(t.cfg.Team)
+		joined := t.sideWake()
 		retry := false
 	send:
 		for _, o := range owed {
@@ -147,7 +153,10 @@ func (s *sess) owed(ctx context.Context) {
 				delay = 0
 			}
 		}
-		if !s.waitReceipts(ctx, changed, retry, &delay) {
+		if !retry {
+			joined = nil
+		}
+		if !s.waitReceipts(ctx, changed, joined, retry, &delay) {
 			return
 		}
 	}

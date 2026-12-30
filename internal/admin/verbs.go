@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -129,6 +130,7 @@ func rootRuns() map[string]func(context.Context, Env, []string) term.ExitCode {
 	for _, op := range []string{apply.OpMemberAdd, apply.OpMemberReturn, apply.OpMemberReissue, apply.OpMemberPark, apply.OpMemberRetire, apply.OpMemberSet} {
 		runs["member "+strings.TrimPrefix(op, "member.")] = memberVerb(op)
 	}
+	maps.Copy(runs, seatVerbs())
 	return runs
 }
 
@@ -182,6 +184,27 @@ func failWith(e Env, err error) term.ExitCode {
 // the status record, and one JSON document on stdout (answerIssued: on the secret screen when
 // it carries an issued credential and stdout is a terminal).
 func memberVerb(op string) func(context.Context, Env, []string) term.ExitCode {
+	if op == apply.OpMemberPark {
+		return parkVerb
+	}
+	return guardedMemberVerb(op, nil)
+}
+
+// parkVerb is `member park`, which refuses the coordinator as `seat remove` does. The refusal is
+// the operator's verbs': `lxc apply` parks every seat of a team declared absent.
+func parkVerb(ctx context.Context, e Env, args []string) term.ExitCode {
+	return guardedMemberVerb(apply.OpMemberPark, func(sys *System, team paths.TeamID) error {
+		_, opArgs, err := memberArgs(apply.OpMemberPark, args)
+		if err != nil {
+			return err
+		}
+		return refuseCoordinator(sys, team, opArgs[0].Val.Str())
+	})(ctx, e, args)
+}
+
+// guardedMemberVerb is memberVerb with a check of the request under the team lock: what guard
+// refuses is not run. guard is nil for none.
+func guardedMemberVerb(op string, guard func(*System, paths.TeamID) error) func(context.Context, Env, []string) term.ExitCode {
 	return func(ctx context.Context, e Env, args []string) term.ExitCode {
 		sys, code := e.system()
 		if code != term.ExitOK {
@@ -195,7 +218,13 @@ func memberVerb(op string) func(context.Context, Env, []string) term.ExitCode {
 		if err != nil {
 			return failWith(e, err)
 		}
-		w, err := memberWork(ctx, sys, op, team, opArgs, ReachURL)
+		var w work
+		if guard != nil {
+			err = guard(sys, team)
+		}
+		if err == nil {
+			w, err = memberWork(ctx, sys, op, team, opArgs, ReachURL)
+		}
 		err = errors.Join(err, lock.Release())
 		if w.doc != nil {
 			if code = answerIssued(ctx, e, w); code != term.ExitOK {
@@ -262,7 +291,7 @@ func memberArgs(op string, args []string) (paths.TeamID, []proto.Member, error) 
 	names := memberFlags[op]
 	values := append([]string{flagTeam}, names...)
 	if op == apply.OpMemberAdd {
-		values = append(values, keyAvoid)
+		values = append(values, keyAvoid, keyUntil, keyNote)
 	}
 	flags, err := parseFlags(args, values)
 	if err != nil {
@@ -294,7 +323,26 @@ func memberArgs(op string, args []string) (paths.TeamID, []proto.Member, error) 
 		}
 		members = append(members, proto.M(keyAvoid, avoid))
 	}
-	return team, members, nil
+	temporary, err := givenArgs(flags, keyUntil, keyNote)
+	if err != nil {
+		return paths.TeamID{}, nil, err
+	}
+	return team, append(members, temporary...), nil
+}
+
+// givenArgs is the args of the named optional flags that were given.
+func givenArgs(flags map[string]string, names ...string) ([]proto.Member, error) {
+	var out []proto.Member
+	for _, name := range names {
+		if v, given := flags[name]; given {
+			arg, err := flagArg(name, v)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, proto.M(name, arg))
+		}
+	}
+	return out, nil
 }
 
 // avoidFlag is --avoid's comma-separated seat parts as the child's array (SPEC-seat-add S20).
@@ -350,6 +398,14 @@ func flagArg(name, v string) (proto.Value, error) {
 		}
 	case keyHandle:
 		return handleArg(v)
+	case keyUntil:
+		if !apply.ValidUntil(v) {
+			return proto.Value{}, usagef("--until is a day as 2026-01-31, not %q", v)
+		}
+	case keyNote:
+		if !apply.ValidNote(v) {
+			return proto.Value{}, usagef("--note is one line of text, at most %d bytes", apply.MaxNote)
+		}
 	}
 	return proto.Str(v), nil
 }
@@ -716,6 +772,14 @@ func approveArgs(args []string) (paths.TeamID, *declare.Change, error) {
 	return team, ch, nil
 }
 
+// commsField is the approved field of the mail channel (Plan 00024), and commsApprovedNote what its
+// approval line adds: the verb holds no roster, so it cannot know whether apply will accept the
+// value, and says so, so "approved comms" is never read as "the channel exists".
+const (
+	commsField        = "comms"
+	commsApprovedNote = "; it takes effect only when apply accepts it: run apply, then check status"
+)
+
 // approve writes what declare.Approve answers when it differs from the approval, and answers
 // one line per field that changed.
 func approve(root string, fa declare.FileApprovals, in declare.Input, ch *declare.Change) ([]string, error) {
@@ -739,7 +803,11 @@ func approve(root string, fa declare.FileApprovals, in declare.Input, ch *declar
 	}
 	var lines []string
 	for _, d := range diffs {
-		if line := "approved " + d.Field; !slices.Contains(lines, line) {
+		line := "approved " + d.Field
+		if d.Field == commsField {
+			line += commsApprovedNote
+		}
+		if !slices.Contains(lines, line) {
 			lines = append(lines, line)
 		}
 	}

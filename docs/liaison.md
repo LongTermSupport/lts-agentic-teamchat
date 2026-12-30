@@ -19,7 +19,8 @@ The liaison is on the wire as the roster role `liaison`. Its member entry must k
 ## What the liaison may do
 
 - It reads the questions room, with the coordinator, and shows the human what is in it.
-- It posts in the questions room; a human's answer is confirmed there.
+- It posts one kind of thing in the questions room: a quiet note in a question's thread
+  (`thread Q<n> --note`). A human's answer is confirmed there, by the human's own post.
 - What a human types into the liaison's own terminal is information only. A decision that needs
   authority is confirmed in the questions room, so authority stays on the HUMAN and PEER rules.
 - It sends no agent verb, and a message from a liaison is dropped on receipt as an agent message.
@@ -44,6 +45,25 @@ liaison it must:
 4. Install a kit that carries the `liaison` skill. A kit older than the liaison role refuses a
    roster that holds one, so roll the kit out to every seat before any team declares a liaison.
 5. Not give the liaison seat the coordinator's or a worker's skill.
+6. Mount the seat's code checkout read-only, so a write fails, and place no forge or other write
+   credential in the seat. The liaison's tool guard denies edits, git writes and anything that needs
+   a credential, but a seat that holds one could still use it from outside the guard: the mount and
+   the missing credential are the wall. Nothing in this repository mounts a checkout or places a
+   forge credential, so this repository cannot prove it; the launcher does, and shows a write failing
+   and no credential present.
+7. Place the run's `liaison` file (`Run.LiaisonMark`) before the liaison seat's first session starts.
+   The link writes it at the first tool call it answers with the seat's liaison role known, and while
+   it is there the hook denies every tool whenever the link gives no verdict (down, refusing, or the
+   role not yet known). Until that first call nothing has written it, so a seat started without it
+   is unguarded until then.
 
-The relay itself (the hand-off of a question, the timers, the wake rule) is Plan 00004 Phase 2 and is
-not in this page's contract yet.
+## The hand-off
+
+With an active liaison (one that is not parked and is present), the coordinator's `ask-human` hands
+the question to it by default; the post names the liaison. Present means the homeserver shows its
+account online, or last active within the roster limit `liaison_offline_s` (600 s by default); an
+account with no presence recorded is absent, and a presence that cannot be read fails the verb.
+`ask-human --direct` is refused until the newest open question has waited the roster limit
+`liaison_handoff_s` (1800 s by default), and is allowed at once when the liaison is parked or
+absent. The wake rule for the liaison is not built yet: [Plan 00004](../CLAUDE/Plan/00004-team-liaison-role/PLAN.md)
+Task 3.2 holds it for the owner.

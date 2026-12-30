@@ -1,6 +1,7 @@
 package toolguard_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -45,6 +46,7 @@ func TestDecide(t *testing.T) {
 		{"a liaison's commit", in(liaison, "Bash", "git commit -m x", false), false, toolguard.RuleCommand},
 		{"a liaison's push", in(liaison, "Bash", "git push", false), false, toolguard.RuleCommand},
 		{"a git option that writes", in(liaison, "Bash", "git diff --output=/tmp/x", false), false, toolguard.RuleCommand},
+		{"a git diff of any file outside the repository", in(liaison, "Bash", "git diff --no-index /dev/null /etc/hosts", false), false, toolguard.RuleCommand},
 		{"a git option before its verb", in(liaison, "Bash", "git -c core.pager=x log", false), false, toolguard.RuleCommand},
 		{"a liaison's ls", in(liaison, "Bash", "ls -la docs", false), true, ""},
 		{"a second command", in(liaison, "Bash", "ls; rm -rf x", false), false, toolguard.RuleCommand},
@@ -88,5 +90,30 @@ func TestDecideRefusesWhatItCannotJudge(t *testing.T) {
 		if !strings.Contains(err.Error(), "toolguard") {
 			t.Errorf("%s: the error does not name the guard: %v", c.name, err)
 		}
+	}
+}
+
+// Plan 00024 Task 1.6: the room seat reads mail from outside the team, so the one thing it may do
+// is post the mail notice. Every other tool is refused, whatever its role and before it has one.
+func TestTheRoomSeatMayUseOnlyTheNoticeTool(t *testing.T) {
+	for _, role := range []string{"", "worker", "coordinator", "liaison"} {
+		for _, tool := range []string{toolguard.NoticeTool, "ToolSearch"} {
+			v, err := toolguard.Decide(toolguard.Input{Role: role, RoomSeat: true, Tool: tool})
+			if err != nil || !v.Allow {
+				t.Errorf("role %q, %s: %+v %v", role, tool, v, err)
+			}
+		}
+		for _, tool := range []string{"Bash", "Read", "Grep", "Glob", "Edit", "Write", "WebFetch", "WebSearch", "Agent", "Skill", "SendMessage", "AskUserQuestion", "mcp__other__mail_notice", "Mystery"} {
+			v, err := toolguard.Decide(toolguard.Input{Role: role, RoomSeat: true, Tool: tool, Command: "teamchat mail-notice x new"})
+			if err != nil || v.Allow || v.Rule != toolguard.RuleRoomSeatTool {
+				t.Errorf("role %q, %s: %+v %v", role, tool, v, err)
+			}
+		}
+	}
+}
+
+func TestTheRoomSeatsUnnamedCallCannotBeJudged(t *testing.T) {
+	if _, err := toolguard.Decide(toolguard.Input{RoomSeat: true}); !errors.Is(err, toolguard.ErrUnjudgeable) {
+		t.Fatalf("error %v", err)
 	}
 }
