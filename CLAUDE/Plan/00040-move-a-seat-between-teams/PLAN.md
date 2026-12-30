@@ -1,0 +1,59 @@
+# Plan 00040: move a seat between teams
+
+**Status**: Not Started
+**Created**: 2026-12-30
+**Owner**: dev
+**Priority**: Medium
+
+## Overview
+
+A seat sometimes has to leave one team and join another. There is no verb for it: the membership
+on the bus, the team declarations and the records a session keeps are each changed on their own,
+by hand, and nothing says whether they agree afterwards. A move stopped part way leaves a seat
+that belongs to both teams or to neither.
+
+This plan gives the move one verb and one written process. The verb shows what it would change
+before it changes anything, and a move it cannot finish is reported by name with what was and was
+not done.
+
+## Goals
+
+- One verb moves a seat from one team to another: the bus membership, the declarations of both
+  teams and the seat's session records.
+- A dry run that changes nothing and lists every change, in order.
+- A move that stops part way can be run again and finishes, or says what a person must do.
+- The owner's page says who may run it and what approval it needs.
+
+## Non-Goals
+
+- Moving a seat to another machine.
+- A seat in two teams: that is membership, which exists already.
+- Moving a team's coordinator role (Plan 00009).
+
+## Tasks
+
+### Phase 1: the design
+
+- [ ] ⬜ **Task 1.1**: read and write down every place that names a seat's team, on the bus, in the
+  declaration and in the session's records, each with the verb that writes it today.
+- [ ] ⬜ **Task 1.2**: the order of the steps, so that the seat is never able to act in both teams,
+  and what each step leaves behind if the next one fails.
+- [ ] ⬜ **Task 1.3**: who may run it, and which approval of a changed declaration it needs.
+- [ ] ⬜ **Task 1.4**: what of the seat's work ledger goes with it (issue 178).
+- [ ] ⬜ **Task 1.5**: independent review of the design.
+
+### Phase 2: the build, after the design is reviewed
+
+- [ ] ⬜ **Task 2.1**: the dry run, test first.
+- [ ] ⬜ **Task 2.2**: the move, test first, with a stop after each step proven to resume or report.
+- [ ] ⬜ **Task 2.3**: the owner's page and the coordinator skill.
+
+## Success Criteria
+
+- [ ] After a move the bus, both declarations and the session's records name the same team.
+- [ ] The dry run changes nothing and lists what the move then does.
+- [ ] A move stopped at any step is finished by a second run or reported by name.
+
+## Delivery & Milestones
+
+- The plan.
