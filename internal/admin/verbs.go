@@ -184,6 +184,27 @@ func failWith(e Env, err error) term.ExitCode {
 // the status record, and one JSON document on stdout (answerIssued: on the secret screen when
 // it carries an issued credential and stdout is a terminal).
 func memberVerb(op string) func(context.Context, Env, []string) term.ExitCode {
+	if op == apply.OpMemberPark {
+		return parkVerb
+	}
+	return guardedMemberVerb(op, nil)
+}
+
+// parkVerb is `member park`, which refuses the coordinator as `seat remove` does. The refusal is
+// the operator's verbs': `lxc apply` parks every seat of a team declared absent.
+func parkVerb(ctx context.Context, e Env, args []string) term.ExitCode {
+	return guardedMemberVerb(apply.OpMemberPark, func(sys *System, team paths.TeamID) error {
+		_, opArgs, err := memberArgs(apply.OpMemberPark, args)
+		if err != nil {
+			return err
+		}
+		return refuseCoordinator(sys, team, opArgs[0].Val.Str())
+	})(ctx, e, args)
+}
+
+// guardedMemberVerb is memberVerb with a check of the request under the team lock: what guard
+// refuses is not run. guard is nil for none.
+func guardedMemberVerb(op string, guard func(*System, paths.TeamID) error) func(context.Context, Env, []string) term.ExitCode {
 	return func(ctx context.Context, e Env, args []string) term.ExitCode {
 		sys, code := e.system()
 		if code != term.ExitOK {
@@ -197,7 +218,13 @@ func memberVerb(op string) func(context.Context, Env, []string) term.ExitCode {
 		if err != nil {
 			return failWith(e, err)
 		}
-		w, err := memberWork(ctx, sys, op, team, opArgs, ReachURL)
+		var w work
+		if guard != nil {
+			err = guard(sys, team)
+		}
+		if err == nil {
+			w, err = memberWork(ctx, sys, op, team, opArgs, ReachURL)
+		}
 		err = errors.Join(err, lock.Release())
 		if w.doc != nil {
 			if code = answerIssued(ctx, e, w); code != term.ExitOK {
