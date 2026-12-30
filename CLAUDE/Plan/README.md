@@ -10,6 +10,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Active Plans
 
+- [00041-tell-a-recipient-of-a-message-it-was-not-given](00041-tell-a-recipient-of-a-message-it-was-not-given/PLAN.md) — In Progress: a delivery names a message the session was not given
+
 - [00040-move-a-seat-between-teams](00040-move-a-seat-between-teams/PLAN.md) — In Progress: one command to add or remove a seat, then one to move it between teams, with a dry run
 
 - [00001-teamchat-extraction](00001-teamchat-extraction/PLAN.md) — In Progress: receive teamchat from fedora-desktop, gates, v0.1.0 release, consumers

@@ -97,6 +97,9 @@ type deliveryState struct {
 	forgeTold map[string]bool
 	// forgeUnshown are the held fetches already named in the log as unable to render.
 	forgeUnshown map[string]bool
+	// notGivenTold are the refused messages already named to the session, by event id
+	// (notgivenfact.go); memory only.
+	notGivenTold map[string]bool
 }
 
 // hold keeps a persisted batch's trailing facts, with its answered lines (answeredLines).
@@ -137,9 +140,10 @@ func (g gapSpan) with(held bool, sinceMS, untilMS int64) gapSpan {
 func (d *deliveryState) stopDue(stopped string) bool { return stopped != "" && stopped != d.stopTold }
 
 // factsAt is when the team's trailing facts alone are due as a delivery (n3e-D14: at most once
-// per trailingEvery); false with no fact held. forge is whether a held fetch is yet to be told.
-func (d *deliveryState) factsAt(stopped string, forge bool) (time.Duration, bool) {
-	if len(d.answered) == 0 && len(d.heldBack) == 0 && len(d.noReceipt) == 0 && len(d.mailWaiting) == 0 && !forge && !d.gap && !d.stopDue(stopped) {
+// per trailingEvery); false with no fact held. untold is whether a held fetch or a refused message
+// is yet to be told.
+func (d *deliveryState) factsAt(stopped string, untold bool) (time.Duration, bool) {
+	if len(d.answered) == 0 && len(d.heldBack) == 0 && len(d.noReceipt) == 0 && len(d.mailWaiting) == 0 && !untold && !d.gap && !d.stopDue(stopped) {
 		return 0, false
 	}
 	if !d.trailingSent {
@@ -159,14 +163,17 @@ type told struct {
 	mailWaiting int
 	// forge are the held fetches the delivery named, by item id.
 	forge []string
+	// notGiven are the refused messages the delivery named, by event id.
+	notGiven []string
 	// unshown are the held fetches that cannot render as a line and were not yet named: the
 	// caller logs each once.
 	unshown []string
 }
 
 // take is the facts for a delivery now, each answer's sender named; held-back lines sorted by
-// sender. forge are the held fetches yet to be told, their senders named here too.
-func (d *deliveryState) take(stopped string, n namer, forge []proto.ForgeHold) told {
+// sender. forge and notGiven are the held fetches and refused messages yet to be told, their
+// senders named here too.
+func (d *deliveryState) take(stopped string, n namer, forge []proto.ForgeHold, notGiven []proto.NotGiven) told {
 	t := told{answered: len(d.answered), heldBack: maps.Clone(d.heldBack), noReceipt: len(d.noReceipt)}
 	t.facts = deliver.Facts{Gap: d.gap, NoReceipt: slices.Clone(d.noReceipt)}
 	t.facts.MailWaiting = slices.Clone(d.mailWaiting[:min(len(d.mailWaiting), proto.MaxTrailingLines)])
@@ -191,6 +198,7 @@ func (d *deliveryState) take(stopped string, n namer, forge []proto.ForgeHold) t
 		t.forge = append(t.forge, f.ID)
 		t.facts.ForgeHolds = append(t.facts.ForgeHolds, f)
 	}
+	t.name(notGiven, n)
 	if d.gap && !d.gapSpan.unknown {
 		t.facts.GapSinceMS, t.facts.GapUntilMS = d.gapSpan.sinceMS, d.gapSpan.untilMS
 	}
@@ -207,6 +215,20 @@ func (d *deliveryState) take(stopped string, n namer, forge []proto.ForgeHold) t
 	return t
 }
 
+// name puts the refused messages in the delivery, their senders named by n. One that renders
+// under no sender is counted told and left to `teamchat dropped`.
+func (t *told) name(notGiven []proto.NotGiven, n namer) {
+	for _, x := range notGiven {
+		if x.From = n.from(x.From); !x.Renders() {
+			x.From = unnamedSender
+		}
+		t.notGiven = append(t.notGiven, x.ID)
+		if x.Renders() {
+			t.facts.NotGiven = append(t.facts.NotGiven, x)
+		}
+	}
+}
+
 // sent takes out what a fully written delivery told; one of facts alone starts the minute.
 func (d *deliveryState) sent(t told, factsOnly bool, now time.Duration) {
 	d.answered = slices.Clone(d.answered[min(t.answered, len(d.answered)):])
@@ -218,6 +240,7 @@ func (d *deliveryState) sent(t told, factsOnly bool, now time.Duration) {
 		}
 	}
 	d.toldForge(t.forge)
+	d.toldNotGiven(t.notGiven)
 	if t.facts.Gap {
 		d.gap, d.gapSpan = false, gapSpan{}
 	}

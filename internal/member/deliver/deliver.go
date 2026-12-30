@@ -70,7 +70,10 @@ type Facts struct {
 	// ForgeHolds are the held fetches among the team's items, told once each: trailing facts that
 	// make a delivery of their own.
 	ForgeHolds []proto.ForgeHold
-	Gap        bool
+	// NotGiven are the refused messages this session answers for, named once each: trailing
+	// facts that make a delivery of their own.
+	NotGiven []proto.NotGiven
+	Gap      bool
 	// GapSinceMS and GapUntilMS are the gap's times when known, both 0 when not.
 	GapSinceMS, GapUntilMS int64
 	Stopped                bool
@@ -148,7 +151,7 @@ func Build(t paths.TeamID, self string, items []Item, f Facts, from Namer, nonce
 	out := Built{Failed: m.failed}
 	entries, held := holdable(m.entries, f.Holds)
 	d := proto.Delivery{
-		Team: t.String(), Answered: f.Answered, HeldBack: f.HeldBack, ForgeHolds: f.ForgeHolds, NotShown: m.notShown, Gap: f.Gap, GapSinceMS: f.GapSinceMS, GapUntilMS: f.GapUntilMS, Stopped: f.Stopped,
+		Team: t.String(), Answered: f.Answered, HeldBack: f.HeldBack, ForgeHolds: f.ForgeHolds, NotGiven: f.NotGiven, NotShown: m.notShown, Gap: f.Gap, GapSinceMS: f.GapSinceMS, GapUntilMS: f.GapUntilMS, Stopped: f.Stopped,
 		NoReceipt: f.NoReceipt, MailWaiting: f.MailWaiting, MailUnread: f.MailUnread, Pending: len(m.unfetched) + len(held),
 	}
 	for _, r := range entries {
@@ -161,7 +164,7 @@ func Build(t paths.TeamID, self string, items []Item, f Facts, from Namer, nonce
 		unfetched = append(unfetched, r.ids...)
 	}
 	unfetched = append(unfetched, m.unfetched...)
-	if len(d.Entries) == 0 && len(d.Answered) == 0 && len(d.HeldBack) == 0 && len(d.ForgeHolds) == 0 && len(d.NotShown) == 0 && len(d.NoReceipt) == 0 && len(d.MailWaiting) == 0 && !d.Gap && !d.Stopped {
+	if len(d.Entries) == 0 && len(d.Answered) == 0 && len(d.HeldBack) == 0 && len(d.ForgeHolds) == 0 && len(d.NotGiven) == 0 && len(d.NotShown) == 0 && len(d.NoReceipt) == 0 && len(d.MailWaiting) == 0 && !d.Gap && !d.Stopped {
 		out.Left = unfetched
 		return out, nil
 	}

@@ -27,12 +27,12 @@ func TestMailWaitingIsHeldDeliveredInCapsAndTakenOutOnlyWhenTold(t *testing.T) {
 	if _, due := d.factsAt("", false); !due {
 		t.Fatal("held mail waiting does not make a delivery of facts due")
 	}
-	first := d.take("", namer{}, nil)
+	first := d.take("", namer{}, nil, nil)
 	if got := len(first.facts.MailWaiting); got != proto.MaxTrailingLines {
 		t.Fatalf("a delivery carries %d lines, want the cap %d", got, proto.MaxTrailingLines)
 	}
 	d.sent(first, true, time.Second)
-	second := d.take("", namer{}, nil)
+	second := d.take("", namer{}, nil, nil)
 	if got := len(second.facts.MailWaiting); got != 3 {
 		t.Fatalf("the next delivery carries %d lines, want the 3 left", got)
 	}

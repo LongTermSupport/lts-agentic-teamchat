@@ -211,7 +211,7 @@ func (e *Engine) look() ([]looked, time.Duration) {
 			// The team's items wait out the coalesce window (Plan 00267 Tasks 7.1, 7.5), its
 			// trailing facts with them.
 			at = hold
-			if fd, has := h.delivery.factsAt(h.health.Stopped, len(h.forgeHolds(wall, true)) > 0); has && fd > now {
+			if fd, has := h.delivery.factsAt(h.health.Stopped, h.untold(wall)); has && fd > now {
 				at = min(at, fd)
 			}
 			l = looked{}
@@ -252,7 +252,7 @@ func lookAt(h *held, now time.Duration, wall int64) (looked, time.Duration) {
 			l.images = append(l.images, imageWant{id: p.ID, room: p.Room})
 		}
 	}
-	if at, has := h.delivery.factsAt(h.health.Stopped, len(h.forgeHolds(wall, true)) > 0); has {
+	if at, has := h.delivery.factsAt(h.health.Stopped, h.untold(wall)); has {
 		if l.factsDue = now >= at; !l.factsDue && (due == 0 || at < due) {
 			due = at
 		}
@@ -374,7 +374,7 @@ func (e *Engine) prepare(j *job, got map[key]fetched, pics map[string]imageOutco
 		e.publish()
 	}
 	wall := e.cfg.Clock.WallMS()
-	t := h.delivery.take(h.health.Stopped, j.names, h.forgeHolds(wall, true))
+	t := h.delivery.take(h.health.Stopped, j.names, h.forgeHolds(wall, true), h.notGiven())
 	for _, id := range t.unshown {
 		e.logf("team %s: held fetch %s is not shown: a field of it fails its grammar", j.id, id)
 	}
@@ -389,12 +389,15 @@ func (e *Engine) prepare(j *job, got map[key]fetched, pics map[string]imageOutco
 		e.logf("team %s: its trailing facts are dropped, they do not render: %v", j.id, err)
 		h.delivery.drop(h.health.Stopped)
 		h.delivery.toldForge(t.forge)
+		h.delivery.toldNotGiven(t.notGiven)
 		return dial{}, paceSlot
 	}
 	if built.Text == "" {
 		e.dropFailed(h, built.Failed)
 		return dial{}, paceSlot
 	}
+	// A message the delivery names as not shown is not named again as not given, once written.
+	t.notGiven = append(t.notGiven, built.Delivery.NotShown...)
 	return dial{
 		target: inbox.Target{Socket: e.sess.socket, Token: e.sess.token}, transcript: e.sess.transcript,
 		built: built, told: t,
