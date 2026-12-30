@@ -263,7 +263,8 @@ func deactivated(h string) error {
 }
 
 // retryOf is whether req asks again for the pending operation p (MO5): the same verb on its
-// handle. An add asked again with another human_text is refused, before any change.
+// handle. An add asked again with another human_text, end date or note is refused, before any
+// change.
 func (r *run) retryOf(req MemberRequest, handle string, p *Pending) (bool, error) {
 	if p.Op != req.Op {
 		return false, nil
@@ -274,8 +275,8 @@ func (r *run) retryOf(req MemberRequest, handle string, p *Pending) (bool, error
 	if req.Op != OpMemberAdd {
 		return true, nil
 	}
-	if m := r.files.roster.Members[p.Handle]; m.HumanText != req.HumanText {
-		return false, refusedf("member.add of %s is pending with human_text %t: ask again with the same arguments, or any other verb finishes it", p.Handle, m.HumanText)
+	if m := r.files.roster.Members[p.Handle]; m.HumanText != req.HumanText || m.Until != req.Until || m.Note != req.Note {
+		return false, refusedf("member.add of %s is pending with human_text %t, end date %q and note %q: ask again with the same arguments, or any other verb finishes it", p.Handle, m.HumanText, m.Until, m.Note)
 	}
 	return true, nil
 }

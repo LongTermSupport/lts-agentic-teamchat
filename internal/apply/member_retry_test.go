@@ -62,6 +62,15 @@ func TestARetryWithOtherArguments(t *testing.T) {
 	mark := w.mark()
 	_, err := RunMember(t.Context(), w.memberDeps(nil), team, other)
 	refusedAt(t, "add with another human_text", err, StepFiles, "pending")
+	for _, other := range []func(*MemberRequest){
+		func(r *MemberRequest) { r.Until = "2030-01-02" },
+		func(r *MemberRequest) { r.Note = "a short job" },
+	} {
+		req := add(3, credPassword)
+		other(&req)
+		_, err = RunMember(t.Context(), w.memberDeps(nil), team, req)
+		refusedAt(t, "add with another end date or note", err, StepFiles, "pending")
+	}
 	if len(w.writes(mark)) != 0 || w.file(t).roster.Pending == nil {
 		t.Fatalf("the refusal wrote %v", w.writes(mark))
 	}

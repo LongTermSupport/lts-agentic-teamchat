@@ -15,9 +15,10 @@ const (
 	flagForEver    = "for-ever"
 )
 
-const seatAddHelp = `usage: teamchat-admin seat add --team T --prefix <repo>+<site>.<type> [--seat N|next] [--human-text true|false] [--avoid PARTS]
+const seatAddHelp = `usage: teamchat-admin seat add --team T --prefix <repo>+<site>.<type> [--seat N|next] [--human-text true|false] [--avoid PARTS] [--until DAY] [--note TEXT]
 Run by root. Adds the next free seat to the team and prints the issued document, which
-` + "`teamchat seat place-issued --checkout DIR`" + ` reads on stdin where the session runs.
+` + "`teamchat seat place-issued --checkout DIR`" + ` reads on stdin where the session runs. --until (as 2026-01-31) and --note record a temporary
+seat, which member list shows; nothing removes it by itself.
 `
 
 const seatRemoveHelp = `usage: teamchat-admin seat remove --team T --handle H [--for-ever]
