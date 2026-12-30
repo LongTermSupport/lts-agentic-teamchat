@@ -32,6 +32,32 @@ type siteDue struct{ site, due string }
 // not in the record is an error naming the line, never counted as zero, and so is a record the
 // parser refuses (a line of the form before the site was printed, or of no known form).
 func deadlineAhead(trace []string, now, d time.Duration) (string, error) {
+	return deadlineAheadAfter(trace, now, d, -1)
+}
+
+// lastDeadline is the latest due of the request deadlines still armed in the record, -1 when
+// there is none: a request sent from here on is due later than it.
+func lastDeadline(trace []string) (time.Duration, error) {
+	armed, err := armedTimers(trace)
+	if err != nil {
+		return 0, err
+	}
+	last := time.Duration(-1)
+	for _, key := range armed {
+		if !strings.HasPrefix(key.site, "client.go:") {
+			continue
+		}
+		at, perr := time.ParseDuration(key.due)
+		if perr != nil {
+			return 0, fmt.Errorf("the request deadline is due %q, which is no duration: %w", key.due, perr)
+		}
+		last = max(last, at)
+	}
+	return last, nil
+}
+
+// deadlineAheadAfter is deadlineAhead for the deadlines due later than after alone.
+func deadlineAheadAfter(trace []string, now, d, after time.Duration) (string, error) {
 	armed, err := armedTimers(trace)
 	if err != nil {
 		return "", err
@@ -40,7 +66,7 @@ func deadlineAhead(trace []string, now, d time.Duration) (string, error) {
 		if !strings.HasPrefix(key.site, "client.go:") {
 			continue
 		}
-		if at, perr := time.ParseDuration(key.due); perr == nil && at > now+d {
+		if at, perr := time.ParseDuration(key.due); perr == nil && (at > now+d || at <= after) {
 			continue
 		}
 		return key.due, nil
@@ -428,5 +454,28 @@ func TestARequestThatFinishesDuringTheWaitEndsItEarly(t *testing.T) {
 	}
 	if polls != 3 {
 		t.Errorf("the wait read the record %d times, want 3", polls)
+	}
+}
+
+// Issue 211: a request already in flight when the next sync is held has a deadline of its own,
+// which is not the held sync's.
+func TestAnEarlierRequestsDeadlineIsNotTheHeldOnes(t *testing.T) {
+	earlier := "armed due 1h0m45s (in 45s) at client.go:425, the fake at 1h0m0s"
+	held := "armed due 1h1m15s (in 45s) at client.go:425, the fake at 1h0m30s"
+	before, err := lastDeadline([]string{earlier})
+	if err != nil || before != time.Hour+45*time.Second {
+		t.Fatalf("the last deadline is %v, %v", before, err)
+	}
+	for at, c := range map[time.Duration]struct {
+		trace []string
+		want  string
+	}{
+		time.Hour + 40*time.Second: {[]string{earlier, held}, ""},
+		time.Hour + 70*time.Second: {[]string{earlier, held}, "1h1m15s"},
+	} {
+		got, err := deadlineAheadAfter(c.trace, at, verdictLook, before)
+		if err != nil || got != c.want {
+			t.Errorf("at %v: %q, %v, want %q", at, got, err, c.want)
+		}
 	}
 }
