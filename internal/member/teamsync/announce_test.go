@@ -152,6 +152,26 @@ func (w *world) announceTo(t *testing.T, n int) {
 	w.announceLands(t, n)
 }
 
+// awaitAnnounceWait is the wait for the announce loop's period timer. An advance of a whole period
+// also passes the deadline of the sync in flight, and ends the session when the fake clock gets
+// there before the answer does (issue 218): the announce loop ends with it, and only the next
+// session's arms the timer, after a backoff that this moves the clock through.
+func (w *world) awaitAnnounceWait(t *testing.T) {
+	t.Helper()
+	over := testwait.DoneWithin(t, announceWithin)
+	for awaitDueWithin(w.clk, announceSlice, proto.KitAnnouncePeriod, "announce") != nil {
+		if awaitDueWithin(w.clk, announceSlice, firstBackoff, "backoff") == nil {
+			w.clk.Advance(firstBackoff)
+		}
+		select {
+		case <-over:
+			t.Fatalf("no announce wait was armed within %v; %s", announceWithin,
+				announceStateNamed(w.eng.healths(), w.log.String()))
+		default:
+		}
+	}
+}
+
 // Plan 00002 Task 1.6a: a link that starts posts one kit announce in the meta room, so the host can
 // tell a seat that stands in from one on an older kit.
 func TestALinkAnnouncesItsKitOnce(t *testing.T) {
@@ -190,7 +210,7 @@ func TestTheAnnounceIsPostedAgainEachPeriod(t *testing.T) {
 	// announce itself armed, never of the time a post takes.
 	w.announceLands(t, 1)
 	for n := 2; n <= 4; n++ {
-		w.awaitDue(proto.KitAnnouncePeriod, "announce")
+		w.awaitAnnounceWait(t)
 		w.clk.Advance(proto.KitAnnouncePeriod)
 		w.announceLands(t, n)
 	}
