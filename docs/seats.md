@@ -26,6 +26,14 @@ Running `seat add` again takes the next number. If the credential did not reach 
 keep the seat and issue a new one with `teamchat-admin member reissue --team <team> --handle <handle>
 --credential password`.
 
+## A temporary seat
+
+`--until 2026-01-31` records the last day the seat is wanted and `--note "<one line>"` what it is
+for. `teamchat-admin member list --team <team> --prefix <repo>+<site>.<type>` shows both, and
+`"past":true` once that day is over (UTC). Nothing is removed by itself: a person, or the team's
+coordinator asking one, runs `seat remove`. A team's record holding either cannot be read by an
+earlier release, so do not go back to one while such a seat is recorded.
+
 ## Remove
 
 ```

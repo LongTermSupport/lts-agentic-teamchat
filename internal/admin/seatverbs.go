@@ -15,9 +15,10 @@ const (
 	flagForEver    = "for-ever"
 )
 
-const seatAddHelp = `usage: teamchat-admin seat add --team T --prefix <repo>+<site>.<type> [--seat N|next] [--human-text true|false] [--avoid PARTS]
+const seatAddHelp = `usage: teamchat-admin seat add --team T --prefix <repo>+<site>.<type> [--seat N|next] [--human-text true|false] [--avoid PARTS] [--until DAY] [--note TEXT]
 Run by root. Adds the next free seat to the team and prints the issued document, which
-` + "`teamchat seat place-issued --checkout DIR`" + ` reads on stdin where the session runs.
+` + "`teamchat seat place-issued --checkout DIR`" + ` reads on stdin where the session runs. --until (as 2026-01-31) and --note record a temporary
+seat, which member list shows; nothing removes it by itself.
 `
 
 const seatRemoveHelp = `usage: teamchat-admin seat remove --team T --handle H [--for-ever]
@@ -79,7 +80,7 @@ func refuseCoordinator(sys *System, team paths.TeamID, handle string) error {
 // kind the prefix's type, a seat that reads human text unless --human-text says not, and the
 // pool password, which is the credential `teamchat seat place-issued` places.
 func seatAddArgs(args []string) (string, []string, error) {
-	flags, err := parseFlags(args, []string{flagTeam, keyPrefix, keySeat, flagHumanText, keyAvoid})
+	flags, err := parseFlags(args, []string{flagTeam, keyPrefix, keySeat, flagHumanText, keyAvoid, keyUntil, keyNote})
 	if err != nil {
 		return "", nil, err
 	}
@@ -100,7 +101,7 @@ func seatAddArgs(args []string) (string, []string, error) {
 		}
 	}
 	flags[keyKind], flags[keyCredential] = p.Type, apply.CredPassword
-	out := flagList(flags, flagTeam, keyPrefix, keySeat, keyKind, flagHumanText, keyCredential, keyAvoid)
+	out := flagList(flags, flagTeam, keyPrefix, keySeat, keyKind, flagHumanText, keyCredential, keyAvoid, keyUntil, keyNote)
 	return apply.OpMemberAdd, out, nil
 }
 

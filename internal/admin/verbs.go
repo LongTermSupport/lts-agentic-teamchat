@@ -291,7 +291,7 @@ func memberArgs(op string, args []string) (paths.TeamID, []proto.Member, error) 
 	names := memberFlags[op]
 	values := append([]string{flagTeam}, names...)
 	if op == apply.OpMemberAdd {
-		values = append(values, keyAvoid)
+		values = append(values, keyAvoid, keyUntil, keyNote)
 	}
 	flags, err := parseFlags(args, values)
 	if err != nil {
@@ -323,7 +323,26 @@ func memberArgs(op string, args []string) (paths.TeamID, []proto.Member, error) 
 		}
 		members = append(members, proto.M(keyAvoid, avoid))
 	}
-	return team, members, nil
+	temporary, err := givenArgs(flags, keyUntil, keyNote)
+	if err != nil {
+		return paths.TeamID{}, nil, err
+	}
+	return team, append(members, temporary...), nil
+}
+
+// givenArgs is the args of the named optional flags that were given.
+func givenArgs(flags map[string]string, names ...string) ([]proto.Member, error) {
+	var out []proto.Member
+	for _, name := range names {
+		if v, given := flags[name]; given {
+			arg, err := flagArg(name, v)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, proto.M(name, arg))
+		}
+	}
+	return out, nil
 }
 
 // avoidFlag is --avoid's comma-separated seat parts as the child's array (SPEC-seat-add S20).
@@ -379,6 +398,14 @@ func flagArg(name, v string) (proto.Value, error) {
 		}
 	case keyHandle:
 		return handleArg(v)
+	case keyUntil:
+		if !apply.ValidUntil(v) {
+			return proto.Value{}, usagef("--until is a day as 2026-01-31, not %q", v)
+		}
+	case keyNote:
+		if !apply.ValidNote(v) {
+			return proto.Value{}, usagef("--note is one line of text, at most %d bytes", apply.MaxNote)
+		}
 	}
 	return proto.Str(v), nil
 }
