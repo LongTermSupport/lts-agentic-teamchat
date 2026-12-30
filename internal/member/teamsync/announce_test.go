@@ -160,9 +160,7 @@ func (w *world) awaitAnnounceWait(t *testing.T) {
 	t.Helper()
 	over := testwait.DoneWithin(t, announceWithin)
 	for awaitDueWithin(w.clk, announceSlice, proto.KitAnnouncePeriod, "announce") != nil {
-		if awaitDueWithin(w.clk, announceSlice, firstBackoff, "backoff") == nil {
-			w.clk.Advance(firstBackoff)
-		}
+		w.passBackoff()
 		select {
 		case <-over:
 			t.Fatalf("no announce wait was armed within %v; %s", announceWithin,
@@ -170,6 +168,32 @@ func (w *world) awaitAnnounceWait(t *testing.T) {
 		default:
 		}
 	}
+}
+
+// passBackoff moves the clock through the backoff before the next session, when one is waited for.
+func (w *world) passBackoff() {
+	if awaitDueWithin(w.clk, announceSlice, firstBackoff, "backoff") == nil {
+		w.clk.Advance(firstBackoff)
+	}
+}
+
+// announcePeriodPosted advances a whole period and waits for one announce more than the room
+// holds, whatever number earlier sessions posted. A session the advance ended posts from the next
+// one, after a backoff.
+func (w *world) announcePeriodPosted(t *testing.T) {
+	t.Helper()
+	n := len(w.announces()) + 1
+	w.clk.Advance(proto.KitAnnouncePeriod)
+	over := testwait.DoneWithin(t, announceWithin)
+	for !w.puts.Within(n, announceSlice) {
+		w.passBackoff()
+		select {
+		case <-over:
+			t.Fatalf("no announce %d within %v; %s", n, announceWithin, announceStateNamed(w.eng.healths(), w.log.String()))
+		default:
+		}
+	}
+	w.announceLands(t, n)
 }
 
 // Plan 00002 Task 1.6a: a link that starts posts one kit announce in the meta room, so the host can
@@ -209,10 +233,9 @@ func TestTheAnnounceIsPostedAgainEachPeriod(t *testing.T) {
 	// it arms next is due exactly one period from now, and each advance below is of the wait the
 	// announce itself armed, never of the time a post takes.
 	w.announceLands(t, 1)
-	for n := 2; n <= 4; n++ {
+	for range 3 {
 		w.awaitAnnounceWait(t)
-		w.clk.Advance(proto.KitAnnouncePeriod)
-		w.announceLands(t, n)
+		w.announcePeriodPosted(t)
 	}
 	if got := w.announces(); len(got) < 4 {
 		t.Fatalf("announces = %v, want one each period", got)
