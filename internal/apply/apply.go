@@ -351,7 +351,7 @@ func (r *run) converge(ctx context.Context, step string) error {
 		return refusedRoster(step, team, err)
 	}
 	// A new channel needs every member that reads main on a kit that drops the room seat's text
-	// (Plan 00024 Task 1.6).
+	// (Plan 00024 Task 1.11).
 	if r.newChannel() && r.op == OpTeamApply {
 		if err = r.checkMailKits(ctx, step); err != nil {
 			return err

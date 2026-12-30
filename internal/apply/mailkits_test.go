@@ -14,7 +14,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
-// Plan 00024 Task 1.6: only a kit of proto.KitDropsRoomSeat or later keeps the room seat's text
+// Plan 00024 Task 1.11: only a kit of proto.KitDropsRoomSeat or later keeps the room seat's text
 // from being shown as a peer's, so the run that first declares the channel is refused while a
 // member that would read main has not said, freshly, that it runs one.
 

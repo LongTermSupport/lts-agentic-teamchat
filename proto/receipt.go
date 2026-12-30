@@ -13,7 +13,7 @@ import (
 const KitLevel = 2
 
 // KitDropsRoomSeat is the first level whose kit drops the room seat's free text instead of showing
-// it as a peer's (Plan 00024 Task 1.6).
+// it as a peer's (Plan 00024 Task 1.11).
 const KitDropsRoomSeat = 2
 
 // MaxKit bounds a received `kit`.

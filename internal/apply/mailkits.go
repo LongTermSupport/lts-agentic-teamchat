@@ -78,7 +78,7 @@ func (r *run) channelTeam() declare.Team {
 }
 
 // KitsBehind is each member of the team that has no announce, fresh at now, of a kit that drops the
-// room seat's text (Plan 00024 Task 1.6), sorted. meta is the meta room, "" before there is one. A
+// room seat's text (Plan 00024 Task 1.11), sorted. meta is the meta room, "" before there is one. A
 // parked member counts: nothing says which kit it comes back on. The three mail accounts do not
 // read main.
 func KitsBehind(
