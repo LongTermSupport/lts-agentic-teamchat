@@ -45,7 +45,7 @@ func seatAdd(ctx context.Context, e Env, args []string) term.ExitCode {
 }
 
 // seatRemove is `seat remove`, its flags read before any seam (HV4). It refuses the
-// coordinator in either form, where `member park` does not.
+// coordinator in either form.
 func seatRemove(ctx context.Context, e Env, args []string) term.ExitCode {
 	op, opArgs, err := seatRemoveArgs(args)
 	if err != nil {

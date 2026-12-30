@@ -22,6 +22,10 @@ teamchat-admin seat add ... | teamchat seat place-issued --checkout <checkout>
 with whatever carries the pipe between the two, when they are two machines or containers. On a
 terminal the answer is shown once and cleared.
 
+Running `seat add` again takes the next number. If the credential did not reach the session,
+keep the seat and issue a new one with `teamchat-admin member reissue --team <team> --handle <handle>
+--credential password`.
+
 ## Remove
 
 ```
@@ -32,6 +36,9 @@ The seat leaves the team and its credential is revoked. `teamchat-admin member r
 back. With `--for-ever` it is retired and can never return.
 
 The coordinator is refused: change the declaration and run `team apply` first.
+
+A seat the declaration names is changed there: a parked LXC seat comes back at the next
+`lxc apply`.
 
 ## A running session
 
