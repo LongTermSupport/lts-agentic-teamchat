@@ -67,6 +67,16 @@ func (e *Engine) expandOptional(ctx context.Context, st sendTeam, text *string) 
 	return e.expandMarkup(ctx, st, *text)
 }
 
+// expandAnswer is expandMarkup for a reply in questions. A text that only names questions is
+// the answer to a top-level post (issue 159), which teamchat writes as links itself, so it is
+// left as written.
+func (e *Engine) expandAnswer(ctx context.Context, st sendTeam, text string) (string, error) {
+	if _, naming := questionNames(text); naming {
+		return text, nil
+	}
+	return e.expandMarkup(ctx, st, text)
+}
+
 // readsQuestions is whether this member can tell which plain numbers name a question: the team has
 // a questions room, and this member is the coordinator or the liaison, who alone hold it.
 func readsQuestions(st sendTeam) bool {
