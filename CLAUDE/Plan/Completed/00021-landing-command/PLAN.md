@@ -1,6 +1,6 @@
 # Plan 00021: landing command
 
-**Status**: In Progress
+**Status**: Complete (682d3bc3)
 **Created**: 2026-12-15
 **Owner**: dev
 **Priority**: High
@@ -71,15 +71,15 @@ takes the branch and repeats the branch read.
 - [x] ✅ **Task 3.1**: Write the landing steps into `CLAUDE.md`'s QA section as the command's two verbs,
   after the rules it already states (signed merge, `ci/` branch, no force push), which stay as they are.
   The steps are written nowhere in the repository today, so this adds them.
-- [ ] ⬜ **Task 3.2**: Land it with the command's own `check`, once it exists, as its first use.
+- [x] ✅ **Task 3.2**: Land it with the command's own `check`, once it exists, as its first use.
 
 ## Success Criteria
 
-- [ ] The two by-hand failures of issue 139 each fail a test, and the command refuses each.
-- [ ] A merge whose runs are all on another sha is reported as having no runs, never as green.
-- [ ] `push` cannot move `main` without a completed success on every required check, the Public safety
+- [x] The two by-hand failures of issue 139 each fail a test, and the command refuses each.
+- [x] A merge whose runs are all on another sha is reported as having no runs, never as green.
+- [x] `push` cannot move `main` without a completed success on every required check, the Public safety
   jobs among them, for the merge's own sha.
-- [ ] `qa/land` meets the module's coverage floor and the gate passes.
+- [x] `qa/land` meets the module's coverage floor and the gate passes.
 
 ## Delivery & Milestones
 
@@ -88,3 +88,4 @@ takes the branch and repeats the branch read.
      JOURNAL/YYYY-MM-DD/<entry>.md — see CLAUDE/PlanJournalling.md. -->
 
 - Issue 139 is the request; this plan is its design.
+- Landed on `main` at 682d3bc3, moved there by the command itself.
