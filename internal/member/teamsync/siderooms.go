@@ -61,7 +61,14 @@ func (t *Team) triesRoom(sr *sideRoom) bool {
 	case proto.PurposeReports, proto.PurposeMeta:
 		return true
 	case proto.PurposeMailIn:
-		return t.verified && t.roster.Comms.KindOf(anchorsOf(t.cfg.Team, t.pair).Self) == proto.KindRoomSeat
+		if !t.verified || t.roster.Comms.KindOf(anchorsOf(t.cfg.Team, t.pair).Self) != proto.KindRoomSeat {
+			return false
+		}
+		if !t.cfg.RoomSeatLocked && sr.found.check == "" {
+			sr.found.check = unlockedCheck
+			t.log.Printf("this seat is the room seat and its launcher did not lock it (%s is unset): mail-in is not read", toolguard.LockEnv)
+		}
+		return t.cfg.RoomSeatLocked
 	default:
 		return false
 	}
@@ -224,12 +231,6 @@ func (t *Team) joinDue(sr *sideRoom) bool {
 	room := t.roster.Rooms.ID(sr.purpose)
 	switch {
 	case !t.verified || room == "" || !t.triesRoom(sr):
-		return false
-	case sr.purpose == proto.PurposeMailIn && !t.cfg.RoomSeatLocked:
-		if r.check == "" {
-			r.check = unlockedCheck
-			t.log.Printf("this seat is the room seat and its launcher did not lock it (%s is unset): mail-in is not read", toolguard.LockEnv)
-		}
 		return false
 	case r.room != room || r.state == "" || r.state == team.ReportsJoining:
 		return true

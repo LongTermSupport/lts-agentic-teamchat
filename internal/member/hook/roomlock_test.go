@@ -11,6 +11,7 @@ import (
 
 // lockedWorld is a seat its launcher locked, with no link listening.
 func lockedWorld(t *testing.T) *world {
+	t.Helper()
 	w := newWorld(t)
 	w.env[toolguard.LockEnv] = "1"
 	return w

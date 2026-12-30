@@ -514,11 +514,11 @@ func (t *Team) Refetch(ctx context.Context, room, id string) (proto.Verdict, err
 	if s.roster, err = t.rosterFor(ctx, c, s.a); err != nil {
 		return proto.Verdict{}, err
 	}
-	// Not gone: the item stays pending for a run whose launcher locked the seat.
-	if room == proto.PurposeMailIn && !t.cfg.RoomSeatLocked {
-		return proto.Verdict{}, errUnlocked
-	}
 	roomID, res, err := t.refetchRoom(room, s.a, s.roster)
+	// Not gone: the item stays pending for a run whose launcher locked the seat.
+	if errors.Is(err, errUnlocked) {
+		return proto.Verdict{}, err
+	}
 	if err != nil {
 		return proto.Verdict{}, gone(err)
 	}
@@ -578,19 +578,25 @@ func (t *Team) Refetch(ctx context.Context, room, id string) (proto.Verdict, err
 // that room's relations (a room's own, as the sync's): main, or the questions room the roster
 // names; any other room is refused.
 func (t *Team) refetchRoom(room string, a proto.Anchors, r proto.Roster) (string, *resolver, error) {
+	var res *resolver
+	switch room {
+	case proto.PurposeMain:
+		res = t.res
+	case proto.PurposeQuestions:
+		res = t.qres
+	case proto.PurposeMailIn:
+		if !t.cfg.RoomSeatLocked {
+			return "", nil, errUnlocked
+		}
+		res = t.mres
+	default:
+		return "", nil, exits.New(exits.CodeUsage, &t.cfg.Team, notARoom, exits.Name(room))
+	}
 	id, err := t.roomOf(room, a, r)
 	if err != nil {
 		return "", nil, err
 	}
-	switch room {
-	case proto.PurposeMain:
-		return id, t.res, nil
-	case proto.PurposeQuestions:
-		return id, t.qres, nil
-	case proto.PurposeMailIn:
-		return id, t.mres, nil
-	}
-	return "", nil, exits.New(exits.CodeUsage, &t.cfg.Team, notARoom, exits.Name(room))
+	return id, res, nil
 }
 
 // Notices is the team's matrix calls for the ends; it works before Run and after it returns.
