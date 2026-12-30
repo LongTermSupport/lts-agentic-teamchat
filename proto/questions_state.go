@@ -266,6 +266,7 @@ func (q IndexedQuestion) check(c *stateRules, server string) {
 	c.need(q.From == "" || validIndexUserOf(q.From, server), "a question's from is not a user id of the server")
 	c.need(q.Why == "" || slices.Contains(WhyWords, q.Why), "a question's why is not one of the four words")
 	c.need(q.WaitingMs >= 0, "waiting_ms is negative")
+	c.need(q.Posts >= 0, "posts is negative")
 	c.need(q.RemindAfterS == 0 || q.RemindAfterS >= MinRemindS && q.RemindAfterS <= MaxRemindS, "remind_after_s is not 0 or 600 to 604800")
 	c.need(q.Attached >= 0, "attached is negative")
 	c.need(distinctList(q.Unanswered, 0, MaxUnanswered, ValidEventID), "unanswered is not at most 16 distinct event ids")

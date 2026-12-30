@@ -316,7 +316,7 @@ thread, in numbered parts when long. Any other digest is written by hand as abov
   headline on stdin.
 - **Sweep** at each checkpoint and before a stop: close what is done, list what waits. Open
   trackers and work threads may stay on `teamchat questions`; only a question waiting on the human
-  counts as waiting (`--waiting`), and only what waits on the human. A thread left open after its work is done is a fault.
+  counts as waiting (`--waiting`). Past 20 posts or 2 days, ask afresh and close. A thread left open after its work is done is a fault.
 - Never assume a human is idle or away, or stop, restart or take over what they may be using
   because they have not answered.
 

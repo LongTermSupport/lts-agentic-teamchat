@@ -23,6 +23,7 @@ const (
 	msgQNoneCoordinated exits.Template = "this member coordinates no team held, so it keeps no questions; run status"
 	msgAskNoText        exits.Template = "ask-human reads the question on stdin; teamchat ask-human --skeleton prints its form"
 	msgThreadNoText     exits.Template = "thread reads its post on stdin"
+	msgThreadPast       exits.Template = "{} is past its limit of 20 posts or 2 days: ask it afresh with teamchat ask-human, its context summing it up and linking [[{}]], then close {} with teamchat close"
 
 	msgThreadLiaisonNote  exits.Template = "a liaison posts a quiet --note in a question's thread and nothing else: it waits on no one, notifies no one and carries no authority"
 	msgThreadQuietNotify  exits.Template = "--quiet contradicts --notify: one posts without the mention, the other with it"
@@ -508,8 +509,13 @@ func (e *Engine) thread(ctx context.Context, a wire.ThreadArgs, stdin *string, w
 		return doneOf(err)
 	}
 	s, v, err := e.qpost(ctx, st, state.SendThread, false, func(c proto.Composer, v team.QuestionsView) (proto.Outgoing, error) {
-		if _, err := keptQuestion(st, v, n); err != nil {
+		q, err := keptQuestion(st, v, n)
+		if err != nil {
 			return proto.Outgoing{}, err
+		}
+		if !a.Note && pastThreadLimit(q, c.NowMs) {
+			name := exits.Name(proto.QuestionName(int(n)))
+			return proto.Outgoing{}, exits.New(exits.CodeUsage, &st.id, msgThreadPast, name, name, name)
 		}
 		o, err := c.Thread(proto.ThreadPost{N: n, Text: text, Note: a.Note, Notify: a.Notify, Quiet: a.Quiet})
 		return o, threadError(st, text, whole, err)
@@ -518,6 +524,22 @@ func (e *Engine) thread(ctx context.Context, a wire.ThreadArgs, stdin *string, w
 		return doneOf(err)
 	}
 	return writeRecords(out, sentRecord(st.id, s), questionAfter(st, v, n, s, false, !a.Note))
+}
+
+// threadMaxPosts and threadMaxAgeMs are how much a question's thread holds before it is asked
+// afresh: a long thread is read from nowhere.
+const (
+	threadMaxPosts = 20
+	threadMaxAgeMs = 2 * 24 * 60 * 60 * 1000
+)
+
+// pastThreadLimit is whether q's open thread takes no new waiting post. One that answers a
+// human's post still goes in.
+func pastThreadLimit(q proto.IndexedQuestion, nowMs int64) bool {
+	if q.Closed || q.UnansweredCount() > 0 {
+		return false
+	}
+	return q.Posts >= threadMaxPosts || q.AskedMs > 0 && nowMs-q.AskedMs >= threadMaxAgeMs
 }
 
 // threadChoice refuses a thread's notify flags that contradict it, naming both, before any team

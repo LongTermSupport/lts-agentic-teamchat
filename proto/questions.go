@@ -61,7 +61,9 @@ type IndexedQuestion struct {
 	Unanswered     []string `json:"unanswered"`
 	UnansweredMore int64    `json:"unanswered_more"`
 	Closed         bool     `json:"closed"`
-	Provisional    bool     `json:"-"`
+	// Posts counts the thread's posts folded here; a state stored with none counted has no key.
+	Posts       int64 `json:"posts,omitempty"`
+	Provisional bool  `json:"-"`
 }
 
 // Waiting is A 10.4's waiting on a human: not closed, and a waiting post not yet answered.
