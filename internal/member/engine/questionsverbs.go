@@ -23,6 +23,7 @@ const (
 	msgQNoneCoordinated exits.Template = "this member coordinates no team held, so it keeps no questions; run status"
 	msgAskNoText        exits.Template = "ask-human reads the question on stdin; teamchat ask-human --skeleton prints its form"
 	msgThreadNoText     exits.Template = "thread reads its post on stdin"
+	msgThreadPast       exits.Template = "{} is past its limit of 20 posts or 2 days: close it with teamchat close, then ask it afresh with teamchat ask-human, its context summing up {} and linking [[{}]]"
 
 	msgThreadLiaisonNote  exits.Template = "a liaison posts a quiet --note in a question's thread and nothing else: it waits on no one, notifies no one and carries no authority"
 	msgThreadQuietNotify  exits.Template = "--quiet contradicts --notify: one posts without the mention, the other with it"
@@ -49,14 +50,15 @@ const (
 	msgQNamedTwice        exits.Template = "{} is named twice; name each question once"
 	// msgQCloseTooLong is a close refused before any post (issue 162): the closed marker the retitle
 	// prefixes would take the headline past its limit.
-	msgQCloseTooLong exits.Template = "{} has a headline too long for the closed marker, so it is not closed: shorten it first with teamchat retitle {}, then close it"
-	msgQClosed       exits.Template = "{} is closed already"
-	msgQNotClosed    exits.Template = "{} is not closed; only a closed question is reopened"
-	msgQOtherSeat    exits.Template = "{} was asked by another seat; only its sender can edit it"
-	msgQUnposted     exits.Template = "{} is not posted yet; retitle it once it is"
-	msgQNotHuman     exits.Template = "team {} has no human post {} in questions"
-	msgQBumpUsage    exits.Template = "bump takes question names or --waiting, and a --min-age of 0 or more"
-	msgQPartial      exits.Template = "questions answered for some teams only; read the team-failed records"
+	msgQCloseTooLong   exits.Template = "{} has a headline too long for the closed marker, so it is not closed: shorten it first with teamchat retitle {}, then close it"
+	msgQClosed         exits.Template = "{} is closed already"
+	msgQNotClosed      exits.Template = "{} is not closed; only a closed question is reopened"
+	msgQOtherSeat      exits.Template = "{} was asked by another seat; only its sender can edit it"
+	msgQUnposted       exits.Template = "{} is not posted yet; retitle it once it is"
+	msgQNotHuman       exits.Template = "team {} has no human post {} in questions"
+	msgQBumpUsage      exits.Template = "bump takes question names or --waiting, and a --min-age of 0 or more"
+	msgQThreadNoDigest exits.Template = "--thread names where --digest posts; give both"
+	msgQPartial        exits.Template = "questions answered for some teams only; read the team-failed records"
 )
 
 // questionsTeam is the team a questions verb acts on (2.x): resolved as a report's, and only a
@@ -507,8 +509,12 @@ func (e *Engine) thread(ctx context.Context, a wire.ThreadArgs, stdin *string, w
 		return doneOf(err)
 	}
 	s, v, err := e.qpost(ctx, st, state.SendThread, false, func(c proto.Composer, v team.QuestionsView) (proto.Outgoing, error) {
-		if _, err := keptQuestion(st, v, n); err != nil {
+		q, err := keptQuestion(st, v, n)
+		if err != nil {
 			return proto.Outgoing{}, err
+		}
+		if !a.Note && pastThreadLimit(v.Index, q, c.NowMs) {
+			return proto.Outgoing{}, threadPast(st, n)
 		}
 		o, err := c.Thread(proto.ThreadPost{N: n, Text: text, Note: a.Note, Notify: a.Notify, Quiet: a.Quiet})
 		return o, threadError(st, text, whole, err)
@@ -517,6 +523,28 @@ func (e *Engine) thread(ctx context.Context, a wire.ThreadArgs, stdin *string, w
 		return doneOf(err)
 	}
 	return writeRecords(out, sentRecord(st.id, s), questionAfter(st, v, n, s, false, !a.Note))
+}
+
+// threadMaxPosts and threadMaxAgeMs are how much a question's thread holds before it is asked
+// afresh: a long thread is read from nowhere.
+const (
+	threadMaxPosts = 20
+	threadMaxAgeMs = 2 * 24 * 60 * 60 * 1000
+)
+
+// pastThreadLimit is whether q's open thread takes no new waiting post. A reply to a human's
+// post is another verb, and is not limited.
+func pastThreadLimit(x *proto.QuestionIndex, q proto.IndexedQuestion, nowMs int64) bool {
+	if q.Closed {
+		return false
+	}
+	return x.ThreadPosts(q.N) >= threadMaxPosts || q.AskedMs > 0 && nowMs-q.AskedMs >= threadMaxAgeMs
+}
+
+// threadPast refuses a waiting post into question n's full thread.
+func threadPast(st sendTeam, n int64) error {
+	name := exits.Name(proto.QuestionName(int(n)))
+	return exits.New(exits.CodeUsage, &st.id, msgThreadPast, name, name, name)
 }
 
 // threadChoice refuses a thread's notify flags that contradict it, naming both, before any team
@@ -1075,6 +1103,8 @@ func (e *Engine) bumpTargets(ctx context.Context, st sendTeam, ns []int64, a wir
 				j.why = records.BumpAnswered
 			case now-q.WaitingMs < a.MinAgeS*1000:
 				j.why = records.BumpYoung
+			case pastThreadLimit(v.Index, q, now):
+				return nil, threadPast(st, n)
 			}
 			targets = append(targets, j)
 		}
@@ -1112,8 +1142,11 @@ func cmpInt64(a, b int64) int {
 // questions is QL1 with 2.6's --waiting, --for and --digest: the questions of each team this
 // member coordinates (the flag's, or every one held).
 func (e *Engine) questions(ctx context.Context, a wire.QuestionsArgs, out RecordWriter) wire.Done {
-	if a.Digest {
-		return e.digest(ctx, a.Team, out)
+	switch {
+	case a.Digest:
+		return e.digestVerb(ctx, a, out)
+	case a.Thread != nil:
+		return doneOf(exits.New(exits.CodeUsage, a.Team, msgQThreadNoDigest))
 	}
 	teams, err := e.coordinated(ctx, a.Team)
 	if err != nil {

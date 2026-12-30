@@ -48,6 +48,38 @@ func deadlineAhead(trace []string, now, d time.Duration) (string, error) {
 	return "", nil
 }
 
+// syncDeadlineAhead is deadlineAhead for the deadline of a sync alone, the one request armed for
+// requestDeadline: a member has one in flight at a time.
+func syncDeadlineAhead(trace []string, now, d time.Duration) (string, error) {
+	events, err := parseTrace(trace)
+	if err != nil {
+		return "", err
+	}
+	syncs := map[siteDue]bool{}
+	for _, ev := range events {
+		if ev.Kind == kindArmed && ev.Span == requestDeadline.String() {
+			syncs[siteDue{ev.Site, ev.Due}] = true
+		}
+	}
+	armed, err := armedTimers(trace)
+	if err != nil {
+		return "", err
+	}
+	for _, key := range armed {
+		if !syncs[key] || !strings.HasPrefix(key.site, "client.go:") {
+			continue
+		}
+		at, perr := time.ParseDuration(key.due)
+		if perr != nil {
+			return "", fmt.Errorf("the sync deadline is due %q, which is no duration: %w", key.due, perr)
+		}
+		if at <= now+d {
+			return key.due, nil
+		}
+	}
+	return "", nil
+}
+
 // armedTimers are the timers the record shows armed and not yet fired or cancelled, in the order
 // they were first armed, by arming site and due. A fire or a cancel whose arm is not in the record
 // is an error naming the line, and so is a record the parser refuses.
@@ -428,5 +460,20 @@ func TestARequestThatFinishesDuringTheWaitEndsItEarly(t *testing.T) {
 	}
 	if polls != 3 {
 		t.Errorf("the wait read the record %d times, want 3", polls)
+	}
+}
+
+// Issue 211: another request's deadline within the look is not the held sync's.
+func TestOnlyASyncsDeadlineStandsForTheHeldOne(t *testing.T) {
+	other := "armed due 1h0m45s (in 15s) at client.go:425, the fake at 1h0m30s"
+	held := "armed due 1h1m15s (in 45s) at client.go:425, the fake at 1h0m30s"
+	for at, want := range map[time.Duration]string{
+		time.Hour + 40*time.Second: "",
+		time.Hour + 70*time.Second: "1h1m15s",
+	} {
+		got, err := syncDeadlineAhead([]string{other, held}, at, verdictLook)
+		if err != nil || got != want {
+			t.Errorf("at %v: %q, %v, want %q", at, got, err, want)
+		}
 	}
 }

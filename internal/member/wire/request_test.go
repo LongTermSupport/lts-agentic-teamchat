@@ -430,7 +430,7 @@ func TestQuestionsArgsDecodeStrictly(t *testing.T) {
 		t.Fatalf("bump %+v", b)
 	}
 	var q QuestionsArgs
-	check(t, DecodeArgs(json.RawMessage(`{"team":null,"all":false,"waiting":true,"for":"repo.2","digest":false}`), &q))
+	check(t, DecodeArgs(json.RawMessage(`{"team":null,"all":false,"waiting":true,"for":"repo.2","digest":false,"thread":null}`), &q))
 	if !q.Waiting || q.For == nil || *q.For != "repo.2" {
 		t.Fatalf("questions %+v", q)
 	}

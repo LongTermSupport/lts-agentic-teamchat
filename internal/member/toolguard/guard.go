@@ -1,8 +1,9 @@
-// Package toolguard decides whether a seat may use a tool (Plan 00004 Tasks 4.1 to 4.3). It is a
-// pure function of the seat's role, whether the team's liaison is active, the tool and, for a shell
-// tool, the command. The default is deny: a liaison may use only what is named read-only here, and
-// a coordinator may not ask a human directly while a liaison is there to ask for it. A call the
-// guard cannot judge is an error, never a pass.
+// Package toolguard decides whether a seat may use a tool (Plan 00004 Tasks 4.1 to 4.3, Plan 00024
+// Task 1.6). It is a pure function of the seat's role, whether it is the room seat, whether the
+// team's liaison is active, the tool and, for a shell tool, the command. The default is deny: the
+// room seat may use only NoticeTool, a liaison may use only what is named read-only here, and a
+// coordinator may not ask a human directly while a liaison is there to ask for it. A call the guard
+// cannot judge is an error, never a pass.
 package toolguard
 
 import (
@@ -20,7 +21,20 @@ const (
 	RuleWriteTool        = "liaison-write-tool"
 	RuleUnclassifiedTool = "liaison-unclassified-tool"
 	RuleCommand          = "liaison-command"
+	RuleRoomSeatTool     = "room-seat-tool"
 )
+
+// NoticeTool is the one tool that does anything a room seat may use: the MCP server
+// NoticeServer's NoticeName, as Claude Code names it (Plan 00024 Task 1.6).
+const (
+	NoticeServer = "teamchat-room"
+	NoticeName   = "mail_notice"
+	NoticeTool   = "mcp__" + NoticeServer + "__" + NoticeName
+)
+
+// LockEnv is set, to anything, by the launcher of the room seat. It locks the seat whatever its
+// link, team and role are, and it is what lets the seat read mail.
+const LockEnv = "TEAMCHAT_ROOM_SEAT"
 
 // ErrUnjudgeable is the error of a call the guard cannot reach a verdict on.
 var ErrUnjudgeable = errors.New("toolguard: cannot judge the call")
@@ -28,6 +42,9 @@ var ErrUnjudgeable = errors.New("toolguard: cannot judge the call")
 const (
 	toolAskUserQuestion = "AskUserQuestion"
 	toolBash            = "Bash"
+	// toolSearch only loads the definition of a tool the seat already has, which is how NoticeTool
+	// is reached when Claude Code defers it.
+	toolSearch = "ToolSearch"
 	// shellMeta are the characters that make a command more than one simple command, or that
 	// write, expand or substitute: none of them is in a command a liaison may run.
 	shellMeta = ";&|<>`$\\\"'(){}*?~#!\n\r"
@@ -51,6 +68,8 @@ type Input struct {
 	Tool          string
 	Command       string
 	LiaisonActive bool
+	// RoomSeat is whether the seat reads mail from outside the team: it is locked to NoticeTool.
+	RoomSeat bool
 }
 
 // Verdict is the guard's answer: Rule and Why name a denial.
@@ -66,6 +85,9 @@ func denied(rule, why string) Verdict { return Verdict{Rule: rule, Why: why} }
 
 // Decide is the verdict on one tool call.
 func Decide(in Input) (Verdict, error) {
+	if in.RoomSeat && in.Tool != "" {
+		return roomSeat(in), nil
+	}
 	if in.Role == "" || in.Tool == "" {
 		return Verdict{}, fmt.Errorf("%w: the role %q and the tool %q must both be named", ErrUnjudgeable, in.Role, in.Tool)
 	}
@@ -76,6 +98,14 @@ func Decide(in Input) (Verdict, error) {
 		return liaison(in)
 	}
 	return allowed, nil
+}
+
+// roomSeat holds whatever the seat's role is, known or not: what it reads comes from outside.
+func roomSeat(in Input) Verdict {
+	if in.Tool == NoticeTool || in.Tool == toolSearch {
+		return allowed
+	}
+	return denied(RuleRoomSeatTool, in.Tool+" is not for the room seat, which only posts the mail notice with "+NoticeTool)
 }
 
 func coordinator(in Input) Verdict {

@@ -9,6 +9,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-go-kit/stdinread"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/hooktext"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/subagent"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/toolguard"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/client"
@@ -33,10 +34,13 @@ const maxCommand = wire.MaxHookStdin
 // other call is put to the link, which holds the seat's role and its team's roster and answers with
 // the tool guard's verdict (Plan 00004 Task 4.1): its line is printed as it is. With no runtime the
 // call is allowed ({}), as every hook's exit is 0 (OF1). With a link that gives no verdict, the
-// call is denied for a seat the link has marked a liaison and allowed for any other (toLink). A
-// payload that cannot be read is sent to the
-// link as unusable, which refuses it for a liaison and passes it for any other seat.
+// call is denied for a seat the link has marked a liaison or a room seat and allowed for any other
+// (toLink). A payload that cannot be read is sent to the link as unusable, which refuses it for a
+// liaison or a room seat and passes it for any other seat.
 func preToolUse(e cli.Env, d deps) hooktext.Answer {
+	if locked(e) {
+		return lockedAnswer(e, d)
+	}
 	if e.Stdin == nil {
 		return hooktext.Empty()
 	}
@@ -70,6 +74,35 @@ func preToolUse(e cli.Env, d deps) hooktext.Answer {
 	return toLink(e, d, args)
 }
 
+// locked is whether the seat's launcher locked it as the room seat.
+func locked(e cli.Env) bool { return e.Getenv(toolguard.LockEnv) != "" }
+
+// lockedAnswer is a locked seat's verdict, from the payload alone: no link, mark or role is asked,
+// and a payload that names no tool is denied.
+func lockedAnswer(e cli.Env, d deps) hooktext.Answer {
+	const unjudged = "teamchat's tool guard refuses this call: the seat is locked and the call names no readable tool"
+	if e.Stdin == nil {
+		return deny(unjudged)
+	}
+	data, err := stdinread.Read(e.Stdin, stdinread.Options{Prog: "teamchat hook", Err: e.Stderr, Limit: maxStdin + 1, Clock: d.clock})
+	if err != nil || len(data) > maxStdin || !utf8.Valid(data) {
+		return deny(unjudged)
+	}
+	v, err := proto.ForeignObject(data, keyToolName)
+	if err != nil {
+		return deny(unjudged)
+	}
+	tool := text(field(v, keyToolName, wire.MaxHookWord))
+	verdict, err := toolguard.Decide(toolguard.Input{RoomSeat: true, Tool: tool})
+	switch {
+	case err != nil:
+		return deny(unjudged)
+	case !verdict.Allow:
+		return deny("teamchat's tool guard refuses " + tool + " (" + verdict.Rule + "): " + verdict.Why)
+	}
+	return hooktext.Empty()
+}
+
 // unreadable is the args of a payload the hook could not use, of n bytes read.
 func unreadable(why string, n int) wire.HookArgs {
 	return wire.HookArgs{Payload: wire.PayloadUnusable, Unusable: &why, UnusableBytes: new(int64(n))}
@@ -94,8 +127,8 @@ func toLink(e cli.Env, d deps, args wire.HookArgs) hooktext.Answer {
 	return deny(denyNoVerdict)
 }
 
-// denyNoVerdict is the reason a marked liaison's call is denied when the link gives no verdict.
-const denyNoVerdict = "teamchat's tool guard refuses this call: the seat is a liaison and the link gave no verdict, so nothing is allowed until it does"
+// denyNoVerdict is the reason a marked seat's call is denied when the link gives no verdict.
+const denyNoVerdict = "teamchat's tool guard refuses this call: the seat is a liaison or a room seat and the link gave no verdict, so nothing is allowed until it does"
 
 // text is the string a field holds, "" when it is absent.
 func text(s *string) string {

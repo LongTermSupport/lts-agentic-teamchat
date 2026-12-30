@@ -9,6 +9,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/toolguard"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
@@ -60,11 +61,21 @@ func (t *Team) triesRoom(sr *sideRoom) bool {
 	case proto.PurposeReports, proto.PurposeMeta:
 		return true
 	case proto.PurposeMailIn:
-		return t.verified && t.roster.Comms.KindOf(anchorsOf(t.cfg.Team, t.pair).Self) == proto.KindRoomSeat
+		if !t.verified || t.roster.Comms.KindOf(anchorsOf(t.cfg.Team, t.pair).Self) != proto.KindRoomSeat {
+			return false
+		}
+		if !t.cfg.RoomSeatLocked && sr.found.check == "" {
+			sr.found.check = unlockedCheck
+			t.log.Printf("this seat is the room seat and its launcher did not lock it (%s is unset): mail-in is not read", toolguard.LockEnv)
+		}
+		return t.cfg.RoomSeatLocked
 	default:
 		return false
 	}
 }
+
+// unlockedCheck is why an unlocked room seat's mail-in is never tried.
+const unlockedCheck = "seat-lock"
 
 // reportsState is a side room as the team last found it, with the room and the roster revision
 // it was found under: a state of another room or revision is not the room's.

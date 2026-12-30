@@ -12,8 +12,8 @@ import (
 const KindMail = "MAIL"
 
 // DecodeMail reads the reader's post in mail-in, and the judge holds it itself rather than trust
-// the adapter's check: a plain text, `msgtype` and a string `body` and no other key (so an edit, a
-// reply, a typed key and a media message are each refused, and an edit made after delivery is never
+// the adapter's check: a plain text, `msgtype`, a string `body`, an empty `m.mentions` or none, and
+// no other key (so an edit, a reply, a typed key and a media message are each refused, and an edit made after delivery is never
 // delivered again), a body of 1 to MaxText bytes of valid UTF-8 with no control character (a
 // newline included, and no format character or line or paragraph separator: the adapter posts a
 // plain short string). The reason is `size` for a body past the cap
@@ -25,9 +25,12 @@ func DecodeMail(content Value) (string, string) {
 		return "", ReasonSchema
 	}
 	for _, m := range content.members {
-		if m.Key != "msgtype" && m.Key != "body" {
+		if m.Key != "msgtype" && m.Key != "body" && m.Key != keyMentions {
 			return "", ReasonSchema
 		}
+	}
+	if mentions, ok := content.Get(keyMentions); ok && (mentions.kind != KindObject || len(mentions.members) != 0) {
+		return "", ReasonSchema
 	}
 	if msgtype(content) != MsgText {
 		return "", ReasonSchema

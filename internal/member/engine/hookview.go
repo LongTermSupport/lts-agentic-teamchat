@@ -55,6 +55,9 @@ type HookTeam struct {
 	LiaisonActive bool
 	// RoomSeat is whether this seat is the team's comms room seat (Plan 00024 Task 1.6).
 	RoomSeat bool
+	// RoomSeatLocked is whether the tool guard locks the seat: its bundle is a room seat's, or
+	// the roster names it.
+	RoomSeatLocked bool
 }
 
 // TeamRole is one held team as the membership notice names it (DV6); Role is "" until the
@@ -133,7 +136,7 @@ func hookTeam(h *held, live bool) HookTeam {
 	ht := HookTeam{
 		Team: h.id, Handle: r.Handle, Role: r.Role, Coordinator: r.Coordinator, Description: r.Description, Current: r.Current,
 		Down: h.health.Down, LiaisonActive: liaisonActive(h), StandingFor: r.StandingFor, Returning: r.Returning, Fenced: r.Fenced,
-		RoomSeat: r.RoomSeat,
+		RoomSeat: r.RoomSeat, RoomSeatLocked: r.RoomSeat || h.kind() == proto.KindRoomSeat,
 	}
 	if f, ok := failures[h.health.Stopped]; ok {
 		ht.Failed = &f

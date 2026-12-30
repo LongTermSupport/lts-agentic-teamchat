@@ -48,11 +48,11 @@ reader is not in mail-out; nobody but the admin changes state.
 
 ## The room seat
 
-`comms.room_seat` names the one seat that reads the proxy's short strings in mail-in. It is a
+`comms.room_seat` names the one seat that reads the reader's short strings in mail-in. It is a
 worker, not parked, not a failover seat and neither the reader nor the sender. Each room it is in
 has a stated reason, and a test holds the set:
 
-- **mail-in**: it reads the proxy's short strings there.
+- **mail-in**: it reads the reader's short strings there.
 - **main**: every member is in main, and it is the room where the member's closed-form posts go.
 - **meta**: a member posts its receipts to meta only once it has joined it, so without the seat
   there its deliveries could not be acknowledged. Receipts are the kit's closed-form content, built
@@ -60,21 +60,21 @@ has a stated reason, and a test holds the set:
   seat's to send. **The seat is therefore not unable to post in meta**: it posts receipts there,
   which is the only thing the kit's command rule may let it post there. A receipt is an
   `m.room.message` notice carrying the `teamchat.receipt` key, so the homeserver cannot tell it from
-  free text by event type. Two controls, built in this order:
+  free text by event type. One control:
   1. **The minimum, first (Task 1.6):** the readers of meta drop any event from the seat that is
      not a well-formed receipt, and a test holds that a free-text post by the seat in meta is
      ignored and never reaches a model's context. The readers already decode with the meta keys
      (`proto.MetaKeys`), which is where the check lives; the test is what makes it a fact.
-  2. **The homeserver's own check, second (Task 1.7):** a dedicated receipt event type, meta's
-     `events_default` at 100 and the receipt type at a level the member accounts hold, so free text
-     from the seat in meta is refused by the room. It changes the receipt wire format and must land
-     before the room seat starts; the task writes the cost down first.
+  2. **A homeserver check of meta (Task 1.7) is not built** ([PLAN.md](PLAN.md), Decisions): it
+     needs an exception in the members' power-level check, which is not made. The drop rule above
+     is the limit.
+
 - left out of **reports** (the coordinator and the humans read it and the seat has no work there),
   **questions** (the coordinator reads it) and **mail-out**.
 
 What it may say in the rooms it is in is not a room's membership but the member kit's command
 rule: it posts only closed-form values, has no `say` or direct message to another seat, and its
-tool list is named when the seat is built. That command rule is Task 1.6, not yet written.
+one tool is `mail_notice` of `teamchat room-mcp`, held by the kit's tool guard. The kit's engine refuses every other op (Task 1.6).
 
 ## The declaration, and a refusal after approval
 

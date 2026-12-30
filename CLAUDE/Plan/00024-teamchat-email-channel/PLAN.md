@@ -15,8 +15,8 @@ The owner's rule (Q165) shapes the design: **the chat server handles chat and do
 god service for all kinds of comms.** So the bus host and the teamchat server hold no mail
 credential, never reach the mail server and contain no mail code. A separate **adapter**, its own
 process and its own repository, run on a host that is not the bus host, holds the credentials,
-fetches and sends. It hands raw mail only to an untrusted-data proxy job (the second tier of a
-two-tier model, below), and what reaches teamchat is an ordinary bus message. The adapter's
+fetches and sends. It hands raw mail only to the reader, a locked-down seat (the second
+tier of a two-tier model, below), and what reaches teamchat is an ordinary bus message. The adapter's
 interface is general: email is the first adapter of several.
 
 This is a design plan: nothing is built until its Phase 0 is settled. The plan's hard line is
@@ -51,8 +51,9 @@ say "bridge" the adapter is meant).
 ## Design (Phase 1)
 
 - **Two tiers.** Tier one is the adapter: deterministic code with no model, the only thing that
-  touches attacker input. Tier two is the untrusted-data proxy, a model with nothing to act with.
-  The adapter hands raw mail only to a proxy job and takes back a closed-schema summary. The
+  touches attacker input. Tier two is the reader, a model in a seat that can do nothing but
+  answer about one mail. The adapter hands raw mail only to the reader and takes back a
+  closed-schema answer. The
   coordinator and the seats see only the checked summary ([ADAPTER-CONTRACT.md](ADAPTER-CONTRACT.md)).
 - **The adapter is a separate process and repository.** It is not in this module and not on the
   bus host. Provisional, on the infrastructure side's view and until its own plan confirms it:
@@ -100,28 +101,24 @@ say "bridge" the adapter is meant).
   is an advisory mark, never a gate and never authority. The adapter enforces its own size bound,
   keeps `text/plain` only, drops attachments, defangs links, and strips Unicode tag characters
   (the U+E0000 block), zero-width and bidi controls from the body and every header. Subject,
-  display name and every header-derived field are attacker text too. The mail goes to the proxy
-  (next bullet); the post to the bus is the summary alone, the sender address and the unverified
+  display name and every header-derived field are attacker text too. The mail goes to the reader (next bullet); the post to the bus is the summary alone, the sender address and the unverified
   mark, with a fixed first line saying it is data from outside. Raw text is shown only to a human
-  or to the proxy, never to the coordinator.
-- **The untrusted-data proxy** (the owner's ruling on Q163). A general input firewall, not an
-  email special case: a Claude Code session with NO tools (a Read tool would read the seat's
-  credential or files), no network, an empty throwaway working directory per job, the session's
-  credential unreadable by it, and its own hooks-daemon configuration. Email is its first use.
-  Each seat may have one, instructed by the coordinator as required. It runs as a fresh-context
-  job, one job per item; "no injected text survives into the next job" holds only with Claude
-  Code's auto-memory, any Write tool and a persisted transcript all off, which the job's
-  configuration names and a test checks. The fresh-context job runner is the ccy repository's
-  design (a sibling repository's plan, referenced here, not designed here); which process
-  starts the job for the adapter is part of that design. The summary is never authority and
-  never an approval. The adapter's controller (not a model, not teamchat) checks the schema's
-  enums, numbers, lengths and charset, but cannot check "no instruction" (a short string can
-  carry one), so the coordinator receives enums only and short strings go only to the mail-room
-  seat. Each use of the proxy has its own schema, approved by a human, never chosen by the
-  instructing coordinator. A job costs a session on the shared provider account, so there is a
-  hard per-day job budget, and past it mail is queued or dropped with a count, never a stop of
-  the seats. A proxy is a model, so its output can be steered, which is why the schema is closed
-  and the coordinator's own consequential verbs still need a human's verified word.
+  or to the reader, never to the coordinator.
+- **The reader** (the owner's ruling on Q163, as changed on 2026-12-30). A normal seat, one
+  private reader repository per team, whose Claude Code and hooks-daemon configuration is locked
+  down hard. There is no job runner and no separate sign-in. The reader gets mail only from the
+  adapter, one mail at a time, and hands back one answer in a closed schema; it has no shell, file,
+  web, agent, messaging or scheduling tool, holds no team credential, and receives no team or human
+  message. The design gives each mail a new session, so that one mail does not reach the next; that
+  is to be shown by a test. The design and its tasks are the adapter repository's
+  (`CLAUDE/Plan/00003`, lts-agentic-mail-adapter). The answer is never authority and never an
+  approval. The adapter's controller (not a model, not teamchat) checks the schema's enums, numbers,
+  lengths and charset, but cannot check "no instruction" (a short string can carry one), so the
+  coordinator receives enums only and short strings go only to the mail-room seat. The schema is
+  approved by a human, never chosen by another seat. There is a hard per-day budget, and past it
+  mail is queued or dropped with a count, never a stop of the seats. The reader is a model, so its
+  answer can be steered, which is why the schema is closed and the coordinator's own consequential
+  verbs still need a human's verified word.
 - **Authority.** The adapter's post has authority "none" by its account's role, and its fixed
   first line says it is data from outside. A mail from a declared human's address is still not
   that human's verified word. A consequential action a mail suggests needs the human's verified
@@ -169,13 +166,20 @@ edit to this plan and its tasks before any build starts; none is built yet.
 3. Phase 1 is the team address plus shared inboxes, off by default with a per-team switch.
 4. The independent security review is by another agent family, filed in the plan before any build.
 
+Decided by the coordinator, on the seat design of the reader:
+
+- **The mail-room seat stays.** The reader's answer holds free text (a summary, facts) that a mail
+  can steer, so it is read by a seat that can act on nothing. The `comms` declaration keeps its
+  three handles.
+- **The mail notice: main's rule is unchanged.** No exception is made in the members' power-level
+  check. What the mail-room seat may post in main and meta is limited by the member kit and by the
+  readers' drop rules. Task 1.7 is therefore not built.
+
 Decided by the owner. To reverse any of them: the owner says so, and the named parts change.
 
-- **Q163, the reader.** No separate model or provider account: a general untrusted-data proxy, a
-  Claude Code session with limited tools and its own hooks-daemon configuration, an input
-  firewall of which email is the first use, instructed by the coordinator, run as a
-  fresh-context job. (Reversal changes the proxy bullet and Task 1.3. The review then asked for
-  no tools at all, which the plan adopts.)
+- **Q163, the reader** (changed by the owner on 2026-12-30). The reader is a normal seat with a
+  locked-down configuration, not a fresh-context job; still no separate model or provider account.
+  (Reversal changes the reader bullet and Task 1.3.)
 - **Q162, outbound.** Agents may ultimately send arbitrary email outwards, but that is the final
   goal and the steps towards it come first: a per-team list of recipient patterns, allow and
   exclude, wildcards up to a catch-all, an exclude winning over an allow, starting from the empty
@@ -193,7 +197,8 @@ Provisional, from the infrastructure side's view (to be confirmed by its own pla
 runs on a dedicated guest the infrastructure side builds; this project writes and owns the
 adapter repository (its code, with independent reviews) while the infrastructure side deploys it
 and issues the split credentials. Creating the repository waits for the build and goes to the
-owner then. Task 1.3 also waits on the ccy job runner.
+owner then. Task 1.3 also waits on the reader seat (the adapter
+repository's `CLAUDE/Plan/00003`).
 
 ## Later phases (outline)
 
@@ -220,7 +225,7 @@ owner then. Task 1.3 also waits on the ccy job runner.
 ### Phase 1: one address per team, shared inboxes
 
 - [ ] ⬜ **Task 1.1**: the adapter contract ([ADAPTER-CONTRACT.md](ADAPTER-CONTRACT.md)) reviewed
-  and settled with the infrastructure side, the ccy job-runner design and the adapter's own
+  and settled with the infrastructure side, the reader seat's design and the adapter's own
   repository, [lts-agentic-mail-adapter](https://github.com/LongTermSupport/lts-agentic-mail-adapter)
   (created; its plan is there, `CLAUDE/Plan/00001-mail-adapter/PLAN.md`; the first draft is kept here:
   [MAIL-ADAPTER-PLAN-DRAFT.md](MAIL-ADAPTER-PLAN-DRAFT.md)). Exit criteria: the two-room shape (mail-in and mail-out,
@@ -280,18 +285,15 @@ owner then. Task 1.3 also waits on the ccy job runner.
   the mail's text; the H2 test holds that the seat has no op that takes text of its own. A
   reply draft by the sender is the adapter's code, in Task 1.4. This task stays unticked until it
   lands with the rest.
-- [ ] ⬜ **Task 1.3**: the adapter's inbound path in its own repository: the sanitiser, the proxy
-  job seam, the schema check (a strict parser: unknown keys refused, a size bound before
+- [ ] ⬜ **Task 1.3**: the adapter's inbound path in its own repository: the sanitiser, the pull queue the reader takes mail from, the schema check (a strict parser: unknown keys refused, a size bound before
   parsing, since the credential holder parses model output) and the per-day budget (also per
   inbox, so one inbox's flood cannot starve the rest), shipped switched off. Blocked on the
-  split credentials of Task 1.1 and on the ccy job-runner design and its own independent security
-  review, which the review of this plan did not cover.
+  split credentials of Task 1.1 and on the reader seat's design and its own independent security review, which the review of this plan did not cover.
 - [ ] ⬜ **Task 1.4**: the adapter's outbound path in its own repository, with the contract's test
   list, the adapter's own approval check and the scrub, shipped switched off. Blocked on the
   split credentials of Task 1.1.
 - [ ] ⬜ **Task 1.5**: owners' page; independent security review; list each switch for the owner.
-  The page tells the owner two facts: raw mail reaches the proxy's model provider (the proxy has
-  no network of its own, but its session does), and the hosted provider that stays the MX can read
+  The page tells the owner two facts: raw mail reaches the reader's model provider, and the hosted provider that stays the MX can read
   all mail. Setting the first `approval = none` allow needs its own security review.
 - [ ] ⬜ **Task 1.6**: the room seat's command rule in the member kit, test first, before any room
   seat is started. The seat (the roster's `comms.room_seat`) is in mail-in, main and meta (it needs
@@ -303,8 +305,7 @@ owner then. Task 1.3 also waits on the ccy job runner.
   refused by the kit. The first piece, built before the rest: the readers of meta drop any event
   from the seat that is not a well-formed receipt, and a test holds that a free-text post by the
   seat in meta is ignored and never reaches a model's context. No reader or sender account is
-  started until Task 1.2's room tests have landed; the room seat waits for this task as well and
-  for Task 1.7.
+  started until Task 1.2's room tests have landed; the room seat waits for this task as well.
   Built so far, each test first with its mutation proved: the meta reader drop rule (it already
   held: a receipt's states and reasons are closed sets); the bundle's `comms_kind` `room-seat`,
   set at the root, which is no mail account (`proto.IsMailKind` is the mail-mode question); the
@@ -316,7 +317,7 @@ owner then. Task 1.3 also waits on the ccy job runner.
   the op that posts the notice, as a message (checking the id is a mail-in event, once); the
   closed line a reader shows, `mail waiting: <kind> <event-id>`, capped per delivery, taken once
   per mail by the session; main's power levels the plain form for every team; and the hold: the
-  room seat's bundle is refused at issue while the owner's choice below is open; and the read set
+  room seat's bundle is refused at issue until the seat's locked configuration exists; and the read set
   (`proto.ReadPurposes`, the judge refusing any room a seat's kind does not read, one table over
   five kinds of seat, a mail room failing closed until its rule exists). Delivering mail-in itself
   is built too, each rule test first, by these commits: the judge's rule (`proto/mailin.go`: the
@@ -335,25 +336,19 @@ owner then. Task 1.3 also waits on the ccy job runner.
   that rule and its tests. A start looks up the newest mail taken (a context lookup in the client and the fake) and
   reads on from it, so it does not walk mail-in's history; built. The hold also lifts only with the engine's drop of a pending
   mail row whose event is gone (redacted or missing), tested: it frees its slot of the 64.
-  **The owner's open choice, found by a test of the whole join:** an earlier build gave the seat
-  the level of a notice event type alone in main, and the members' own check,
-  `CheckPowerLevels` I3, refused it (every event override other than `m.room.message` must sit
-  above the highest user level), so every member of such a team stopped untrusted at start.
-  Fixed forward: main's levels are the plain form, the notice is a message, and a blocking test
-  runs every room's levels a builder makes through the members' check, for every roster shape
-  (the class); `CheckPowerLevels` is the authority, since every member runs it. No shape passes
-  I3 unchanged while the seat posts a typed event: the poster's level must be at least the
-  override's and I3 wants the override above the highest user, the poster included; I4 closes
-  the same gap for `events_default`; a room of its own does not change it. So the homeserver does
-  not limit what the seat posts in main; the reader's drop does (only a notice, from the declared
-  seat, once per mail; everything else it posts is dropped). The owner chooses: that, or one
-  named exception in I3, a rule in the trust path, only with a room seat declared, only a
-  notice's own type, only at level 0, the check also requiring the seat unlisted above the users
-  default, messages above the seat's level and the notice level not above it, in its own commit
-  with negative tests, and the plan saying I3 has one named exception. The seat is held until
-  the owner answers. Stated limit: receipts in meta are plain messages until Task 1.7, so until
-  then the seat can post free text in meta; readers drop it and it is shown to no model. Its
-  meta level is Task 1.7's.
+  **The notice is a plain message in main**, and a blocking test runs every room's levels a builder
+  makes through the members' check, for every roster shape. The homeserver does not limit what the
+  seat posts in main or meta; the readers' drop rules do (in main only a notice, from the declared
+  seat, once per mail; in meta only a well-formed receipt), so nothing else it posts is shown to a
+  model. That is the decided limit (Decisions).
+  **The seat's one tool (built, not yet run):** mail-in reaches it as deliveries, so it needs no
+  tool to read; `teamchat room-mcp` is an MCP server, named `teamchat-room`, whose one tool
+  `mail_notice` runs the notice verb; and the kit's tool guard refuses the seat every other tool
+  but the one that loads a tool's definition. **Still owed before the seat starts:** its launcher
+  (that MCP server configured, the tools restricted by the launcher as well as by the hook, and
+  `TEAMCHAT_ROOM_SEAT` set in its environment, which locks the hook
+  without the link and without which mail-in is not read, and delivery by the inbox socket), then the lifting of the hold at bundle issue. The notice is the
+  coordinator's count of mail; no count verb is built.
   **One rule for every reader of main**, `history` and `verify` as well as delivery: from the
   room seat they take its notice and nothing else. Root problem: the rule did not stand in every
   path that reads main. What stops it coming back:
@@ -431,25 +426,9 @@ owner then. Task 1.3 also waits on the ccy job runner.
   The approve verb says only "approved comms" and never "applied"; it holds no roster, so it cannot
   know that apply would refuse, and says so by saying nothing of apply. Required before the slice
   is accepted. Also built here: `team approve --only comms --set|--remove <reader,sender,seat>`.
-- [ ] ⬜ **Task 1.7**: a dedicated receipt event type, so the homeserver enforces what Task 1.6's
-  first piece only checks in code: meta's `events_default` at 100, the receipt type at a level the
-  member accounts hold, and free text from any seat in meta refused by the room itself. It must land
-  before the room seat starts. It changes the receipt wire format (today a receipt is an
-  `m.room.message` notice carrying the `teamchat.receipt` key), so the task first writes down what
-  that costs: which readers and writers of receipts change, how an old reader treats the new type,
-  and the corpus test against the previous version; if the cost is too high the task says why and
-  the coordinator decides.
-  **First finding, before any code:** the members' own check I3 (every `events` override other than
-  `m.room.message` sits above the highest non-admin user level) is the wall Task 1.6's notice met.
-  A receipt type that members post needs a level at or below theirs, which I3 refuses, and a
-  receipt that stays an `m.room.message` cannot be told from free text by the homeserver. So
-  "members post receipts, nobody posts text" cannot be enforced by the room without a named I3
-  exception, which is the owner's choice, the same one as the notice's. Until then the readers'
-  drop rule is the limit, as Task 1.6 states. The cost note (readers, writers, an old reader, the
-  corpus test) is written when the owner has chosen, since it is only needed if the exception is.
-  **Under the default (the notice is a plain message, no exception), this task stays unticked with
-  its gap named: the homeserver does not refuse free text in meta, the readers' drop rule does, and
-  a receipt event type that the room itself enforces is the exception's, so it is not built.**
+- [ ] ❌ **Task 1.7**: cancelled (Decisions). A dedicated receipt event type that the homeserver
+  enforces needs an exception in the members' power-level check, which is not made. The readers'
+  drop rule in Task 1.6 is the limit.
 
 ## Success Criteria
 

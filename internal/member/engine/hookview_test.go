@@ -373,3 +373,24 @@ func TestHookTeamSaysWhetherTheRosterNamesTheSeatTheRoomSeat(t *testing.T) {
 		t.Fatal("a roster not verified this run frames a room seat")
 	}
 }
+
+// Plan 00024 Task 1.6: the seat is locked from the add on by its bundle's kind, before any roster
+// names it, so no call of its passes while its team is not yet verified.
+func TestTheHookViewLocksARoomSeatByItsBundle(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	a := tid(t, "alpha")
+	w.mailSeat(a, proto.KindRoomSeat)
+	w.held(a)
+	if !w.hookTeam(a).RoomSeatLocked {
+		t.Fatal("a room seat's bundle does not lock it")
+	}
+}
+
+func TestTheHookViewLocksNoOrdinarySeat(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	a := tid(t, "alpha")
+	w.held(a)
+	if w.hookTeam(a).RoomSeatLocked {
+		t.Fatal("an ordinary seat is locked")
+	}
+}

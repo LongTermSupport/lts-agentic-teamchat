@@ -102,7 +102,7 @@ func run(e cli.Env, inv cli.Invocation, d deps) term.ExitCode {
 		return exits.Write(e.Stderr, exits.New(exits.CodeUsage, nil, msgEvent))
 	}
 	if ev.op == wire.OpHookPreToolUse {
-		return say(e, preToolUse(e, d))
+		return sayVerdict(e, preToolUse(e, d))
 	}
 	r, err := client.Runtime(e.Getenv)
 	if err != nil {
@@ -147,6 +147,20 @@ func (d deps) askVerdict(e cli.Env, r paths.Run, ev event, args wire.HookArgs) l
 	}
 	recovery := client.ReadDown(r).Error(nil, d.clock.Boot()).Message
 	return linkAnswer{answer: hooktext.Context(ev.name, hooktext.Recovery(recovery))}
+}
+
+// exitBlock is the exit Claude Code blocks the call on; any other failure lets the call run.
+const exitBlock = term.ExitCode(2)
+
+// sayVerdict prints a pre-tool-use answer. A locked seat's answer that cannot be written blocks.
+func sayVerdict(e cli.Env, a hooktext.Answer) term.ExitCode {
+	if !locked(e) {
+		return say(e, a)
+	}
+	if _, err := e.Stdout.Write(append(a.Line, '\n')); err != nil {
+		return exitBlock
+	}
+	return term.ExitOK
 }
 
 // say prints the answer and its newline; a failed write keeps exit 0, as every hook exit is.

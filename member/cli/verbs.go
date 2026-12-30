@@ -340,8 +340,8 @@ var table = []Verb{
 	},
 	{
 		Name: verbQuestions, Team: TeamMulti, Agent: true,
-		Flags: []Flag{{Name: "all"}, {Name: "waiting"}, {Name: "for", Value: "SEAT"}, {Name: "digest"}},
-		Does:  "the coordinator's open questions and the human replies not yet answered; --digest posts the waiting ones, each linked to its thread, to the reports room",
+		Flags: []Flag{{Name: "all"}, {Name: "waiting"}, {Name: "for", Value: "SEAT"}, {Name: "digest"}, {Name: "thread", Value: "Q<n>", check: checkQ}},
+		Does:  "the coordinator's open questions and the human replies not yet answered; --digest posts the waiting ones, each linked to its thread, to the reports room, or with --thread into that question's thread",
 		Notes: questionsNotes,
 	},
 	{
@@ -371,6 +371,7 @@ var table = []Verb{
 			"(new, approval-needed, refused) and carries no words of its own; refused for any member that is not the room seat, " +
 			"for an event the team's reader account did not post in mail-in, and for an event already noticed",
 	},
+	{Name: "room-mcp", Does: "the comms room seat's MCP server on stdin and stdout, offering the mail notice as its one tool; started by the seat's launcher"},
 	{
 		Name: "media", Team: TeamOne, Agent: true, Args: []Arg{eventArg},
 		Flags: []Flag{{Name: "room", Value: "main|questions", check: checkRoom}, {Name: "out", Value: "PATH"}},

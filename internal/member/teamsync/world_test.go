@@ -376,7 +376,7 @@ func (w *world) newTeam(opts ...option) *Team {
 	close(first)
 	cfg := Config{
 		Team: w.team, Seat: w.seat, Root: w.root, Run: runID(w.t, linkRun), Engine: w.eng, Ends: w.ends,
-		Clock: w.clk, Watcher: w.watch, FirstSessionStart: first, Log: w.log,
+		Clock: w.clk, Watcher: w.watch, FirstSessionStart: first, Log: w.log, RoomSeatLocked: true,
 		Jitter: func(time.Duration) time.Duration { return 0 },
 	}
 	for _, o := range opts {

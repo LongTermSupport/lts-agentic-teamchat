@@ -278,7 +278,7 @@ func TestDigestLineOfAQuestionNotPostedYet(t *testing.T) {
 	r.Rooms.Questions = ""
 	st := sendTeam{id: ops, roster: r, self: agent(ops, 1), anchors: proto.Anchors{Server: paths.ServerName(ops)}}
 	f.q.mu.Lock()
-	lines := digestLines(st, f.q.idx, nil, w.clk.WallMS())
+	lines := digestLines(st, f.q.idx, digestDest{}, nil, w.clk.WallMS())
 	f.q.mu.Unlock()
 	if len(lines) != 1 || lines[0].text != "❓ Q1 (1m): Which licence for the docs? (not posted yet)" {
 		t.Errorf("the line of a question with no thread = %+v", lines)
@@ -318,13 +318,13 @@ func TestDigestPartsAtTheBoundary(t *testing.T) {
 	const head, tail = "**Waiting on you: 2 questions", "**"
 	fill := proto.MaxReportBody - len(head+tail) - 3 - len(digestAsk) - 700
 	exact := digestLinesOf(700, fill)
-	parts, err := digestParts(ops, exact)
+	parts, err := digestParts(ops, exact, proto.MaxReportBody)
 	check(t, err)
 	if len(parts) != 1 || len(parts[0]) != proto.MaxReportBody || parts[0] != head+tail+"\n"+exact[0].text+"\n"+exact[1].text+"\n"+digestAsk {
 		t.Fatalf("a digest of exactly the limit = %d parts, %q", len(parts), parts)
 	}
 	over := digestLinesOf(700, fill+1)
-	parts, err = digestParts(ops, over)
+	parts, err = digestParts(ops, over, proto.MaxReportBody)
 	check(t, err)
 	want := []string{
 		head + " (1/2)" + tail + "\n" + over[0].text + "\n" + digestAsk,
@@ -338,7 +338,7 @@ func TestDigestPartsAtTheBoundary(t *testing.T) {
 			t.Errorf("a part of %d bytes is over the limit", len(p))
 		}
 	}
-	_, err = digestParts(ops, digestLinesOf(10, proto.MaxReportBody))
+	_, err = digestParts(ops, digestLinesOf(10, proto.MaxReportBody), proto.MaxReportBody)
 	xe, ok := errors.AsType[*exits.Error](err)
 	if !ok || xe.Code != exits.CodeBody || !strings.Contains(xe.Message, "Q2") || !strings.Contains(xe.Message, "teamchat retitle") {
 		t.Fatalf("a line no part can hold = %v, want 10 body naming Q2 and the fix", err)
@@ -468,7 +468,7 @@ func TestDigestTheSendRateCannotTakeIsRefusedBeforeAnyPart(t *testing.T) {
 	d := w.q(wire.OpQuestions, wire.QuestionsArgs{Digest: true}, nil)
 	refusedCode(t, "a digest the send rate cannot take", d.d, exits.CodeRate)
 	msg := d.d.Error.Message
-	if !strings.Contains(msg, "2 reports") || !strings.Contains(msg, "allows 1 now") || !strings.Contains(msg, "run it again in 3 seconds") || len(f.notices.sent()) != 0 {
+	if !strings.Contains(msg, "2 parts") || !strings.Contains(msg, "allows 1 now") || !strings.Contains(msg, "run it again in 3 seconds") || len(f.notices.sent()) != 0 {
 		t.Errorf("the refusal = %q, sends %d", msg, len(f.notices.sent()))
 	}
 	if g := w.store(ops).Outbox.Gate; g.Credit != 60_000 || len(w.store(ops).Outbox.Reports) != 0 {

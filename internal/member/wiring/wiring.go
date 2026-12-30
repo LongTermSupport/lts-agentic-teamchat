@@ -6,6 +6,7 @@ package wiring
 import (
 	"context"
 	"errors"
+	"os"
 	"sync"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/brief"
@@ -14,10 +15,12 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/hook"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/keeper"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/link"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/roommcp"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/statusline"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/teamsync"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/tlsverb"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/toolguard"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/whoami"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/work"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
@@ -45,6 +48,7 @@ func Verbs() map[string]cli.RunFunc {
 		"tls":               tlsverb.Main,
 		"work":              work.Main,
 		"brief":             brief.Main,
+		"room-mcp":          roommcp.Main,
 	}
 	for _, name := range clientVerbs {
 		v[name] = client.Main(name)
@@ -76,6 +80,7 @@ func teamsyncConfig(c engine.TeamConfig, w teamsync.Watcher) teamsync.Config {
 		Clock: c.Clock, Watcher: w, RemovedUserIDs: c.RemovedUserIDs, Plain: c.Plain,
 		FirstSessionStart: c.FirstSessionStart, Log: c.Log, Receipts: c.Receipts, Forge: c.Forge,
 		Builder: teamsync.NewBuilder(), Verdict: c.Verdict,
+		RoomSeatLocked: os.Getenv(toolguard.LockEnv) != "",
 	}
 }
 
