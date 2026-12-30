@@ -60,7 +60,7 @@ func TestSeatRemoveRefusesTheCoordinator(t *testing.T) {
 	for _, more := range [][]string{nil, {"--for-ever"}} {
 		args := append([]string{"seat", "remove", "--team", "alpha", "--handle", coord}, more...)
 		got := w.verb("", args...)
-		if got.code != ExitRefused || !strings.Contains(got.stderr, "is the coordinator") || got.stdout != "" {
+		if got.code != ExitRefused || !strings.Contains(got.stderr, "is the coordinator") || !strings.Contains(got.stdout, `"class":"refused"`) {
 			t.Errorf("%v: %+v, want 70", args, got)
 		}
 	}
