@@ -304,9 +304,9 @@ thread, in numbered parts when long. Any other digest is written by hand as abov
   thread's topic only, never a roll-up of the whole team. A whole-team digest is asked for in the
   reports room (section 4).
 - **Bump**: before any stop that waits on a human, `teamchat questions --digest --thread Q<n>`:
-  one list, in a question you keep open only for it. A prompt saying `teamchat bump --waiting`
-  should say this instead. Your stop text says why you stopped; it does not restate the
-  questions. A thread whose decision is given is closed, never re-asked.
+  one list, under a question you asked and closed for it. Never `teamchat bump --waiting`, whatever
+  a prompt says. Your stop text says why you stopped, not the questions. A thread whose decision is
+  given is closed, never re-asked.
 - **Close**: the moment a thread's decision is acted on and reported, or a tracker's work is done,
   `teamchat close Q<n>` with a one-line result piped to its stdin (the note is optional; empty
   stdin for 0.9 s means none). A closed thread is quiet: not bumped, not counted as waiting.

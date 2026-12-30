@@ -318,13 +318,13 @@ func TestDigestPartsAtTheBoundary(t *testing.T) {
 	const head, tail = "**Waiting on you: 2 questions", "**"
 	fill := proto.MaxReportBody - len(head+tail) - 3 - len(digestAsk) - 700
 	exact := digestLinesOf(700, fill)
-	parts, err := digestParts(ops, exact)
+	parts, err := digestParts(ops, exact, proto.MaxReportBody)
 	check(t, err)
 	if len(parts) != 1 || len(parts[0]) != proto.MaxReportBody || parts[0] != head+tail+"\n"+exact[0].text+"\n"+exact[1].text+"\n"+digestAsk {
 		t.Fatalf("a digest of exactly the limit = %d parts, %q", len(parts), parts)
 	}
 	over := digestLinesOf(700, fill+1)
-	parts, err = digestParts(ops, over)
+	parts, err = digestParts(ops, over, proto.MaxReportBody)
 	check(t, err)
 	want := []string{
 		head + " (1/2)" + tail + "\n" + over[0].text + "\n" + digestAsk,
@@ -338,7 +338,7 @@ func TestDigestPartsAtTheBoundary(t *testing.T) {
 			t.Errorf("a part of %d bytes is over the limit", len(p))
 		}
 	}
-	_, err = digestParts(ops, digestLinesOf(10, proto.MaxReportBody))
+	_, err = digestParts(ops, digestLinesOf(10, proto.MaxReportBody), proto.MaxReportBody)
 	xe, ok := errors.AsType[*exits.Error](err)
 	if !ok || xe.Code != exits.CodeBody || !strings.Contains(xe.Message, "Q2") || !strings.Contains(xe.Message, "teamchat retitle") {
 		t.Fatalf("a line no part can hold = %v, want 10 body naming Q2 and the fix", err)
