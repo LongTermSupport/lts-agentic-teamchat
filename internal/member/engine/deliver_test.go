@@ -821,7 +821,8 @@ func TestAFailedSlotIsNotShown(t *testing.T) {
 	}
 }
 
-// A failed slot that is not a HUMAN one sends nothing, and still leaves pending.
+// A failed slot that is not a HUMAN one leaves pending, and the session is told only that it
+// was not given (issue 41).
 func TestAFailedAgentSlotIsDropped(t *testing.T) {
 	dw := newDeliveryWorld(t, state.DeliverySocket)
 	a := tid(t, "alpha")
@@ -831,11 +832,13 @@ func TestAFailedAgentSlotIsDropped(t *testing.T) {
 	bad.Verdict.Content.Relation.InReplyTo = "not an event id"
 	dw.persist(a, bad)
 	dw.facts(false)
-	dw.until(func() bool { return len(dw.e.teams[a].store.Pending) == 0 })
-	dw.settle()
-	if n := dw.dial.dialCount(); n != 0 {
-		t.Fatalf("%d dials for a delivery with nothing to show", n)
+	// The drop took the delivery's turn, so the line goes at the next one.
+	dw.advance(paceWait)
+	ev := dw.next()
+	if want := "\nnot given: '" + evID(1) + "' from "; !strings.Contains(ev.text, want) || !strings.Contains(ev.text, "(render)") {
+		t.Fatalf("the delivery: %q", ev.text)
 	}
+	dw.until(func() bool { return len(dw.e.teams[a].store.Pending) == 0 })
 	if u := dw.unusableSeen(); len(u) != 1 || u[0].Render != 1 {
 		t.Fatalf("unusable counts told: %+v", u)
 	}

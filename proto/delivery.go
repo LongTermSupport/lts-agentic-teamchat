@@ -158,6 +158,7 @@ type Delivery struct {
 	Answered    []Answered
 	HeldBack    []HeldBack
 	ForgeHolds  []ForgeHold
+	NotGiven    []NotGiven
 	NotShown    []string
 	NoReceipt   []NoReceipt
 	MailWaiting []MailWaiting
@@ -169,7 +170,7 @@ type Delivery struct {
 	// GapSinceMS and GapUntilMS are the times between which a gap's messages were sent, when
 	// known (both 0 when not): the gap line names the window read over them.
 	GapSinceMS, GapUntilMS int64
-	// Summarised gives each kind of answered, held back, forge held and not shown as its summary line
+	// Summarised gives each kind of trailing fact with a summary line as that line
 	// alone. Fit sets it when the facts crowd out the first entry; it is part of the delivery,
 	// so a delivery stored by its fields renders the same text again.
 	Summarised bool
@@ -450,6 +451,11 @@ func (d Delivery) trailingLines() ([]string, error) {
 		return nil, err
 	}
 	out = append(out, forge...)
+	notGiven, err := d.notGivenLines(shown)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, notGiven...)
 	for i, id := range d.NotShown {
 		if i == shown {
 			out = append(out, "not shown: "+strconv.Itoa(len(d.NotShown)-i)+" more; see "+history)

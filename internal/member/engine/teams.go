@@ -41,6 +41,9 @@ type held struct {
 	userID  string
 	anchors proto.Anchors
 	content map[string]proto.Verdict
+	// sinceWall is when the team was taken up, on the wall clock: a message refused before it is
+	// not named to the session.
+	sinceWall int64
 	// images are the outcomes of the images fetched for delivery, by event id (issue 151): kept
 	// from the fetch until the item is delivered or forgotten.
 	images map[string]imageOutcome
@@ -156,7 +159,7 @@ func (e *Engine) Add(ctx context.Context, t paths.TeamID, l *lock.SeatLock, remo
 		return errors.Join(fmt.Errorf("engine: the seat lock is not team %s's", t), l.Close())
 	}
 	h := &held{
-		id: t, duty: d, lock: l, content: map[string]proto.Verdict{}, images: map[string]imageOutcome{}, answers: map[string][]answerNote{}, stopped: make(chan struct{}),
+		id: t, duty: d, lock: l, sinceWall: e.cfg.Clock.WallMS(), content: map[string]proto.Verdict{}, images: map[string]imageOutcome{}, answers: map[string][]answerNote{}, stopped: make(chan struct{}),
 		poke: make(chan struct{}, 1), waiting: map[string]chan sendResult{}, contact: make(chan struct{}),
 	}
 	var addErr error

@@ -277,7 +277,7 @@ func TestWarnFactsAreTaken(t *testing.T) {
 	if at, has := d.factsAt("", false); !has || at != 0 {
 		t.Fatalf("factsAt = %v, %t; want due now", at, has)
 	}
-	taken := d.take("", namer{}, nil)
+	taken := d.take("", namer{}, nil, nil)
 	if !slices.Equal(taken.facts.NoReceipt, []proto.NoReceipt{first}) {
 		t.Fatalf("take = %+v", taken.facts.NoReceipt)
 	}
