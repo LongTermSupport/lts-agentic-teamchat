@@ -94,8 +94,8 @@ func toLink(e cli.Env, d deps, args wire.HookArgs) hooktext.Answer {
 	return deny(denyNoVerdict)
 }
 
-// denyNoVerdict is the reason a marked liaison's call is denied when the link gives no verdict.
-const denyNoVerdict = "teamchat's tool guard refuses this call: the seat is a liaison and the link gave no verdict, so nothing is allowed until it does"
+// denyNoVerdict is the reason a marked seat's call is denied when the link gives no verdict.
+const denyNoVerdict = "teamchat's tool guard refuses this call: the seat is a liaison or a room seat and the link gave no verdict, so nothing is allowed until it does"
 
 // text is the string a field holds, "" when it is absent.
 func text(s *string) string {

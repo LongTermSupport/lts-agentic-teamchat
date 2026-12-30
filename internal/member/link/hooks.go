@@ -59,8 +59,9 @@ func isHookOp(op string) bool {
 // verdict on the call for each team the session holds a role in, from the engine's view as it is
 // now (the roster's liaison read at this call, never kept). Any team's refusal refuses the call, as
 // Claude Code's deny with the rule's name; no refusal is {}. A team whose role is not known yet
-// holds no role to judge by. A call that names no tool, or that the guard cannot judge, is
-// refused for a liaison, never passed. The op records nothing.
+// holds no role to judge by, unless the seat is its room seat. A call that names no tool, or that
+// the guard cannot judge, is refused for a liaison or the room seat, never passed. The op records
+// nothing.
 func (l *link) preToolUse(ctx context.Context, a wire.HookArgs) hookReply {
 	l.toolHook()
 	v, err := l.eng.HookView(ctx)
@@ -80,24 +81,24 @@ func (l *link) preToolUse(ctx context.Context, a wire.HookArgs) hookReply {
 	return reply
 }
 
-// judgeCall is the guard's answer to the call over the teams' roles. A seat marked a liaison whose
-// role no team has told yet (unknownLiaison) is refused every call: it cannot be judged, and it is
-// not let through (issue 147).
-func (l *link) judgeCall(v engine.HookView, tool, command string, unknownLiaison bool) hookReply {
-	if unknownLiaison {
-		return answered(hooktext.Deny("teamchat's tool guard refuses this call: the seat is marked a liaison and its role is not known yet"))
+// judgeCall is the guard's answer to the call over the teams' roles. A seat marked guarded (a
+// liaison or a room seat) that no team says is one now, its role not told yet (unknownGuarded), is
+// refused every call: it cannot be judged, and it is not let through (issue 147).
+func (l *link) judgeCall(v engine.HookView, tool, command string, unknownGuarded bool) hookReply {
+	if unknownGuarded {
+		return answered(hooktext.Deny("teamchat's tool guard refuses this call: the seat is marked a liaison or a room seat and its role is not known yet"))
 	}
 	for _, t := range v.Teams {
-		if t.Role == "" {
+		if t.Role == "" && !t.RoomSeatLocked {
 			continue
 		}
-		if tool == "" && teamroles.IsLiaison(t.Role) {
-			return answered(hooktext.Deny("toolguard: the call names no tool, so a liaison's call cannot be judged"))
+		if tool == "" && (t.RoomSeatLocked || teamroles.IsLiaison(t.Role)) {
+			return answered(hooktext.Deny("toolguard: the call names no tool, so a liaison's or a room seat's call cannot be judged"))
 		}
 		if tool == "" {
 			continue
 		}
-		verdict, err := toolguard.Decide(toolguard.Input{Role: t.Role, Tool: tool, Command: command, LiaisonActive: t.LiaisonActive})
+		verdict, err := toolguard.Decide(toolguard.Input{Role: t.Role, Tool: tool, Command: command, LiaisonActive: t.LiaisonActive, RoomSeat: t.RoomSeatLocked})
 		switch {
 		case err != nil:
 			return answered(hooktext.Deny(err.Error()))
@@ -108,14 +109,16 @@ func (l *link) judgeCall(v engine.HookView, tool, command string, unknownLiaison
 	return answered(hooktext.Empty())
 }
 
-// liaisonMark keeps the run's liaison mark in step with the teams' roles and says what it holds
-// (issue 147): the mark is written once a team's role for the seat is liaison, kept while any
-// team's role is still unknown, and cleared once every role is known and none is liaison. marked is
-// whether the mark is there after this call, and liaison whether a team's role is liaison now.
+// liaisonMark keeps the run's guard mark in step with the teams' roles and says what it holds
+// (issue 147): the mark is written once the seat is a team's liaison or room seat, kept while any
+// team's role is still unknown, and cleared once every role is known and it is neither. marked is
+// whether the mark is there after this call, and liaison whether the seat is one of the two now.
 func (l *link) liaisonMark(v engine.HookView) (marked, liaison bool, err error) {
 	unknown := len(v.Teams) == 0
 	for _, t := range v.Teams {
 		switch {
+		case t.RoomSeatLocked:
+			liaison = true
 		case t.Role == "":
 			unknown = true
 		case teamroles.IsLiaison(t.Role):

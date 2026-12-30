@@ -136,7 +136,7 @@ func hookTeam(h *held, live bool) HookTeam {
 	ht := HookTeam{
 		Team: h.id, Handle: r.Handle, Role: r.Role, Coordinator: r.Coordinator, Description: r.Description, Current: r.Current,
 		Down: h.health.Down, LiaisonActive: liaisonActive(h), StandingFor: r.StandingFor, Returning: r.Returning, Fenced: r.Fenced,
-		RoomSeat: r.RoomSeat,
+		RoomSeat: r.RoomSeat, RoomSeatLocked: r.RoomSeat || h.kind() == proto.KindRoomSeat,
 	}
 	if f, ok := failures[h.health.Stopped]; ok {
 		ht.Failed = &f
