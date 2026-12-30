@@ -16,7 +16,8 @@ import (
 )
 
 const (
-	msgDigestLine   exits.Template = "{}'s line in the digest is {} bytes, more than one report can hold beside the digest's headline; shorten its headline with teamchat retitle"
+	msgDigestOpen   exits.Template = "{} is open, so it counts as waiting; close it with teamchat close {}, then post the list under it"
+	msgDigestLine   exits.Template = "{}'s line in the digest is {} bytes, more than one part can hold beside the digest's headline; shorten its headline with teamchat retitle"
 	msgDigestParts  exits.Template = "the digest of team {} is {} reports, more than the {} a team allows in an hour; close the questions that no longer wait, then run it again"
 	msgDigestNoRoom exits.Template = "the digest of team {} is {} reports and the hour's report allowance has {} left; nothing was posted; run it again in {} seconds"
 	msgDigestBurst  exits.Template = "the digest of team {} is {} parts, more than the {} sends the team's send_burst allows at once; close the questions that no longer wait, then run it again"
@@ -52,9 +53,23 @@ func (to digestDest) compose(x *proto.QuestionIndex) func(string) composeFunc {
 				return c.Report(text)
 			}
 			c.Questions = x
-			return c.Thread(proto.ThreadPost{N: to.thread, Text: text})
+			return c.Thread(to.post(text))
 		}
 	}
+}
+
+// post is the list as a thread post: a note that notifies, so it mentions the humans and makes
+// nothing wait.
+func (to digestDest) post(text string) proto.ThreadPost {
+	return proto.ThreadPost{N: to.thread, Text: text, Note: true, Notify: true}
+}
+
+// limit is the longest body of one part.
+func (to digestDest) limit() int {
+	if to.thread > 0 {
+		return proto.MaxThreadBody
+	}
+	return proto.MaxReportBody
 }
 
 // waiting are the waiting questions the digest lists.
@@ -104,8 +119,8 @@ func (e *Engine) digest(ctx context.Context, flag *paths.TeamID, to digestDest, 
 		switch {
 		case !ok || q.Redacted():
 			return doneOf(exits.New(exits.CodeNotFound, &st.id, msgQNotKept, exits.Team(st.id), name))
-		case q.Closed:
-			return doneOf(exits.New(exits.CodeUsage, &st.id, msgQClosed, name))
+		case !q.Closed:
+			return doneOf(exits.New(exits.CodeUsage, &st.id, msgDigestOpen, name, name))
 		}
 	}
 	empty := slices.DeleteFunc(emptyThreads(st, x, store), func(n int64) bool { return n == to.thread })
@@ -151,7 +166,7 @@ func (e *Engine) digest(ctx context.Context, flag *paths.TeamID, to digestDest, 
 // post, and answers its sent record.
 func (e *Engine) postList(ctx context.Context, st sendTeam, n int64, text string, out RecordWriter) wire.Done {
 	s, _, err := e.qpost(ctx, st, state.SendThread, false, func(c proto.Composer, _ team.QuestionsView) (proto.Outgoing, error) {
-		return c.Thread(proto.ThreadPost{N: n, Text: text})
+		return c.Thread(digestDest{thread: n}.post(text))
 	})
 	if err != nil {
 		return doneOf(err)
@@ -170,7 +185,7 @@ func (e *Engine) digestPosted(ctx context.Context, st sendTeam, x *proto.Questio
 	if err != nil {
 		return nil, doneOf(err)
 	}
-	posted, err := digestParts(st.id, digestLines(st, x, to, links, now))
+	posted, err := digestParts(st.id, digestLines(st, x, to, links, now), to.limit())
 	if err != nil {
 		return nil, doneOf(err)
 	}
@@ -196,7 +211,7 @@ func digestPartsFor(st sendTeam, x *proto.QuestionIndex, to digestDest, empty []
 		if len(lines) == 0 {
 			return nil, nil
 		}
-		return digestParts(st.id, lines)
+		return digestParts(st.id, lines, to.limit())
 	}
 }
 
@@ -432,16 +447,16 @@ func digestReport(head string, lines []string) string {
 // fit a report's body, else numbered parts ("1/N" in the headline), each filled with whole lines
 // in order to the limit. A line no part can hold is refused, 10 body naming its question: a line
 // is never cut and a question never dropped.
-func digestParts(t paths.TeamID, lines []digestLine) ([]string, error) {
+func digestParts(t paths.TeamID, lines []digestLine, limit int) ([]string, error) {
 	texts := make([]string, 0, len(lines))
 	for _, l := range lines {
 		texts = append(texts, l.text)
 	}
-	if whole := digestReport(digestHead(len(lines), ""), texts); len(whole) <= proto.MaxReportBody {
+	if whole := digestReport(digestHead(len(lines), ""), texts); len(whole) <= limit {
 		return []string{whole}, nil
 	}
 	widest := digestHead(len(lines), fmt.Sprintf(digestPartSuffix, len(lines), len(lines)))
-	room := proto.MaxReportBody - len(widest) - len("\n"+digestAsk)
+	room := limit - len(widest) - len("\n"+digestAsk)
 	var (
 		groups [][]string
 		size   int
