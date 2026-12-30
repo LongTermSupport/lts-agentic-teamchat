@@ -33,9 +33,9 @@ const maxCommand = wire.MaxHookStdin
 // other call is put to the link, which holds the seat's role and its team's roster and answers with
 // the tool guard's verdict (Plan 00004 Task 4.1): its line is printed as it is. With no runtime the
 // call is allowed ({}), as every hook's exit is 0 (OF1). With a link that gives no verdict, the
-// call is denied for a seat the link has marked a liaison and allowed for any other (toLink). A
-// payload that cannot be read is sent to the
-// link as unusable, which refuses it for a liaison and passes it for any other seat.
+// call is denied for a seat the link has marked a liaison or a room seat and allowed for any other
+// (toLink). A payload that cannot be read is sent to the link as unusable, which refuses it for a
+// liaison or a room seat and passes it for any other seat.
 func preToolUse(e cli.Env, d deps) hooktext.Answer {
 	if e.Stdin == nil {
 		return hooktext.Empty()
