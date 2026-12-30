@@ -468,7 +468,7 @@ func TestDigestTheSendRateCannotTakeIsRefusedBeforeAnyPart(t *testing.T) {
 	d := w.q(wire.OpQuestions, wire.QuestionsArgs{Digest: true}, nil)
 	refusedCode(t, "a digest the send rate cannot take", d.d, exits.CodeRate)
 	msg := d.d.Error.Message
-	if !strings.Contains(msg, "2 reports") || !strings.Contains(msg, "allows 1 now") || !strings.Contains(msg, "run it again in 3 seconds") || len(f.notices.sent()) != 0 {
+	if !strings.Contains(msg, "2 parts") || !strings.Contains(msg, "allows 1 now") || !strings.Contains(msg, "run it again in 3 seconds") || len(f.notices.sent()) != 0 {
 		t.Errorf("the refusal = %q, sends %d", msg, len(f.notices.sent()))
 	}
 	if g := w.store(ops).Outbox.Gate; g.Credit != 60_000 || len(w.store(ops).Outbox.Reports) != 0 {
