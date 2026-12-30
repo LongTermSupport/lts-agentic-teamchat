@@ -347,6 +347,7 @@ func TestMemberRefusals(t *testing.T) {
 		{"reissue parked", on(OpMemberReissue, "myrepo.2+desk.podman"), "parked"},
 		{"retire retired", on(OpMemberRetire, "myrepo.5+desk.podman"), "retired"},
 		{"retire the declared coordinator", on(OpMemberRetire, coord), "coordinator"},
+		{"park the declared coordinator", on(OpMemberPark, coord), "coordinator"},
 		{"set unknown", on(OpMemberSet, third), "not a member"},
 		{"unknown op", MemberRequest{Op: "member.fly", Handle: other}, "member.fly"},
 	}

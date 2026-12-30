@@ -184,12 +184,6 @@ func failWith(e Env, err error) term.ExitCode {
 // the status record, and one JSON document on stdout (answerIssued: on the secret screen when
 // it carries an issued credential and stdout is a terminal).
 func memberVerb(op string) func(context.Context, Env, []string) term.ExitCode {
-	return guardedMemberVerb(op, nil)
-}
-
-// guardedMemberVerb is memberVerb with a check of the request under the team lock: what guard
-// refuses is not run. guard is nil for none.
-func guardedMemberVerb(op string, guard func(*System, paths.TeamID) error) func(context.Context, Env, []string) term.ExitCode {
 	return func(ctx context.Context, e Env, args []string) term.ExitCode {
 		sys, code := e.system()
 		if code != term.ExitOK {
@@ -203,13 +197,7 @@ func guardedMemberVerb(op string, guard func(*System, paths.TeamID) error) func(
 		if err != nil {
 			return failWith(e, err)
 		}
-		var w work
-		if guard != nil {
-			err = guard(sys, team)
-		}
-		if err == nil {
-			w, err = memberWork(ctx, sys, op, team, opArgs, ReachURL)
-		}
+		w, err := memberWork(ctx, sys, op, team, opArgs, ReachURL)
 		err = errors.Join(err, lock.Release())
 		if w.doc != nil {
 			if code = answerIssued(ctx, e, w); code != term.ExitOK {
