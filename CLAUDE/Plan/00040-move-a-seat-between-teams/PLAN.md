@@ -51,11 +51,27 @@ Add and remove are built first; the move and the end date follow.
 - Not in the first form: the dry run, the end date and the note. The end date and the note need
   a new field in the roster record, and come with the step that acts on the date.
 
+## Where a seat's team is named
+
+Read from the code for Task 1.1.
+
+| Where                                     | What it holds                                                              | Written by                                   |
+| ----------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------- |
+| the team's homeserver                     | the account, on that team's server name, and its rooms                     | the member verbs, `team apply`               |
+| the team's `roster.json`                  | the member, its state and kind; the acting coordinator                     | the member verbs, `role apply`, `team apply` |
+| the team's status record                  | a row per member                                                           | the health tick and the verbs                |
+| the team's declaration                    | only a seat given a role, duty, model, nickname, mail part or an LXC entry | the owner, then approve and apply            |
+| the seat's store on the session's machine | its bundle and credential, work ledger, roster cache, under the team       | `seat place-issued`, the session             |
+| the session's desired file                | the seats the session holds, by team                                       | the launcher                                 |
+
+An account belongs to one team's server, so a move is a new account on the other team, not the
+same one carried across.
+
 ## Tasks
 
 ### Phase 1: the design
 
-- [ ] ⬜ **Task 1.1**: read and write down every place that names a seat's team, on the bus, in the
+- [x] ✅ **Task 1.1**: read and write down every place that names a seat's team, on the bus, in the
   declaration and in the session's records, each with the verb that writes it today.
 - [ ] ⬜ **Task 1.2**: the order of the steps, so that the seat is never able to act in both teams,
   and what each step leaves behind if the next one fails.
