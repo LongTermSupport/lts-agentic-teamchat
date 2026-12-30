@@ -198,15 +198,7 @@ func (d *deliveryState) take(stopped string, n namer, forge []proto.ForgeHold, n
 		t.forge = append(t.forge, f.ID)
 		t.facts.ForgeHolds = append(t.facts.ForgeHolds, f)
 	}
-	for _, x := range notGiven {
-		if x.From = n.from(x.From); !x.Renders() {
-			x.From = unnamedSender
-		}
-		t.notGiven = append(t.notGiven, x.ID)
-		if x.Renders() {
-			t.facts.NotGiven = append(t.facts.NotGiven, x)
-		}
-	}
+	t.name(notGiven, n)
 	if d.gap && !d.gapSpan.unknown {
 		t.facts.GapSinceMS, t.facts.GapUntilMS = d.gapSpan.sinceMS, d.gapSpan.untilMS
 	}
@@ -221,6 +213,20 @@ func (d *deliveryState) take(stopped string, n namer, forge []proto.ForgeHold, n
 		t.facts.Stopped, t.stopped = true, stopped
 	}
 	return t
+}
+
+// name puts the refused messages in the delivery, their senders named by n. One that renders
+// under no sender is counted told and left to `teamchat dropped`.
+func (t *told) name(notGiven []proto.NotGiven, n namer) {
+	for _, x := range notGiven {
+		if x.From = n.from(x.From); !x.Renders() {
+			x.From = unnamedSender
+		}
+		t.notGiven = append(t.notGiven, x.ID)
+		if x.Renders() {
+			t.facts.NotGiven = append(t.facts.NotGiven, x)
+		}
+	}
 }
 
 // sent takes out what a fully written delivery told; one of facts alone starts the minute.
