@@ -164,7 +164,7 @@ func (t *Team) roomOf(room string, a proto.Anchors, r proto.Roster) (string, err
 			return r.Rooms.Reports, nil
 		}
 	case proto.PurposeMailIn:
-		if r.Rooms.MailIn != "" && r.Comms.KindOf(a.Self) == proto.KindRoomSeat {
+		if r.Rooms.MailIn != "" && r.Comms.KindOf(a.Self) == proto.KindRoomSeat && t.cfg.RoomSeatLocked {
 			return r.Rooms.MailIn, nil
 		}
 	default:
@@ -486,6 +486,9 @@ func historyTo(m message, a proto.Anchors) ([]string, bool) {
 	return to, room || slices.Contains(ids, a.Self)
 }
 
+// errUnlocked refuses a read of mail-in by a seat its launcher did not lock.
+var errUnlocked = errors.New("the seat's launcher did not lock it, so mail-in is not read")
+
 // gone is err as a Refetch whose item can never be judged again.
 func gone(err error) error { return fmt.Errorf("%w: %w", team.ErrItemGone, err) }
 
@@ -512,6 +515,10 @@ func (t *Team) Refetch(ctx context.Context, room, id string) (proto.Verdict, err
 		return proto.Verdict{}, err
 	}
 	roomID, res, err := t.refetchRoom(room, s.a, s.roster)
+	// Not gone: the item stays pending for a run whose launcher locked the seat.
+	if errors.Is(err, errUnlocked) {
+		return proto.Verdict{}, err
+	}
 	if err != nil {
 		return proto.Verdict{}, gone(err)
 	}
@@ -571,19 +578,25 @@ func (t *Team) Refetch(ctx context.Context, room, id string) (proto.Verdict, err
 // that room's relations (a room's own, as the sync's): main, or the questions room the roster
 // names; any other room is refused.
 func (t *Team) refetchRoom(room string, a proto.Anchors, r proto.Roster) (string, *resolver, error) {
+	var res *resolver
+	switch room {
+	case proto.PurposeMain:
+		res = t.res
+	case proto.PurposeQuestions:
+		res = t.qres
+	case proto.PurposeMailIn:
+		if !t.cfg.RoomSeatLocked {
+			return "", nil, errUnlocked
+		}
+		res = t.mres
+	default:
+		return "", nil, exits.New(exits.CodeUsage, &t.cfg.Team, notARoom, exits.Name(room))
+	}
 	id, err := t.roomOf(room, a, r)
 	if err != nil {
 		return "", nil, err
 	}
-	switch room {
-	case proto.PurposeMain:
-		return id, t.res, nil
-	case proto.PurposeQuestions:
-		return id, t.qres, nil
-	case proto.PurposeMailIn:
-		return id, t.mres, nil
-	}
-	return "", nil, exits.New(exits.CodeUsage, &t.cfg.Team, notARoom, exits.Name(room))
+	return id, res, nil
 }
 
 // Notices is the team's matrix calls for the ends; it works before Run and after it returns.
@@ -615,6 +628,9 @@ func (n notices) Messages(ctx context.Context, roomID string, req matrix.Message
 }
 
 func (n notices) GetEvent(ctx context.Context, roomID, eventID string) (json.RawMessage, error) {
+	if r, ok := n.t.Roster(); ok && !n.t.cfg.RoomSeatLocked && roomID == r.Rooms.MailIn {
+		return nil, errUnlocked
+	}
 	c, _, err := n.t.current()
 	if err != nil {
 		return nil, err

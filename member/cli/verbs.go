@@ -371,6 +371,7 @@ var table = []Verb{
 			"(new, approval-needed, refused) and carries no words of its own; refused for any member that is not the room seat, " +
 			"for an event the team's reader account did not post in mail-in, and for an event already noticed",
 	},
+	{Name: "room-mcp", Does: "the comms room seat's MCP server on stdin and stdout, offering the mail notice as its one tool; started by the seat's launcher"},
 	{
 		Name: "media", Team: TeamOne, Agent: true, Args: []Arg{eventArg},
 		Flags: []Flag{{Name: "room", Value: "main|questions", check: checkRoom}, {Name: "out", Value: "PATH"}},

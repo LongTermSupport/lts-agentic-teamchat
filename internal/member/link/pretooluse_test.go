@@ -159,3 +159,24 @@ func TestPreToolUseNoTool(t *testing.T) {
 		t.Fatalf("a liaison: %s", got)
 	}
 }
+
+// Plan 00024 Task 1.6: the seat the roster names room seat is refused every tool but the notice's,
+// is marked, and stays refused while its role is not known.
+func TestPreToolUseLocksTheRoomSeat(t *testing.T) {
+	a := tid(t, "alpha")
+	w := newHookWorld(t, a)
+	w.link().eng.SetHealth(a, team.Health{Role: proto.RoleWorker, Verified: true})
+	w.team(a).notices.setRoster(proto.Roster{Comms: proto.Comms{RoomSeat: agent(a)}})
+	for _, tool := range []string{"Read", "Bash"} {
+		if got := w.preToolUse(tool, ""); !strings.HasPrefix(got, denyPrefix) || !strings.Contains(got, toolguard.RuleRoomSeatTool) {
+			t.Fatalf("%s: answered %s", tool, got)
+		}
+	}
+	if got := w.preToolUse(toolguard.NoticeTool, ""); got != "{}" || !w.marked() {
+		t.Fatalf("the notice tool: %s, marked %v", got, w.marked())
+	}
+	unreadable := wire.HookArgs{Payload: wire.PayloadUnusable, Unusable: new(wire.UnusableJSON), UnusableBytes: new(int64(3))}
+	if got := w.hookWith(wire.OpHookPreToolUse, unreadable); !strings.HasPrefix(got, denyPrefix) {
+		t.Fatalf("a call naming no tool: %s", got)
+	}
+}

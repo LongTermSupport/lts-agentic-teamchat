@@ -74,7 +74,7 @@ has a stated reason, and a test holds the set:
 
 What it may say in the rooms it is in is not a room's membership but the member kit's command
 rule: it posts only closed-form values, has no `say` or direct message to another seat, and its
-tool list is named when the seat is built. The kit's engine refuses every other op (Task 1.6).
+one tool is `mail_notice` of `teamchat room-mcp`, held by the kit's tool guard. The kit's engine refuses every other op (Task 1.6).
 
 ## The declaration, and a refusal after approval
 
