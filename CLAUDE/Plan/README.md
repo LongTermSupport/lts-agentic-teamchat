@@ -42,8 +42,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00019-host-side-notice-verb](00019-host-side-notice-verb/PLAN.md) — Not Started: design note for a host-only `teamchat notice` verb: a fact from a host process, never an instruction (issue 132)
 
-- [00021-landing-command](00021-landing-command/PLAN.md) — In Progress: one Go command in the qa module that reads a landing's checks by the merge's own sha and refuses a reused branch name (issue 139)
-
 - [00022-a-queued-post-is-not-a-settled-one](00022-a-queued-post-is-not-a-settled-one/PLAN.md) — In Progress: a retry of a close or reopen whose post is still queued answers queued, never settled (issue 98)
 
 - [00024-teamchat-email-channel](00024-teamchat-email-channel/PLAN.md) — In Progress: design draft for a team address and shared inboxes, mail as data never instruction, with a sourced prompt-injection defence and the questions for the mail side
@@ -65,6 +63,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 - [00037-lock-held-across-a-wait-in-tests](00037-lock-held-across-a-wait-in-tests/PLAN.md) — In Progress: a test that holds a lock across a wait is a QA failure, with the rule, its two fixes and the one hang left open
 
 ## Completed Plans
+
+- [00021-landing-command](Completed/00021-landing-command/PLAN.md) — Complete: one Go command in the qa module that reads a landing's checks by the merge's own sha and refuses a reused branch name (issue 139)
 
 - [00042-a-receipt-posted-before-its-send-is-recorded-is-read](Completed/00042-a-receipt-posted-before-its-send-is-recorded-is-read/PLAN.md) — Complete: a send's receipts are read from a margin before its record (issue 83)
 
@@ -93,6 +93,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 ## Statistics
 
 - **Total**: 36
-- **Active**: 25
-- **Completed**: 10
+- **Active**: 24
+- **Completed**: 11
 - **Cancelled**: 1
