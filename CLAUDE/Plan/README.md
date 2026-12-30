@@ -10,7 +10,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Active Plans
 
-- [00040-move-a-seat-between-teams](00040-move-a-seat-between-teams/PLAN.md) — Not Started: one verb and process to move a seat from one team to another, with a dry run first
+- [00040-move-a-seat-between-teams](00040-move-a-seat-between-teams/PLAN.md) — In Progress: one command to add or remove a seat, then one to move it between teams, with a dry run
 
 - [00001-teamchat-extraction](00001-teamchat-extraction/PLAN.md) — In Progress: receive teamchat from fedora-desktop, gates, v0.1.0 release, consumers
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -129,6 +130,7 @@ func rootRuns() map[string]func(context.Context, Env, []string) term.ExitCode {
 	for _, op := range []string{apply.OpMemberAdd, apply.OpMemberReturn, apply.OpMemberReissue, apply.OpMemberPark, apply.OpMemberRetire, apply.OpMemberSet} {
 		runs["member "+strings.TrimPrefix(op, "member.")] = memberVerb(op)
 	}
+	maps.Copy(runs, seatVerbs())
 	return runs
 }
 
@@ -182,6 +184,12 @@ func failWith(e Env, err error) term.ExitCode {
 // the status record, and one JSON document on stdout (answerIssued: on the secret screen when
 // it carries an issued credential and stdout is a terminal).
 func memberVerb(op string) func(context.Context, Env, []string) term.ExitCode {
+	return guardedMemberVerb(op, nil)
+}
+
+// guardedMemberVerb is memberVerb with a check of the request under the team lock: what guard
+// refuses is not run. guard is nil for none.
+func guardedMemberVerb(op string, guard func(*System, paths.TeamID) error) func(context.Context, Env, []string) term.ExitCode {
 	return func(ctx context.Context, e Env, args []string) term.ExitCode {
 		sys, code := e.system()
 		if code != term.ExitOK {
@@ -195,7 +203,13 @@ func memberVerb(op string) func(context.Context, Env, []string) term.ExitCode {
 		if err != nil {
 			return failWith(e, err)
 		}
-		w, err := memberWork(ctx, sys, op, team, opArgs, ReachURL)
+		var w work
+		if guard != nil {
+			err = guard(sys, team)
+		}
+		if err == nil {
+			w, err = memberWork(ctx, sys, op, team, opArgs, ReachURL)
+		}
 		err = errors.Join(err, lock.Release())
 		if w.doc != nil {
 			if code = answerIssued(ctx, e, w); code != term.ExitOK {

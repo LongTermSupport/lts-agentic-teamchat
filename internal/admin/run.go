@@ -158,6 +158,8 @@ type verb struct {
 var helps = map[string]func() string{
 	"team rotate-ca": rotateHelp,
 	"restore-drill":  func() string { return drillHelp },
+	verbSeatAdd:      func() string { return seatAddHelp },
+	verbSeatRemove:   func() string { return seatRemoveHelp },
 }
 
 // usage is the verb's --help answer.
@@ -187,6 +189,7 @@ func buildTable() []verb {
 	group(ClassRoot, "team", "apply", "approve", "remove", "rotate-ca", "seal", "export", "import", "carry-check", "traffic", "policy")
 	group(ClassRoot, "member", "add", "return", "park", "retire", "reissue", "set", "serve", "list")
 	group(ClassRoot, "role", "apply")
+	group(ClassRoot, "seat", "add", "remove")
 	group(ClassRoot, "human", "password", "devices", "logout", "lock", "unlock")
 	group(ClassRoot, "redact")
 	group(ClassRoot, "backup")

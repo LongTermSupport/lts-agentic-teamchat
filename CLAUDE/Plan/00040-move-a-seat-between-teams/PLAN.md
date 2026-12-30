@@ -1,6 +1,6 @@
 # Plan 00040: move a seat between teams
 
-**Status**: Not Started
+**Status**: In Progress
 **Created**: 2026-12-30
 **Owner**: dev
 **Priority**: Medium
@@ -35,11 +35,44 @@ membership of one team is one command, with an optional end date or note.
 - A seat in two teams: that is membership, which exists already.
 - Moving a team's coordinator role (Plan 00009).
 
+## Design: add and remove
+
+Add and remove are built first; the move and the end date follow.
+
+- `teamchat-admin seat add` and `seat remove` run the member verbs with the other values filled
+  in, so they refuse, record, notify and answer as those do. The owner's page is
+  [docs/seats.md](../../../docs/seats.md).
+- Add: the next free seat, the kind of the prefix, a pool password, a seat that reads human text.
+- Remove parks, which `member return` undoes; `--for-ever` retires. Both refuse the
+  coordinator.
+- An ordinary seat is in no declaration, so neither needs one edited or approved.
+- A running session takes the change where its launcher writes it a desired file. The ccy
+  launcher does for a session launched as a member of a team; a session launched as no member
+  needs a relaunch.
+- Not in the first form: the dry run, the end date and the note. The end date and the note need
+  a new field in the roster record, and come with the step that acts on the date.
+
+## Where a seat's team is named
+
+Read from the code for Task 1.1.
+
+| Where                                     | What it holds                                                              | Written by                                   |
+| ----------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------- |
+| the team's homeserver                     | the account, on that team's server name, and its rooms                     | the member verbs, `team apply`               |
+| the team's `roster.json`                  | the member, its state and kind; the acting coordinator                     | the member verbs, `role apply`, `team apply` |
+| the team's status record                  | a row per member                                                           | the health tick and the verbs                |
+| the team's declaration                    | only a seat given a role, duty, model, nickname, mail part or an LXC entry | the owner, then approve and apply            |
+| the seat's store on the session's machine | its bundle and credential, work ledger, roster cache, under the team       | `seat place-issued`, the session             |
+| the session's desired file                | the seats the session holds, by team                                       | the launcher                                 |
+
+An account belongs to one team's server, so a move is a new account on the other team, not the
+same one carried across.
+
 ## Tasks
 
 ### Phase 1: the design
 
-- [ ] ⬜ **Task 1.1**: read and write down every place that names a seat's team, on the bus, in the
+- [x] ✅ **Task 1.1**: read and write down every place that names a seat's team, on the bus, in the
   declaration and in the session's records, each with the verb that writes it today.
 - [ ] ⬜ **Task 1.2**: the order of the steps, so that the seat is never able to act in both teams,
   and what each step leaves behind if the next one fails.

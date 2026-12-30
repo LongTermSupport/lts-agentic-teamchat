@@ -136,11 +136,13 @@ them, and one change on the LXC start path.
 
 ## Success Criteria
 
-- [ ] A coordinator's request for a declared seat of its team reaches the meta room and the host
+- [x] A coordinator's request for a declared seat of its team reaches the meta room and the host
   function judges it; a worker, a sub-agent, a self-target and another team's seat are each refused
   by name.
-- [ ] An LXC seat with no recorded conversation is not started fresh unless marked.
-- [ ] Every new test was seen red before its code; the go-qa gate is green.
+- [x] An LXC seat with no recorded conversation is not started fresh unless marked.
+- [ ] Every new test was seen red before its code; the go-qa gate is green. (The gate is green on
+  `main`. A red run is recorded in the journal for Tasks 3.2 and 4.3 only, and cannot be shown
+  after the fact for the others: closing the plan needs the owner to accept that.)
 
 ## Delivery & Milestones
 
