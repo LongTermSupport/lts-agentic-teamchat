@@ -10,8 +10,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Active Plans
 
-- [00041-tell-a-recipient-of-a-message-it-was-not-given](00041-tell-a-recipient-of-a-message-it-was-not-given/PLAN.md) — In Progress: a delivery names a message the session was not given
-
 - [00040-move-a-seat-between-teams](00040-move-a-seat-between-teams/PLAN.md) — In Progress: one command to add or remove a seat, then one to move it between teams, with a dry run
 
 - [00001-teamchat-extraction](00001-teamchat-extraction/PLAN.md) — In Progress: receive teamchat from fedora-desktop, gates, v0.1.0 release, consumers
@@ -68,6 +66,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Completed Plans
 
+- [00041-tell-a-recipient-of-a-message-it-was-not-given](Completed/00041-tell-a-recipient-of-a-message-it-was-not-given/PLAN.md) — Complete: a delivery names a message the session was not given (issue 41)
+
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
 
 - [00012-start-up-steps-are-retried-or-surfaced](Completed/00012-start-up-steps-are-retried-or-surfaced/PLAN.md) — Complete: a start-up step that fails is shown as a seat hold or ends the link, never only logged (issue 112)
@@ -90,7 +90,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Statistics
 
-- **Total**: 34
+- **Total**: 35
 - **Active**: 25
-- **Completed**: 8
+- **Completed**: 9
 - **Cancelled**: 1

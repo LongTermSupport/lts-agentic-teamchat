@@ -1,6 +1,6 @@
 # Plan 00041: tell a recipient of a message it was not given
 
-**Status**: In Progress
+**Status**: Complete (866d0764)
 **Created**: 2026-12-30
 **Owner**: dev
 **Priority**: Medium
@@ -24,11 +24,13 @@ next delivery names each such message once, by id, sender and reason, and points
 
 ### Phase 1: the line
 
-- [ ] 🔄 **Task 1.1**: the `not given:` delivery line, with tests.
-- [ ] ⬜ **Task 1.2**: say on the issue what is built.
+- [x] ✅ **Task 1.1**: the `not given:` delivery line, with tests.
+- [x] ✅ **Task 1.2**: say on the issue what is built.
 
 ## Success Criteria
 
-- [ ] A delivery names a refused message once.
+- [x] A delivery names a refused message once.
 
 ## Delivery & Milestones
+
+- 866d0764: the line, on `main`.
