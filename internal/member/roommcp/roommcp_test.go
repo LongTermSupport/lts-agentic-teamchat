@@ -49,8 +49,9 @@ func serve(t *testing.T, n *notice, lines ...string) []string {
 
 const eventID = "$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
-func call(id, name, args string) string {
-	return `{"jsonrpc":"2.0","id":` + id + `,"method":"tools/call","params":{"name":"` + name + `","arguments":` + args + `}}`
+// call is a tools/call message with the id 1.
+func call(name, args string) string {
+	return `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"` + name + `","arguments":` + args + `}}`
 }
 
 // Plan 00024 Task 1.6: the room seat's MCP server offers one tool, the mail notice.
@@ -82,7 +83,7 @@ func TestTheServerOffersOnlyTheMailNotice(t *testing.T) {
 
 func TestACallPostsTheNoticeThroughTheVerb(t *testing.T) {
 	n := &notice{out: "posted\n"}
-	got := serve(t, n, call("1", toolguard.NoticeName, `{"event_id":"`+eventID+`","kind":"new"}`))
+	got := serve(t, n, call(toolguard.NoticeName, `{"event_id":"`+eventID+`","kind":"new"}`))
 	if len(got) != 1 || !strings.Contains(got[0], `"isError":false`) || !strings.Contains(got[0], `posted`) {
 		t.Fatalf("answers %q", got)
 	}
@@ -93,7 +94,7 @@ func TestACallPostsTheNoticeThroughTheVerb(t *testing.T) {
 
 func TestARefusedNoticeIsTheToolsError(t *testing.T) {
 	n := &notice{errOut: "no such mail\n", code: 3}
-	got := serve(t, n, call("1", toolguard.NoticeName, `{"event_id":"`+eventID+`","kind":"new"}`))
+	got := serve(t, n, call(toolguard.NoticeName, `{"event_id":"`+eventID+`","kind":"new"}`))
 	if len(got) != 1 || !strings.Contains(got[0], `"isError":true`) || !strings.Contains(got[0], "no such mail") {
 		t.Fatalf("answers %q", got)
 	}
@@ -110,7 +111,7 @@ func TestBadArgumentsPostNothing(t *testing.T) {
 		`[]`,
 	} {
 		n := &notice{}
-		got := serve(t, n, call("1", toolguard.NoticeName, args))
+		got := serve(t, n, call(toolguard.NoticeName, args))
 		if len(got) != 1 || !strings.Contains(got[0], `"isError":true`) || len(n.calls) != 0 {
 			t.Errorf("%s: answers %q, calls %q", args, got, n.calls)
 		}
@@ -119,7 +120,7 @@ func TestBadArgumentsPostNothing(t *testing.T) {
 
 func TestWhatTheServerDoesNotKnowIsAnError(t *testing.T) {
 	for line, code := range map[string]string{
-		call("1", "other", `{}`):                             "-32602",
+		call("other", `{}`): "-32602",
 		`{"jsonrpc":"2.0","id":1,"method":"resources/list"}`: "-32601",
 		`not json`:                 "-32700",
 		`{"jsonrpc":"2.0","id":1}`: "-32600",
