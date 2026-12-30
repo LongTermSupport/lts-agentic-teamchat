@@ -8,7 +8,7 @@ import (
 )
 
 // Runner runs one command and returns its standard output. A failure carries the command's
-// standard error.
+// standard error, and its standard output, where git's porcelain says why a push was refused.
 type Runner func(name string, args ...string) ([]byte, error)
 
 // ExecRunner is the Runner that runs the command on this machine.
@@ -18,7 +18,8 @@ func ExecRunner(name string, args ...string) ([]byte, error) {
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w: %s", name, err, strings.TrimSpace(stderr.String()))
+		said := strings.TrimSpace(stderr.String() + "\n" + string(out))
+		return nil, fmt.Errorf("%s: %w: %s", name, err, said)
 	}
 	return out, nil
 }

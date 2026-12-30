@@ -61,7 +61,7 @@ takes the branch and repeats the branch read.
 - [x] ✅ **Task 2.1**: The real `Forge` over `git` and `gh`, with no credential in argv: the push goes
   over HTTPS with the credential taken from `gh auth git-credential`, set by the command for that one
   push and not by the caller's configuration.
-- [x] ✅ **Task 2.2**: `qa/land/main.go`, thin: read the arguments, call one `run` that returns an exit
+- [x] ✅ **Task 2.2**: `qa/cmd/land/main.go`, thin: read the arguments, call one `run` that returns an exit
   code. Two verbs: `check <sha> <branch>` (reads and prints the verdict, pushes nothing) and `push <sha> <branch>`
   (the same reads, then the push to `main`).
 - [x] ✅ **Task 2.3**: Coverage at the module's floor, and the gate green.

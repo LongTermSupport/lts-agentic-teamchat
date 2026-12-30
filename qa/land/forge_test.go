@@ -152,6 +152,8 @@ func TestTheRealRunnerReturnsOutputAndNamesAFailure(t *testing.T) {
 	}
 	_, err = ExecRunner("sh", "-c", "echo broke >&2; exit 3")
 	refusal(t, err, "broke")
+	_, err = ExecRunner("sh", "-c", "echo rejected-why; echo broke >&2; exit 3")
+	refusal(t, err, "rejected-why")
 	_, err = ExecRunner("no-such-binary-for-land")
 	refusal(t, err, "no-such-binary-for-land")
 }
