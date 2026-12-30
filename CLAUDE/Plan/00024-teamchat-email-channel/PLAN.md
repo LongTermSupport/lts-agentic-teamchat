@@ -341,9 +341,13 @@ repository's `CLAUDE/Plan/00003`).
   seat posts in main or meta; the readers' drop rules do (in main only a notice, from the declared
   seat, once per mail; in meta only a well-formed receipt), so nothing else it posts is shown to a
   model. That is the decided limit (Decisions).
-  **Still owed before the seat starts:** its locked configuration (no tool beyond what reading
-  mail-in and posting the notice need; how it runs those without a shell is open), then the lifting
-  of the hold at bundle issue.
+  **The seat's one tool (built, not yet run):** mail-in reaches it as deliveries, so it needs no
+  tool to read; `teamchat room-mcp` is an MCP server, named `teamchat-room`, whose one tool
+  `mail_notice` runs the notice verb; and the kit's tool guard refuses the seat every other tool
+  but the one that loads a tool's definition. **Still owed before the seat starts:** its launcher
+  (that MCP server configured, the tools restricted by the launcher as well as by the hook, and
+  delivery by the inbox socket), then the lifting of the hold at bundle issue. The notice is the
+  coordinator's count of mail; no count verb is built.
   **One rule for every reader of main**, `history` and `verify` as well as delivery: from the
   room seat they take its notice and nothing else. Root problem: the rule did not stand in every
   path that reads main. What stops it coming back:
