@@ -265,7 +265,7 @@ each in one tap and keep on top of many threads.
   one `teamchat questions`, the commit or the file shows now, not the one you remember.
 
 `teamchat questions --digest` posts the questions waiting on the humans, each linked into its
-thread, in numbered parts when long (`--thread Q<n>`: section 6). Any other digest is written by hand as above.
+thread, in numbered parts when long. Any other digest is written by hand as above.
 
 ## 5. When to ask the human, and when not
 
@@ -303,14 +303,10 @@ thread, in numbered parts when long (`--thread Q<n>`: section 6). Any other dige
 - **Threads stay on their topic.** When a human asks for status inside a thread, answer with that
   thread's topic only, never a roll-up of the whole team. A whole-team digest is asked for in the
   reports room (section 4).
-- **One list, not a bump per thread**: before any stop that waits on a human, post the list of
-  what waits, once, into your standing waiting-list thread:
-  `teamchat questions --digest --thread Q<n>`. `Q<n>` is one question you keep open for this and
-  nothing else (ask it once with `ask-human`; its headline says it holds the list; never close
-  it). Each thread stays as it is. Your stop text says why you stopped; it does not restate the
-  questions. A thread whose decision is given is closed, never re-asked. A prompt of your own
-  (a cron job's, a project layer's) that says `teamchat bump --waiting` should say instead:
-  "post the list of what waits: `teamchat questions --digest --thread Q<n>`".
+- **Bump**: before any stop that waits on a human, `teamchat questions --digest --thread Q<n>`:
+  one list, in a question you keep open only for it. A prompt saying `teamchat bump --waiting`
+  should say this instead. Your stop text says why you stopped; it does not restate the
+  questions. A thread whose decision is given is closed, never re-asked.
 - **Close**: the moment a thread's decision is acted on and reported, or a tracker's work is done,
   `teamchat close Q<n>` with a one-line result piped to its stdin (the note is optional; empty
   stdin for 0.9 s means none). A closed thread is quiet: not bumped, not counted as waiting.
