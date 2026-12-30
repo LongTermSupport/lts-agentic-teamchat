@@ -182,7 +182,7 @@ means and what to do next.
   delivers it, or "not tracked yet", which is then your open work.
 
 - **`teamchat thread Q<n>` is for what waits on the humans:** it mentions every human, and marks it
-  waiting (`teamchat bump --waiting` reminds them) once no human post in its thread is unanswered;
+  waiting once no human post in its thread is unanswered;
   answer one posted outside the thread with `teamchat reply '<id>'`. Only an update that needs no
   answer goes `teamchat thread Q<n> --note` (quiet, no mention). A `say` or `reply` to a human
   also notifies them; add `--quiet` when it is only information and nothing waits on them. A post
@@ -265,7 +265,7 @@ each in one tap and keep on top of many threads.
   one `teamchat questions`, the commit or the file shows now, not the one you remember.
 
 `teamchat questions --digest` posts the questions waiting on the humans, each linked into its
-thread, in numbered parts when long. Any other digest is written by hand as above.
+thread, in numbered parts when long (`--thread Q<n>`: section 6). Any other digest is written by hand as above.
 
 ## 5. When to ask the human, and when not
 
@@ -303,10 +303,14 @@ thread, in numbered parts when long. Any other digest is written by hand as abov
 - **Threads stay on their topic.** When a human asks for status inside a thread, answer with that
   thread's topic only, never a roll-up of the whole team. A whole-team digest is asked for in the
   reports room (section 4).
-- **Bump**: before any stop that waits on a human, `teamchat bump --waiting`. The bump note stands
-  alone and names what is awaited. Your stop text says why you stopped; it does not
-  restate the questions. A thread whose decision is given is closed, never bumped or re-asked; one
-  waiting less than the minimum age (one hour by default) is skipped.
+- **One list, not a bump per thread**: before any stop that waits on a human, post the list of
+  what waits, once, into your standing waiting-list thread:
+  `teamchat questions --digest --thread Q<n>`. `Q<n>` is one question you keep open for this and
+  nothing else (ask it once with `ask-human`; its headline says it holds the list; never close
+  it). Each thread stays as it is. Your stop text says why you stopped; it does not restate the
+  questions. A thread whose decision is given is closed, never re-asked. A prompt of your own
+  (a cron job's, a project layer's) that says `teamchat bump --waiting` should say instead:
+  "post the list of what waits: `teamchat questions --digest --thread Q<n>`".
 - **Close**: the moment a thread's decision is acted on and reported, or a tracker's work is done,
   `teamchat close Q<n>` with a one-line result piped to its stdin (the note is optional; empty
   stdin for 0.9 s means none). A closed thread is quiet: not bumped, not counted as waiting.
@@ -314,7 +318,7 @@ thread, in numbered parts when long. Any other digest is written by hand as abov
   close or reopen again: if its post is still queued the answer says queued, nothing is posted twice.
 - **Retitle** when the subject has moved, keeping the number: `teamchat retitle Q<n>`, the new
   headline on stdin.
-- **Sweep** at each checkpoint and before a stop: close what is done, bump what waits. Open
+- **Sweep** at each checkpoint and before a stop: close what is done, list what waits. Open
   trackers and work threads may stay on `teamchat questions`; only a question waiting on the human
   counts as waiting (`--waiting`), and only what waits on the human. A thread left open after its work is done is a fault.
 - Never assume a human is idle or away, or stop, restart or take over what they may be using

@@ -49,14 +49,15 @@ const (
 	msgQNamedTwice        exits.Template = "{} is named twice; name each question once"
 	// msgQCloseTooLong is a close refused before any post (issue 162): the closed marker the retitle
 	// prefixes would take the headline past its limit.
-	msgQCloseTooLong exits.Template = "{} has a headline too long for the closed marker, so it is not closed: shorten it first with teamchat retitle {}, then close it"
-	msgQClosed       exits.Template = "{} is closed already"
-	msgQNotClosed    exits.Template = "{} is not closed; only a closed question is reopened"
-	msgQOtherSeat    exits.Template = "{} was asked by another seat; only its sender can edit it"
-	msgQUnposted     exits.Template = "{} is not posted yet; retitle it once it is"
-	msgQNotHuman     exits.Template = "team {} has no human post {} in questions"
-	msgQBumpUsage    exits.Template = "bump takes question names or --waiting, and a --min-age of 0 or more"
-	msgQPartial      exits.Template = "questions answered for some teams only; read the team-failed records"
+	msgQCloseTooLong   exits.Template = "{} has a headline too long for the closed marker, so it is not closed: shorten it first with teamchat retitle {}, then close it"
+	msgQClosed         exits.Template = "{} is closed already"
+	msgQNotClosed      exits.Template = "{} is not closed; only a closed question is reopened"
+	msgQOtherSeat      exits.Template = "{} was asked by another seat; only its sender can edit it"
+	msgQUnposted       exits.Template = "{} is not posted yet; retitle it once it is"
+	msgQNotHuman       exits.Template = "team {} has no human post {} in questions"
+	msgQBumpUsage      exits.Template = "bump takes question names or --waiting, and a --min-age of 0 or more"
+	msgQThreadNoDigest exits.Template = "--thread names where --digest posts; give both"
+	msgQPartial        exits.Template = "questions answered for some teams only; read the team-failed records"
 )
 
 // questionsTeam is the team a questions verb acts on (2.x): resolved as a report's, and only a
@@ -1112,8 +1113,11 @@ func cmpInt64(a, b int64) int {
 // questions is QL1 with 2.6's --waiting, --for and --digest: the questions of each team this
 // member coordinates (the flag's, or every one held).
 func (e *Engine) questions(ctx context.Context, a wire.QuestionsArgs, out RecordWriter) wire.Done {
-	if a.Digest {
-		return e.digest(ctx, a.Team, out)
+	switch {
+	case a.Digest:
+		return e.digestVerb(ctx, a, out)
+	case a.Thread != nil:
+		return doneOf(exits.New(exits.CodeUsage, a.Team, msgQThreadNoDigest))
 	}
 	teams, err := e.coordinated(ctx, a.Team)
 	if err != nil {

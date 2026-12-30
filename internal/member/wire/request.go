@@ -388,13 +388,15 @@ type BumpArgs struct {
 	MinAgeS int64         `json:"min_age_s"`
 }
 
-// QuestionsArgs are questions': --all, --waiting, --for (null when not given) and --digest.
+// QuestionsArgs are questions': --all, --waiting, --for (null when not given), --digest, and the
+// question whose thread the digest goes into, --thread (null: the reports room).
 type QuestionsArgs struct {
 	Team    *paths.TeamID `json:"team"`
 	All     bool          `json:"all"`
 	Waiting bool          `json:"waiting"`
 	For     *string       `json:"for"`
 	Digest  bool          `json:"digest"`
+	Thread  *string       `json:"thread"`
 }
 
 // SentArgs are sent-status's: the --team, null for the team that sent the item or every held

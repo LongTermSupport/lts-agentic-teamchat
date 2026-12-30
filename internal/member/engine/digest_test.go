@@ -278,7 +278,7 @@ func TestDigestLineOfAQuestionNotPostedYet(t *testing.T) {
 	r.Rooms.Questions = ""
 	st := sendTeam{id: ops, roster: r, self: agent(ops, 1), anchors: proto.Anchors{Server: paths.ServerName(ops)}}
 	f.q.mu.Lock()
-	lines := digestLines(st, f.q.idx, nil, w.clk.WallMS())
+	lines := digestLines(st, f.q.idx, digestDest{}, nil, w.clk.WallMS())
 	f.q.mu.Unlock()
 	if len(lines) != 1 || lines[0].text != "❓ Q1 (1m): Which licence for the docs? (not posted yet)" {
 		t.Errorf("the line of a question with no thread = %+v", lines)
