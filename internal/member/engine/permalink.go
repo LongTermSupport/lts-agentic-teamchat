@@ -18,6 +18,7 @@ const (
 	msgLinkUnknown  exits.Template = "this member holds no record of message {} in team {}, so its room is not known; a message delivered to it, pending or dropped, a say or ping it sent to an agent, or a question it coordinates has one; for any other message, build its link from the room_id and server of its room's record in teamchat status"
 	msgLinkNoRoster exits.Template = "team {}'s roster is not verified yet, so its {} room's id is not known; run status, and ask again once the team shows trusted"
 	msgLinkNoRoom   exits.Template = "team {}'s roster names no {} room now, so message {} has no link; run status, and tell a human if the team should have that room"
+	msgLinkQuestion exits.Template = "{} of team {} has no link: {}"
 )
 
 // permalink is Plan 00271 Task 2.6: the matrix.to link of a message this member holds a record
@@ -30,6 +31,9 @@ func (e *Engine) permalink(ctx context.Context, a wire.PermalinkArgs, out Record
 	t, tm, err := e.single(ctx, a.Team, a.ID)
 	if err != nil {
 		return doneOf(err)
+	}
+	if n, ok := proto.ParseQuestion(a.ID); ok {
+		return questionPermalink(ctx, t, tm, n, out)
 	}
 	var (
 		purpose string
@@ -67,6 +71,25 @@ func (e *Engine) permalink(ctx context.Context, a wire.PermalinkArgs, out Record
 		return doneOf(exits.New(exits.CodeUntrusted, &t, msgLinkNoRoom, exits.Team(t), exits.Words(purpose), exits.Name(a.ID)))
 	}
 	return writeRecords(out, records.Permalink{Team: t, ID: a.ID, Room: purpose, URL: matrixLink(room, a.ID, paths.ServerName(t))})
+}
+
+// questionPermalink is permalink of a question by name: the link [[Q<n>]] expands to, for a
+// member that holds the question index.
+func questionPermalink(ctx context.Context, t paths.TeamID, tm team.Team, n int, out RecordWriter) wire.Done {
+	name := proto.QuestionName(n)
+	roster, verified := tm.Notices().Roster()
+	if !verified {
+		return doneOf(exits.New(exits.CodeNotReady, &t, msgLinkNoRoster, exits.Team(t), exits.Words(proto.PurposeQuestions)))
+	}
+	view, err := indexView(ctx, sendTeam{tm: tm})
+	if err != nil {
+		return teamDone(t, err)
+	}
+	url, err := threadLinks{st: sendTeam{id: t, roster: roster}, x: view.Index}.Question(n)
+	if err != nil {
+		return doneOf(exits.New(exits.CodeNotFound, &t, msgLinkQuestion, exits.Name(name), exits.Team(t), exits.Said(err.Error())))
+	}
+	return writeRecords(out, records.Permalink{Team: t, ID: name, Room: proto.PurposeQuestions, URL: url})
 }
 
 // storedRoom is the room (a purpose) of the store's record of event id: a delivered, pending or
