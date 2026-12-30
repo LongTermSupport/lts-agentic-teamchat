@@ -50,6 +50,25 @@ func TestSeatRemoveParksAndForEverRetires(t *testing.T) {
 	}
 }
 
+// TestSeatRemoveRefusesTheCoordinator: in either form, and with nothing changed.
+func TestSeatRemoveRefusesTheCoordinator(t *testing.T) {
+	w := newWorld(t)
+	w.applied(t)
+	w.ok(t, "", "seat", "add", "--team", "alpha", "--prefix", prefix, "--seat", "1")
+	before := w.roster(t)
+	for _, more := range [][]string{nil, {"--for-ever"}} {
+		args := append([]string{"seat", "remove", "--team", "alpha", "--handle", coord}, more...)
+		got := w.verb("", args...)
+		if got.code != ExitRefused || !strings.Contains(got.stderr, "is the coordinator") || got.stdout != "" {
+			t.Errorf("%v: %+v, want 70", args, got)
+		}
+	}
+	if after := w.roster(t); after.Seq != before.Seq || after.Members[coord].State != before.Members[coord].State {
+		t.Fatalf("roster changed: %+v", after)
+	}
+	w.lockIsFree(t)
+}
+
 func TestSeatVerbsRefuseTheirBadFlags(t *testing.T) {
 	w := newWorld(t)
 	w.applied(t)
