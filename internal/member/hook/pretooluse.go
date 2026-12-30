@@ -9,6 +9,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-go-kit/stdinread"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/hooktext"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/subagent"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/toolguard"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/client"
@@ -37,6 +38,9 @@ const maxCommand = wire.MaxHookStdin
 // (toLink). A payload that cannot be read is sent to the link as unusable, which refuses it for a
 // liaison or a room seat and passes it for any other seat.
 func preToolUse(e cli.Env, d deps) hooktext.Answer {
+	if locked(e) {
+		return lockedAnswer(e, d)
+	}
 	if e.Stdin == nil {
 		return hooktext.Empty()
 	}
@@ -68,6 +72,35 @@ func preToolUse(e cli.Env, d deps) hooktext.Answer {
 		return deny(verdict.Reason)
 	}
 	return toLink(e, d, args)
+}
+
+// locked is whether the seat's launcher locked it as the room seat.
+func locked(e cli.Env) bool { return e.Getenv(toolguard.LockEnv) != "" }
+
+// lockedAnswer is a locked seat's verdict, from the payload alone: no link, mark or role is asked,
+// and a payload that names no tool is denied.
+func lockedAnswer(e cli.Env, d deps) hooktext.Answer {
+	const unjudged = "teamchat's tool guard refuses this call: the seat is locked and the call names no readable tool"
+	if e.Stdin == nil {
+		return deny(unjudged)
+	}
+	data, err := stdinread.Read(e.Stdin, stdinread.Options{Prog: "teamchat hook", Err: e.Stderr, Limit: maxStdin + 1, Clock: d.clock})
+	if err != nil || len(data) > maxStdin || !utf8.Valid(data) {
+		return deny(unjudged)
+	}
+	v, err := proto.ForeignObject(data, keyToolName)
+	if err != nil {
+		return deny(unjudged)
+	}
+	tool := text(field(v, keyToolName, wire.MaxHookWord))
+	verdict, err := toolguard.Decide(toolguard.Input{RoomSeat: true, Tool: tool})
+	switch {
+	case err != nil:
+		return deny(unjudged)
+	case !verdict.Allow:
+		return deny("teamchat's tool guard refuses " + tool + " (" + verdict.Rule + "): " + verdict.Why)
+	}
+	return hooktext.Empty()
 }
 
 // unreadable is the args of a payload the hook could not use, of n bytes read.

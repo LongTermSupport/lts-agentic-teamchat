@@ -38,12 +38,44 @@ func (e *Engine) mailNotice(ctx context.Context, a wire.MailNoticeArgs, out Reco
 	if err != nil {
 		return doneOf(err)
 	}
+	if err := e.checkNoticeNotQueued(ctx, st.id, n.Event); err != nil {
+		return doneOf(err)
+	}
 	if err := checkNoticeIsNew(ctx, st, n.Event); err != nil {
 		return doneOf(err)
 	}
 	return e.send(ctx, st, state.SendMailNotice, func(c proto.Composer) (proto.Outgoing, error) {
 		return c.MailNotice(n)
 	}, out)
+}
+
+// checkNoticeNotQueued refuses a notice for a mail whose notice still waits to be posted, which
+// main does not show yet.
+func (e *Engine) checkNoticeNotQueued(ctx context.Context, id paths.TeamID, event string) error {
+	queued := false
+	if err := e.do(ctx, func() {
+		h, ok := e.teams[id]
+		if !ok || h.store == nil {
+			return
+		}
+		for _, s := range h.store.Outbox.Sending {
+			if s.Kind != state.SendMailNotice {
+				continue
+			}
+			content, err := proto.Parse(s.Content)
+			if err != nil {
+				continue
+			}
+			c, reason := proto.DecodeContent(content, proto.MainKeys)
+			queued = queued || reason == "" && c.Key == proto.KeyMailNotice && c.MailNotice.Event == event
+		}
+	}); err != nil {
+		return err
+	}
+	if queued {
+		return exits.New(exits.CodeDuplicate, &id, msgNoticeRepeat, exits.Name(event))
+	}
+	return nil
 }
 
 // noticeTeam is the team a notice goes to: the flag's, else the only team held, and the room seat's

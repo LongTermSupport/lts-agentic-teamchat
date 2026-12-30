@@ -9,6 +9,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/toolguard"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
@@ -68,6 +69,9 @@ func (t *Team) triesRoom(sr *sideRoom) bool {
 
 // reportsState is a side room as the team last found it, with the room and the roster revision
 // it was found under: a state of another room or revision is not the room's.
+// unlockedCheck is why an unlocked room seat's mail-in is never tried.
+const unlockedCheck = "seat-lock"
+
 type reportsState struct {
 	room  string
 	rev   int64
@@ -220,6 +224,12 @@ func (t *Team) joinDue(sr *sideRoom) bool {
 	room := t.roster.Rooms.ID(sr.purpose)
 	switch {
 	case !t.verified || room == "" || !t.triesRoom(sr):
+		return false
+	case sr.purpose == proto.PurposeMailIn && !t.cfg.RoomSeatLocked:
+		if r.check == "" {
+			r.check = unlockedCheck
+			t.log.Printf("this seat is the room seat and its launcher did not lock it (%s is unset): mail-in is not read", toolguard.LockEnv)
+		}
 		return false
 	case r.room != room || r.state == "" || r.state == team.ReportsJoining:
 		return true

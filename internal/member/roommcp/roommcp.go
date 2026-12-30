@@ -5,7 +5,9 @@ package roommcp
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -54,7 +56,7 @@ type toolResult struct {
 	IsError bool      `json:"isError"`
 }
 
-// Main serves until stdin ends. A line it cannot take or an answer it cannot write ends it with
+// Main serves until stdin ends. A read it cannot make or an answer it cannot write ends it with
 // a failure.
 func Main(e cli.Env, _ cli.Invocation) term.ExitCode {
 	if err := serve(e); err != nil {
@@ -67,22 +69,40 @@ func Main(e cli.Env, _ cli.Invocation) term.ExitCode {
 }
 
 func serve(e cli.Env) error {
-	lines := bufio.NewScanner(e.Stdin)
-	lines.Buffer(make([]byte, 0, 4096), MaxLine)
+	in := bufio.NewReaderSize(e.Stdin, MaxLine+1)
 	out := json.NewEncoder(e.Stdout)
-	for lines.Scan() {
-		r, answered := handle(e, lines.Bytes())
-		if !answered {
-			continue
+	for {
+		line, long, err := readLine(in)
+		if err != nil && !errors.Is(err, io.EOF) {
+			return fmt.Errorf("read a message: %w", err)
 		}
-		if err := out.Encode(r); err != nil {
-			return fmt.Errorf("write an answer: %w", err)
+		r, answered := response{}, false
+		switch {
+		case long:
+			r, answered = failed(nil, codeRequest, "the message is too long"), true
+		case len(bytes.TrimSpace(line)) > 0:
+			r, answered = handle(e, line)
+		}
+		if answered {
+			if werr := out.Encode(r); werr != nil {
+				return fmt.Errorf("write an answer: %w", werr)
+			}
+		}
+		if errors.Is(err, io.EOF) {
+			return nil
 		}
 	}
-	if err := lines.Err(); err != nil {
-		return fmt.Errorf("read a message: %w", err)
+}
+
+// readLine is the next line; long says it was past MaxLine, and then all of it is consumed, so
+// the line after it is a message's start.
+func readLine(in *bufio.Reader) (line []byte, long bool, err error) {
+	line, err = in.ReadSlice('\n')
+	for errors.Is(err, bufio.ErrBufferFull) {
+		long = true
+		line, err = in.ReadSlice('\n')
 	}
-	return nil
+	return line, long, err
 }
 
 // handle is the answer to one message; a notification has none.

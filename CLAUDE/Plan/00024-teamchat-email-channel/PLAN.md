@@ -346,7 +346,8 @@ repository's `CLAUDE/Plan/00003`).
   `mail_notice` runs the notice verb; and the kit's tool guard refuses the seat every other tool
   but the one that loads a tool's definition. **Still owed before the seat starts:** its launcher
   (that MCP server configured, the tools restricted by the launcher as well as by the hook, and
-  delivery by the inbox socket), then the lifting of the hold at bundle issue. The notice is the
+  `TEAMCHAT_ROOM_SEAT` set in its environment, which locks the hook
+  without the link and without which mail-in is not read, and delivery by the inbox socket), then the lifting of the hold at bundle issue. The notice is the
   coordinator's count of mail; no count verb is built.
   **One rule for every reader of main**, `history` and `verify` as well as delivery: from the
   room seat they take its notice and nothing else. Root problem: the rule did not stand in every
