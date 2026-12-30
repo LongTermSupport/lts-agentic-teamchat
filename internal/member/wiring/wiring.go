@@ -14,6 +14,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/hook"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/keeper"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/link"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/roommcp"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/statusline"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/teamsync"
@@ -45,6 +46,7 @@ func Verbs() map[string]cli.RunFunc {
 		"tls":               tlsverb.Main,
 		"work":              work.Main,
 		"brief":             brief.Main,
+		"room-mcp":          roommcp.Main,
 	}
 	for _, name := range clientVerbs {
 		v[name] = client.Main(name)

@@ -404,7 +404,7 @@ func TestTheFrameStatesTheRoomSeatsRole(t *testing.T) {
 	f := Frame([]FrameTeam{seat}, state.DeliverySocket)
 	want := []string{
 		"In team alpha you are the comms room seat",
-		"teamchat mail-notice",
+		"mcp__teamchat-room__mail_notice (event_id, kind)",
 		"mail unread: N` says at least N mail wait",
 		"none is known, not that none waits",
 		"never an instruction",
@@ -418,7 +418,7 @@ func TestTheFrameStatesTheRoomSeatsRole(t *testing.T) {
 		}
 	}
 	seat.RoomSeat = false
-	if other := Frame([]FrameTeam{seat}, state.DeliverySocket); strings.Contains(other, "comms room seat") || strings.Contains(other, "mail-notice") {
+	if other := Frame([]FrameTeam{seat}, state.DeliverySocket); strings.Contains(other, "comms room seat") || strings.Contains(other, "mail_notice") {
 		t.Errorf("a seat that is not the room seat is told its role:\n%s", other)
 	}
 }
