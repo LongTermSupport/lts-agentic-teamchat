@@ -96,7 +96,7 @@ func KitsBehind(
 	var behind []string
 	for _, handle := range slices.Sorted(maps.Keys(f.Members)) {
 		state := f.Members[handle].State
-		if (state != MemberEnrolled && state != MemberParked) || slices.Contains(mail, handle) {
+		if state == "" || slices.Contains(mail, handle) {
 			continue
 		}
 		if announced[proto.UserID(handle, team.ServerName)] < proto.KitDropsRoomSeat {
