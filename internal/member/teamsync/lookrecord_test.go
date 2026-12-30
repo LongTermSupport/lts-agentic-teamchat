@@ -25,20 +25,24 @@ func newLookRecord(g *fakehs.Gate) *lookRecord {
 	return &lookRecord{gate: g, firstAt: -1}
 }
 
-// look reads the gate's arrivals without waiting and records look n: the fake time reached, the
+// drain counts, in look n, the arrivals the gate has seen, without waiting for one.
+func (r *lookRecord) drain(n int) {
+	for {
+		select {
+		case <-r.gate.Arrived():
+			r.counted(n)
+		default:
+			return
+		}
+	}
+}
+
+// look records look n: the fake time reached, the
 // sync requests the server has seen, the requests the gate has held so far, and whether a request
 // deadline lay within the look (the driver then waits for that request).
 func (r *lookRecord) look(n int, mono time.Duration, serverSyncs int, deadlineInReach bool,
 	pending []string,
 ) {
-	for drained := false; !drained; {
-		select {
-		case <-r.gate.Arrived():
-			r.counted(n)
-		default:
-			drained = true
-		}
-	}
 	r.lines = append(r.lines, fmt.Sprintf("look %d: fake %v, sync requests at the server %d, "+
 		"held at the gate %d, a request deadline within the look: %v, pending events: %v",
 		n, mono, serverSyncs, r.arrivals, deadlineInReach, pending))

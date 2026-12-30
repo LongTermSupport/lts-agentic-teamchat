@@ -116,17 +116,15 @@ func (w *world) lookToTheHeldDeadline(t *testing.T, g *fakehs.Gate) {
 	t.Helper()
 	rec := newLookRecord(g)
 	gone := testwait.DoneWithin(t, clockWaitBound)
-	// A request already in flight has its own deadline, which is not the held sync's (issue 211).
-	before, err := lastDeadline(w.clk.Trace(256))
-	if err != nil {
-		t.Fatalf("the record of the fake clock cannot be read: %v", err)
-	}
 	// g keeps the member's sync from the homeserver, so these looks cannot wait for it to be held.
 	w.syncAway = true
 	defer func() { w.syncAway = false }()
 	for look := 0; ; {
+		// The arrivals are read before the record, so an arrival counted here has its deadline in it,
+		// and the sync before it has ended (issue 211).
+		rec.drain(look)
 		trace := w.clk.Trace(256)
-		due, err := deadlineAheadAfter(trace, w.clk.Mono(), verdictLook, before)
+		due, err := syncDeadlineAhead(trace, w.clk.Mono(), verdictLook)
 		if err != nil {
 			t.Fatalf("the record of the fake clock cannot be read: %v", err)
 		}
