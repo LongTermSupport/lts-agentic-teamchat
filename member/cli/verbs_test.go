@@ -150,7 +150,7 @@ func TestUsageSpellsBsForms(t *testing.T) {
 		"questions":         "teamchat questions [--all] [--waiting] [--for SEAT] [--digest] [--thread Q<n>] [--team T]",
 		"history":           "teamchat history [--room main|questions|reports] [--limit N] [--since TIME] [--until TIME] [--shape] [--team T]",
 		"status":            "teamchat status [<event-id>] [--all-open] [--team T]",
-		"permalink":         "teamchat permalink <event-id> [--team T]",
+		"permalink":         "teamchat permalink <event-id>|Q<n> [--team T]",
 		"media":             "teamchat media <event-id> [--room main|questions] [--out PATH] [--team T]",
 		"dropped":           "teamchat dropped [--since S] [--redeliver ID] [--team T]",
 		"work":              "teamchat work add|update|done|list [W<n>...] [--what TEXT] [--owner SEAT] [--waits-on TEXT] [--next-check TIME] [--link URL...] [--status S] [--team T]",

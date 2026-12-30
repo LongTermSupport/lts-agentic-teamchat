@@ -255,7 +255,7 @@ each in one tap and keep on top of many threads.
 - **Size**: a report refused as too long (exit 10, code body) is split into numbered parts
   ("1/3", "2/3", "3/3"), each its own report, split only at line ends. Never cut a line short or
   drop items to make it fit.
-- **Links**: `teamchat permalink '<id>'` prints the link (its `url`) of a message delivered to
+- **Links**: `teamchat permalink Q<n>` or `'<id>'` prints the link (its `url`) of a message delivered to
   you, pending or dropped, a say or ping you sent, or a question you coordinate. Build any other
   as `https://matrix.to/#/<room id>/<event id>?via=<server name>`, with `room_id` and `server`
   from `teamchat status` and the message's `id`. A link opens a thread only if it names a post

@@ -173,6 +173,7 @@ var (
 	checkEventFlag  = &checker{proto.ValidEventID, "--{} takes an event id: $ and 43 characters"}
 	// checkNoticeKind is mail-notice's kind: the closed table of what the room seat may say.
 	checkNoticeKind = &checker{oneOf(proto.MailNoticeKinds...), "<{}> is one of new, approval-needed, refused"}
+	checkLinkTarget = &checker{func(s string) bool { return proto.ValidEventID(s) || proto.ValidQuestion(s) }, "<{}> is an event id ($ and 43 characters) or a question as Q<n>"}
 	checkQ          = &checker{proto.ValidQuestion, "<{}> is a question as Q<n>, such as Q4"}
 	checkHook       = &checker{oneOf(HookEvents...), "<{}> is one of session-start, user-prompt-submit, stop, session-end, pre-tool-use"}
 )
@@ -359,8 +360,8 @@ var table = []Verb{
 	},
 	{Name: "verify", Team: TeamOne, Agent: true, Args: []Arg{eventArg}, Flags: []Flag{{Name: "room", Value: "main|questions|mail-out", check: checkVerifyRoom}}, Does: "re-fetches one event from the homeserver: its verified kind, sender, team, room, full text and SHA-256"},
 	{
-		Name: verbPermalink, Team: TeamOne, Agent: true, Args: []Arg{eventArg},
-		Does: "the matrix.to link, for a human to open, of a message this member holds a record of: delivered to it, pending or dropped, a say or ping it sent to an agent, or a question it coordinates; its room from that record, the team's server as via",
+		Name: verbPermalink, Team: TeamOne, Agent: true, Args: []Arg{{Name: "event-id", Form: "<event-id>|Q<n>", check: checkLinkTarget}},
+		Does: "the matrix.to link, for a human to open, of a question by name (its thread's newest post), or of a message this member holds a record of: delivered to it, pending or dropped, a say or ping it sent to an agent, or a question it coordinates; its room from that record, the team's server as via",
 	},
 	{
 		// Not an agent verb yet: the shared skill names every agent verb and is at its size limit, and
