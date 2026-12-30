@@ -1,6 +1,6 @@
 # Plan 00018: failed delivery record
 
-**Status**: In Progress (Tasks 1.1 to 1.5 are built and on main, the independent review is done and the success criteria are ticked; release remains)
+**Status**: Complete (built and reviewed; delivered up to a80cd5e2 and released in v0.1.73)
 **Created**: 2026-12-14
 **Owner**: dev
 **Priority**: High (the owner asked for the stuck-screen detector directly)
