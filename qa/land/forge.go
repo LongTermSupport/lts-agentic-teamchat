@@ -12,14 +12,14 @@ import (
 // standard error, and its standard output, where git's porcelain says why a push was refused.
 type Runner func(name string, args ...string) ([]byte, error)
 
-// ExecRunner is the Runner that runs git or gh on this machine, and nothing else.
+// ExecRunner is the Runner that runs git, unpaged, or gh api on this machine, and nothing else.
 func ExecRunner(name string, args ...string) ([]byte, error) {
 	var cmd *exec.Cmd
 	switch name {
 	case "git":
-		cmd = exec.CommandContext(context.Background(), "git", args...)
+		cmd = exec.CommandContext(context.Background(), "git", append([]string{"--no-pager"}, args...)...)
 	case "gh":
-		cmd = exec.CommandContext(context.Background(), "gh", args...)
+		cmd = exec.CommandContext(context.Background(), "gh", append([]string{"api"}, args...)...)
 	default:
 		return nil, fmt.Errorf("%s: not a command land runs", name)
 	}
@@ -62,7 +62,7 @@ func (f *ExecForge) BranchHead(branch string) (string, bool, error) {
 
 // CheckRuns reads the check runs of exactly this sha through gh.
 func (f *ExecForge) CheckRuns(sha string) ([]CheckRun, error) {
-	out, err := f.Run("gh", "api", "--hostname", "github.com", "--paginate",
+	out, err := f.Run("gh", "--hostname", "github.com", "--paginate",
 		"repos/"+f.Repo+"/commits/"+sha+"/check-runs",
 		"--jq", `.check_runs[] | [.name, .status, (.conclusion // "")] | @tsv`)
 	if err != nil {
