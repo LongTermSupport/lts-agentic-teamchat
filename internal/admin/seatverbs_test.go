@@ -50,7 +50,8 @@ func TestSeatRemoveParksAndForEverRetires(t *testing.T) {
 	}
 }
 
-// TestSeatRemoveRefusesTheCoordinator: in either form, and with nothing changed.
+// TestSeatRemoveRefusesTheCoordinator: in either form, as member park does, and with nothing
+// changed.
 func TestSeatRemoveRefusesTheCoordinator(t *testing.T) {
 	w := newWorld(t)
 	w.applied(t)
@@ -59,12 +60,16 @@ func TestSeatRemoveRefusesTheCoordinator(t *testing.T) {
 	for _, more := range [][]string{nil, {"--for-ever"}} {
 		args := append([]string{"seat", "remove", "--team", "alpha", "--handle", coord}, more...)
 		got := w.verb("", args...)
-		if got.code != ExitRefused || !strings.Contains(got.stderr, "is the coordinator") || !strings.Contains(got.stdout, `"class":"refused"`) {
+		if got.code != ExitRefused || !strings.Contains(got.stderr, "is the coordinator") || got.stdout != "" {
 			t.Errorf("%v: %+v, want 70", args, got)
 		}
 	}
 	if after := w.roster(t); after.Seq != before.Seq || after.Members[coord].State != before.Members[coord].State {
 		t.Fatalf("roster changed: %+v", after)
+	}
+	got := w.verb("", "member", "park", "--team", "alpha", "--handle", coord)
+	if got.code != ExitRefused || !strings.Contains(got.stderr, "is the coordinator") || got.stdout != "" {
+		t.Errorf("member park: %+v, want 70", got)
 	}
 	w.lockIsFree(t)
 }

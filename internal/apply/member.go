@@ -348,8 +348,6 @@ func (r *run) refuseState(req MemberRequest, h string) error {
 	f := &r.files.roster
 	m, known := f.Members[h]
 	coordinator := h == r.team.Coordinator || h == f.Coordinator
-	promoting := f.Pending != nil && f.Pending.Switch != nil && f.Pending.Switch.Promote == h
-	leaves := req.Op == OpMemberPark || req.Op == OpMemberRetire
 	switch {
 	case req.Op == OpMemberAdd && known:
 		return refusedAdd(h, m.State)
@@ -359,7 +357,7 @@ func (r *run) refuseState(req MemberRequest, h string) error {
 		return stateRefused(req.Op, h, "", h+" is not a member of the team")
 	case !slices.Contains(fromStates[req.Op], m.State):
 		return stateRefused(req.Op, h, m.State, fmt.Sprintf("member %s is %s; %s takes a member that is %s", h, m.State, req.Op, strings.Join(fromStates[req.Op], " or ")))
-	case leaves && (coordinator || promoting):
+	case req.Op == OpMemberRetire && coordinator:
 		return refusedf("member %s is the coordinator: change the declaration and run team apply first", h)
 	case req.Op == OpMemberSet && !req.HumanText && coordinator:
 		return refusedf("member %s is the coordinator, which must read human text", h)

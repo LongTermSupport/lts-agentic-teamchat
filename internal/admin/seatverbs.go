@@ -5,6 +5,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
@@ -43,13 +44,35 @@ func seatAdd(ctx context.Context, e Env, args []string) term.ExitCode {
 	return memberVerb(op)(ctx, e, opArgs)
 }
 
-// seatRemove is `seat remove`, its flags read before any seam (HV4).
+// seatRemove is `seat remove`, its flags read before any seam (HV4). It refuses the
+// coordinator in either form.
 func seatRemove(ctx context.Context, e Env, args []string) term.ExitCode {
 	op, opArgs, err := seatRemoveArgs(args)
 	if err != nil {
 		return failWith(e, err)
 	}
-	return memberVerb(op)(ctx, e, opArgs)
+	handle := opArgs[len(opArgs)-1]
+	return guardedMemberVerb(op, func(sys *System, team paths.TeamID) error {
+		return refuseCoordinator(sys, team, handle)
+	})(ctx, e, opArgs)
+}
+
+// refuseCoordinator refuses a handle that the team declares its coordinator, that is acting as
+// it, or that a recorded switch is promoting.
+func refuseCoordinator(sys *System, team paths.TeamID, handle string) error {
+	decl, _, err := readTeamFile(sys.Host.Root, team)
+	if err != nil {
+		return err
+	}
+	roster, err := readRoster(sys, team)
+	if err != nil {
+		return err
+	}
+	promoting := roster.Pending != nil && roster.Pending.Switch != nil && roster.Pending.Switch.Promote == handle
+	if handle == decl.Coordinator || handle == roster.Coordinator || promoting {
+		return &refusal{handle + " is the coordinator: change the declaration and run team apply first"}
+	}
+	return nil
 }
 
 // seatAddArgs is `seat add` as `member add`: the next free seat unless --seat names one, the
