@@ -32,6 +32,10 @@ const (
 	NoticeTool   = "mcp__" + NoticeServer + "__" + NoticeName
 )
 
+// LockEnv is set, to anything, by the launcher of the room seat. It locks the seat whatever its
+// link, team and role are, and it is what lets the seat read mail.
+const LockEnv = "TEAMCHAT_ROOM_SEAT"
+
 // ErrUnjudgeable is the error of a call the guard cannot reach a verdict on.
 var ErrUnjudgeable = errors.New("toolguard: cannot judge the call")
 

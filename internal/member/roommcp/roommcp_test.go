@@ -135,13 +135,12 @@ func TestWhatTheServerDoesNotKnowIsAnError(t *testing.T) {
 
 // A line past the bound ends the server with a failure: what follows it cannot be trusted to be a
 // message's start.
-func TestALinePastTheBoundEndsTheServer(t *testing.T) {
-	var out, errOut strings.Builder
-	code := roommcp.Main(cli.Env{
-		Stdin: strings.NewReader(strings.Repeat("a", roommcp.MaxLine+1) + "\n"), Stdout: &out, Stderr: &errOut,
-	}, cli.Invocation{})
-	if code == 0 || errOut.Len() == 0 {
-		t.Fatalf("exit %d, stderr %q", code, errOut.String())
+func TestALinePastTheBoundIsRefusedAndTheNextIsServed(t *testing.T) {
+	for _, size := range []int{roommcp.MaxLine + 1, 3 * roommcp.MaxLine} {
+		got := serve(t, &notice{}, strings.Repeat("a", size), `{"jsonrpc":"2.0","id":7,"method":"ping"}`)
+		if len(got) != 2 || !strings.Contains(got[0], `"code":-32600`) || !strings.Contains(got[1], `"id":7`) {
+			t.Errorf("a line of %d bytes: answers %q", size, got)
+		}
 	}
 }
 

@@ -59,6 +59,8 @@ type Config struct {
 	RemovedUserIDs []string
 	// Plain posts back at once, with no session to wait for.
 	Plain bool
+	// RoomSeatLocked is whether this seat's launcher locked it, without which mail-in is not read.
+	RoomSeatLocked bool
 	// FirstSessionStart is closed at the session's first SessionStart, which back waits for.
 	FirstSessionStart <-chan struct{}
 	// Log is link.log; nil discards.
