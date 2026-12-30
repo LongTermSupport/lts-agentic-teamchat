@@ -1,0 +1,72 @@
+package admin
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/LongTermSupport/lts-agentic-go-kit/term"
+)
+
+// TestSeatAddNeedsOnlyTheTeamAndThePrefix: the next free seat of the prefix's type, a pool
+// password, and a seat that reads human text.
+func TestSeatAddNeedsOnlyTheTeamAndThePrefix(t *testing.T) {
+	w := newWorld(t)
+	w.applied(t)
+	d := decodeDoc(t, w.ok(t, "", "seat", "add", "--team", "alpha", "--prefix", prefix))
+	if d.Handle != coord || d.Bundle == nil || d.Bundle.Kind != "password" || !w.signsIn(t, d.Handle, d.Bundle.Secret) {
+		t.Fatalf("answer %+v", d)
+	}
+	m := w.roster(t).Members[d.Handle]
+	if !m.HumanText || m.Kind != "podman" {
+		t.Fatalf("member %+v", m)
+	}
+	if again := decodeDoc(t, w.ok(t, "", "seat", "add", "--team", "alpha", "--prefix", prefix)); again.Handle != other {
+		t.Fatalf("the second seat is %q", again.Handle)
+	}
+}
+
+func TestSeatAddTakesANumberAndHumanText(t *testing.T) {
+	w := newWorld(t)
+	w.applied(t)
+	d := decodeDoc(t, w.ok(t, "", "seat", "add", "--team", "alpha", "--prefix", prefix, "--seat", "3", "--human-text", "false"))
+	if d.Handle != sampleHandle || w.roster(t).Members[sampleHandle].HumanText {
+		t.Fatalf("answer %+v", d)
+	}
+}
+
+// TestSeatRemoveParksAndForEverRetires: what a plain remove did can be undone by member return.
+func TestSeatRemoveParksAndForEverRetires(t *testing.T) {
+	w := newWorld(t)
+	w.applied(t)
+	w.ok(t, "", "seat", "add", "--team", "alpha", "--prefix", prefix, "--seat", "3")
+	parked := decodeDoc(t, w.ok(t, "", "seat", "remove", "--team", "alpha", "--handle", sampleHandle))
+	if !slices.Contains(parked.Changed, "member "+sampleHandle+" parked") {
+		t.Fatalf("remove %+v", parked)
+	}
+	gone := decodeDoc(t, w.ok(t, "", "seat", "remove", "--team", "alpha", "--handle", sampleHandle, "--for-ever"))
+	if !slices.Contains(gone.Changed, "member "+sampleHandle+" deactivated") {
+		t.Fatalf("remove for ever %+v", gone)
+	}
+}
+
+func TestSeatVerbsRefuseTheirBadFlags(t *testing.T) {
+	w := newWorld(t)
+	w.applied(t)
+	for name, c := range map[string]struct {
+		args []string
+		says string
+	}{
+		"no team":              {[]string{"seat", "add", "--prefix", prefix}, "--team is required"},
+		"no prefix":            {[]string{"seat", "add", "--team", "alpha"}, "--prefix is required"},
+		"a prefix that is not": {[]string{"seat", "add", "--team", "alpha", "--prefix", "myrepo"}, "is not <repo>+<site>.<type>"},
+		"a fixed flag":         {[]string{"seat", "add", "--team", "alpha", "--prefix", prefix, "--kind", "host"}, `unknown flag "--kind"`},
+		"no handle":            {[]string{"seat", "remove", "--team", "alpha"}, "--handle is required"},
+		"an unknown flag":      {[]string{"seat", "remove", "--team", "alpha", "--handle", sampleHandle, "--now"}, `unknown flag "--now"`},
+	} {
+		got := w.verb("", c.args...)
+		if got.code != term.ExitUsage || !strings.Contains(got.stderr, c.says) || got.stdout != "" {
+			t.Errorf("%s: %+v, want 64 %q", name, got, c.says)
+		}
+	}
+}
