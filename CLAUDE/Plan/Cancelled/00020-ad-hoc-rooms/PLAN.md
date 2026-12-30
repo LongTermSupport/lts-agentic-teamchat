@@ -1,6 +1,6 @@
 # Plan 00020: ad hoc rooms
 
-**Status**: Not Started (a design note: it settles the shape and names the decisions that are the owner's; it builds nothing)
+**Status**: Cancelled (superseded by Plan 00028, which carries the work)
 **Created**: 2026-12-15
 **Owner**: dev
 **Priority**: Medium

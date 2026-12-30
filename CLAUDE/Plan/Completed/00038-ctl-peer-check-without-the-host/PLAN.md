@@ -1,6 +1,6 @@
 # Plan 00038: ctl peer check without the host
 
-**Status**: In Progress
+**Status**: Complete (delivered up to 0083b114; released in v0.1.73)
 **Created**: 2026-12-28
 **Owner**: dev
 **Priority**: Medium

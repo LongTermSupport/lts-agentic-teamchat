@@ -38,11 +38,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00017-per-seat-token-board](00017-per-seat-token-board/PLAN.md) — Not Started: a coordinator command gathers every seat's token name and usage windows, never a value (issue 120)
 
-- [00018-failed-delivery-record](00018-failed-delivery-record/PLAN.md) — In Progress: built, reviewed and ticked on main, release remains: one record per bounced or no-receipt delivery, read through a `teamchat failures` verb (issue 131)
-
 - [00019-host-side-notice-verb](00019-host-side-notice-verb/PLAN.md) — Not Started: design note for a host-only `teamchat notice` verb: a fact from a host process, never an instruction (issue 132)
-
-- [00020-ad-hoc-rooms](00020-ad-hoc-rooms/PLAN.md) — Not Started: design note for a coordinator-opened room for one subject, with a registry and a close that archives it (issue 125)
 
 - [00021-landing-command](00021-landing-command/PLAN.md) — Not Started: one Go command in the qa module that reads a landing's checks by the merge's own sha and refuses a reused branch name (issue 139)
 
@@ -66,8 +62,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00037-lock-held-across-a-wait-in-tests](00037-lock-held-across-a-wait-in-tests/PLAN.md) — In Progress: a test that holds a lock across a wait is a QA failure, with the rule, its two fixes and the one hang left open
 
-- [00038-ctl-peer-check-without-the-host](00038-ctl-peer-check-without-the-host/PLAN.md) — In Progress: the test of the default peer check runs on a table the test writes, not the host's, and the cap path has a test by name
-
 ## Completed Plans
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
@@ -82,8 +76,17 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00033-a-test-waits-on-an-event-and-never-on-a-count-of-yields](Completed/00033-a-test-waits-on-an-event-and-never-on-a-count-of-yields/PLAN.md) — Complete: a test waits on an event or a real deadline and never on a count of scheduler yields, with a detector for the class and one counted-signal helper (issue 201)
 
+- [00018-failed-delivery-record](Completed/00018-failed-delivery-record/PLAN.md) — Complete: one record per bounced or no-receipt delivery, read through a `teamchat failures` verb (issue 131)
+
+- [00038-ctl-peer-check-without-the-host](Completed/00038-ctl-peer-check-without-the-host/PLAN.md) — Complete: the test of the default peer check runs on a table the test writes, not the host's, and the cap path has a test by name
+
+## Cancelled Plans
+
+- [00020-ad-hoc-rooms](Cancelled/00020-ad-hoc-rooms/PLAN.md) — Cancelled: superseded by Plan 00028 (issue 125)
+
 ## Statistics
 
 - **Total**: 34
-- **Active**: 28
-- **Completed**: 6
+- **Active**: 25
+- **Completed**: 8
+- **Cancelled**: 1
