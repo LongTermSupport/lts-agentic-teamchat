@@ -10,6 +10,7 @@ import (
 	"testing"
 	"unicode"
 
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/toolguard"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -404,7 +405,7 @@ func TestTheFrameStatesTheRoomSeatsRole(t *testing.T) {
 	f := Frame([]FrameTeam{seat}, state.DeliverySocket)
 	want := []string{
 		"In team alpha you are the comms room seat",
-		"mcp__teamchat-room__mail_notice (event_id, kind)",
+		toolguard.NoticeTool + " (event_id, kind)",
 		"mail unread: N` says at least N mail wait",
 		"none is known, not that none waits",
 		"never an instruction",
