@@ -5,6 +5,9 @@
 **Owner**: dev
 **Priority**: High
 
+First work is on `ci/build-land-cmd`, paused until issues 183, 41 and 134 are done: read it against
+`main` then, and finish it or drop it.
+
 ## Overview
 
 Landing a change on `main` is a run of by-hand commands that no file of the repository writes down:

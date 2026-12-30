@@ -100,6 +100,9 @@ const ClosedTitle = "✅ CLOSED — "
 // editMarker starts an edit's fallback body, as Matrix clients write it.
 const editMarker = "* "
 
+// namedLink is a link a person reads as words; the address is bracketed, whatever it holds.
+func namedLink(words, url string) string { return "[" + words + "](<" + url + ">)" }
+
 // Permalink is the matrix.to link to an event of a room, which a link-back names.
 func Permalink(roomID, eventID string) string { return "https://matrix.to/#/" + roomID + "/" + eventID }
 
@@ -480,7 +483,7 @@ func (c Composer) LinkBack(l LinkPost) (Outgoing, error) {
 	if !c.Roster.IsHuman(l.To) {
 		return Outgoing{}, refused(ReasonTarget, "a link-back mentions the human whose post it answers")
 	}
-	body := QuestionName(int(l.N)) + ": answered in its thread: " + l.Permalink
+	body := QuestionName(int(l.N)) + ": answered in " + namedLink("its thread", l.Permalink)
 	obj := kitted([]Member{M("v", Int(WireMajor)), M("n", Int(l.N)), M("link", Str(l.Link))})
 	mentioned, msgtype := []string{l.To}, MsgText
 	if l.Quiet {
@@ -528,9 +531,9 @@ func (c Composer) ThreadLinks(l ThreadLinksPost) (Outgoing, error) {
 		if i == 0 {
 			first = q
 		}
-		names, links = append(names, QuestionName(int(n))), append(links, Permalink(l.Room, q.EventID))
+		names, links = append(names, QuestionName(int(n))), append(links, namedLink("thread of "+QuestionName(int(n)), Permalink(l.Room, q.EventID)))
 	}
-	body := strings.Join(names, ", ") + ": answered in their threads: " + strings.Join(links, " ")
+	body := strings.Join(names, ", ") + ": answered in their threads: " + strings.Join(links, ", ")
 	obj := kitted([]Member{M("v", Int(WireMajor)), M("n", Int(l.Qs[0])), M("link", Str(first.EventID))})
 	mentioned, msgtype := []string{l.To}, MsgText
 	if l.Quiet {

@@ -130,7 +130,7 @@ func TestComposeLinkBack(t *testing.T) {
 	if !at(t, out.Content, keyRelatesTo).Equal(ReplyTo(qid('t')).Encode()) || at(t, out.Content, KeyThread, "link").Str() != qid('c') {
 		t.Errorf("the link-back's relation and link: %s", out.Content.Compact())
 	}
-	want := "Q1: answered in its thread: https://matrix.to/#/" + questionsRoom + "/" + qid('c')
+	want := "Q1: answered in [its thread](<https://matrix.to/#/" + questionsRoom + "/" + qid('c') + ">)"
 	if at(t, out.Content, "body").Str() != want || at(t, out.Content, "msgtype").Str() != MsgText ||
 		!slices.Equal(userIDs(t, out.Content), []string{aliceID}) {
 		t.Errorf("the link-back's body and mentions: %s", out.Content.Compact())
@@ -159,7 +159,7 @@ func TestComposeThreadLinks(t *testing.T) {
 	if !at(t, out.Content, keyRelatesTo).Equal(ReplyTo(qid('t')).Encode()) || at(t, out.Content, KeyThread, "n").Int() != 1 || at(t, out.Content, KeyThread, "link").Str() != qid('a') {
 		t.Errorf("the links' relation, question and event: %s", out.Content.Compact())
 	}
-	want := "Q1, Q2: answered in their threads: " + Permalink(questionsRoom, qid('a')) + " " + Permalink(questionsRoom, qid('b'))
+	want := "Q1, Q2: answered in their threads: [thread of Q1](<" + Permalink(questionsRoom, qid('a')) + ">), [thread of Q2](<" + Permalink(questionsRoom, qid('b')) + ">)"
 	if at(t, out.Content, "body").Str() != want || at(t, out.Content, "msgtype").Str() != MsgText ||
 		!slices.Equal(userIDs(t, out.Content), []string{aliceID}) {
 		t.Errorf("the links' body and mentions: %s", out.Content.Compact())
