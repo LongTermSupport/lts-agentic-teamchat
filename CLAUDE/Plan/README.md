@@ -10,8 +10,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Active Plans
 
-- [00042-a-receipt-posted-before-its-send-is-recorded-is-read](00042-a-receipt-posted-before-its-send-is-recorded-is-read/PLAN.md) — In Progress: a send's receipts are read from a margin before its record (issue 83)
-
 - [00040-move-a-seat-between-teams](00040-move-a-seat-between-teams/PLAN.md) — In Progress: one command to add or remove a seat, then one to move it between teams, with a dry run
 
 - [00001-teamchat-extraction](00001-teamchat-extraction/PLAN.md) — In Progress: receive teamchat from fedora-desktop, gates, v0.1.0 release, consumers
@@ -68,6 +66,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Completed Plans
 
+- [00042-a-receipt-posted-before-its-send-is-recorded-is-read](Completed/00042-a-receipt-posted-before-its-send-is-recorded-is-read/PLAN.md) — Complete: a send's receipts are read from a margin before its record (issue 83)
+
 - [00041-tell-a-recipient-of-a-message-it-was-not-given](Completed/00041-tell-a-recipient-of-a-message-it-was-not-given/PLAN.md) — Complete: a delivery names a message the session was not given (issue 41)
 
 - [00005-subagents-cannot-speak-for-their-seat](Completed/00005-subagents-cannot-speak-for-their-seat/PLAN.md) — Complete: a sub-agent cannot speak for its parent's seat (issue 93)
@@ -92,7 +92,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Statistics
 
-- **Total**: 35
+- **Total**: 36
 - **Active**: 25
-- **Completed**: 9
+- **Completed**: 10
 - **Cancelled**: 1

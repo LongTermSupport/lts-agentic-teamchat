@@ -1,6 +1,6 @@
 # Plan 00042: a receipt posted before its send is recorded is read
 
-**Status**: In Progress
+**Status**: Complete (8433ac60)
 **Created**: 2026-12-30
 **Owner**: dev
 **Priority**: High
@@ -29,10 +29,12 @@ that left something out. A test posts a receipt stamped before the time asked fr
 
 ### Phase 1: the read
 
-- [ ] 🔄 **Task 1.1**: read from a margin before, with a test seen to fail first.
+- [x] ✅ **Task 1.1**: read from a margin before, with a test seen to fail first.
 
 ## Success Criteria
 
-- [ ] CI is green with the test.
+- [x] CI is green with the test.
 
 ## Delivery & Milestones
+
+- Landed on `main` at 8433ac60.
