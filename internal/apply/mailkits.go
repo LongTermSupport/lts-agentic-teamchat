@@ -30,7 +30,7 @@ func Announced(
 		for _, raw := range page.Chunk {
 			v, err := proto.Parse(raw)
 			if err != nil {
-				return false, err
+				continue
 			}
 			if ts, ok := v.Get("origin_server_ts"); !ok || ts.Int() < oldestMS {
 				return true, nil
