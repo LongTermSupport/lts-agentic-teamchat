@@ -42,7 +42,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00019-host-side-notice-verb](00019-host-side-notice-verb/PLAN.md) — Not Started: design note for a host-only `teamchat notice` verb: a fact from a host process, never an instruction (issue 132)
 
-- [00021-landing-command](00021-landing-command/PLAN.md) — Not Started: one Go command in the qa module that reads a landing's checks by the merge's own sha and refuses a reused branch name (issue 139)
+- [00021-landing-command](00021-landing-command/PLAN.md) — In Progress: one Go command in the qa module that reads a landing's checks by the merge's own sha and refuses a reused branch name (issue 139)
 
 - [00022-a-queued-post-is-not-a-settled-one](00022-a-queued-post-is-not-a-settled-one/PLAN.md) — In Progress: a retry of a close or reopen whose post is still queued answers queued, never settled (issue 98)
 
