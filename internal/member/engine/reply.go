@@ -89,8 +89,12 @@ func (e *Engine) prepReply(ctx context.Context, a wire.ReplyArgs, stdin *string)
 		if a.Verb != nil || a.ToCoordinator {
 			return prepared{}, exits.New(exits.CodeUsage, &t, msgReplyQuestions)
 		}
-		if text, err = e.expandMarkup(ctx, st, text); err != nil {
-			return prepared{}, err
+		// A text that only names questions is the answer to a top-level post (issue 159), which
+		// teamchat writes as links itself.
+		if _, naming := questionNames(text); !naming {
+			if text, err = e.expandMarkup(ctx, st, text); err != nil {
+				return prepared{}, err
+			}
 		}
 		return prepared{later: func(ctx context.Context, out RecordWriter) wire.Done {
 			return e.replyQuestions(ctx, st, a.ID, it.post, text, a.Quiet, out)

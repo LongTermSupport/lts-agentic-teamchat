@@ -8,8 +8,8 @@
 //	[[#159]]            an issue in the team's declared forge repository
 //	[[owner/repo#159]]  an issue in a named repository
 //
-// A bare Q158 or #159 is plain text and is never rewritten; code spans and fenced code blocks are
-// never touched. A token that cannot be resolved refuses the whole text, naming the token, so
+// A bare Q158 or #159 is never rewritten (BareQuestions finds the first, for a caller that
+// refuses it); code spans and fenced code blocks are never touched. A token that cannot be resolved refuses the whole text, naming the token, so
 // a link nobody checked never reaches a human.
 package markup
 

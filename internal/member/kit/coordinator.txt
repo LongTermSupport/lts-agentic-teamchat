@@ -223,7 +223,7 @@ The human reads on a client that renders markdown, often on a phone.
   To link a question's thread write the token `[[Q54]]`, or `[[Q54|your words]]`: teamchat
   checks the question and writes the link to the newest post in its thread, and refuses the
   send, naming the token, if it cannot (an unknown question, or a thread with no post yet). A
-  bare `Q54` stays plain text, and code spans are never expanded: a double bracket meant
+  bare `Q54` is refused if linkable; code spans are never checked: a double bracket meant
   literally (a shell test, a JSON matrix) goes in a code span, or the send is refused. Issue tokens (`[[#159]]`,
   `[[owner/repo#159]]`) are refused until the forge lookup exists; link an issue by its full
   URL meanwhile.

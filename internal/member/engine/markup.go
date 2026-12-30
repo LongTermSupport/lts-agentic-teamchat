@@ -12,6 +12,7 @@ import (
 
 const (
 	msgMarkupRefused exits.Template = "the text holds {}, which cannot be expanded: {}; nothing was sent"
+	msgPlainQuestion exits.Template = "the text names {} plainly, which its reader cannot click: write [[{}]], or put it in backticks if it is no question; nothing was sent"
 
 	reasonNoQuestion  = "there is no such question"
 	reasonNotPosted   = "the question is not posted yet"
@@ -67,17 +68,30 @@ func (e *Engine) expandOptional(ctx context.Context, st sendTeam, text *string) 
 }
 
 // expandMarkup is text with its markup tokens expanded, for a send a human reads. A text with no
-// token is returned as written, without reading the question index; a token that cannot be
-// resolved refuses the whole send, naming it, before anything is composed.
+// token and no plain question number is returned as written, without reading the question index.
+// A token that cannot be resolved, and a plain number of a question whose token would resolve,
+// refuse the whole send, naming it, before anything is composed.
 func (e *Engine) expandMarkup(ctx context.Context, st sendTeam, text string) (string, error) {
-	if !markup.HasTokens(text) {
+	var bare []int
+	// A team with no questions room has no question a plain number could name.
+	if st.roster.Rooms.Questions != "" {
+		bare = markup.BareQuestions(text)
+	}
+	if len(bare) == 0 && !markup.HasTokens(text) {
 		return text, nil
 	}
 	view, err := indexView(ctx, st)
 	if err != nil {
 		return "", err
 	}
-	out, err := markup.Expand(text, threadLinks{st: st, x: view.Index})
+	links := threadLinks{st: st, x: view.Index}
+	for _, n := range bare {
+		if _, err := links.Question(n); err == nil {
+			name := exits.Name(proto.QuestionName(n))
+			return "", exits.New(exits.CodeBody, &st.id, msgPlainQuestion, name, name)
+		}
+	}
+	out, err := markup.Expand(text, links)
 	var te *markup.TokenError
 	if errors.As(err, &te) {
 		return "", exits.New(exits.CodeBody, &st.id, msgMarkupRefused, exits.Said(te.Token), exits.Said(te.Reason))

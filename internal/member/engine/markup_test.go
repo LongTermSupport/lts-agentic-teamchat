@@ -20,7 +20,7 @@ func TestAReportExpandsAQuestionTokenToItsThreadsNewestPost(t *testing.T) {
 	f := w.coordinating(ops)
 	waitingQuestions(t, w, f, ops, 2)
 	threadFold(t, f, ops, proto.ThreadPost{N: 1, Text: "Still need this."}, evID(qOwnEv+2), w.clk.WallMS())
-	text := "**Two things**\nsee [[Q1]] and [[Q2|the second]]; bare Q1 stays"
+	text := "**Two things**\nsee [[Q1]] and [[Q2|the second]]; code `Q1` stays"
 	d := w.q(wire.OpReport, wire.ReportArgs{Team: &ops}, &text)
 	if d.d.Error != nil {
 		t.Fatalf("report = %v", d.d.Error)
@@ -29,7 +29,7 @@ func TestAReportExpandsAQuestionTokenToItsThreadsNewestPost(t *testing.T) {
 	for _, want := range []string{
 		"[Q1](<" + qLink(ops, qOwnEv+2) + ">)",
 		"[the second](<" + qLink(ops, qOwnEv+101) + ">)",
-		"bare Q1 stays",
+		"code `Q1` stays",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the report body %q lacks %q", got, want)
@@ -226,5 +226,24 @@ func TestAnIssueTokenIsRefusedUntilTheForgeLookupExists(t *testing.T) {
 	}
 	if n := len(f.notices.sent()); n != 0 {
 		t.Errorf("%d contents were posted by a refused send", n)
+	}
+}
+
+// Issue 215: a plain number of a question that can be linked is refused, so every mention a
+// person reads is a link.
+func TestAPlainQuestionNumberIsRefusedWhereItsTokenWouldResolve(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	f := w.coordinating(ops)
+	waitingQuestions(t, w, f, ops, 1)
+	text := "**Point**\nsee Q1"
+	d := w.q(wire.OpReport, wire.ReportArgs{Team: &ops}, &text)
+	refusedCode(t, "a plain Q1", d.d, exits.CodeBody)
+	if !strings.Contains(d.d.Error.Message, "[[Q1]]") || len(f.notices.sent()) != 0 {
+		t.Errorf("%q, %d sends", d.d.Error.Message, len(f.notices.sent()))
+	}
+	other := "**Point**\nthe plan for Q3 is unchanged"
+	if d = w.q(wire.OpReport, wire.ReportArgs{Team: &ops}, &other); d.d.Error != nil {
+		t.Errorf("a number that names no question: %v", d.d.Error)
 	}
 }
