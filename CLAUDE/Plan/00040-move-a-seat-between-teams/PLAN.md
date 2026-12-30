@@ -1,6 +1,6 @@
 # Plan 00040: move a seat between teams
 
-**Status**: Not Started
+**Status**: In Progress
 **Created**: 2026-12-30
 **Owner**: dev
 **Priority**: Medium
@@ -34,6 +34,22 @@ membership of one team is one command, with an optional end date or note.
 - Moving a seat to another machine.
 - A seat in two teams: that is membership, which exists already.
 - Moving a team's coordinator role (Plan 00009).
+
+## Design: add and remove
+
+Add and remove are built first; the move and the end date follow.
+
+- `teamchat-admin seat add` and `seat remove` run the member verbs with the other values filled
+  in, so they refuse, record, notify and answer as those do. The owner's page is
+  [docs/seats.md](../../../docs/seats.md).
+- Add: the next free seat, the kind of the prefix, a pool password, a seat that reads human text.
+- Remove parks, which `member return` undoes; `--for-ever` retires.
+- An ordinary seat is in no declaration, so neither needs one edited or approved.
+- A running session takes the change where its launcher writes it a desired file. The ccy
+  launcher does for a session launched as a member of a team; a session launched as no member
+  needs a relaunch.
+- Not in the first form: the dry run, the end date and the note. The end date and the note need
+  a new field in the roster record, and come with the step that acts on the date.
 
 ## Tasks
 
