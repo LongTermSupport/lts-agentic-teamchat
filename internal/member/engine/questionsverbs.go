@@ -23,7 +23,7 @@ const (
 	msgQNoneCoordinated exits.Template = "this member coordinates no team held, so it keeps no questions; run status"
 	msgAskNoText        exits.Template = "ask-human reads the question on stdin; teamchat ask-human --skeleton prints its form"
 	msgThreadNoText     exits.Template = "thread reads its post on stdin"
-	msgThreadPast       exits.Template = "{} is past its limit of 20 posts or 2 days: ask it afresh with teamchat ask-human, its context summing it up and linking [[{}]], then close {} with teamchat close"
+	msgThreadPast       exits.Template = "{} is past its limit of 20 posts or 2 days: close it with teamchat close, then ask it afresh with teamchat ask-human, its context summing up {} and linking [[{}]]"
 
 	msgThreadLiaisonNote  exits.Template = "a liaison posts a quiet --note in a question's thread and nothing else: it waits on no one, notifies no one and carries no authority"
 	msgThreadQuietNotify  exits.Template = "--quiet contradicts --notify: one posts without the mention, the other with it"
@@ -513,9 +513,8 @@ func (e *Engine) thread(ctx context.Context, a wire.ThreadArgs, stdin *string, w
 		if err != nil {
 			return proto.Outgoing{}, err
 		}
-		if !a.Note && pastThreadLimit(q, c.NowMs) {
-			name := exits.Name(proto.QuestionName(int(n)))
-			return proto.Outgoing{}, exits.New(exits.CodeUsage, &st.id, msgThreadPast, name, name, name)
+		if !a.Note && pastThreadLimit(v.Index, q, c.NowMs) {
+			return proto.Outgoing{}, threadPast(st, n)
 		}
 		o, err := c.Thread(proto.ThreadPost{N: n, Text: text, Note: a.Note, Notify: a.Notify, Quiet: a.Quiet})
 		return o, threadError(st, text, whole, err)
@@ -533,13 +532,19 @@ const (
 	threadMaxAgeMs = 2 * 24 * 60 * 60 * 1000
 )
 
-// pastThreadLimit is whether q's open thread takes no new waiting post. One that answers a
-// human's post still goes in.
-func pastThreadLimit(q proto.IndexedQuestion, nowMs int64) bool {
-	if q.Closed || q.UnansweredCount() > 0 {
+// pastThreadLimit is whether q's open thread takes no new waiting post. A reply to a human's
+// post is another verb, and is not limited.
+func pastThreadLimit(x *proto.QuestionIndex, q proto.IndexedQuestion, nowMs int64) bool {
+	if q.Closed {
 		return false
 	}
-	return q.Posts >= threadMaxPosts || q.AskedMs > 0 && nowMs-q.AskedMs >= threadMaxAgeMs
+	return x.ThreadPosts(q.N) >= threadMaxPosts || q.AskedMs > 0 && nowMs-q.AskedMs >= threadMaxAgeMs
+}
+
+// threadPast refuses a waiting post into question n's full thread.
+func threadPast(st sendTeam, n int64) error {
+	name := exits.Name(proto.QuestionName(int(n)))
+	return exits.New(exits.CodeUsage, &st.id, msgThreadPast, name, name, name)
 }
 
 // threadChoice refuses a thread's notify flags that contradict it, naming both, before any team
@@ -1098,6 +1103,8 @@ func (e *Engine) bumpTargets(ctx context.Context, st sendTeam, ns []int64, a wir
 				j.why = records.BumpAnswered
 			case now-q.WaitingMs < a.MinAgeS*1000:
 				j.why = records.BumpYoung
+			case pastThreadLimit(v.Index, q, now):
+				return nil, threadPast(st, n)
 			}
 			targets = append(targets, j)
 		}

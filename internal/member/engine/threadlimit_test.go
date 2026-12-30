@@ -42,6 +42,7 @@ func TestAThreadPastItsLimitTakesNoNewWaitingPost(t *testing.T) {
 			continue
 		}
 		refusedCode(t, name, d, exits.CodeUsage)
+		refusedCode(t, name+", bumped", w.q(wire.OpBump, wire.BumpArgs{Qs: []string{"Q1"}}, nil).d, exits.CodeUsage)
 		if !strings.Contains(d.Error.Message, "close Q1") || len(f.notices.sent()) != 0 {
 			t.Errorf("%s: %q, %d sends", name, d.Error.Message, len(f.notices.sent()))
 		}

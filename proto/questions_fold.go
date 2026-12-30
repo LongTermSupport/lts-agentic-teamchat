@@ -278,7 +278,6 @@ func (x *QuestionIndex) threadPost(v Verdict) foldResult {
 	}
 	x.agents.add(AgentPost{ID: v.Event.ID, Q: t.N})
 	q.Latest = v.Event.ID
-	q.Posts++
 	x.answerThrough(q, v.Content.Relation.InReplyTo)
 	if t.Wait && q.UnansweredCount() == 0 {
 		q.WaitingMs = v.Event.OriginTs
@@ -426,7 +425,7 @@ func (x *QuestionIndex) Attach(ev Event, h Human) (IndexedQuestion, bool) {
 		q.UnansweredMore++
 	}
 	if entry.T == postHumanThread {
-		q.Latest, q.Posts = ev.ID, q.Posts+1
+		q.Latest = ev.ID
 	}
 	return q.clone(), true
 }
