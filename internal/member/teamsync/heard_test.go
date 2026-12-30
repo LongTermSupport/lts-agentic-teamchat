@@ -52,7 +52,7 @@ func TestReadReceiptsFindsTheReceiptsToThisMember(t *testing.T) {
 	if kits := tm.Kits(); kits[user(peer)] != proto.KitLevel {
 		t.Errorf("Kits = %v, want the peer at kit %d from its receipt", kits, proto.KitLevel)
 	}
-	if got, err := tm.ReadReceipts(t.Context(), w.clk.WallMS()+1); err != nil || len(got) != 0 {
+	if got, err := tm.ReadReceipts(t.Context(), w.clk.WallMS()+receiptLeadMS+1); err != nil || len(got) != 0 {
 		t.Errorf("ReadReceipts after every receipt = %+v, %v; want none", got, err)
 	}
 	if n := len(waits); n != 0 {
