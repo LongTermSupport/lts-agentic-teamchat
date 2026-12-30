@@ -48,11 +48,11 @@ reader is not in mail-out; nobody but the admin changes state.
 
 ## The room seat
 
-`comms.room_seat` names the one seat that reads the proxy's short strings in mail-in. It is a
+`comms.room_seat` names the one seat that reads the reader's short strings in mail-in. It is a
 worker, not parked, not a failover seat and neither the reader nor the sender. Each room it is in
 has a stated reason, and a test holds the set:
 
-- **mail-in**: it reads the proxy's short strings there.
+- **mail-in**: it reads the reader's short strings there.
 - **main**: every member is in main, and it is the room where the member's closed-form posts go.
 - **meta**: a member posts its receipts to meta only once it has joined it, so without the seat
   there its deliveries could not be acknowledged. Receipts are the kit's closed-form content, built

@@ -8,25 +8,24 @@ contract is written so a second kind (chat of another system, a webhook) is the 
 ## The two tiers
 
 1. **The adapter (tier one): deterministic code, no model.** It holds the channel's credentials,
-   fetches and sends, sanitises raw input, runs the pattern rules below, checks the proxy's
-   output against a closed schema, and talks to the bus as two declared accounts, a reader and a sender. It is the only
+   fetches and sends, sanitises raw input, runs the pattern rules below, checks the reader's answer against a closed schema, and talks to the bus as two declared accounts, a reader and a sender. It is the only
    thing that touches attacker input directly.
-2. **The untrusted-data proxy (tier two): a model, with nothing to act with.** A fresh-context
-   Claude Code job with no tools, no network, no credential and an empty throwaway directory
-   ([PLAN.md](PLAN.md), the proxy bullet). The adapter hands it the sanitised raw item and takes
-   back one closed-schema summary. The proxy never talks to the bus or the channel.
+2. **The reader (tier two): a model, in a seat that can do nothing but answer about one mail.**
+   A normal seat with a locked-down configuration ([PLAN.md](PLAN.md), the reader bullet). It pulls
+   one sanitised item from the adapter and hands back one closed-schema answer. It holds no team or
+   channel credential and never talks to the bus or the channel.
 
-Raw input goes to the proxy and to no other model; the coordinator and every seat see only the
-checked summary.
+Raw input goes to the reader and to no other model; the coordinator and every other seat see only
+the checked answer.
 
 ## Interface
 
-Inbound, per item: the adapter sanitises the item, starts one proxy job on it, checks the answer
+Inbound, per item: the adapter sanitises the item, gives it to the reader when the reader asks, checks the answer
 with a strict parser (unknown keys refused, a size bound before parsing, since the credential
 holder now parses model output) against the schema the use was given (enums, numbers, lengths, charset; a string field is
 short and only the mail-room seat receives strings, the coordinator gets enums only), and posts
 the result to the bus as an ordinary message from the reader account. The post carries a
-fixed first line saying it is data from outside and unverified. Past a hard per-day job budget,
+fixed first line saying it is data from outside and unverified. Past a hard per-day budget,
 kept per inbox as well as in total so one inbox's flood cannot starve the others, the adapter
 queues or drops with a count and never stops the seats.
 
