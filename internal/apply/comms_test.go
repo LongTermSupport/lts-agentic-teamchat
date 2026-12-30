@@ -213,6 +213,7 @@ func TestApplyWritesTheMirrorInTheTwoMailRooms(t *testing.T) {
 	if err := s.saveRoster(); err != nil {
 		t.Fatal(err)
 	}
+	w.announceKit(t, w.applied(t, teamDoc()).Rooms, coord, proto.KitDropsRoomSeat)
 	in := input(t, commsDoc())
 	w.approve(t, in)
 	res := w.run(t, in)
