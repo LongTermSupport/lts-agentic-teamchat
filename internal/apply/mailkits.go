@@ -40,7 +40,7 @@ func Announced(
 				found[sender] = level
 			}
 		}
-		return false, nil
+		return len(page.Chunk) > 0, nil
 	}
 	_, err := matrix.ReadPages(ctx, p, room, req, maxPages, visit)
 	return found, err
