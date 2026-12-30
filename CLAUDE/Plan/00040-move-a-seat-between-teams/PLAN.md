@@ -16,12 +16,17 @@ This plan gives the move one verb and one written process. The verb shows what i
 before it changes anything, and a move it cannot finish is reported by name with what was and was
 not done.
 
+Team changes are to be quick and easy, and a seat may be temporary. Adding or removing a seat's
+membership of one team is one command, with an optional end date or note.
+
 ## Goals
 
+- One verb adds a seat to a team or removes it, with no declaration edited by hand, and takes an
+  optional end date and an optional note that the team can read afterwards.
 - One verb moves a seat from one team to another: the bus membership, the declarations of both
   teams and the seat's session records.
 - A dry run that changes nothing and lists every change, in order.
-- A move that stops part way can be run again and finishes, or says what a person must do.
+- A change that stops part way can be run again and finishes, or says what a person must do.
 - The owner's page says who may run it and what approval it needs.
 
 ## Non-Goals
@@ -41,15 +46,19 @@ not done.
 - [ ] ⬜ **Task 1.3**: who may run it, and which approval of a changed declaration it needs.
 - [ ] ⬜ **Task 1.4**: what of the seat's work ledger goes with it (issue 178).
 - [ ] ⬜ **Task 1.5**: independent review of the design.
+- [ ] ⬜ **Task 1.6**: the add and remove forms of the verb, and what an end date does when it
+  arrives: who is told, and whether the membership ends by itself or waits for a person.
 
 ### Phase 2: the build, after the design is reviewed
 
 - [ ] ⬜ **Task 2.1**: the dry run, test first.
 - [ ] ⬜ **Task 2.2**: the move, test first, with a stop after each step proven to resume or report.
 - [ ] ⬜ **Task 2.3**: the owner's page and the coordinator skill.
+- [ ] ⬜ **Task 2.4**: add and remove, test first, with the dry run, the end date and the note.
 
 ## Success Criteria
 
+- [ ] A temporary seat is added with one command and removed with one command.
 - [ ] After a move the bus, both declarations and the session's records name the same team.
 - [ ] The dry run changes nothing and lists what the move then does.
 - [ ] A move stopped at any step is finished by a second run or reported by name.
