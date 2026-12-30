@@ -386,6 +386,14 @@ owner then. Task 1.3 also waits on the ccy job runner.
   answer at limit 0 is recorded on a host with the real server (the fake's is the specification's
   shape: whether it gives `end`, and whether a read from it holds the event), proving or
   correcting the fake; and the owner approves the declaration once.
+  **The members' kit, checked by apply.** Root problem: the rule that keeps the room seat's free
+  text from being shown as a peer's is in the member's kit, and nothing made every member run one
+  that has it. What stops it coming back: the run that first declares the channel is refused,
+  naming each member, unless every enrolled or parked member other than the three mail accounts
+  has a fresh kit announce at the level that has the rule; the health view shows the same refusal,
+  and only `team apply` makes the channel. **For the operator:** a parked or offline seat blocks
+  the declaration; run it on a current kit and apply again, or remove it from the team. A new team
+  declares the channel after its seats run.
 - [ ] ⬜ **Task 1.12**: how a comms account learns its room (the coordinator's ruling, the sender
   and reader cannot read the roster in main). The credential bundle the child issues carries the
   account's one room id and its kind (mail-in or mail-out), a field an older reader that rejects
