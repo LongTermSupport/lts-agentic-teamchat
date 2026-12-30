@@ -89,7 +89,7 @@ func (e *Engine) prepReply(ctx context.Context, a wire.ReplyArgs, stdin *string)
 		if a.Verb != nil || a.ToCoordinator {
 			return prepared{}, exits.New(exits.CodeUsage, &t, msgReplyQuestions)
 		}
-		if text, err = e.expandMarkup(ctx, st, text); err != nil {
+		if text, err = e.expandAnswer(ctx, st, text); err != nil {
 			return prepared{}, err
 		}
 		return prepared{later: func(ctx context.Context, out RecordWriter) wire.Done {

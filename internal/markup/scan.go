@@ -4,6 +4,43 @@ import "strings"
 
 const tokenOpen, tokenClose = "[[", "]]"
 
+// plainRuns are the runs of text outside tokens and code.
+func plainRuns(text string) []string {
+	const cut = "\x00"
+	var runs strings.Builder
+	var open fence
+	for _, line := range strings.SplitAfter(text, "\n") {
+		if open.n > 0 {
+			if open.closedBy(line) {
+				open = fence{}
+			}
+			continue
+		}
+		if f := fenceOpening(line); f.n > 0 {
+			open = f
+			continue
+		}
+		for i := 0; i < len(line); {
+			switch {
+			case line[i] == '`':
+				i = codeSpanEnd(line, i)
+				runs.WriteString(cut)
+			case strings.HasPrefix(line[i:], tokenOpen):
+				token, ok := tokenAt(line[i:])
+				if !ok {
+					token = tokenOpen
+				}
+				i += len(token)
+				runs.WriteString(cut)
+			default:
+				runs.WriteByte(line[i])
+				i++
+			}
+		}
+	}
+	return strings.Split(runs.String(), cut)
+}
+
 // walk rebuilds text with every token outside code replaced by what fn returns for it, or stops
 // at fn's first error. A token is [[ up to the first ]] on the same line; its inner text must
 // hold no bracket. Fenced code blocks (``` or ~~~ at a line's start) and inline code spans are
