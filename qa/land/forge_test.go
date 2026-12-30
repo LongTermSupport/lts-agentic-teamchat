@@ -2,6 +2,8 @@ package land
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -146,14 +148,24 @@ func TestAFailedPushIsReturned(t *testing.T) {
 }
 
 func TestTheRealRunnerReturnsOutputAndNamesAFailure(t *testing.T) {
-	out, err := ExecRunner("echo", "hello")
-	if err != nil || strings.TrimSpace(string(out)) != "hello" {
+	out, err := ExecRunner("git", "version")
+	if err != nil || !strings.HasPrefix(string(out), "git version") {
 		t.Fatalf("got %q %v", out, err)
 	}
-	_, err = ExecRunner("sh", "-c", "echo broke >&2; exit 3")
-	refusal(t, err, "broke")
-	_, err = ExecRunner("sh", "-c", "echo rejected-why; echo broke >&2; exit 3")
-	refusal(t, err, "rejected-why")
-	_, err = ExecRunner("no-such-binary-for-land")
-	refusal(t, err, "no-such-binary-for-land")
+	_, err = ExecRunner("git", "rev-parse", "--verify", "no-such-rev-for-land")
+	refusal(t, err, "fatal")
+
+	// git diff says why it exits 1 on its standard output, never on its standard error.
+	dir := t.TempDir()
+	one, two := filepath.Join(dir, "one"), filepath.Join(dir, "two")
+	for path, text := range map[string]string{one: "before\n", two: "said-on-stdout\n"} {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err = ExecRunner("git", "diff", "--no-index", one, two)
+	refusal(t, err, "said-on-stdout")
+
+	_, err = ExecRunner("echo", "hello")
+	refusal(t, err, "not a command land runs")
 }

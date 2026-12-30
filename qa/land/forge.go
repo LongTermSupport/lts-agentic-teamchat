@@ -2,6 +2,7 @@ package land
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -11,9 +12,17 @@ import (
 // standard error, and its standard output, where git's porcelain says why a push was refused.
 type Runner func(name string, args ...string) ([]byte, error)
 
-// ExecRunner is the Runner that runs the command on this machine.
+// ExecRunner is the Runner that runs git or gh on this machine, and nothing else.
 func ExecRunner(name string, args ...string) ([]byte, error) {
-	cmd := exec.Command(name, args...)
+	var cmd *exec.Cmd
+	switch name {
+	case "git":
+		cmd = exec.CommandContext(context.Background(), "git", args...)
+	case "gh":
+		cmd = exec.CommandContext(context.Background(), "gh", args...)
+	default:
+		return nil, fmt.Errorf("%s: not a command land runs", name)
+	}
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
