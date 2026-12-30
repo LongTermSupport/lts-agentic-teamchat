@@ -354,6 +354,13 @@ owner then. Task 1.3 also waits on the ccy job runner.
   the owner answers. Stated limit: receipts in meta are plain messages until Task 1.7, so until
   then the seat can post free text in meta; readers drop it and it is shown to no model. Its
   meta level is Task 1.7's.
+  **One rule for every reader of main**, `history` and `verify` as well as delivery: from the
+  room seat they take its notice and nothing else. Root problem: the rule did not stand in every
+  path that reads main. What stops it coming back:
+  `TestHistoryAndVerifyTakeOnlyTheNoticeFromTheRoomSeat` (member/teamsync).
+  **The notice is checked back to its mail.** Root problem: the check before posting a notice was
+  bounded by a count of events and not by the mail it is for. What stops it coming back:
+  `TestAMailNoticeIsCheckedAgainstEveryNoticeSinceItsMail` (member/engine).
 - [ ] ⬜ **Task 1.8**: the declaration of the channel, an **approved field** like the failover
   switch's: a team entry's `comms` (reader, sender, room seat, by handle) carried by `declare` and
   `apply` into the roster file and the derived roster, shipped off (a team that declares none is
