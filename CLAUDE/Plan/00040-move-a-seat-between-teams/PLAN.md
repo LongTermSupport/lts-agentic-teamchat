@@ -43,7 +43,8 @@ Add and remove are built first; the move and the end date follow.
   in, so they refuse, record, notify and answer as those do. The owner's page is
   [docs/seats.md](../../../docs/seats.md).
 - Add: the next free seat, the kind of the prefix, a pool password, a seat that reads human text.
-- Remove parks, which `member return` undoes; `--for-ever` retires.
+- Remove parks, which `member return` undoes; `--for-ever` retires. Both refuse the
+  coordinator, which `member park` does not.
 - An ordinary seat is in no declaration, so neither needs one edited or approved.
 - A running session takes the change where its launcher writes it a desired file. The ccy
   launcher does for a session launched as a member of a team; a session launched as no member

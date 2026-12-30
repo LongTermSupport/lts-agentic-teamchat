@@ -31,8 +31,7 @@ teamchat-admin seat remove --team <team> --handle <handle>
 The seat leaves the team and its credential is revoked. `teamchat-admin member return` brings it
 back. With `--for-ever` it is retired and can never return.
 
-For the coordinator, change the declaration and run `team apply` first: a plain remove takes the
-coordinator out with the role still recorded, and `--for-ever` is refused.
+The coordinator is refused: change the declaration and run `team apply` first.
 
 ## A running session
 

@@ -5,6 +5,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
@@ -21,7 +22,7 @@ Run by root. Adds the next free seat to the team and prints the issued document,
 
 const seatRemoveHelp = `usage: teamchat-admin seat remove --team T --handle H [--for-ever]
 Run by root. Takes the seat out of the team and revokes its credential; member return brings it
-back. With --for-ever it is retired and can never return.
+back. With --for-ever it is retired and can never return. The coordinator is refused.
 `
 
 // seatVerbs are the one-command forms of the member verbs (Plan 00040): each reads its own few
@@ -29,20 +30,49 @@ back. With --for-ever it is retired and can never return.
 // exactly as that verb does.
 func seatVerbs() map[string]func(context.Context, Env, []string) term.ExitCode {
 	return map[string]func(context.Context, Env, []string) term.ExitCode{
-		verbSeatAdd:    seatVerb(seatAddArgs),
-		verbSeatRemove: seatVerb(seatRemoveArgs),
+		verbSeatAdd:    seatAdd,
+		verbSeatRemove: seatRemove,
 	}
 }
 
-// seatVerb runs the member verb that translate names, its flags first (HV4).
-func seatVerb(translate func([]string) (string, []string, error)) func(context.Context, Env, []string) term.ExitCode {
-	return func(ctx context.Context, e Env, args []string) term.ExitCode {
-		op, opArgs, err := translate(args)
-		if err != nil {
-			return failWith(e, err)
-		}
-		return memberVerb(op)(ctx, e, opArgs)
+// seatAdd is `seat add`, its flags read before any seam (HV4).
+func seatAdd(ctx context.Context, e Env, args []string) term.ExitCode {
+	op, opArgs, err := seatAddArgs(args)
+	if err != nil {
+		return failWith(e, err)
 	}
+	return memberVerb(op)(ctx, e, opArgs)
+}
+
+// seatRemove is `seat remove`, its flags read before any seam (HV4). It refuses the
+// coordinator in either form, where `member park` does not.
+func seatRemove(ctx context.Context, e Env, args []string) term.ExitCode {
+	op, opArgs, err := seatRemoveArgs(args)
+	if err != nil {
+		return failWith(e, err)
+	}
+	handle := opArgs[len(opArgs)-1]
+	return guardedMemberVerb(op, func(sys *System, team paths.TeamID) error {
+		return refuseCoordinator(sys, team, handle)
+	})(ctx, e, opArgs)
+}
+
+// refuseCoordinator refuses a handle that the team declares its coordinator, that is acting as
+// it, or that a recorded switch is promoting.
+func refuseCoordinator(sys *System, team paths.TeamID, handle string) error {
+	decl, _, err := readTeamFile(sys.Host.Root, team)
+	if err != nil {
+		return err
+	}
+	roster, err := readRoster(sys, team)
+	if err != nil {
+		return err
+	}
+	promoting := roster.Pending != nil && roster.Pending.Switch != nil && roster.Pending.Switch.Promote == handle
+	if handle == decl.Coordinator || handle == roster.Coordinator || promoting {
+		return &refusal{handle + " is the coordinator: change the declaration and run team apply first"}
+	}
+	return nil
 }
 
 // seatAddArgs is `seat add` as `member add`: the next free seat unless --seat names one, the
