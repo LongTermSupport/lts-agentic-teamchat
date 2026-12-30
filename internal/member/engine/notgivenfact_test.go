@@ -28,7 +28,7 @@ func TestADeliveryNamesAMessageNotGivenOnce(t *testing.T) {
 	dw.facts(false)
 
 	ev := dw.next()
-	if want := "\nnot given: '" + evID(2) + "' from repo.2+site.podman was not delivered to you (stale)"; !strings.Contains(ev.text, want) {
+	if want := "\nnot given: '" + evID(2) + "' from repo.2+site.podman was not delivered (stale)"; !strings.Contains(ev.text, want) {
 		t.Fatalf("the delivery: %q\nwant the line %q", ev.text, want)
 	}
 	if n := strings.Count(ev.text, "\nnot given: "); n != 1 {

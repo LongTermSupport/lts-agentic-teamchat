@@ -392,12 +392,12 @@ func (e *Engine) prepare(j *job, got map[key]fetched, pics map[string]imageOutco
 		h.delivery.toldNotGiven(t.notGiven)
 		return dial{}, paceSlot
 	}
-	// A message the delivery names as not shown is not named again as not given.
-	h.delivery.toldNotGiven(built.Delivery.NotShown)
 	if built.Text == "" {
 		e.dropFailed(h, built.Failed)
 		return dial{}, paceSlot
 	}
+	// A message the delivery names as not shown is not named again as not given, once written.
+	t.notGiven = append(t.notGiven, built.Delivery.NotShown...)
 	return dial{
 		target: inbox.Target{Socket: e.sess.socket, Token: e.sess.token}, transcript: e.sess.transcript,
 		built: built, told: t,

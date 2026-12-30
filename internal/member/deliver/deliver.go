@@ -70,7 +70,7 @@ type Facts struct {
 	// ForgeHolds are the held fetches among the team's items, told once each: trailing facts that
 	// make a delivery of their own.
 	ForgeHolds []proto.ForgeHold
-	// NotGiven are the messages addressed to the session and refused, named once each: trailing
+	// NotGiven are the refused messages this session answers for, named once each: trailing
 	// facts that make a delivery of their own.
 	NotGiven []proto.NotGiven
 	Gap      bool

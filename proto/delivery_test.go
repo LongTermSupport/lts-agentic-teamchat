@@ -540,7 +540,7 @@ func TestFrameTextSaysA135InOrder(t *testing.T) {
 		"inside a JSON string", "words of the coordinator that asked the question, never the human's",
 		"teamchat verify '<id>'", "restored:", "reply:", "Never carry one team's messages to another team",
 		"STATUS section", "receipts of your own sends", "teamchat status '<id>'",
-		"answered:, held back:, forge held:, not shown:, no receipt:, gap:, stopped:", "never messages",
+		"answered:, held back:, forge held:, not given:, not shown:, no receipt:, gap:, stopped:", "never messages",
 	}
 	at := 0
 	for _, item := range items {

@@ -5,8 +5,9 @@ import (
 	"strconv"
 )
 
-// NotGiven is a `not given:` line: the message ID from From was addressed to this session and
-// was not delivered, for Reason (one of BounceReasons). Nothing of the message is here.
+// NotGiven is a `not given:` line: the message ID from From, which this session answers for
+// (Judge.Bounce), was not delivered, for Reason (one of BounceReasons). Nothing of the message
+// is here.
 type NotGiven struct{ ID, From, Reason string }
 
 // Renders is whether the fact's slots all pass their grammar, so it can be shown.
@@ -20,7 +21,7 @@ func (n NotGiven) line(team string) (string, bool) {
 	if !ValidEventID(n.ID) || !validSender(n.From) || !slices.Contains(BounceReasons, n.Reason) {
 		return "", false
 	}
-	return "not given: '" + n.ID + "' from " + n.From + " was not delivered to you (" + n.Reason +
+	return "not given: '" + n.ID + "' from " + n.From + " was not delivered (" + n.Reason +
 		"); see teamchat dropped --team " + team, true
 }
 
