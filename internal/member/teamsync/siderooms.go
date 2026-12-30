@@ -67,11 +67,11 @@ func (t *Team) triesRoom(sr *sideRoom) bool {
 	}
 }
 
-// reportsState is a side room as the team last found it, with the room and the roster revision
-// it was found under: a state of another room or revision is not the room's.
 // unlockedCheck is why an unlocked room seat's mail-in is never tried.
 const unlockedCheck = "seat-lock"
 
+// reportsState is a side room as the team last found it, with the room and the roster revision
+// it was found under: a state of another room or revision is not the room's.
 type reportsState struct {
 	room  string
 	rev   int64

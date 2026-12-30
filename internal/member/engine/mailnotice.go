@@ -53,6 +53,7 @@ func (e *Engine) mailNotice(ctx context.Context, a wire.MailNoticeArgs, out Reco
 // main does not show yet.
 func (e *Engine) checkNoticeNotQueued(ctx context.Context, id paths.TeamID, event string) error {
 	queued := false
+	var unread error
 	if err := e.do(ctx, func() {
 		h, ok := e.teams[id]
 		if !ok || h.store == nil {
@@ -64,13 +65,17 @@ func (e *Engine) checkNoticeNotQueued(ctx context.Context, id paths.TeamID, even
 			}
 			content, err := proto.Parse(s.Content)
 			if err != nil {
-				continue
+				unread = err
+				return
 			}
 			c, reason := proto.DecodeContent(content, proto.MainKeys)
 			queued = queued || reason == "" && c.Key == proto.KeyMailNotice && c.MailNotice.Event == event
 		}
 	}); err != nil {
 		return err
+	}
+	if unread != nil {
+		return exits.New(exits.CodeStore, &id, msgNoticeUnread, exits.Words(proto.PurposeMain), exits.Words(unread.Error()))
 	}
 	if queued {
 		return exits.New(exits.CodeDuplicate, &id, msgNoticeRepeat, exits.Name(event))

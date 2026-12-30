@@ -164,7 +164,7 @@ func (t *Team) roomOf(room string, a proto.Anchors, r proto.Roster) (string, err
 			return r.Rooms.Reports, nil
 		}
 	case proto.PurposeMailIn:
-		if r.Rooms.MailIn != "" && r.Comms.KindOf(a.Self) == proto.KindRoomSeat {
+		if r.Rooms.MailIn != "" && r.Comms.KindOf(a.Self) == proto.KindRoomSeat && t.cfg.RoomSeatLocked {
 			return r.Rooms.MailIn, nil
 		}
 	default:
