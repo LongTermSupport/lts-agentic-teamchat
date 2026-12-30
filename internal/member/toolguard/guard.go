@@ -20,6 +20,15 @@ const (
 	RuleWriteTool        = "liaison-write-tool"
 	RuleUnclassifiedTool = "liaison-unclassified-tool"
 	RuleCommand          = "liaison-command"
+	RuleRoomSeatTool     = "room-seat-tool"
+)
+
+// NoticeTool is the one tool that does anything a room seat may use: the MCP server
+// NoticeServer's NoticeName, as Claude Code names it (Plan 00024 Task 1.6).
+const (
+	NoticeServer = "teamchat-room"
+	NoticeName   = "mail_notice"
+	NoticeTool   = "mcp__" + NoticeServer + "__" + NoticeName
 )
 
 // ErrUnjudgeable is the error of a call the guard cannot reach a verdict on.
@@ -51,6 +60,8 @@ type Input struct {
 	Tool          string
 	Command       string
 	LiaisonActive bool
+	// RoomSeat is whether the seat reads mail from outside the team: it is locked to NoticeTool.
+	RoomSeat bool
 }
 
 // Verdict is the guard's answer: Rule and Why name a denial.

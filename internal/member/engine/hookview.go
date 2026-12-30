@@ -55,6 +55,9 @@ type HookTeam struct {
 	LiaisonActive bool
 	// RoomSeat is whether this seat is the team's comms room seat (Plan 00024 Task 1.6).
 	RoomSeat bool
+	// RoomSeatLocked is whether the tool guard locks the seat: its bundle is a room seat's, or
+	// the roster names it.
+	RoomSeatLocked bool
 }
 
 // TeamRole is one held team as the membership notice names it (DV6); Role is "" until the
