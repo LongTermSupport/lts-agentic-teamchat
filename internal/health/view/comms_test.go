@@ -36,6 +36,35 @@ func TestACommsApplyWouldRefuseIsShownAsNotApplied(t *testing.T) {
 	}
 }
 
+// A channel whose accounts are enrolled and which no run has made, while a member that reads main
+// has not announced a kit that drops the room seat's text, is shown as apply would refuse it,
+// naming the member.
+func TestAChannelWaitingForAKitIsShownAsNotApplied(t *testing.T) {
+	const reader, sender = "mailin.5+desk.podman", "mailout.6+desk.podman"
+	const seat = "mailseat.7+desk.podman"
+	w := newWorldOf(t, []string{reader, sender, seat}, nil)
+	in := w.input(t)
+	in.Team.Comms = proto.Comms{Reader: reader, Sender: sender, RoomSeat: seat}
+	v, err := Read(t.Context(), w.admin, in)
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	const lead = "comms is approved, not applied: refused at apply, "
+	var found []string
+	for _, p := range v.Problems {
+		if strings.HasPrefix(p.What, lead) {
+			found = append(found, p.What)
+			if p.Fix == "" {
+				t.Error("the problem names no fix")
+			}
+		}
+	}
+	if len(found) != 1 || !strings.Contains(found[0], coord) ||
+		!strings.Contains(found[0], worker) || strings.Contains(found[0], seat) {
+		t.Errorf("the refusals shown are %q, want one naming %s and %s", found, coord, worker)
+	}
+}
+
 // A team that declares none keeps the generic wording for a roster that makes no valid roster: the
 // comms line is only for a team that declared the channel.
 func TestAnInvalidRosterOfATeamWithNoCommsIsNotSaidToBeComms(t *testing.T) {

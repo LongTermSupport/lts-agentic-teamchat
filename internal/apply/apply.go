@@ -345,9 +345,17 @@ func (r *run) converge(ctx context.Context, step string) error {
 	if err != nil {
 		return refused(step, err)
 	}
-	roster, err := DeriveRoster(r.files.roster, r.team, armed)
+	team := r.channelTeam()
+	roster, err := DeriveRoster(r.files.roster, team, armed)
 	if err != nil {
-		return refusedRoster(step, r.team, err)
+		return refusedRoster(step, team, err)
+	}
+	// A new channel needs every member that reads main on a kit that drops the room seat's text
+	// (Plan 00024 Task 1.11).
+	if r.newChannel() && r.op == OpTeamApply {
+		if err = r.checkMailKits(ctx, step); err != nil {
+			return err
+		}
 	}
 	t := rooms.Team{Server: r.team.ServerName, Team: r.team.ID.String(), Description: r.team.Description, Colour: r.team.Colour, Roster: roster}
 	res, err := rooms.Converge(ctx, r.d.Admin, recorder{r}, t, r.files.rooms)

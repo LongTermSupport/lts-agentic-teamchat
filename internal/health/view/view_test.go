@@ -161,7 +161,20 @@ func newWorldOf(t *testing.T, extra []string, tweak func(doc map[string]any)) *w
 	if tweak != nil {
 		doc := teamDoc()
 		tweak(doc)
-		in, g = approvedInput(t, doc)
+		tweaked, tg := approvedInput(t, doc)
+		if tweaked.Team.Comms != (proto.Comms{}) {
+			// A channel is applied only once every member that reads main has announced.
+			mid, err := apply.Run(t.Context(), deps, in)
+			if err != nil {
+				t.Fatalf("apply before the channel: %v", err)
+			}
+			w.rooms = mid.Rooms
+			for _, h := range []string{coord, worker} {
+				w.join(t, h, w.rooms.Main)
+				w.announce(t, h)
+			}
+		}
+		in, g = tweaked, tg
 		deps.Approvals = approvals{"alpha": &g}
 		w.in = in
 	}

@@ -431,6 +431,9 @@ func (r *reader) drift(ctx context.Context) error {
 		return nil
 	}
 	r.roster = roster
+	if err = r.kitsBehind(ctx); err != nil {
+		return err
+	}
 	d := &dry{Admin: r.a, purpose: map[string]string{}}
 	for _, room := range r.known() {
 		d.purpose[room.id] = room.purpose
@@ -449,6 +452,23 @@ func (r *reader) drift(ctx context.Context) error {
 		r.problem("room "+re.Purpose+": drift the rooms engine will not repair (step "+re.Step+")", r.applyFix()+" names it")
 	default:
 		return fmt.Errorf("view: the rooms: %w", err)
+	}
+	return nil
+}
+
+// kitsBehind is the problem for a declared channel that no run has made while apply would refuse it
+// for a member's kit, so it is never read as live.
+func (r *reader) kitsBehind(ctx context.Context) error {
+	if r.in.Team.Comms == (proto.Comms{}) || r.in.Rooms.MailIn != "" {
+		return nil
+	}
+	behind, err := apply.KitsBehind(ctx, r.a, r.in.Team, r.in.Roster, r.in.Rooms.Meta, r.in.Now())
+	if err != nil {
+		return fmt.Errorf("view: %w", err)
+	}
+	if len(behind) > 0 {
+		fix := "run each named seat on a current kit, or remove it from the team, then "
+		r.problem(apply.NotAppliedForKits(behind).Error(), fix+r.applyFix())
 	}
 	return nil
 }

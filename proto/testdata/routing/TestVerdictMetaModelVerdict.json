@@ -3,7 +3,7 @@
     "name": "by admin",
     "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
     "room": "meta",
-    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@admin:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"model verdict\",\"m.mentions\":{},\"teamchat.model_verdict\":{\"v\":1,\"state\":\"below\",\"kit\":1}}}",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@admin:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"model verdict\",\"m.mentions\":{},\"teamchat.model_verdict\":{\"v\":1,\"state\":\"below\",\"kit\":2}}}",
     "outcome": "drop",
     "reason": "role"
   },
@@ -11,14 +11,14 @@
     "name": "by coordinator",
     "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
     "room": "meta",
-    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@myrepo.1+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"model verdict\",\"m.mentions\":{},\"teamchat.model_verdict\":{\"v\":1,\"state\":\"below\",\"kit\":1}}}",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@myrepo.1+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"model verdict\",\"m.mentions\":{},\"teamchat.model_verdict\":{\"v\":1,\"state\":\"below\",\"kit\":2}}}",
     "outcome": "fault"
   },
   {
     "name": "by human",
     "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
     "room": "meta",
-    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@alice:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"model verdict\",\"m.mentions\":{},\"teamchat.model_verdict\":{\"v\":1,\"state\":\"below\",\"kit\":1}}}",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@alice:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"model verdict\",\"m.mentions\":{},\"teamchat.model_verdict\":{\"v\":1,\"state\":\"below\",\"kit\":2}}}",
     "outcome": "drop",
     "reason": "role"
   },
@@ -26,7 +26,7 @@
     "name": "by parked",
     "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
     "room": "meta",
-    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@other.4+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"model verdict\",\"m.mentions\":{},\"teamchat.model_verdict\":{\"v\":1,\"state\":\"below\",\"kit\":1}}}",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@other.4+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"model verdict\",\"m.mentions\":{},\"teamchat.model_verdict\":{\"v\":1,\"state\":\"below\",\"kit\":2}}}",
     "outcome": "drop",
     "reason": "sender"
   },
@@ -34,7 +34,7 @@
     "name": "by probe",
     "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
     "room": "meta",
-    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@teamchat.probe+desk.host:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"model verdict\",\"m.mentions\":{},\"teamchat.model_verdict\":{\"v\":1,\"state\":\"below\",\"kit\":1}}}",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@teamchat.probe+desk.host:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"model verdict\",\"m.mentions\":{},\"teamchat.model_verdict\":{\"v\":1,\"state\":\"below\",\"kit\":2}}}",
     "outcome": "drop",
     "reason": "role"
   },
@@ -42,14 +42,14 @@
     "name": "by worker",
     "receiver": "@myrepo.1+desk.podman:myteam.teamchat.internal",
     "room": "meta",
-    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@myrepo.2+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"model verdict\",\"m.mentions\":{},\"teamchat.model_verdict\":{\"v\":1,\"state\":\"below\",\"kit\":1}}}",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@myrepo.2+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"model verdict\",\"m.mentions\":{},\"teamchat.model_verdict\":{\"v\":1,\"state\":\"below\",\"kit\":2}}}",
     "outcome": "fault"
   },
   {
     "name": "in main",
     "receiver": "@myrepo.2+desk.podman:myteam.teamchat.internal",
     "room": "main",
-    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@myrepo.1+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"model verdict\",\"m.mentions\":{},\"teamchat.model_verdict\":{\"v\":1,\"state\":\"below\",\"kit\":1}}}",
+    "event": "{\"type\":\"m.room.message\",\"event_id\":\"$rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\",\"sender\":\"@myrepo.1+desk.podman:myteam.teamchat.internal\",\"origin_server_ts\":1800000000000,\"content\":{\"msgtype\":\"m.notice\",\"body\":\"model verdict\",\"m.mentions\":{},\"teamchat.model_verdict\":{\"v\":1,\"state\":\"below\",\"kit\":2}}}",
     "outcome": "drop",
     "reason": "schema"
   }
