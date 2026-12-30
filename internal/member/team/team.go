@@ -434,8 +434,8 @@ type Team interface {
 	// MetaRoom is the meta room's state as the team last found it, from memory: the agents'
 	// room, where receipts are posted and read (issue 528).
 	MetaRoom() ReportsRoom
-	// ReadReceipts is the receipts to this member posted in the meta room at or after sinceMS,
-	// oldest first (Plan 00267 C5). It makes the team's requests, so it is not for the engine's
+	// ReadReceipts is the receipts to this member posted in the meta room for sends asked about
+	// from sinceMS, a local time, with a margin before it, oldest first (Plan 00267 C5). It makes the team's requests, so it is not for the engine's
 	// state goroutine.
 	ReadReceipts(ctx context.Context, sinceMS int64) ([]state.Heard, error)
 	// Kits is each member's highest kit seen since the link started, by user id, from memory

@@ -49,8 +49,8 @@ const msgHeardFar exits.Template = "team {}'s meta room holds more than {} event
 // only: a receipt is matched to its send by the send's id.
 const receiptLeadMS = 5 * 60 * 1000
 
-// ReadReceipts is one read of the receipts to this member posted in the meta room at or after
-// sinceMS, by the room's events' times, oldest first (Plan 00267 C5): each a member's
+// ReadReceipts is one read of the receipts to this member posted in the meta room from
+// receiptLeadMS before sinceMS, by the room's events' times, oldest first (Plan 00267 C5): each a member's
 // teamchat.receipt that decodes and names this member in its `to`; each receipt's kit is noted
 // for Kits. It is the `sent` verb's read, which keeps no position: one that reaches
 // maxHeardPages before an event older than sinceMS is refused (msgHeardFar, R94). The loop's
@@ -72,7 +72,7 @@ func (t *Team) ReadReceipts(ctx context.Context, sinceMS int64) ([]state.Heard, 
 	return out, nil
 }
 
-// readReceiptsOn is one tick's read of the receipts at or after sinceMS, oldest first, and the
+// readReceiptsOn is one tick's read of the receipts from receiptLeadMS before sinceMS, oldest first, and the
 // position it reached, which the caller keeps (keepHeard) only once the engine took the
 // receipts, so a hand-over that fails reads them again at the next tick (Plan 00267 Task 8.1).
 // The first tick notes the room's head and reads back from it to sinceMS; each later one reads
