@@ -88,9 +88,9 @@ against terms kept outside the repository, its gitleaks job for secrets.
   wait for CI and Public safety; then, from the repository root,
   `LAND_REQUIRED=../.github/actions-qa-ci.yml go -C qa run ./cmd/land check <merge-sha> <branch>`,
   which exits 0 only when the branch is at that sha and every required check of that file
-  completed with success on it. Move `main` with the same command and `push <merge-sha>` (it
+  completed with success on it. Move `main` with the same command and `push <merge-sha> <branch>` (it
   repeats the reads; its push needs `gh` signed in), and read the
-  `old..new -> main` line before commenting, closing or cleaning up. A branch name is never
+  `old..new -> main` line it prints before commenting, closing or cleaning up. A branch name is never
   reused, and a run is only the merge's if it is on the merge's own sha.
 - Every commit is signed. Never amend, never force-push, never rewrite history.
 - Push after every commit: GitHub is the backup.

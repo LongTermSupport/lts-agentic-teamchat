@@ -1,12 +1,9 @@
 # Plan 00021: landing command
 
-**Status**: Not Started
+**Status**: In Progress
 **Created**: 2026-12-15
 **Owner**: dev
 **Priority**: High
-
-First work is on `ci/build-land-cmd`, paused until issues 183, 41 and 134 are done: read it against
-`main` then, and finish it or drop it.
 
 ## Overview
 
@@ -44,31 +41,34 @@ pushed under, and it says yes only when the commit's own checks say yes.
 - Any change to the hooks daemon's push guard; whether a reused-name refusal also belongs there is a
   question for that tracker once this command exists.
 
+Every run of a required check on the sha must have succeeded, only a full sha is judged, and `push`
+takes the branch and repeats the branch read.
+
 ## Tasks
 
 ### Phase 1: The reads, against a fake forge
 
-- [ ] ⬜ **Task 1.1**: A package `qa/land` with a `Forge` interface (the remote's branch heads, the check
+- [x] ✅ **Task 1.1**: A package `qa/land` with a `Forge` interface (the remote's branch heads, the check
   runs of a sha, the push) and a fake of it, and tests that fail first: a reused branch name, runs of
   another sha, runs not yet started, a required check missing from the runs, a failed required check,
   a Public safety job missing, and a refused push.
-- [ ] ⬜ **Task 1.2**: The decision function over the fake: one verdict per merge sha, each refusal named.
-- [ ] ⬜ **Task 1.3**: The required-checks reader for `.github/actions-qa-ci.yml`, tested on the file's
+- [x] ✅ **Task 1.2**: The decision function over the fake: one verdict per merge sha, each refusal named.
+- [x] ✅ **Task 1.3**: The required-checks reader for `.github/actions-qa-ci.yml`, tested on the file's
   shape and on a file with no `requiredChecks` (a failure).
 
 ### Phase 2: The real forge and the command
 
-- [ ] ⬜ **Task 2.1**: The real `Forge` over `git` and `gh`, with no credential in argv: the push goes
+- [x] ✅ **Task 2.1**: The real `Forge` over `git` and `gh`, with no credential in argv: the push goes
   over HTTPS with the credential taken from `gh auth git-credential`, set by the command for that one
   push and not by the caller's configuration.
-- [ ] ⬜ **Task 2.2**: `qa/land/main.go`, thin: read the arguments, call one `run` that returns an exit
-  code. Two verbs: `check <sha> <branch>` (reads and prints the verdict, pushes nothing) and `push <sha>`
+- [x] ✅ **Task 2.2**: `qa/land/main.go`, thin: read the arguments, call one `run` that returns an exit
+  code. Two verbs: `check <sha> <branch>` (reads and prints the verdict, pushes nothing) and `push <sha> <branch>`
   (the same reads, then the push to `main`).
-- [ ] ⬜ **Task 2.3**: Coverage at the module's floor, and the gate green.
+- [x] ✅ **Task 2.3**: Coverage at the module's floor, and the gate green.
 
 ### Phase 3: The one place landing is documented
 
-- [ ] ⬜ **Task 3.1**: Write the landing steps into `CLAUDE.md`'s QA section as the command's two verbs,
+- [x] ✅ **Task 3.1**: Write the landing steps into `CLAUDE.md`'s QA section as the command's two verbs,
   after the rules it already states (signed merge, `ci/` branch, no force push), which stay as they are.
   The steps are written nowhere in the repository today, so this adds them.
 - [ ] ⬜ **Task 3.2**: Land it with the command's own `check`, once it exists, as its first use.

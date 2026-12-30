@@ -1,7 +1,7 @@
 // Command land checks a merge commit's required checks by its own sha and moves main to it.
 //
 //	land check <sha> <branch>   read the verdict, push nothing
-//	land push <sha>             the same reads, then push the sha to main
+//	land push <sha> <branch>    the same reads, then push the sha to main
 //
 // Run from the repository root. LAND_REPO (owner/name) and LAND_REQUIRED (the actions-qa-ci
 // configuration) override the defaults.

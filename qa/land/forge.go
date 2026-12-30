@@ -52,7 +52,7 @@ func (f *ExecForge) BranchHead(branch string) (string, bool, error) {
 
 // CheckRuns reads the check runs of exactly this sha through gh.
 func (f *ExecForge) CheckRuns(sha string) ([]CheckRun, error) {
-	out, err := f.Run("gh", "api", "--paginate",
+	out, err := f.Run("gh", "api", "--hostname", "github.com", "--paginate",
 		"repos/"+f.Repo+"/commits/"+sha+"/check-runs",
 		"--jq", `.check_runs[] | [.name, .status, (.conclusion // "")] | @tsv`)
 	if err != nil {
@@ -72,11 +72,26 @@ func (f *ExecForge) CheckRuns(sha string) ([]CheckRun, error) {
 	return runs, nil
 }
 
-// PushMain pushes sha to main over HTTPS with gh's git credential helper set for this push only.
-func (f *ExecForge) PushMain(sha string) error {
-	_, err := f.Run("git",
+// PushMain pushes sha to main over HTTPS with gh's git credential helper set for this push only,
+// and is git's own account of the move. A push that moved nothing is a failure.
+func (f *ExecForge) PushMain(sha string) (string, error) {
+	out, err := f.Run("git",
 		"-c", "credential.helper=",
 		"-c", "credential.helper=!gh auth git-credential",
-		"push", f.URL, sha+":refs/heads/main")
-	return err
+		"push", "--porcelain", f.URL, sha+":refs/heads/main")
+	if err != nil {
+		return "", err
+	}
+	// A porcelain line is the flag, a tab, from:to, a tab, the summary.
+	for _, line := range strings.Split(string(out), "\n") {
+		parts := strings.Split(line, "\t")
+		if len(parts) != 3 || parts[1] != sha+":refs/heads/main" {
+			continue
+		}
+		if parts[0] == "=" {
+			return "", fmt.Errorf("land: main did not move: it is at %s already", sha)
+		}
+		return parts[2] + " -> main", nil
+	}
+	return "", fmt.Errorf("land: unexpected push answer %q", out)
 }

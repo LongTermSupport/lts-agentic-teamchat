@@ -115,7 +115,7 @@ func TestAForgeErrorIsAFailureNotAPass(t *testing.T) {
 
 func TestPushMovesMainOnlyAfterTheChecksPass(t *testing.T) {
 	f := fakeWith(merge, green(required...)...)
-	if err := Push(f, required, merge); err != nil {
+	if _, err := Push(f, required, merge, branch); err != nil {
 		t.Fatalf("push of a green merge: %v", err)
 	}
 	if len(f.Pushed) != 1 || f.Pushed[0] != merge {
@@ -125,7 +125,7 @@ func TestPushMovesMainOnlyAfterTheChecksPass(t *testing.T) {
 
 func TestPushRefusesWithoutAGreenMerge(t *testing.T) {
 	f := fakeWith(merge, green(required[:2]...)...)
-	refusal(t, Push(f, required, merge), required[2]+" has no run")
+	refusal(t, pushed(f, merge), required[2]+" has no run")
 	if len(f.Pushed) != 0 {
 		t.Fatalf("main moved despite the refusal: %v", f.Pushed)
 	}
@@ -133,7 +133,7 @@ func TestPushRefusesWithoutAGreenMerge(t *testing.T) {
 
 func TestPushRefusesRunsOfAnotherSha(t *testing.T) {
 	f := &Fake{Runs: map[string][]CheckRun{older: green(required...)}}
-	refusal(t, Push(f, required, merge), "no check runs for "+merge)
+	refusal(t, pushed(f, merge), "no check runs for "+merge)
 	if len(f.Pushed) != 0 {
 		t.Fatalf("main moved on another sha's runs: %v", f.Pushed)
 	}
@@ -142,5 +142,45 @@ func TestPushRefusesRunsOfAnotherSha(t *testing.T) {
 func TestARefusedPushIsReported(t *testing.T) {
 	f := fakeWith(merge, green(required...)...)
 	f.PushErr = errors.New("protected branch rejected the push")
-	refusal(t, Push(f, required, merge), "protected branch rejected the push")
+	refusal(t, pushed(f, merge), "protected branch rejected the push")
+}
+
+// Two runs may carry one check's name on a sha, from two branches: every one must have
+// succeeded, whatever order the forge lists them in.
+func TestEveryRunOfARequiredNameMustSucceed(t *testing.T) {
+	bad := CheckRun{Name: required[0], Status: "completed", Conclusion: "failure"}
+	for _, runs := range [][]CheckRun{
+		append([]CheckRun{bad}, green(required...)...),
+		append(green(required...), bad),
+	} {
+		refusal(t, Check(fakeWith(merge, runs...), required, merge, branch), required[0]+" concluded failure")
+	}
+}
+
+func TestOnlyAFullShaIsJudged(t *testing.T) {
+	for _, sha := range []string{"HEAD", "main", "ci/x", merge[:12], merge + "0"} {
+		f := fakeWith(sha, green(required...)...)
+		refusal(t, Check(f, required, sha, branch), "not a full commit sha")
+		_, err := Push(f, required, sha, branch)
+		refusal(t, err, "not a full commit sha")
+		if len(f.Pushed) != 0 {
+			t.Fatalf("pushed %v", f.Pushed)
+		}
+	}
+}
+
+func TestPushRefusesAReusedBranchName(t *testing.T) {
+	f := fakeWith(older, green(required...)...)
+	f.Runs[merge] = green(required...)
+	_, err := Push(f, required, merge, branch)
+	refusal(t, err, "the name was reused")
+	if len(f.Pushed) != 0 {
+		t.Fatalf("pushed %v", f.Pushed)
+	}
+}
+
+// pushed is Push's error alone.
+func pushed(f Forge, sha string) error {
+	_, err := Push(f, required, sha, branch)
+	return err
 }

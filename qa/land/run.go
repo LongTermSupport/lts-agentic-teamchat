@@ -5,7 +5,7 @@ import (
 	"io"
 )
 
-const usage = "usage: land check <sha> <branch> | land push <sha>"
+const usage = "usage: land check <sha> <branch> | land push <sha> <branch>"
 
 // Run is the command: args are the verb and its arguments, requiredPath the actions-qa-ci
 // configuration. The verdict goes to stdout, every diagnostic to stderr; the result is the exit
@@ -20,12 +20,13 @@ func Run(args []string, requiredPath string, f Forge, stdout, stderr io.Writer) 
 			_, err := fmt.Fprintf(stdout, "ok %s: every required check succeeded on it\n", args[1])
 			return err
 		})
-	case len(args) == 2 && args[0] == "push":
+	case len(args) == 3 && args[0] == "push":
 		return act(stderr, requiredPath, func(required []string) error {
-			if err := Push(f, required, args[1]); err != nil {
+			line, err := Push(f, required, args[1], args[2])
+			if err != nil {
 				return err
 			}
-			_, err := fmt.Fprintf(stdout, "main moved to %s\n", args[1])
+			_, err = fmt.Fprintln(stdout, line)
 			return err
 		})
 	}

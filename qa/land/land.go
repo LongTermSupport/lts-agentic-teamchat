@@ -8,8 +8,13 @@ package land
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 )
+
+// fullSHA is a whole commit sha. Anything shorter, or a name, could be read as one commit by
+// the forge and as another by git.
+var fullSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 // CheckRun is one check of a commit as the forge reports it.
 type CheckRun struct {
@@ -24,8 +29,8 @@ type Forge interface {
 	BranchHead(branch string) (string, bool, error)
 	// CheckRuns are the check runs of exactly this sha, never of the branch's other commits.
 	CheckRuns(sha string) ([]CheckRun, error)
-	// PushMain moves main to sha.
-	PushMain(sha string) error
+	// PushMain moves main to sha and is the line saying from where to where.
+	PushMain(sha string) (string, error)
 }
 
 // Check refuses unless branch points at sha on the remote and every required check has
@@ -36,6 +41,8 @@ func Check(f Forge, required []string, sha, branch string) error {
 		return errors.New("land: no sha given")
 	case branch == "":
 		return errors.New("land: no branch given")
+	case !fullSHA.MatchString(sha):
+		return fmt.Errorf("land: %q is not a full commit sha", sha)
 	}
 	var refusals []string
 	head, found, err := f.BranchHead(branch)
@@ -51,18 +58,16 @@ func Check(f Forge, required []string, sha, branch string) error {
 	return judge(f, required, sha, refusals)
 }
 
-// Push is Check without the branch read, then the push of sha to main.
-func Push(f Forge, required []string, sha string) error {
-	if sha == "" {
-		return errors.New("land: no sha given")
+// Push is Check, then the push of sha to main; the line says from where to where it moved.
+func Push(f Forge, required []string, sha, branch string) (string, error) {
+	if err := Check(f, required, sha, branch); err != nil {
+		return "", err
 	}
-	if err := judge(f, required, sha, nil); err != nil {
-		return err
+	line, err := f.PushMain(sha)
+	if err != nil {
+		return "", fmt.Errorf("land: push %s to main: %w", sha, err)
 	}
-	if err := f.PushMain(sha); err != nil {
-		return fmt.Errorf("land: push %s to main: %w", sha, err)
-	}
-	return nil
+	return line, nil
 }
 
 func judge(f Forge, required []string, sha string, refusals []string) error {
@@ -77,19 +82,22 @@ func judge(f Forge, required []string, sha string, refusals []string) error {
 		refusals = append(refusals, "no check runs for "+sha)
 		return refuse(refusals)
 	}
-	byName := make(map[string]CheckRun, len(runs))
+	// One name may have several runs on a sha, from two branches: each must have succeeded.
+	byName := make(map[string][]CheckRun, len(runs))
 	for _, r := range runs {
-		byName[r.Name] = r
+		byName[r.Name] = append(byName[r.Name], r)
 	}
 	for _, name := range required {
-		r, ok := byName[name]
-		switch {
-		case !ok:
+		if len(byName[name]) == 0 {
 			refusals = append(refusals, name+" has no run")
-		case r.Status != "completed":
-			refusals = append(refusals, fmt.Sprintf("%s is %s", name, r.Status))
-		case r.Conclusion != "success":
-			refusals = append(refusals, fmt.Sprintf("%s concluded %s", name, r.Conclusion))
+		}
+		for _, r := range byName[name] {
+			switch {
+			case r.Status != "completed":
+				refusals = append(refusals, fmt.Sprintf("%s is %s", name, r.Status))
+			case r.Conclusion != "success":
+				refusals = append(refusals, fmt.Sprintf("%s concluded %s", name, r.Conclusion))
+			}
 		}
 	}
 	return refuse(refusals)

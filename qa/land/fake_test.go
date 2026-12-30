@@ -26,10 +26,10 @@ func (f *Fake) CheckRuns(sha string) ([]CheckRun, error) {
 	return f.Runs[sha], nil
 }
 
-func (f *Fake) PushMain(sha string) error {
+func (f *Fake) PushMain(sha string) (string, error) {
 	if f.PushErr != nil {
-		return f.PushErr
+		return "", f.PushErr
 	}
 	f.Pushed = append(f.Pushed, sha)
-	return nil
+	return "0000000..1111111 -> main", nil
 }

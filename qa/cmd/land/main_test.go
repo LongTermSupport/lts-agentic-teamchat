@@ -21,7 +21,7 @@ func TestTheCommandReadsTheRequiredFileNamedByTheEnvironment(t *testing.T) {
 		}
 		return ""
 	}
-	if code := run([]string{"push", "abc"}, env, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "/nonexistent/actions-qa-ci.yml") {
+	if code := run([]string{"push", "abc", "ci/x"}, env, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "/nonexistent/actions-qa-ci.yml") {
 		t.Fatalf("code %d err %q", code, errOut.String())
 	}
 }
