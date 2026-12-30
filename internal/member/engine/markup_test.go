@@ -247,3 +247,14 @@ func TestAPlainQuestionNumberIsRefusedWhereItsTokenWouldResolve(t *testing.T) {
 		t.Errorf("a number that names no question: %v", d.d.Error)
 	}
 }
+
+// A worker holds no questions room, so its plain number is never looked up.
+func TestAWorkersPlainQuestionNumberIsSent(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	w.sending(ops)
+	text := "**Point**\nQ3 is done"
+	if d := w.q(wire.OpReport, wire.ReportArgs{Team: &ops}, &text); d.d.Error != nil {
+		t.Errorf("a worker\x27s report: %v", d.d.Error)
+	}
+}

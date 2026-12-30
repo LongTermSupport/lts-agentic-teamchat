@@ -67,14 +67,26 @@ func (e *Engine) expandOptional(ctx context.Context, st sendTeam, text *string) 
 	return e.expandMarkup(ctx, st, *text)
 }
 
+// readsQuestions is whether this member can tell which plain numbers name a question: the team has
+// a questions room, and this member is the coordinator or the liaison, who alone hold it.
+func readsQuestions(st sendTeam) bool {
+	if st.roster.Rooms.Questions == "" {
+		return false
+	}
+	if c, ok := st.roster.Coordinator(); ok && c == st.self {
+		return true
+	}
+	l, ok := st.roster.Liaison()
+	return ok && l == st.self
+}
+
 // expandMarkup is text with its markup tokens expanded, for a send a human reads. A text with no
 // token and no plain question number is returned as written, without reading the question index.
 // A token that cannot be resolved, and a plain number of a question whose token would resolve,
 // refuse the whole send, naming it, before anything is composed.
 func (e *Engine) expandMarkup(ctx context.Context, st sendTeam, text string) (string, error) {
 	var bare []int
-	// A team with no questions room has no question a plain number could name.
-	if st.roster.Rooms.Questions != "" {
+	if readsQuestions(st) {
 		bare = markup.BareQuestions(text)
 	}
 	if len(bare) == 0 && !markup.HasTokens(text) {
