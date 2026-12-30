@@ -486,6 +486,9 @@ func historyTo(m message, a proto.Anchors) ([]string, bool) {
 	return to, room || slices.Contains(ids, a.Self)
 }
 
+// errUnlocked refuses a read of mail-in by a seat its launcher did not lock.
+var errUnlocked = errors.New("the seat's launcher did not lock it, so mail-in is not read")
+
 // gone is err as a Refetch whose item can never be judged again.
 func gone(err error) error { return fmt.Errorf("%w: %w", team.ErrItemGone, err) }
 
@@ -510,6 +513,10 @@ func (t *Team) Refetch(ctx context.Context, room, id string) (proto.Verdict, err
 	s := &sess{t: t, c: c, pair: pair, a: anchorsOf(t.cfg.Team, pair)}
 	if s.roster, err = t.rosterFor(ctx, c, s.a); err != nil {
 		return proto.Verdict{}, err
+	}
+	// Not gone: the item stays pending for a run whose launcher locked the seat.
+	if room == proto.PurposeMailIn && !t.cfg.RoomSeatLocked {
+		return proto.Verdict{}, errUnlocked
 	}
 	roomID, res, err := t.refetchRoom(room, s.a, s.roster)
 	if err != nil {
@@ -615,6 +622,9 @@ func (n notices) Messages(ctx context.Context, roomID string, req matrix.Message
 }
 
 func (n notices) GetEvent(ctx context.Context, roomID, eventID string) (json.RawMessage, error) {
+	if r, ok := n.t.Roster(); ok && !n.t.cfg.RoomSeatLocked && roomID == r.Rooms.MailIn {
+		return nil, errUnlocked
+	}
 	c, _, err := n.t.current()
 	if err != nil {
 		return nil, err

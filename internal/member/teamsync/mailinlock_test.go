@@ -1,6 +1,7 @@
 package teamsync
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -23,8 +24,14 @@ func TestAnUnlockedRoomSeatNeverReadsMailIn(t *testing.T) {
 		t.Errorf("requests naming mail-in: %q", calls)
 	}
 	// A mail item a locked run left pending is not fetched again either.
-	if _, err := tm.Refetch(t.Context(), proto.PurposeMailIn, "$"+strings.Repeat("a", 43)); err == nil {
-		t.Error("an unlocked seat fetched from mail-in")
+	// It stays pending, for a locked run to take.
+	event := "$" + strings.Repeat("a", 43)
+	if _, err := tm.Refetch(t.Context(), proto.PurposeMailIn, event); err == nil || errors.Is(err, team.ErrItemGone) {
+		t.Errorf("the refetch of a pending mail: %v", err)
+	}
+	// Nor does the notice's check fetch from mail-in.
+	if _, err := tm.Notices().GetEvent(t.Context(), w.ids.MailIn, event); err == nil {
+		t.Error("an unlocked seat fetched from mail-in for a notice")
 	}
 	if calls := w.mailInCalls(0); len(calls) != 0 {
 		t.Errorf("requests naming mail-in after the refetch: %q", calls)
