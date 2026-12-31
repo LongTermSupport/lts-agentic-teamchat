@@ -7,23 +7,22 @@
 
 ## Overview
 
-The project owner asks for three things. A plain thread reference in an agent's message, such as
-`Q123`, becomes a proper link to the thread, or the message is refused. Threads come in kinds
-(questions `Q`, trackers `T`, which report status on something and are not questions, and possibly
-more later), and every kind draws from one number sequence, so a number names one thread. The
-numbering has to scale, so it does not count up for ever.
+The project owner asks that a plain thread reference in an agent's message, such as `Q123`, becomes
+a proper link to the thread, or that the message is refused. Threads come in kinds (questions `Q`,
+trackers `T`, which report status on something and are not questions, and possibly more later), and
+every kind draws from one number sequence, so a number names one thread. The numbering has to scale,
+so it does not count up for ever. Every headline starts with its kind's icon.
 
-Today only questions are numbered, from 1 per team. A plain `Q<n>` is sent as written and only
-`[[Q<n>]]` becomes a link. Issue 215 proposes refusing a plain reference. Plan 00029 (on its own
-branch, not on `main`) designs T threads with their own number series; this plan replaces that one
-point with the shared sequence, and the rest of Plan 00029 stands.
+Today only questions are numbered, from 1 per team. `[[Q<n>]]` becomes a link. Since v0.1.75 a plain
+`Q<n>` of a posted question is refused in a text a person reads from the coordinator or the liaison
+(issue 215), so the refusal half is delivered for them; another seat's text is sent as written. Plan
+00029 (on its own branch, not on `main`) designs T threads with their own number series; this plan
+replaces that one point with the shared sequence, and the rest of Plan 00029 stands.
 
 ## Goals
 
-- A plain reference to an existing thread, in a text a person reads, is sent as a link to it. A
-  reference that names no thread refuses the send by name. Text in code spans, code blocks and the
-  words of a link is left alone.
-
+- A plain reference to an existing thread, in a text a person reads, is sent as a link to it
+  instead of being refused. Text in code spans, code blocks and the words of a link is left alone.
 - One number sequence per team across every thread kind. The letter states the kind; the number
   alone identifies the thread. Adding a kind adds a letter, not a sequence.
 
@@ -48,6 +47,8 @@ point with the shared sequence, and the rest of Plan 00029 stands.
 
 ## Open points
 
+- A plain number that names no thread is sent as written today (it may be a quarter of a year);
+  proposed to keep that.
 - The month repeats each year. Proposed: the record keeps the year, and a typed reference without
   one means the newest thread of that form. A link already sent keeps pointing at its own thread.
 - The month is read in UTC from the homeserver's time of the thread's first post.
@@ -68,10 +69,12 @@ point with the shared sequence, and the rest of Plan 00029 stands.
 
 ### Phase 2: plain references
 
-- [ ] ⬜ **Task 2.1**: A plain reference in a text a person reads becomes a link or refuses the
-  send. It needs no wire change, so it can ship first. Acceptance: tests seen red for an existing
-  number, an unknown number, a code span, a code block and the words of a link; the skill text
-  says the same.
+- [ ] ⬜ **Task 2.1**: A plain reference that is refused today is sent as a link instead. It needs
+  no wire change, so it can ship first. Acceptance: tests seen red for an existing number, an unknown
+  number, a code span, a code block and the words of a link; the refusal and the skill text change
+  with it.
+- [ ] ⬜ **Task 2.2**: A seat that does not hold the question index. Acceptance: its text for a
+  person carries links too, or the plan records why it cannot.
 
 ### Phase 3: numbering
 
@@ -91,7 +94,8 @@ point with the shared sequence, and the rest of Plan 00029 stands.
 ## Success Criteria
 
 - [ ] No headline lacks its kind's icon, and an urgent thread shows the triangle first.
-- [ ] No text a person reads carries a thread reference that is not a link.
+- [ ] No text a person reads from a seat that holds the index carries a thread reference that is not
+  a link.
 - [ ] A question and a tracker never share a number.
 - [ ] Threads opened before the change are still reachable by their old references.
 
