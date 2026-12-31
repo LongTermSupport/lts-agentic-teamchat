@@ -25,7 +25,7 @@ name: CI
 #
 # CI proves the change safe and tests nothing the change did not touch. Every push starts a run,
 # because branch protection needs the checks on every commit main moves to (the
-# docsOnly.exempt entry in .github/actions-qa-ci.yml). Each reusable workflow's Scope
+# actionsqaci.docsOnlyPush exception in .github/actions-qa-ci.yml). Each reusable workflow's Scope
 # job decides how much runs: a docs-only change runs go-qa's repo-wide defences only (seconds) and
 # skips the cross build's steps; a code change runs go-qa's diff mode (the changed packages and
 # their importers); the full suite runs on a change to a workflow, qa/, go.mod, go.sum or a
@@ -114,7 +114,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: LongTermSupport/actions-qa-ci@6a24c1a2ba09f5f8aab9bbf5c1c3f750ade0cf0a # v0.7.8
+      - uses: LongTermSupport/actions-qa-ci@1ad60094b77f0543260fc5ae1360a25b7c7b3e15 # v0.5.0
         with:
           args: version
       - name: Decide the scope of the change
@@ -167,7 +167,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Judge the workflows
-        uses: LongTermSupport/actions-qa-ci@6a24c1a2ba09f5f8aab9bbf5c1c3f750ade0cf0a # v0.7.8
+        uses: LongTermSupport/actions-qa-ci@1ad60094b77f0543260fc5ae1360a25b7c7b3e15 # v0.5.0
 
   # The one check branch protection requires for the judging: a matrix job's check runs carry the
   # runner as a suffix, so no plain name is theirs (actionsqaci.requiredChecks). It passes when

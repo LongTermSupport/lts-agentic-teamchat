@@ -30,9 +30,15 @@ requiredChecks:
     branch: default
 # Both workflows run on every push, documentation-only pushes included: the owner's decision,
 # LongTermSupport/lts-agentic-go-kit issue 2, which covers all three extracted repositories.
+# public-safety.yml runs in full every time, so it is exempt. ci.yml narrows what it runs with its
+# own scope gate, so it keeps an exception, which leaves that gate checked.
 docsOnly:
   exempt:
-    - workflow: .github/workflows/ci.yml
-      reason: Branch protection requires its jobs on every commit main moves to, and a docs-only push runs only the repo-wide defences (LongTermSupport/lts-agentic-go-kit issue 2)
     - workflow: .github/workflows/public-safety.yml
       reason: Plans, journals and READMEs are where an install-specific name is most likely written, so the leak scans see every push (LongTermSupport/lts-agentic-go-kit issue 2)
+exceptions:
+  - id: actionsqaci.docsOnlyPush
+    path: .github/workflows/ci.yml
+    hazard: "A push that changes only documentation starts a CI run"
+    scope: "Only the CI workflow, which runs on every push because branch protection requires its jobs on every commit main moves to; on a docs-only push go-qa-ci's Scope jobs find documentation only, go-qa runs only its repo-wide defences (seconds) and the cross build's steps skip, so every required check still reports under its own name"
+    decision: https://github.com/LongTermSupport/lts-agentic-go-kit/issues/2
