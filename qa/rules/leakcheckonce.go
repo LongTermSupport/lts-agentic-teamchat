@@ -14,8 +14,8 @@ const leakCheckOnceMessage = "leak check registered again in one test (project_l
 var LeakCheckOnce = &analysis.Analyzer{
 	Name: "project_leakcheck_once",
 	Doc: `project_leakcheck_once flags, in a _test.go file of teamchat's module, a call that registers
-the leak check inside a loop, or after another such call that runs before it in the same function
-body.
+the leak check inside a loop, or after another such call within the block, case or function body
+that holds the earlier one.
 
 A call registers it when it is testkit/leakcheck.Check, or a function of the same package that
 calls one that does. Each registration judges at the test's end, so a later one judges while what
@@ -23,7 +23,9 @@ an earlier one covers still runs, and reports a goroutine that code starts late 
 
 A function literal is its own body, so a subtest per case is clean.
 
-Not caught: a helper of another package; a call through a value.`,
+Not caught: a helper of another package; a call through a value; a second call after the if or
+case that holds the first; a subtest that registers again under a parent that has registered.
+A call in a for statement's header is reported as inside the loop, though it may run once.`,
 	Run:        perPass(runLeakCheckOnce),
 	ResultType: noResultType,
 }
