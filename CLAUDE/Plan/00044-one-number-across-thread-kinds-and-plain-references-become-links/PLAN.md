@@ -21,8 +21,8 @@ replaces that one point with the shared sequence, and the rest of Plan 00029 sta
 
 ## Goals
 
-- A plain reference to an existing thread, in a text a person reads, is sent as a link to it
-  instead of being refused. Text in code spans, code blocks and the words of a link is left alone.
+- A text a person reads never carries a plain reference to an existing thread: the send is refused
+  and the refusal says what to write instead.
 - One number sequence per team across every thread kind. The letter states the kind; the number
   alone identifies the thread. Adding a kind adds a letter, not a sequence.
 
@@ -53,8 +53,9 @@ replaces that one point with the shared sequence, and the rest of Plan 00029 sta
   one means the newest thread of that form. A link already sent keeps pointing at its own thread.
 - The month is read in UTC from the homeserver's time of the thread's first post.
 - Agent-to-agent text is proposed to stay as written, as it does for `[[Q<n>]]`.
-- Issue 63 settled that a plain reference is never rewritten. The owner's newer words ask for a
-  link, so this plan changes that rule for thread references only.
+- A plain reference is never rewritten (issue 63). Writing the link for the sender was tried and
+  dropped: Markdown is too varied for the rewrite to be safe, and the refusal already gives the
+  owner a link or a refusal.
 
 ## Tasks
 
@@ -69,10 +70,10 @@ replaces that one point with the shared sequence, and the rest of Plan 00029 sta
 
 ### Phase 2: plain references
 
-- [ ] ⬜ **Task 2.1**: A plain reference that is refused today is sent as a link instead. It needs
-  no wire change, so it can ship first. Acceptance: tests seen red for an existing number, an unknown
-  number, a code span, a code block and the words of a link; the refusal and the skill text change
-  with it.
+- [ ] ❌ **Task 2.1**: sending a refused plain reference as a link. Dropped: rewriting an agent's
+  Markdown could change the text it was sent, and the refusal already meets the request.
+- [ ] ⬜ **Task 2.3**: a new headline given on retitle is held to the same rule as other text.
+  Acceptance: a test seen red.
 - [ ] ⬜ **Task 2.2**: A seat that does not hold the question index. Acceptance: its text for a
   person carries links too, or the plan records why it cannot.
 
