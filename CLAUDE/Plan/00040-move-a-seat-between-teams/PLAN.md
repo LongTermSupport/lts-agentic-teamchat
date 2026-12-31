@@ -94,16 +94,19 @@ The dry run stops here and prints the steps with the destination handle.
 | 4    | the session takes the new seat and releases the old   | relaunch the session                  | the launcher's records are behind      |
 
 The verb does steps 1 and 2 and stops; steps 3 and 4 are on the session's machine, where the verb
-can neither see nor finish them. The seat leaves before it joins, so it can never act in both
-teams.
+can neither see nor finish them. The seat leaves before it joins, so the move never leaves it able to act in both teams. Bringing
+the source seat back by hand while the destination seat exists would, and the owner's page warns
+of it.
 
 The move keeps a record on the host: both handles and the steps done. The destination handle is
-written there before the add is asked for, so a partly made seat is known to be this move's. Each
+written there before the add is asked for, so a partly made seat can be told apart. The handle
+alone does not prove the seat is this move's (another add may have taken the number): the run
+also compares when the seat was claimed with the record, and stops if that leaves it unclear. Each
 run checks the record against both teams, not the record alone:
 
 - It adds or finishes the destination seat only while the source seat is parked. If the record says
   the source was parked and it is live again, someone has gone back: the run closes the record,
-  changes nothing else and says so. A new move needs a new dry run.
+  changes nothing else and says so. A new move needs a new dry run, and the closed record does not stand in its way.
 - It never takes another number. Finishing an add that stopped part way issues its credential
   afresh, as none has been placed; a finished add is never given a new one (a person asks with
   `member reissue`), and a finished move is left unchanged.
@@ -155,7 +158,7 @@ a separate fix.
   and what each step leaves behind if the next one fails.
 - [x] ✅ **Task 1.3**: who may run it, and which approval of a changed declaration it needs.
 - [x] ✅ **Task 1.4**: what of the seat's work ledger goes with it (issue 178).
-- [ ] ⬜ **Task 1.5**: independent review of the design.
+- [x] ✅ **Task 1.5**: independent review of the design.
 - [ ] ⬜ **Task 1.6**: the add and remove forms of the verb, and what an end date does when it
   arrives: who is told, and whether the membership ends by itself or waits for a person.
 
