@@ -10,8 +10,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Active Plans
 
-- [00043-a-send-refused-as-a-secret-names-the-rule-and-line](00043-a-send-refused-as-a-secret-names-the-rule-and-line/PLAN.md) — In Progress: a send refused as a secret says which rule and line, and a reference or placeholder is not refused (issue 66)
-
 - [00040-move-a-seat-between-teams](00040-move-a-seat-between-teams/PLAN.md) — In Progress: one command to add or remove a seat, then one to move it between teams, with a dry run
 
 - [00001-teamchat-extraction](00001-teamchat-extraction/PLAN.md) — In Progress: receive teamchat from fedora-desktop, gates, v0.1.0 release, consumers
@@ -66,6 +64,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Completed Plans
 
+- [00043-a-send-refused-as-a-secret-names-the-rule-and-line](Completed/00043-a-send-refused-as-a-secret-names-the-rule-and-line/PLAN.md) — Complete: a send refused as a secret says which rule and line, and a reference or placeholder is not refused (issue 66)
+
 - [00021-landing-command](Completed/00021-landing-command/PLAN.md) — Complete: one Go command in the qa module that reads a landing's checks by the merge's own sha and refuses a reused branch name (issue 139)
 
 - [00042-a-receipt-posted-before-its-send-is-recorded-is-read](Completed/00042-a-receipt-posted-before-its-send-is-recorded-is-read/PLAN.md) — Complete: a send's receipts are read from a margin before its record (issue 83)
@@ -95,6 +95,6 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 ## Statistics
 
 - **Total**: 37
-- **Active**: 25
-- **Completed**: 11
+- **Active**: 24
+- **Completed**: 12
 - **Cancelled**: 1

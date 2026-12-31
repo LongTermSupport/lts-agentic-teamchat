@@ -141,26 +141,34 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
 
 ### Phase 3: the gates move with the code
 
-- [ ] ⬜ **Task 3.1**: The teamchat project rules (the `project_*` analyzers scoped to teamchat
+- [x] ✅ **Task 3.1**: The teamchat project rules (the `project_*` analyzers scoped to teamchat
   packages, Plan 00270 Task 1.4's sort) move into `qa/rules` with a driver in `qa/driver`, named in
   `qa/go-qa.toml` (`[analyzers] driver`, `module = "qa"`). Each keeps its `analysistest` proof.
   - Acceptance: `go-qa rules` lists each moved rule; each rule's red fixture fails it here.
-- [ ] ⬜ **Task 3.2**: The tagged stages: `busfailpoints` (lint, vet, `go test -race -shuffle=on -count=2`), the project rules over the `busfailpoints` and `tuwunel` builds, and the
+- [x] ✅ **Task 3.2**: The tagged stages: `busfailpoints` (lint, vet, `go test -race -shuffle=on -count=2`), the project rules over the `busfailpoints` and `tuwunel` builds, and the
   `teamchatrelease` build's failpoint-free check, as `[[stage]]` entries of `qa/go-qa.toml`,
   `when = "full"`.
   - Acceptance: each stage is listed by `go-qa tools`, runs in the amd64 CI job, and is proved red
     by a deliberate failure on a throwaway branch.
-- [ ] 🔄 **Task 3.3**: The `help-detector` stage (every command and verb answers `--help`) and the
+  - Delivered in efcf8065. CI runs that show each stage red: 52866810604 (tagged-project-rules),
+    52875816857 (busfailpoints-lint and busfailpoints-vet), 52876376045 (busfailpoints-test),
+    52880595316 (release-build-tests). Tagged files the stages do not reach: issue 221.
+    The throwaway branch ci/red-proof-stages is still on the remote, to be removed by the
+    removal vote.
+- [x] ✅ **Task 3.3**: The `help-detector` stage (every command and verb answers `--help`) and the
   cross build of both commands for both architectures (the existing `cross-build` stage, now with
   `./cmd/...` in it).
   - Acceptance: both stages pass; a command without `--help` fails the first.
+  - Delivered in 677aa641.
 - [ ] ⬜ **Task 3.4**: A QA wrapper the hooks daemon can see, so `subagent_full_qa_blocker` gets a
   `full_qa_patterns` entry for the full go-qa run (today the run is `go -C qa tool go-qa`, whose
   program is `go`).
   - Acceptance: a probe of the full run from a sub-agent is denied; a `--changed` run is allowed.
-- [ ] ⬜ **Task 3.5**: Dependencies: every module `go.mod` requires is named with a reason, and the
+- [x] ✅ **Task 3.5**: Dependencies: every module `go.mod` requires is named with a reason, and the
   godeps gate from go-qa-ci (once upstreamed, Plan 00270 INVENTORY.md) holds it.
   - Acceptance: the gate runs in go-qa and fails on an unlisted module.
+  - Delivered in e6e80b53. CI run 52891433429 shows the gate failing on an unlisted module, and
+    run 52899472419 shows it passing.
 
 ### Phase 4: release v0.1.0
 
