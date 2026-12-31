@@ -77,11 +77,13 @@ func TestDeliveryOfARefusedImageSaysWhy(t *testing.T) {
 		"gone":      {exits.New(exits.CodeNotFound, &a, "gone"), proto.ImageGone},
 		"other":     {errors.New("connection reset"), proto.ImageFailed},
 	} {
-		got := imageDelivery(t, true, "", tc.err)
-		if !strings.Contains(got.content, "\nimage: not fetched ("+tc.want+"); teamchat media '"+evID(1)+"' says more\n") ||
-			!strings.Contains(got.content, "media: image; type: image/png") {
-			t.Errorf("%s: the delivery is:\n%s", name, got.content)
-		}
+		t.Run(name, func(t *testing.T) {
+			got := imageDelivery(t, true, "", tc.err)
+			if !strings.Contains(got.content, "\nimage: not fetched ("+tc.want+"); teamchat media '"+evID(1)+"' says more\n") ||
+				!strings.Contains(got.content, "media: image; type: image/png") {
+				t.Errorf("%s: the delivery is:\n%s", name, got.content)
+			}
+		})
 	}
 }
 

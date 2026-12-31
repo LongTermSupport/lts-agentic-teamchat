@@ -66,14 +66,16 @@ func TestDigestIntoAThreadRefusesAThreadThatCannotTakeIt(t *testing.T) {
 		"an open one":      {"Q1", exits.CodeUsage},
 		"not a name":       {"nine", exits.CodeUsage},
 	} {
-		w := newWorld(t, state.DeliverySocket)
-		ops := tid(t, "ops")
-		f := w.coordinating(ops)
-		waitingQuestions(t, w, f, ops, 2)
-		refusedCode(t, name, w.q(wire.OpQuestions, wire.QuestionsArgs{Digest: true, Thread: &c.thread}, nil).d, c.code)
-		if n := len(f.notices.sent()); n != 0 {
-			t.Errorf("%s: %d sends", name, n)
-		}
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, state.DeliverySocket)
+			ops := tid(t, "ops")
+			f := w.coordinating(ops)
+			waitingQuestions(t, w, f, ops, 2)
+			refusedCode(t, name, w.q(wire.OpQuestions, wire.QuestionsArgs{Digest: true, Thread: &c.thread}, nil).d, c.code)
+			if n := len(f.notices.sent()); n != 0 {
+				t.Errorf("%s: %d sends", name, n)
+			}
+		})
 	}
 }
 

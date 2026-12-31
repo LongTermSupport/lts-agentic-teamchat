@@ -46,22 +46,24 @@ func restartPosted(t *testing.T, a answer) string {
 // meta room and no other, as the typed request's content exactly.
 func TestRestartIsPostedToTheMetaRoom(t *testing.T) {
 	for _, seat := range []string{"repo.2", "repo.2+site.podman"} {
-		w := newWorld(t, state.DeliverySocket)
-		ops := tid(t, "ops")
-		f := w.sendingUnder(ops, w.newStore(ops), restartRoster(ops))
-		restartPosted(t, w.askRestart(&ops, seat))
-		if got := f.notices.sentRooms(); !slices.Equal(got, []string{metaRoomOf()}) {
-			t.Fatalf("%s: the request went to %v, want the meta room alone", seat, got)
-		}
-		want, err := proto.RestartRequestContent(proto.RestartRequest{Target: agent(ops, 2)})
-		check(t, err)
-		if got := string(lastContent(t, f)); got != string(want.Compact()) {
-			t.Errorf("%s: the PUT's content\n got %s\nwant %s", seat, got, want.Compact())
-		}
-		s := w.store(ops)
-		if len(s.Outbox.Sending) != 0 || s.Outbox.LastSent != nil || len(s.Outbox.Pings) != 0 {
-			t.Errorf("%s: a restart touched main's bookkeeping: %+v", seat, s.Outbox)
-		}
+		t.Run(seat, func(t *testing.T) {
+			w := newWorld(t, state.DeliverySocket)
+			ops := tid(t, "ops")
+			f := w.sendingUnder(ops, w.newStore(ops), restartRoster(ops))
+			restartPosted(t, w.askRestart(&ops, seat))
+			if got := f.notices.sentRooms(); !slices.Equal(got, []string{metaRoomOf()}) {
+				t.Fatalf("%s: the request went to %v, want the meta room alone", seat, got)
+			}
+			want, err := proto.RestartRequestContent(proto.RestartRequest{Target: agent(ops, 2)})
+			check(t, err)
+			if got := string(lastContent(t, f)); got != string(want.Compact()) {
+				t.Errorf("%s: the PUT's content\n got %s\nwant %s", seat, got, want.Compact())
+			}
+			s := w.store(ops)
+			if len(s.Outbox.Sending) != 0 || s.Outbox.LastSent != nil || len(s.Outbox.Pings) != 0 {
+				t.Errorf("%s: a restart touched main's bookkeeping: %+v", seat, s.Outbox)
+			}
+		})
 	}
 }
 
@@ -84,16 +86,18 @@ func TestRestartRefusals(t *testing.T) {
 		"a human":              {restartRoster(ops), "alice", exits.CodeTarget, proto.RestartTargetMalformed},
 		"the team has no meta": {noMeta, "repo.2", exits.CodeUsage, "meta"},
 	} {
-		w := newWorld(t, state.DeliverySocket)
-		f := w.sendingUnder(ops, w.newStore(ops), c.roster)
-		d := firstOf(w.askRestart(&ops, c.seat))
-		refusedCode(t, name, d, c.code)
-		if !strings.Contains(d.Error.Message, c.named) {
-			t.Errorf("%s: %q does not name %q", name, d.Error.Message, c.named)
-		}
-		if len(f.notices.sentRooms()) != 0 || len(w.store(ops).Outbox.Sending) != 0 {
-			t.Errorf("%s: a refused restart was charged or posted", name)
-		}
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, state.DeliverySocket)
+			f := w.sendingUnder(ops, w.newStore(ops), c.roster)
+			d := firstOf(w.askRestart(&ops, c.seat))
+			refusedCode(t, name, d, c.code)
+			if !strings.Contains(d.Error.Message, c.named) {
+				t.Errorf("%s: %q does not name %q", name, d.Error.Message, c.named)
+			}
+			if len(f.notices.sentRooms()) != 0 || len(w.store(ops).Outbox.Sending) != 0 {
+				t.Errorf("%s: a refused restart was charged or posted", name)
+			}
+		})
 	}
 }
 
@@ -113,18 +117,20 @@ func TestAQueuedRestartIsJudgedAgainAtItsPost(t *testing.T) {
 		"still the coordinator": {restartRoster(tid(t, "ops")), 1},
 		"now a worker":          {sendRoster(tid(t, "ops")), 0},
 	} {
-		w := newWorld(t, state.DeliverySocket)
-		ops := tid(t, "ops")
-		f := w.sendingUnder(ops, w.newStore(ops), restartRoster(ops))
-		w.e.SetHealth(ops, team.Health{Down: true})
-		if s := sentOf(t, w.askRestart(&ops, "repo.2")); !s.Queued || s.Room != proto.PurposeMeta {
-			t.Fatalf("%s: the request was not queued for the meta room: %+v", name, s)
-		}
-		f.notices.set(c.roster)
-		w.e.SetHealth(ops, up(startWall))
-		w.until(w.sendsLeft(ops))
-		if got := f.notices.sentRooms(); len(got) != c.posts || c.posts == 1 && got[0] != metaRoomOf() {
-			t.Errorf("%s: the request went to %v, want %d post to the meta room", name, got, c.posts)
-		}
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, state.DeliverySocket)
+			ops := tid(t, "ops")
+			f := w.sendingUnder(ops, w.newStore(ops), restartRoster(ops))
+			w.e.SetHealth(ops, team.Health{Down: true})
+			if s := sentOf(t, w.askRestart(&ops, "repo.2")); !s.Queued || s.Room != proto.PurposeMeta {
+				t.Fatalf("%s: the request was not queued for the meta room: %+v", name, s)
+			}
+			f.notices.set(c.roster)
+			w.e.SetHealth(ops, up(startWall))
+			w.until(w.sendsLeft(ops))
+			if got := f.notices.sentRooms(); len(got) != c.posts || c.posts == 1 && got[0] != metaRoomOf() {
+				t.Errorf("%s: the request went to %v, want %d post to the meta room", name, got, c.posts)
+			}
+		})
 	}
 }

@@ -154,7 +154,7 @@ func TestAMailTeamAloneAndOrdinaryTeamsTogetherAreHeld(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
 	w.mailSeat(tid(t, "alpha"), proto.PurposeMailOut)
 	w.held(tid(t, "alpha"))
-	w2 := newWorld(t, state.DeliverySocket)
+	w2 := buildWorld(t, state.DeliverySocket, func(*Config) {}, func(*Engine) {})
 	w2.held(tid(t, "ops"))
 	w2.held(tid(t, "beta"))
 }

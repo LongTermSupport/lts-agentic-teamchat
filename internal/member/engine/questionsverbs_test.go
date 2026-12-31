@@ -447,34 +447,36 @@ func TestReplyToATopLevelPostWithAnythingElseIsRefused(t *testing.T) {
 		"a question not kept":    "Q9",
 		"a question named twice": "Q1 Q1",
 	} {
-		w := newWorld(t, state.DeliverySocket)
-		ops := tid(t, "ops")
-		f := w.coordinating(ops, qHumanTopEv)
-		countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall)
-		humanPost(t, f, ops, evID(qHumanTopEv), "Q1: MIT", "", startWall+1)
-		d := firstOf(w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv)}, &text))
-		if d.Error == nil {
-			t.Errorf("%s: the reply was accepted", name)
-			continue
-		}
-		switch name {
-		case "free text", "a name with words":
-			refusedCode(t, name, d, exits.CodeUsage)
-			if m := d.Error.Message; !strings.Contains(m, "teamchat ask-human --re "+evID(qHumanTopEv)) || !strings.Contains(m, "teamchat thread") {
-				t.Errorf("%s: the refusal = %q, want it to name the route", name, m)
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, state.DeliverySocket)
+			ops := tid(t, "ops")
+			f := w.coordinating(ops, qHumanTopEv)
+			countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall)
+			humanPost(t, f, ops, evID(qHumanTopEv), "Q1: MIT", "", startWall+1)
+			d := firstOf(w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv)}, &text))
+			if d.Error == nil {
+				t.Errorf("%s: the reply was accepted", name)
+				return
 			}
-		case "a question not kept":
-			if m := d.Error.Message; !strings.Contains(m, "keeps no question Q9") {
-				t.Errorf("%s: the refusal = %q, want it to name Q9", name, m)
+			switch name {
+			case "free text", "a name with words":
+				refusedCode(t, name, d, exits.CodeUsage)
+				if m := d.Error.Message; !strings.Contains(m, "teamchat ask-human --re "+evID(qHumanTopEv)) || !strings.Contains(m, "teamchat thread") {
+					t.Errorf("%s: the refusal = %q, want it to name the route", name, m)
+				}
+			case "a question not kept":
+				if m := d.Error.Message; !strings.Contains(m, "keeps no question Q9") {
+					t.Errorf("%s: the refusal = %q, want it to name Q9", name, m)
+				}
+			case "a question named twice":
+				if m := d.Error.Message; !strings.Contains(m, "Q1 is named twice") {
+					t.Errorf("%s: the refusal = %q, want it to name Q1", name, m)
+				}
 			}
-		case "a question named twice":
-			if m := d.Error.Message; !strings.Contains(m, "Q1 is named twice") {
-				t.Errorf("%s: the refusal = %q, want it to name Q1", name, m)
+			if sent := f.notices.sent(); len(sent) != 0 {
+				t.Errorf("%s: a refused reply sent %d posts", name, len(sent))
 			}
-		}
-		if sent := f.notices.sent(); len(sent) != 0 {
-			t.Errorf("%s: a refused reply sent %d posts", name, len(sent))
-		}
+		})
 	}
 }
 
@@ -767,7 +769,7 @@ func TestCloseRefusesAHeadlineTheClosedMarkerDoesNotFitBeforeAnythingIsSent(t *t
 	if sent := f.notices.sent(); len(sent) != 0 {
 		t.Errorf("a refused close sent %d posts: the state was changed", len(sent))
 	}
-	w2 := newWorld(t, state.DeliverySocket)
+	w2 := buildWorld(t, state.DeliverySocket, func(*Config) {}, func(*Engine) {})
 	f2 := w2.coordinating(ops)
 	countQuestionText(t, f2, ops, evID(qOwnEv), agent(ops, 1), startWall, body(strings.Repeat("x", fits)))
 	if a := w2.q(wire.OpClose, wire.CloseArgs{Qs: []string{"Q1"}}, nil); a.d.Error != nil {

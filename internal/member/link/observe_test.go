@@ -97,15 +97,17 @@ func TestEveryHookIsCountedByKind(t *testing.T) {
 // a hook that was neither accepted nor refused, as a pre-tool-use hook is.
 func TestClearEndIsNoSign(t *testing.T) {
 	for _, reason := range []string{state.SourceClear, state.SourceResume} {
-		obs := &fakeObserver{}
-		w := newObservedHookWorld(t, obs)
-		end := w.args(wire.OpHookSessionEnd)
-		end.Reason = &reason
-		w.hookWith(wire.OpHookSessionEnd, end)
-		acc, ref := obs.seen()
-		if acc != 0 || len(ref) != 0 || obs.toolHooks() != 1 {
-			t.Errorf("session end %q: accepted %d, refused %v, unjudged %d; want 0, none, 1", reason, acc, ref, obs.toolHooks())
-		}
+		t.Run(reason, func(t *testing.T) {
+			obs := &fakeObserver{}
+			w := newObservedHookWorld(t, obs)
+			end := w.args(wire.OpHookSessionEnd)
+			end.Reason = &reason
+			w.hookWith(wire.OpHookSessionEnd, end)
+			acc, ref := obs.seen()
+			if acc != 0 || len(ref) != 0 || obs.toolHooks() != 1 {
+				t.Errorf("session end %q: accepted %d, refused %v, unjudged %d; want 0, none, 1", reason, acc, ref, obs.toolHooks())
+			}
+		})
 	}
 }
 

@@ -56,32 +56,34 @@ func TestALiaisonThatIsAbsentIsNotHandedTo(t *testing.T) {
 		{"offline with no last activity", "offline", nil, nil, false},
 		{"no presence recorded", "", nil, nil, false},
 	} {
-		w := newWorld(t, state.DeliverySocket)
-		ops := tid(t, "ops")
-		liaison := agent(ops, 4)
-		r := coordinatorRoster(ops)
-		r.Members[liaison] = proto.RosterMember{Role: proto.RoleLiaison, HumanText: true}
-		f := w.coordinatingUnder(ops, w.newStore(ops), r)
-		if c.presence != "" {
-			f.notices.setPresence(map[string]string{liaison: c.presence}, c.readErr)
-		}
-		if c.lastActive != nil {
-			f.notices.setLastActive(map[string]time.Duration{liaison: *c.lastActive})
-		}
-		a := w.q(wire.OpAskHuman, wire.AskArgs{}, new(askBody))
-		if a.d.Error != nil {
-			t.Fatalf("%s: ask-human = %v", c.name, a.d.Error)
-		}
-		got := sentContent(t, f, 0).Question.Handoff
-		if (got == liaison) != c.handed || (got != "" && got != liaison) {
-			t.Errorf("%s: the question's hand-off = %q, handed over want %v", c.name, got, c.handed)
-		}
-		direct := w.q(wire.OpAskHuman, wire.AskArgs{Direct: true}, new(strings.Replace(askBody, "MIT or CC-BY?", "Apache or MIT?", 1)))
-		if c.handed {
-			refusedCode(t, c.name+": --direct", firstOf(direct), exits.CodeTarget)
-		} else if direct.d.Error != nil {
-			t.Errorf("%s: --direct = %v", c.name, direct.d.Error)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			w := newWorld(t, state.DeliverySocket)
+			ops := tid(t, "ops")
+			liaison := agent(ops, 4)
+			r := coordinatorRoster(ops)
+			r.Members[liaison] = proto.RosterMember{Role: proto.RoleLiaison, HumanText: true}
+			f := w.coordinatingUnder(ops, w.newStore(ops), r)
+			if c.presence != "" {
+				f.notices.setPresence(map[string]string{liaison: c.presence}, c.readErr)
+			}
+			if c.lastActive != nil {
+				f.notices.setLastActive(map[string]time.Duration{liaison: *c.lastActive})
+			}
+			a := w.q(wire.OpAskHuman, wire.AskArgs{}, new(askBody))
+			if a.d.Error != nil {
+				t.Fatalf("%s: ask-human = %v", c.name, a.d.Error)
+			}
+			got := sentContent(t, f, 0).Question.Handoff
+			if (got == liaison) != c.handed || (got != "" && got != liaison) {
+				t.Errorf("%s: the question's hand-off = %q, handed over want %v", c.name, got, c.handed)
+			}
+			direct := w.q(wire.OpAskHuman, wire.AskArgs{Direct: true}, new(strings.Replace(askBody, "MIT or CC-BY?", "Apache or MIT?", 1)))
+			if c.handed {
+				refusedCode(t, c.name+": --direct", firstOf(direct), exits.CodeTarget)
+			} else if direct.d.Error != nil {
+				t.Errorf("%s: --direct = %v", c.name, direct.d.Error)
+			}
+		})
 	}
 }
 

@@ -25,26 +25,28 @@ func TestAThreadPastItsLimitTakesNoNewWaitingPost(t *testing.T) {
 		"20 posts":             {ageMs: day, posts: 20, refused: true},
 		"a note in an old one": {ageMs: 3 * day, posts: 25, note: true},
 	} {
-		w := newWorld(t, state.DeliverySocket)
-		ops := tid(t, "ops")
-		f := w.coordinating(ops)
-		asked := w.clk.WallMS() - c.ageMs
-		countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), asked)
-		for i := range c.posts {
-			threadFold(t, f, ops, proto.ThreadPost{N: 1, Text: openerText(1), Note: true}, evID(qOwnEv+1+i), asked)
-		}
-		text := "Still need this decision."
-		d := w.q(wire.OpThread, wire.ThreadArgs{Q: "Q1", Note: c.note}, &text).d
-		if !c.refused {
-			if d.Error != nil {
-				t.Errorf("%s: refused: %v", name, d.Error)
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, state.DeliverySocket)
+			ops := tid(t, "ops")
+			f := w.coordinating(ops)
+			asked := w.clk.WallMS() - c.ageMs
+			countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), asked)
+			for i := range c.posts {
+				threadFold(t, f, ops, proto.ThreadPost{N: 1, Text: openerText(1), Note: true}, evID(qOwnEv+1+i), asked)
 			}
-			continue
-		}
-		refusedCode(t, name, d, exits.CodeUsage)
-		refusedCode(t, name+", bumped", w.q(wire.OpBump, wire.BumpArgs{Qs: []string{"Q1"}}, nil).d, exits.CodeUsage)
-		if !strings.Contains(d.Error.Message, "close it with teamchat close") || len(f.notices.sent()) != 0 {
-			t.Errorf("%s: %q, %d sends", name, d.Error.Message, len(f.notices.sent()))
-		}
+			text := "Still need this decision."
+			d := w.q(wire.OpThread, wire.ThreadArgs{Q: "Q1", Note: c.note}, &text).d
+			if !c.refused {
+				if d.Error != nil {
+					t.Errorf("%s: refused: %v", name, d.Error)
+				}
+				return
+			}
+			refusedCode(t, name, d, exits.CodeUsage)
+			refusedCode(t, name+", bumped", w.q(wire.OpBump, wire.BumpArgs{Qs: []string{"Q1"}}, nil).d, exits.CodeUsage)
+			if !strings.Contains(d.Error.Message, "close it with teamchat close") || len(f.notices.sent()) != 0 {
+				t.Errorf("%s: %q, %d sends", name, d.Error.Message, len(f.notices.sent()))
+			}
+		})
 	}
 }
