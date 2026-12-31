@@ -52,9 +52,9 @@ const trailing = "[.,;:)\\]`]*"
 
 var (
 	// reference is a value that is wholly a variable reference or a placeholder. A bare $NAME
-	// holds letters of one case and underscores only: with digits or mixed case it could be a
-	// password that starts with a dollar.
-	reference = regexp.MustCompile(`^(?:\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$(?:[A-Z_]+|[a-z_]+)|<(?:[a-z][a-z_.-]*|[A-Z][A-Z_.-]*)>|\{[a-z_]+\}|\{\{[a-z_]+\}\})` + trailing + `$`)
+	// is in capitals, or in lowercase with an underscore: any other could be a password that
+	// starts with a dollar.
+	reference = regexp.MustCompile(`^(?:\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$(?:[A-Z_]+|[a-z]*_[a-z_]*)|<(?:[a-z][a-z_.-]*|[A-Z][A-Z_.-]*)>|\{[a-z_]+\}|\{\{[a-z_]+\}\})` + trailing + `$`)
 	// label is at least two lowercase words joined, as a token is named; no generated token is.
 	label = regexp.MustCompile(`^[a-z]+(?:[_-][a-z]+)+` + trailing + `$`)
 	// tokenOption ends the text before the word "token" of an option that acts on a named token.

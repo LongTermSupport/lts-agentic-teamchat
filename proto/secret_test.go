@@ -110,6 +110,8 @@ func TestAValueThatCouldBeRealIsStillRefused(t *testing.T) {
 	for _, text := range []string{
 		"tok" + "en=$Hunter2x9q",
 		"tok" + "en=$abc123defg",
+		"pass" + "word=$uperman",
+		"pass" + "word=$ecretword.",
 		"tok" + "en=${TOKEN}Zx9Qk2Lm",
 		"tok" + "en=<name>Zx9Qk2Lm",
 		"tok" + "en=<Zx9Qk2Lm77>",
