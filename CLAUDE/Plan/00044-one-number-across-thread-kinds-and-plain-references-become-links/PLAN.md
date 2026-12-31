@@ -1,4 +1,4 @@
-# Plan 00044: one number across thread kinds and plain references become links
+# Plan 00044: one number across thread kinds, and no plain reference reaches a person
 
 **Status**: Not Started
 **Created**: 2026-12-31
@@ -55,7 +55,7 @@ replaces that one point with the shared sequence, and the rest of Plan 00029 sta
 - Agent-to-agent text is proposed to stay as written, as it does for `[[Q<n>]]`.
 - A plain reference is never rewritten (issue 63). Writing the link for the sender was tried and
   dropped: Markdown is too varied for the rewrite to be safe, and the refusal already gives the
-  owner a link or a refusal.
+  owner what was asked: a link, or nothing sent.
 
 ## Tasks
 
@@ -73,7 +73,7 @@ replaces that one point with the shared sequence, and the rest of Plan 00029 sta
 - [ ] ❌ **Task 2.1**: sending a refused plain reference as a link. Dropped: rewriting an agent's
   Markdown could change the text it was sent, and the refusal already meets the request.
 - [ ] ⬜ **Task 2.2**: A seat that does not hold the question index. Acceptance: its text for a
-  person carries links too, or the plan records why it cannot.
+  person with a plain reference is refused too, or the plan records why it cannot be.
 - [ ] ⬜ **Task 2.3**: a new headline given on retitle is held to the same rule as other text.
   Acceptance: a test seen red.
 
