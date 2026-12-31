@@ -104,4 +104,7 @@ phase = "runners"
 when = "full"
 says = "the release build's own tests: every verb built and no failpoint name in the binary"
 fix = "Keep failpoints behind the busfailpoints tag and every verb in the release build"
+# Never from the test cache: a test here builds the release binary, whose sources the cache does
+# not track.
+cache = false
 command = ["go", "test", "-tags", "teamchatrelease", "./member/cli/...", "./internal/failpoint/..."]
