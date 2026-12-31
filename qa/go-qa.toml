@@ -109,3 +109,11 @@ fix = "Keep failpoints behind the busfailpoints tag and every verb in the releas
 # not track.
 cache = false
 command = ["go", "test", "-tags", "teamchatrelease", "./member/cli/...", "./internal/failpoint/..."]
+
+[[stage]]
+name = "help-detector"
+phase = "runners"
+when = "full"
+says = "every command and verb answers --help and -h with its help and exit 0"
+fix = "Make the command or verb named above answer --help before it reads or changes anything"
+command = ["go", "run", "./internal/helpcheck/detect"]

@@ -150,7 +150,7 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   `when = "full"`.
   - Acceptance: each stage is listed by `go-qa tools`, runs in the amd64 CI job, and is proved red
     by a deliberate failure on a throwaway branch.
-- [ ] ⬜ **Task 3.3**: The `help-detector` stage (every command and verb answers `--help`) and the
+- [ ] 🔄 **Task 3.3**: The `help-detector` stage (every command and verb answers `--help`) and the
   cross build of both commands for both architectures (the existing `cross-build` stage, now with
   `./cmd/...` in it).
   - Acceptance: both stages pass; a command without `--help` fails the first.
