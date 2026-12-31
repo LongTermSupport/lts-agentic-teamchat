@@ -171,3 +171,17 @@ func fetchedPing(id paths.TeamID, n int, verb, ref string) proto.Verdict {
 		Content: proto.Content{Key: proto.KeyPing, Ping: proto.Ping{Verb: verb, To: []string{agent(id, 1)}, Ref: ref}},
 	}
 }
+
+// Issue 66: a secret refusal says the rule and the line, and nothing of the matched text.
+func TestASecretRefusalNamesTheRuleAndTheLine(t *testing.T) {
+	ops := tid(t, "ops")
+	got := refusedAs(t, "a secret", refusal(ops, &proto.RefusalError{Reason: proto.ReasonSecret, Detail: "credential-assignment", Line: 4}))
+	for _, want := range []string{"line 4", "credential-assignment"} {
+		if !strings.Contains(got.Message, want) {
+			t.Errorf("message %q does not name %q", got.Message, want)
+		}
+	}
+	if got.Code != exits.CodeSecret {
+		t.Errorf("code %q", got.Code)
+	}
+}
