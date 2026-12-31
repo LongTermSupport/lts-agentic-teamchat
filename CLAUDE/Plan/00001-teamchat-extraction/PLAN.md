@@ -167,8 +167,8 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
 - [x] ✅ **Task 3.5**: Dependencies: every module `go.mod` requires is named with a reason, and the
   godeps gate from go-qa-ci (once upstreamed, Plan 00270 INVENTORY.md) holds it.
   - Acceptance: the gate runs in go-qa and fails on an unlisted module.
-  - Delivered in e6e80b53. The gate failing on an unlisted module: CI run 52891433429; passing:
-    52899472419\.
+  - Delivered in e6e80b53. CI run 52891433429 shows the gate failing on an unlisted module, and
+    run 52899472419 shows it passing.
 
 ### Phase 4: release v0.1.0
 
