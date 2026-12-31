@@ -23,11 +23,22 @@ point with the shared sequence, and the rest of Plan 00029 stands.
 - A plain reference to an existing thread, in a text a person reads, is sent as a link to it. A
   reference that names no thread refuses the send by name. Text in code spans, code blocks and the
   words of a link is left alone.
+
 - One number sequence per team across every thread kind. The letter states the kind; the number
   alone identifies the thread. Adding a kind adds a letter, not a sequence.
+
 - A number form that stays short: month and number within the month (`Q12.1`, `T12.2`, `Q12.123`).
   The two parts are whole numbers, so `12.1` and `12.10` differ.
+
 - No existing number changes meaning, and no thread identity is handed out twice (issue 25).
+
+- Every thread's headline starts with the icon of its kind, put there by the tool and never typed:
+  a question mark for a question, a gear or the like for a tracker, and its own icon for every
+  kind added later.
+
+- An urgent thread (an error, or something time-sensitive) is marked with a warning triangle, so a
+  person scanning the list spots it first. Proposed: a mark on a question or a tracker, with the
+  triangle first and the kind's icon after it, and no number sequence of its own.
 
 ## Non-Goals
 
@@ -70,8 +81,16 @@ point with the shared sequence, and the rest of Plan 00029 stands.
   Acceptance: a test across a month boundary, a year boundary and a member restart hands out no
   identity twice.
 
+### Phase 4: icons
+
+- [ ] ⬜ **Task 4.1**: The tool puts the kind's icon first on every headline it writes, and the
+  warning triangle before it on an urgent thread. Acceptance: tests seen red for each kind, for an
+  urgent one, for a headline that already carries an icon (not doubled), and for a retitle; the
+  wire proposal of Task 1.1 says how urgency is recorded, set and cleared.
+
 ## Success Criteria
 
+- [ ] No headline lacks its kind's icon, and an urgent thread shows the triangle first.
 - [ ] No text a person reads carries a thread reference that is not a link.
 - [ ] A question and a tracker never share a number.
 - [ ] Threads opened before the change are still reachable by their old references.
