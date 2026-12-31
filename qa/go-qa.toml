@@ -7,6 +7,13 @@
 # the scope detector of qa/rules) and the coverage floor over it as over the root module.
 modules = ["qa"]
 
+# Every module a go.mod requires is named, with its reason, in the go-deps.allowlist beside it.
+[tools]
+go_deps = true
+
+[go_deps]
+allowlist = "go-deps.allowlist"
+
 # The project rules (qa/rules) run through the driver, a go vet tool go-qa builds for each run and
 # runs over the root module beside its bundled analyzers.
 [analyzers]

@@ -1,0 +1,13 @@
+# Every module go.mod requires, with why the module needs it (go-qa-ci docs/go-deps.md).
+# Fields are separated by a tab.
+module	github.com/LongTermSupport/lts-agentic-go-kit	The shared kit: clock, process starts, files, terminal output, systemd and the test helpers.
+module	github.com/godbus/dbus/v5	Speaks D-Bus to a guest's and the host's service manager (internal/units, internal/host/lxc/guestbus).
+module	github.com/yuin/goldmark	Renders a message's Markdown (internal/richtext).
+module	go.yaml.in/yaml/v3	Reads the team declaration's host variables (declare/hostvars).
+module	golang.org/x/sys	System calls the standard library does not offer.
+# Indirect: the kit's terminal output.
+module	github.com/charmbracelet/x/ansi	Indirect, through the kit: terminal escape sequences.
+module	github.com/clipperhouse/displaywidth	Indirect, through the kit: the width of text on a terminal.
+module	github.com/clipperhouse/uax29/v2	Indirect, through the kit: grapheme boundaries.
+module	github.com/lucasb-eyer/go-colorful	Indirect, through the kit: colour conversion.
+module	github.com/mattn/go-runewidth	Indirect, through the kit: the width of a character.
