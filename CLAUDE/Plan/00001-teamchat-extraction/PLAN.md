@@ -155,17 +155,20 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
     52880595316 (release-build-tests). Tagged files the stages do not reach: issue 221.
     The throwaway branch ci/red-proof-stages is still on the remote, to be removed by the
     removal vote.
-- [ ] ⬜ **Task 3.3**: The `help-detector` stage (every command and verb answers `--help`) and the
+- [x] ✅ **Task 3.3**: The `help-detector` stage (every command and verb answers `--help`) and the
   cross build of both commands for both architectures (the existing `cross-build` stage, now with
   `./cmd/...` in it).
   - Acceptance: both stages pass; a command without `--help` fails the first.
+  - Delivered in 677aa641.
 - [ ] ⬜ **Task 3.4**: A QA wrapper the hooks daemon can see, so `subagent_full_qa_blocker` gets a
   `full_qa_patterns` entry for the full go-qa run (today the run is `go -C qa tool go-qa`, whose
   program is `go`).
   - Acceptance: a probe of the full run from a sub-agent is denied; a `--changed` run is allowed.
-- [ ] ⬜ **Task 3.5**: Dependencies: every module `go.mod` requires is named with a reason, and the
+- [x] ✅ **Task 3.5**: Dependencies: every module `go.mod` requires is named with a reason, and the
   godeps gate from go-qa-ci (once upstreamed, Plan 00270 INVENTORY.md) holds it.
   - Acceptance: the gate runs in go-qa and fails on an unlisted module.
+  - Delivered in e6e80b53. The gate failing on an unlisted module: CI run 52891433429; passing:
+    52899472419\.
 
 ### Phase 4: release v0.1.0
 
