@@ -97,7 +97,7 @@ func TestReferencesAndPlaceholdersAreNotSecrets(t *testing.T) {
 		"sec" + "ret={secret_name}",
 		"sec" + "ret={{secret_name}})",
 		"ccy --update-tok" + "en=team_label",
-		"(--tok" + "en=work-laptop)",
+		"(--delete-tok" + "en=work-laptop)",
 	} {
 		if shape, found := SecretShape(text, ""); found {
 			t.Errorf("SecretShape(%q) = %q; it holds no value", text, shape)
@@ -120,7 +120,10 @@ func TestAValueThatCouldBeRealIsStillRefused(t *testing.T) {
 		"ccy --tok" + "en=abcd1234efgh",
 		"ccy --tok" + "en=Team_Label",
 		"ccy --update-tok" + "en=personally",
-		"ccy x--tok" + "en=team_label",
+		"ccy x--update-tok" + "en=team_label",
+		"ccy --tok" + "en=correct-horse-battery",
+		"ccy --auth-tok" + "en=correct-horse-battery",
+		"ccy --api-tok" + "en=team_label",
 		"tok" + "en=team_label then tok" + "en=$GITHUB_TOKEN",
 		"tok" + "en=$GITHUB_TOKEN then tok" + "en=Zx9Qk2Lm77",
 	} {

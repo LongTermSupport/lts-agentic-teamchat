@@ -57,12 +57,13 @@ var (
 	reference = regexp.MustCompile(`^(?:\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$(?:[A-Z_]+|[a-z_]+)|<(?:[a-z][a-z_.-]*|[A-Z][A-Z_.-]*)>|\{[a-z_]+\}|\{\{[a-z_]+\}\})` + trailing + `$`)
 	// label is at least two lowercase words joined, as a token is named; no generated token is.
 	label = regexp.MustCompile(`^[a-z]+(?:[_-][a-z]+)+` + trailing + `$`)
-	// tokenOption ends the text before the word "token" of a command-line option --...token.
-	tokenOption = regexp.MustCompile("(?:^|[" + spaceChars + "\"'`(\\[])--(?:[a-z]+-)*$")
+	// tokenOption ends the text before the word "token" of an option that acts on a named token.
+	// Its value is that name; --token= and the like take the token itself and are not here.
+	tokenOption = regexp.MustCompile("(?:^|[" + spaceChars + "\"'`(\\[])--(?:add|create|delete|remove|rename|revoke|update)-$")
 )
 
 // holdsNoValue is credential-assignment's exemption (issue 66): the value is wholly a reference
-// or placeholder, or it is the label a --...token= option names a token by.
+// or placeholder, or it is the label of an option such as --update-token=.
 func holdsNoValue(text string, start int, match, value string) bool {
 	if reference.MatchString(value) {
 		return true
