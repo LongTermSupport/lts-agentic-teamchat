@@ -160,10 +160,12 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   `./cmd/...` in it).
   - Acceptance: both stages pass; a command without `--help` fails the first.
   - Delivered in 677aa641.
-- [ ] ⬜ **Task 3.4**: A QA wrapper the hooks daemon can see, so `subagent_full_qa_blocker` gets a
+- [ ] 🔄 **Task 3.4**: A QA wrapper the hooks daemon can see, so `subagent_full_qa_blocker` gets a
   `full_qa_patterns` entry for the full go-qa run (today the run is `go -C qa tool go-qa`, whose
   program is `go`).
   - Acceptance: a probe of the full run from a sub-agent is denied; a `--changed` run is allowed.
+  - No wrapper is needed: the entry matches `go` commands that name `go-qa`. The acceptance probe
+    in a running session is still to do.
 - [x] ✅ **Task 3.5**: Dependencies: every module `go.mod` requires is named with a reason, and the
   godeps gate from go-qa-ci (once upstreamed, Plan 00270 INVENTORY.md) holds it.
   - Acceptance: the gate runs in go-qa and fails on an unlisted module.
