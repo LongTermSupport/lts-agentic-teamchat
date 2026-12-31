@@ -1,6 +1,6 @@
 # Plan 00001: teamchat extraction
 
-**Status**: In Progress (Tasks 1.3, 2.1 to 2.4, 5.1 and 5.2 done; Task 1.2's layout written; Task 5.3 interim in place; Task 1.1 waits on the dependencies)
+**Status**: In Progress (Tasks 1.3, 2.1 to 2.4, 5.1 and 5.2 done; Task 1.2's layout written; Task 5.3 in part; Task 1.1 waits on the dependencies)
 **Created**: 2026-12-04
 **Owner**: dev
 **Priority**: High
@@ -237,7 +237,7 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
     ast-grep for linux/arm64, and fmt, golangci and summary passing.
   - No seed step in `.github/`. Run 47409270157's `go-qa / go-qa (ubuntu-24.04-arm)` job, `MODE: full`: `installed ast-grep 0.50.0`, `installed golangci-lint 2.14.0`; `fmt`, `summary` and
     `golangci` passed (ast-grep skipped: the repository has no rules yet).
-- [ ] ⬜ **Task 5.3**: CI and the public-safety scan run on every push, documentation included
+- [ ] 🔄 **Task 5.3**: CI and the public-safety scan run on every push, documentation included
   (the owner's decision, LongTermSupport/lts-agentic-go-kit issue 2, which covers all three
   extracted repositories). CI's `changes` gate picks the mode: on a docs-only change go-qa,
   cross build and actions-qa-ci report skipped, so the run passes in seconds; a code change runs
@@ -250,10 +250,10 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
   scans are never mode-gated and always run in full: `public-safety.yml` (its `gitleaks` and
   `public safety` jobs, both required checks) runs on every push of any branch or tag and on
   every pull request, with no path filter.
-  The released actions-qa-ci v0.2.0 reads only `exceptions`, so the two
-  workflows are excepted from `actionsqaci.docsOnlyPush` there, each with its hazard and scope and
-  that issue as the decision. When an actions-qa-ci release supports `docsOnly.exempt`, pin it and
-  turn the two exceptions into `exempt` entries with the same reasons.
+  The pinned actions-qa-ci v0.5.0 reads `docsOnly.exempt`, and `public-safety.yml` is listed there.
+  `ci.yml` keeps its `actionsqaci.docsOnlyPush` exception: it has a scope gate, and an exemption
+  would let that gate be removed without a finding. Exempting it, which the acceptance below asks
+  for, is therefore the owner's decision.
   - Acceptance: actions-qa-ci passes with `docsOnly.exempt` and no `exceptions` for
     `actionsqaci.docsOnlyPush`; a docs-only push to a `ci/` branch runs both workflows, CI's
     heavy jobs skipped by the `changes` gate.

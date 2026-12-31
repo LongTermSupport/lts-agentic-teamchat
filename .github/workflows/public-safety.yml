@@ -14,8 +14,8 @@ name: Public safety
 #
 # It runs on every push of any branch or tag and on every pull request, with no path filter,
 # documentation-only pushes included: a leak in documentation is still a leak, and plans, journals
-# and READMEs are where a name is most likely to be written. actionsqaci.docsOnlyPush is excepted
-# for this workflow in .github/actions-qa-ci.yml (the owner's decision,
+# and READMEs are where a name is most likely to be written. This workflow is exempt under docsOnly
+# in .github/actions-qa-ci.yml (the owner's decision,
 # LongTermSupport/lts-agentic-go-kit issue 2).
 #
 # A push or pull request is scanned for the commits it adds (the owner's rule, Q167); a weekly
