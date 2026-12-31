@@ -71,24 +71,29 @@ func registering(pass *analysis.Pass) map[*types.Func]bool {
 					continue
 				}
 				obj, ok := pass.TypesInfo.Defs[fd.Name].(*types.Func)
-				if !ok || out[obj] {
-					continue
+				if ok && !out[obj] && callsLeakCheck(pass, fd.Body, out) {
+					out[obj], grew = true, true
 				}
-				ast.Inspect(fd.Body, func(n ast.Node) bool {
-					if _, lit := n.(*ast.FuncLit); lit {
-						return false
-					}
-					if call, isCall := n.(*ast.CallExpr); isCall {
-						if fn := calledFunc(pass, call); isLeakCheck(fn) || out[fn] {
-							out[obj], grew = true, true
-						}
-					}
-					return true
-				})
 			}
 		}
 	}
 	return out
+}
+
+// callsLeakCheck is whether body itself calls the leak check or a function in registers.
+func callsLeakCheck(pass *analysis.Pass, body *ast.BlockStmt, registers map[*types.Func]bool) bool {
+	found := false
+	ast.Inspect(body, func(n ast.Node) bool {
+		if _, lit := n.(*ast.FuncLit); lit {
+			return false
+		}
+		if call, ok := n.(*ast.CallExpr); ok {
+			fn := calledFunc(pass, call)
+			found = found || isLeakCheck(fn) || registers[fn]
+		}
+		return !found
+	})
+	return found
 }
 
 // judgeLeakChecks reports, in one function body, a registering call inside a loop, and one that

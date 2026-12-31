@@ -447,36 +447,41 @@ func TestReplyToATopLevelPostWithAnythingElseIsRefused(t *testing.T) {
 		"a question not kept":    "Q9",
 		"a question named twice": "Q1 Q1",
 	} {
-		t.Run(name, func(t *testing.T) {
-			w := newWorld(t, state.DeliverySocket)
-			ops := tid(t, "ops")
-			f := w.coordinating(ops, qHumanTopEv)
-			countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall)
-			humanPost(t, f, ops, evID(qHumanTopEv), "Q1: MIT", "", startWall+1)
-			d := firstOf(w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv)}, &text))
-			if d.Error == nil {
-				t.Errorf("%s: the reply was accepted", name)
-				return
-			}
-			switch name {
-			case "free text", "a name with words":
-				refusedCode(t, name, d, exits.CodeUsage)
-				if m := d.Error.Message; !strings.Contains(m, "teamchat ask-human --re "+evID(qHumanTopEv)) || !strings.Contains(m, "teamchat thread") {
-					t.Errorf("%s: the refusal = %q, want it to name the route", name, m)
-				}
-			case "a question not kept":
-				if m := d.Error.Message; !strings.Contains(m, "keeps no question Q9") {
-					t.Errorf("%s: the refusal = %q, want it to name Q9", name, m)
-				}
-			case "a question named twice":
-				if m := d.Error.Message; !strings.Contains(m, "Q1 is named twice") {
-					t.Errorf("%s: the refusal = %q, want it to name Q1", name, m)
-				}
-			}
-			if sent := f.notices.sent(); len(sent) != 0 {
-				t.Errorf("%s: a refused reply sent %d posts", name, len(sent))
-			}
-		})
+		t.Run(name, func(t *testing.T) { refuseTopLevelReply(t, name, text) })
+	}
+}
+
+// refuseTopLevelReply replies to the human's top-level post with text, and checks the refusal the
+// case name calls for and that nothing was sent.
+func refuseTopLevelReply(t *testing.T, name, text string) {
+	t.Helper()
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	f := w.coordinating(ops, qHumanTopEv)
+	countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall)
+	humanPost(t, f, ops, evID(qHumanTopEv), "Q1: MIT", "", startWall+1)
+	d := firstOf(w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv)}, &text))
+	if d.Error == nil {
+		t.Errorf("%s: the reply was accepted", name)
+		return
+	}
+	switch name {
+	case "free text", "a name with words":
+		refusedCode(t, name, d, exits.CodeUsage)
+		if m := d.Error.Message; !strings.Contains(m, "teamchat ask-human --re "+evID(qHumanTopEv)) || !strings.Contains(m, "teamchat thread") {
+			t.Errorf("%s: the refusal = %q, want it to name the route", name, m)
+		}
+	case "a question not kept":
+		if m := d.Error.Message; !strings.Contains(m, "keeps no question Q9") {
+			t.Errorf("%s: the refusal = %q, want it to name Q9", name, m)
+		}
+	case "a question named twice":
+		if m := d.Error.Message; !strings.Contains(m, "Q1 is named twice") {
+			t.Errorf("%s: the refusal = %q, want it to name Q1", name, m)
+		}
+	}
+	if sent := f.notices.sent(); len(sent) != 0 {
+		t.Errorf("%s: a refused reply sent %d posts", name, len(sent))
 	}
 }
 
