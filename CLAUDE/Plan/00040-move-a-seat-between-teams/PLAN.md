@@ -80,9 +80,10 @@ before it joins, and only root runs the verb.
 ### Order of the steps
 
 Before a new move changes anything, the verb checks that both teams are applied and have no
-unfinished member operation, that the seat is a member of the source team and is not its
-coordinator (declared, acting, or about to be promoted), that the source declaration does not name
-it, and that the destination handle is free. Any failure lists what is wrong and changes nothing.
+unfinished operation of any kind (member, team apply, role apply or coordinator switch), that the
+seat is a member of the source team and is not its coordinator (declared, acting, or about to be
+promoted), that the source declaration does not name it, and that the destination handle is free
+and not named by the destination declaration. Any failure lists what is wrong and changes nothing.
 The dry run stops here and prints the steps with the destination handle.
 
 | Step | What happens                                          | If it fails                           | What is left                           |
@@ -96,15 +97,23 @@ The verb does steps 1 and 2 and stops; steps 3 and 4 are on the session's machin
 can neither see nor finish them. The seat leaves before it joins, so it can never act in both
 teams.
 
-The move keeps a record on the host: both handles and the steps done. A second run of the same
-move follows the record and does only what is missing. It never takes another number, never issues
-a new credential for a seat that is already enrolled (a person asks for one with `member reissue`), and changes nothing for a finished move. If the destination handle is taken or retired
-and the record does not show that this move made it, the run stops and says so; a new dry run
-chooses another.
+The move keeps a record on the host: both handles and the steps done. The destination handle is
+written there before the add is asked for, so a partly made seat is known to be this move's. Each
+run checks the record against both teams, not the record alone:
+
+- It adds or finishes the destination seat only while the source seat is parked. If the record says
+  the source was parked and it is live again, someone has gone back: the run closes the record,
+  changes nothing else and says so. A new move needs a new dry run.
+- It never takes another number. Finishing an add that stopped part way issues its credential
+  afresh, as none has been placed; a finished add is never given a new one (a person asks with
+  `member reissue`), and a finished move is left unchanged.
+- If the destination handle is taken or retired and the record does not show that this move asked
+  for it, or either team has an unfinished operation that is not this move's, the run stops and
+  says so.
 
 To go back: `seat remove` on the destination first, which finishes a partly made seat and takes it
-out, then `member return` on the source, and place that credential (releasing the session's old
-hold first if it still has one).
+out (skip this if no destination seat was made), then `member return --credential password` on the
+source, and place that credential (releasing the session's old hold first if it still has one).
 
 The source seat is parked, not retired, so the move can be taken back. Its seat number stays taken.
 
@@ -146,7 +155,7 @@ a separate fix.
   and what each step leaves behind if the next one fails.
 - [x] ✅ **Task 1.3**: who may run it, and which approval of a changed declaration it needs.
 - [x] ✅ **Task 1.4**: what of the seat's work ledger goes with it (issue 178).
-- [x] ✅ **Task 1.5**: independent review of the design.
+- [ ] ⬜ **Task 1.5**: independent review of the design.
 - [ ] ⬜ **Task 1.6**: the add and remove forms of the verb, and what an end date does when it
   arrives: who is told, and whether the membership ends by itself or waits for a person.
 
