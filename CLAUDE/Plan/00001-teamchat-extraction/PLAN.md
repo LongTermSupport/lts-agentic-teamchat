@@ -141,15 +141,20 @@ readable in fedora-desktop, and `HANDOVER.md` in this folder says how.
 
 ### Phase 3: the gates move with the code
 
-- [ ] ⬜ **Task 3.1**: The teamchat project rules (the `project_*` analyzers scoped to teamchat
+- [x] ✅ **Task 3.1**: The teamchat project rules (the `project_*` analyzers scoped to teamchat
   packages, Plan 00270 Task 1.4's sort) move into `qa/rules` with a driver in `qa/driver`, named in
   `qa/go-qa.toml` (`[analyzers] driver`, `module = "qa"`). Each keeps its `analysistest` proof.
   - Acceptance: `go-qa rules` lists each moved rule; each rule's red fixture fails it here.
-- [ ] ⬜ **Task 3.2**: The tagged stages: `busfailpoints` (lint, vet, `go test -race -shuffle=on -count=2`), the project rules over the `busfailpoints` and `tuwunel` builds, and the
+- [x] ✅ **Task 3.2**: The tagged stages: `busfailpoints` (lint, vet, `go test -race -shuffle=on -count=2`), the project rules over the `busfailpoints` and `tuwunel` builds, and the
   `teamchatrelease` build's failpoint-free check, as `[[stage]]` entries of `qa/go-qa.toml`,
   `when = "full"`.
   - Acceptance: each stage is listed by `go-qa tools`, runs in the amd64 CI job, and is proved red
     by a deliberate failure on a throwaway branch.
+  - Delivered in efcf8065. CI runs that show each stage red: 52866810604 (tagged-project-rules),
+    52875816857 (busfailpoints-lint and busfailpoints-vet), 52876376045 (busfailpoints-test),
+    52880595316 (release-build-tests). Tagged files the stages do not reach: issue 221.
+    The throwaway branch ci/red-proof-stages is still on the remote, to be removed by the
+    removal vote.
 - [ ] ⬜ **Task 3.3**: The `help-detector` stage (every command and verb answers `--help`) and the
   cross build of both commands for both architectures (the existing `cross-build` stage, now with
   `./cmd/...` in it).

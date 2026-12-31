@@ -1,6 +1,6 @@
 # Plan 00043: a send refused as a secret names the rule and line
 
-**Status**: In Progress
+**Status**: Complete (1b6e9aa2)
 **Created**: 2026-12-31
 **Owner**: dev
 **Priority**: High
@@ -25,19 +25,19 @@ holding a secret although it holds none, and the refusal does not say where to l
 
 ### Phase 1: the refusal says where
 
-- [ ] 🔄 **Task 1.1**: the refusal carries the rule name and line number, with a test that the
+- [x] ✅ **Task 1.1**: the refusal carries the rule name and line number, with a test that the
   matched text is not in it.
 
 ### Phase 2: the false match
 
-- [ ] 🔄 **Task 2.1**: tests first, one for each value that must pass and each that must still be
+- [x] ✅ **Task 2.1**: tests first, one for each value that must pass and each that must still be
   refused. A plain label is the hardest case, since a real value can look like one: where the two
   cannot be told apart, the value stays refused.
-- [ ] 🔄 **Task 2.2**: narrow the rule until those tests pass.
+- [x] ✅ **Task 2.2**: narrow the rule until those tests pass.
 
 ## Success Criteria
 
-- [ ] CI is green with the tests.
+- [x] CI is green with the tests.
 
 ## Delivery & Milestones
 
@@ -45,4 +45,4 @@ holding a secret although it holds none, and the refusal does not say where to l
      "when" — do not add dates). The blow-by-blow activity log lives in
      JOURNAL/YYYY-MM-DD/<entry>.md — see CLAUDE/PlanJournalling.md. -->
 
-- Issue 66 is the request.
+- Issue 66 is the request. Delivered in 1b6e9aa2, released in v0.1.78.
