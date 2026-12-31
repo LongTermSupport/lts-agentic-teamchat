@@ -60,6 +60,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 - [00034-coverage-follow-ups](00034-coverage-follow-ups/PLAN.md) — In Progress: the test-only follow-ups to the coverage units, and the notes on checks kept as they are
 
+- [00035-teamsync-clock-waits-by-event](00035-teamsync-clock-waits-by-event/PLAN.md) — Not Started: a member sync test that waits on a clock timer can miss it; find the cause and make the test wait on an event
+
 - [00037-lock-held-across-a-wait-in-tests](00037-lock-held-across-a-wait-in-tests/PLAN.md) — In Progress: a test that holds a lock across a wait is a QA failure, with the rule, its two fixes and the one hang left open
 
 ## Completed Plans
@@ -94,7 +96,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Statistics
 
-- **Total**: 37
-- **Active**: 24
+- **Total**: 40
+- **Active**: 27
 - **Completed**: 12
 - **Cancelled**: 1
