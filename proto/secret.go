@@ -55,6 +55,9 @@ var (
 	// is in capitals, or in lowercase with an underscore: any other could be a password that
 	// starts with a dollar.
 	reference = regexp.MustCompile(`^(?:\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$(?:[A-Z_]+|[a-z]*_[a-z_]*)|<(?:[a-z][a-z_.-]*|[A-Z][A-Z_.-]*)>|\{[a-z_]+\}|\{\{[a-z_]+\}\})` + trailing + `$`)
+	// escapes is a value that is wholly line-break and colour codes written as backslash
+	// sequences, as in a program's text. No other escape is taken: one could spell a value.
+	escapes = regexp.MustCompile(`^(?:\\(?:[nrt]|(?:x1[bB]|033|e|u001[bB])\[[0-9;]{0,16}m))+$`)
 	// label is at least two lowercase words joined, as a token is named; no generated token is.
 	label = regexp.MustCompile(`^[a-z]+(?:[_-][a-z]+)+` + trailing + `$`)
 	// tokenOption ends the text before the word "token" of an option that acts on a named token.
@@ -62,10 +65,10 @@ var (
 	tokenOption = regexp.MustCompile("(?:^|[" + spaceChars + "\"'`(\\[])--(?:add|create|delete|remove|rename|revoke|update)-$")
 )
 
-// holdsNoValue is credential-assignment's exemption (issue 66): the value is wholly a reference
-// or placeholder, or it is the label of an option such as --update-token=.
+// holdsNoValue is credential-assignment's exemption (issue 66): the value is wholly a reference,
+// placeholder or escape codes, or it is the label of an option such as --update-token=.
 func holdsNoValue(text string, start int, match, value string) bool {
-	if reference.MatchString(value) {
+	if reference.MatchString(value) || escapes.MatchString(value) {
 		return true
 	}
 	return strings.HasPrefix(match, "token=") && label.MatchString(value) && tokenOption.MatchString(text[:start])

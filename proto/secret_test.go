@@ -97,6 +97,8 @@ func TestReferencesAndPlaceholdersAreNotSecrets(t *testing.T) {
 		"sec" + "ret={secret_name}",
 		"sec" + "ret={{secret_name}})",
 		"ccy --update-tok" + "en=team_label",
+		`fmt.Print("Your tok` + `en:\r\n\x1b[32m" + v)`,
+		`tok` + `en: \n\033[0;1m\n`,
 		"(--delete-tok" + "en=work-laptop)",
 	} {
 		if shape, found := SecretShape(text, ""); found {
@@ -110,6 +112,9 @@ func TestAValueThatCouldBeRealIsStillRefused(t *testing.T) {
 	for _, text := range []string{
 		"tok" + "en=$Hunter2x9q",
 		"tok" + "en=$abc123defg",
+		`tok` + `en:\r\n\x1b[32mZx9Qk2Lm77`,
+		`tok` + `en: \x5a\x78\x39\x51`,
+		`tok` + `en: \nabcdefgh`,
 		"pass" + "word=$uperman",
 		"pass" + "word=$ecretword.",
 		"tok" + "en=${TOKEN}Zx9Qk2Lm",
