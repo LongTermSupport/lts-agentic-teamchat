@@ -96,7 +96,8 @@ phase = "runners"
 when = "full"
 says = "the tests of the busfailpoints build, raced, shuffled and run twice"
 fix = "Fix the failing test; -shuffle prints the seed that reproduces its order"
-command = ["go", "test", "-race", "-shuffle=on", "-count=2", "-tags", "busfailpoints", "./..."]
+# go test bounds a package at ten minutes for one run of it; this stage runs each twice.
+command = ["go", "test", "-race", "-shuffle=on", "-count=2", "-timeout=20m", "-tags", "busfailpoints", "./..."]
 
 [[stage]]
 name = "release-build-tests"
