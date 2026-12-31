@@ -10,6 +10,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Active Plans
 
+- [00044-one-number-across-thread-kinds-and-plain-references-become-links](00044-one-number-across-thread-kinds-and-plain-references-become-links/PLAN.md) — Not Started: one number sequence across question and tracker threads, a scalable number form, and a plain reference becomes a link
+
 - [00040-move-a-seat-between-teams](00040-move-a-seat-between-teams/PLAN.md) — In Progress: one command to add or remove a seat, then one to move it between teams, with a dry run
 
 - [00001-teamchat-extraction](00001-teamchat-extraction/PLAN.md) — In Progress: receive teamchat from fedora-desktop, gates, v0.1.0 release, consumers
@@ -96,7 +98,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Statistics
 
-- **Total**: 40
-- **Active**: 27
+- **Total**: 41
+- **Active**: 28
 - **Completed**: 12
 - **Cancelled**: 1

@@ -1,0 +1,81 @@
+# Plan 00044: one number across thread kinds and plain references become links
+
+**Status**: Not Started
+**Created**: 2026-12-31
+**Owner**: dev
+**Priority**: High
+
+## Overview
+
+The project owner asks for three things. A plain thread reference in an agent's message, such as
+`Q123`, becomes a proper link to the thread, or the message is refused. Threads come in kinds
+(questions `Q`, trackers `T`, which report status on something and are not questions, and possibly
+more later), and every kind draws from one number sequence, so a number names one thread. The
+numbering has to scale, so it does not count up for ever.
+
+Today only questions are numbered, from 1 per team. A plain `Q<n>` is sent as written and only
+`[[Q<n>]]` becomes a link. Issue 215 proposes refusing a plain reference. Plan 00029 (on its own
+branch, not on `main`) designs T threads with their own number series; this plan replaces that one
+point with the shared sequence, and the rest of Plan 00029 stands.
+
+## Goals
+
+- A plain reference to an existing thread, in a text a person reads, is sent as a link to it. A
+  reference that names no thread refuses the send by name. Text in code spans, code blocks and the
+  words of a link is left alone.
+- One number sequence per team across every thread kind. The letter states the kind; the number
+  alone identifies the thread. Adding a kind adds a letter, not a sequence.
+- A number form that stays short: month and number within the month (`Q12.1`, `T12.2`, `Q12.123`).
+  The two parts are whole numbers, so `12.1` and `12.10` differ.
+- No existing number changes meaning, and no thread identity is handed out twice (issue 25).
+
+## Non-Goals
+
+- No renumbering of existing threads: a `Q<n>` in an old message keeps naming its thread.
+- No change to how a question waits on a human or is chased.
+- No build before the wire proposal is reviewed.
+
+## Open points
+
+- The month repeats each year. Proposed: the record keeps the year, and a typed reference without
+  one means the newest thread of that form. A link already sent keeps pointing at its own thread.
+- The month is read in UTC from the homeserver's time of the thread's first post.
+- Agent-to-agent text is proposed to stay as written, as it does for `[[Q<n>]]`.
+- Issue 63 settled that a plain reference is never rewritten. The owner's newer words ask for a
+  link, so this plan changes that rule for thread references only.
+
+## Tasks
+
+### Phase 1: design
+
+- [ ] ⬜ **Task 1.1**: A wire proposal, reviewed before any build. Acceptance: it names every
+  format that holds a thread number (posts, index, store, verbs, envelopes), how a release that
+  does not know the new form treats it, the reader-before-writer order, how two members never
+  hand out one number, and the year in the record.
+- [ ] ⬜ **Task 1.2**: Amend Plan 00029 for the shared sequence before its reader lands.
+  Acceptance: its goals and tasks name no second series.
+
+### Phase 2: plain references
+
+- [ ] ⬜ **Task 2.1**: A plain reference in a text a person reads becomes a link or refuses the
+  send. It needs no wire change, so it can ship first. Acceptance: tests seen red for an existing
+  number, an unknown number, a code span, a code block and the words of a link; the skill text
+  says the same.
+
+### Phase 3: numbering
+
+- [ ] ⬜ **Task 3.1**: Readers of the new number form and the thread kinds. Acceptance: old and
+  new forms decode, proved by frozen fixtures.
+- [ ] ⬜ **Task 3.2**: The shared sequence and the month form are written, after the pin floor.
+  Acceptance: a test across a month boundary, a year boundary and a member restart hands out no
+  identity twice.
+
+## Success Criteria
+
+- [ ] No text a person reads carries a thread reference that is not a link.
+- [ ] A question and a tracker never share a number.
+- [ ] Threads opened before the change are still reachable by their old references.
+
+## Delivery & Milestones
+
+- Issue 224 tracks it. Not delivered. Next: the wire proposal of Task 1.1.
