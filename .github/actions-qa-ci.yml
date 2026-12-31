@@ -30,8 +30,8 @@ requiredChecks:
     branch: default
 # Both workflows run on every push, documentation-only pushes included: the owner's decision,
 # LongTermSupport/lts-agentic-go-kit issue 2, which covers all three extracted repositories.
-# public-safety.yml runs in full every time, so it is exempt. ci.yml narrows what it runs with its
-# own scope gate, so it keeps an exception, which leaves that gate checked.
+# public-safety.yml runs in full on every change, so it is exempt. ci.yml has a scope gate, so it keeps
+# an exception for this one rule: exempting it would let the gate be removed without a finding.
 docsOnly:
   exempt:
     - workflow: .github/workflows/public-safety.yml
