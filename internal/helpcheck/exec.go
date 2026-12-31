@@ -13,8 +13,9 @@ import (
 // runLimit bounds one run: help that takes this long is not help.
 const runLimit = 30 * time.Second
 
-// Exec runs binaries in dir with nothing of the caller's environment, so a verb that does more
-// than print its help finds no team, token or server to act on.
+// Exec runs binaries in dir with nothing of the caller's environment, so no setting or token of
+// the caller reaches them. It is no sandbox: the user, the filesystem and the network are the
+// caller's.
 func Exec(dir string) Runner {
 	return func(ctx context.Context, bin string, args ...string) (Result, error) {
 		ctx, cancel := context.WithTimeout(ctx, runLimit)
@@ -22,6 +23,8 @@ func Exec(dir string) Runner {
 		var stdout, stderr bytes.Buffer
 		cmd := exec.CommandContext(ctx, bin, args...)
 		cmd.Dir, cmd.Env = dir, []string{"HOME=" + dir}
+		// A child of the binary that keeps its output open must not hold the run past its limit.
+		cmd.WaitDelay = time.Second
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
 		err := cmd.Run()
 		var exited *exec.ExitError
