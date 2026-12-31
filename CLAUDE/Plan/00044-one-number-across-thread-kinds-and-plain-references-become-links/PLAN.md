@@ -72,10 +72,10 @@ replaces that one point with the shared sequence, and the rest of Plan 00029 sta
 
 - [ ] ❌ **Task 2.1**: sending a refused plain reference as a link. Dropped: rewriting an agent's
   Markdown could change the text it was sent, and the refusal already meets the request.
-- [ ] ⬜ **Task 2.3**: a new headline given on retitle is held to the same rule as other text.
-  Acceptance: a test seen red.
 - [ ] ⬜ **Task 2.2**: A seat that does not hold the question index. Acceptance: its text for a
   person carries links too, or the plan records why it cannot.
+- [ ] ⬜ **Task 2.3**: a new headline given on retitle is held to the same rule as other text.
+  Acceptance: a test seen red.
 
 ### Phase 3: numbering
 
