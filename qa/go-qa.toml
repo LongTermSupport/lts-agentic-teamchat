@@ -54,3 +54,54 @@ phase = "runners"
 says = "the project rules' tests, run in every mode"
 fix = "Put each function the failing test names in the table it says, then run go -C qa test ./rules/"
 command = ["go", "-C", "qa", "test", "./rules/"]
+
+# The built-in steps judge the default tags only. The stages below judge the builds behind the
+# busfailpoints, tuwunel and teamchatrelease tags.
+[[stage]]
+name = "busfailpoints-lint"
+phase = "detectors"
+when = "full"
+says = "golangci-lint over the busfailpoints build"
+fix = "Fix the finding in the failpoint build"
+command = ["golangci-lint", "run", "--build-tags", "busfailpoints", "./..."]
+
+[[stage]]
+name = "busfailpoints-vet"
+phase = "detectors"
+when = "full"
+says = "go vet over the busfailpoints build"
+fix = "Fix what go vet reports in the failpoint build"
+command = ["go", "vet", "-tags", "busfailpoints", "./..."]
+
+[[stage]]
+name = "tagged-project-rules"
+phase = "detectors"
+when = "full"
+says = "the project rules over the busfailpoints and tuwunel builds"
+fix = "Fix the finding, as for the same rule in the default build"
+command = ["bash", "-c", '''
+set -euo pipefail
+dir="$(mktemp -d)"
+trap 'rm -rf "$dir"' EXIT
+go -C qa build -o "$dir/driver" ./driver
+for tag in busfailpoints tuwunel; do
+  echo "project rules: -tags ${tag}" >&2
+  go vet -vettool="$dir/driver" -tags "${tag}" ./...
+done
+''']
+
+[[stage]]
+name = "busfailpoints-test"
+phase = "runners"
+when = "full"
+says = "the tests of the busfailpoints build, raced, shuffled and run twice"
+fix = "Fix the failing test; -shuffle prints the seed that reproduces its order"
+command = ["go", "test", "-race", "-shuffle=on", "-count=2", "-tags", "busfailpoints", "./..."]
+
+[[stage]]
+name = "release-build-tests"
+phase = "runners"
+when = "full"
+says = "the release build's own tests: every verb built and no failpoint name in the binary"
+fix = "Keep failpoints behind the busfailpoints tag and every verb in the release build"
+command = ["go", "test", "-tags", "teamchatrelease", "./member/cli/...", "./internal/failpoint/..."]
