@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
@@ -54,8 +55,9 @@ func (w *world) putTyping(ctx context.Context, local string) {
 // returns how long that took. A sync answer with no m.typing says nothing and is polled past.
 func (w *world) mainTyping(ctx context.Context, c *matrix.Client, filter []byte, since *string, want bool, limit time.Duration) (time.Duration, bool) {
 	w.t.Helper()
-	start := time.Now()
-	for time.Since(start) < limit {
+	clk := clock.System()
+	start := clk.Mono()
+	for clk.Mono()-start < limit {
 		resp, err := c.Sync(ctx, matrix.SyncRequest{Since: *since, Timeout: typingPoll, FilterJSON: filter})
 		check(w.t, err)
 		*since = resp.NextBatch
@@ -64,11 +66,11 @@ func (w *world) mainTyping(ctx context.Context, c *matrix.Client, filter []byte,
 				w.t.Errorf("a room besides main in the answer: the filter names one room")
 			}
 			if up.TypingKnown && slices.Contains(up.Typing, user(alice)) == want {
-				return time.Since(start), true
+				return clk.Mono() - start, true
 			}
 		}
 	}
-	return time.Since(start), false
+	return clk.Mono() - start, false
 }
 
 func TestTuwunelTypingReachesAMemberSyncUnderTheNarrowFilter(t *testing.T) {
