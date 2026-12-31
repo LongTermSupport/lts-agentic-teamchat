@@ -1,0 +1,14 @@
+# Every module qa/go.mod requires, with why the module needs it (go-qa-ci docs/go-deps.md).
+# Fields are separated by a tab.
+module	github.com/LongTermSupport/go-qa-ci	The gate itself, run as a tool of this module.
+module	github.com/LongTermSupport/lts-agentic-go-kit/qa	The shared project rules the driver runs.
+module	go.yaml.in/yaml/v3	Reads the file naming the checks a landing requires (qa/land).
+module	golang.org/x/tools	The analysis framework the project rules are written in.
+module	golang.org/x/vuln	The vulnerability scan the gate runs.
+module	github.com/pelletier/go-toml/v2	Indirect, through the gate: its configuration.
+module	golang.org/x/mod	Indirect, through the gate and the analysis framework.
+module	golang.org/x/sync	Indirect, through the analysis framework.
+module	golang.org/x/sys	Indirect, through the scan.
+module	golang.org/x/telemetry	Indirect, through the scan.
+module	mvdan.cc/sh/v3	Indirect, through the gate: reads shell.
+pseudo	golang.org/x/telemetry	Upstream tags no release; the version the scan's module chose.
