@@ -280,11 +280,19 @@ handlers:
     subagent_full_qa_blocker:  # A SUB-AGENT may not start a full-suite QA run; the coordinator runs it
       enabled: true  # the full go-qa run is the coordinator's
       priority: 32
-      # No full_qa_patterns yet, so it is inert: the full run is `go -C qa tool go-qa ... run`, whose
-      # program is `go`, and a pattern on `go` would also catch every targeted `go test`. A pattern
-      # arrives with the plan's QA wrapper (Plan 00001).
+      # The full run is `go -C qa tool go-qa --root .. run`. Its program is `go`, so the pattern is
+      # held to commands naming `go-qa`, which leaves `go test` alone; `--changed` narrows the run.
+      options:
+        full_qa_patterns:
+          - id: go-qa-whole-gate
+            command: go
+            full_words: [go-qa]
+            read_only_flags: [--changed]
+        targeted_qa_commands:
+          - go -C qa tool go-qa --root .. run --changed
+          - GOTOOLCHAIN=go1.26.12 go test <package directories>
       # Reference:
-      #   full_qa_patterns:             # matched on the PROGRAM a command runs, never as a substring
+      #   full_qa_patterns:            # matched on the PROGRAM a command runs, never as a substring
       #     - id: pytest-whole-suite
       #       command: pytest           # basename of the script, binary or `python -m` module
       #       full_args: [tests, .]     # operands that make it the whole suite (omit: every run is full)
