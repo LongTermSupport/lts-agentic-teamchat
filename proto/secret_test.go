@@ -85,3 +85,77 @@ func TestSecretOwnToken(t *testing.T) {
 		t.Fatal("found a token in plain text")
 	}
 }
+
+// Issue 66: a value that only refers to a secret, or stands for one, is not one.
+func TestReferencesAndPlaceholdersAreNotSecrets(t *testing.T) {
+	for _, text := range []string{
+		"tok" + "en=$GITHUB_TOKEN",
+		"tok" + "en: ${TokenName2},",
+		"api_" + "key=$api_key_name.",
+		"TOK" + "EN=<token-name>",
+		"run `ccy --tok" + "en=<name_here>` first",
+		"sec" + "ret={secret_name}",
+		"sec" + "ret={{secret_name}})",
+		"ccy --update-tok" + "en=team_label",
+		`fmt.Print("Your tok` + `en:\r\n\x1b[32m" + v)`,
+		`tok` + `en: \n\033[0;1m\n`,
+		"(--delete-tok" + "en=work-laptop)",
+	} {
+		if shape, found := SecretShape(text, ""); found {
+			t.Errorf("SecretShape(%q) = %q; it holds no value", text, shape)
+		}
+	}
+}
+
+// Each of these could be a real value, so each stays refused.
+func TestAValueThatCouldBeRealIsStillRefused(t *testing.T) {
+	for _, text := range []string{
+		"tok" + "en=$Hunter2x9q",
+		"tok" + "en=$abc123defg",
+		`tok` + `en:\r\n\x1b[32mZx9Qk2Lm77`,
+		`tok` + `en: \x5a\x78\x39\x51`,
+		`tok` + `en: \nabcdefgh`,
+		"pass" + "word=$uperman",
+		"pass" + "word=$ecretword.",
+		"tok" + "en=${TOKEN}Zx9Qk2Lm",
+		"tok" + "en=<name>Zx9Qk2Lm",
+		"tok" + "en=<Zx9Qk2Lm77>",
+		"tok" + "en=$TOKEN_A,Zx9Qk2Lm",
+		"tok" + "en=team_label",
+		"pass" + "word=correct_horse_battery",
+		"ccy --pass" + "word=correct_horse_battery",
+		"ccy --tok" + "en=abcd1234efgh",
+		"ccy --tok" + "en=Team_Label",
+		"ccy --update-tok" + "en=personally",
+		"ccy x--update-tok" + "en=team_label",
+		"ccy --tok" + "en=correct-horse-battery",
+		"ccy --auth-tok" + "en=correct-horse-battery",
+		"ccy --api-tok" + "en=team_label",
+		"tok" + "en=team_label then tok" + "en=$GITHUB_TOKEN",
+		"tok" + "en=$GITHUB_TOKEN then tok" + "en=Zx9Qk2Lm77",
+	} {
+		if _, found := SecretShape(text, ""); !found {
+			t.Errorf("SecretShape(%q) found nothing", text)
+		}
+	}
+}
+
+func TestSecretLineNamesTheRuleAndTheLine(t *testing.T) {
+	for _, c := range []struct {
+		text, token, rule string
+		line              int
+	}{
+		{"one\ntwo\nit is ghp_" + strings.Repeat("a", 30), "", "github-token", 3},
+		{"ghp_" + strings.Repeat("a", 30), "", "github-token", 1},
+		{"one\nhere: " + ownSample, ownSample, "own-token", 2},
+		{"tok" + "en=$GITHUB_TOKEN\ntok" + "en=Zx9Qk2Lm77", "", "credential-assignment", 2},
+	} {
+		rule, line, found := SecretLine(c.text, c.token)
+		if !found || rule != c.rule || line != c.line {
+			t.Errorf("SecretLine = %q, %d, %v; want %q, %d", rule, line, found, c.rule, c.line)
+		}
+	}
+	if rule, line, found := SecretLine("nothing", ""); found || rule != "" || line != 0 {
+		t.Errorf("SecretLine of plain text = %q, %d, %v", rule, line, found)
+	}
+}

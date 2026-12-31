@@ -27,6 +27,7 @@ const (
 	msgVerb     exits.Template = "the verb is not one of the protocol's; teamchat help ping lists them"
 	msgStale    exits.Template = "the message is older than its verb's timeout; send it again"
 	msgLeak     exits.Template = "the text holds what looks like a secret (a token or a key); remove it and send again"
+	msgLeakAt   exits.Template = "line {} of the text holds what looks like a secret (rule {}); remove it and send again"
 	msgBody     exits.Template = "the text is not in its room's form; teamchat help names each verb's form"
 	msgBodyWhy  exits.Template = "the text is not in its room's form: {}; teamchat help names each verb's form"
 	msgNoReason exits.Template = "teamchat refused the send for a reason it does not explain; this is a bug: tell a human"
@@ -94,6 +95,9 @@ func refusalFor(t paths.TeamID, err error, asked refAsked) error {
 	}
 	if re.Reason == proto.ReasonBody && re.Detail != "" {
 		return exits.New(exits.CodeBody, &t, msgBodyWhy, exits.Said(re.Detail))
+	}
+	if re.Reason == proto.ReasonSecret && re.Line > 0 {
+		return exits.New(exits.CodeSecret, &t, msgLeakAt, exits.Count(int64(re.Line)), exits.Name(re.Detail))
 	}
 	if p, plain := plainRefusals[re.Reason]; plain {
 		return exits.New(p.code, &t, p.msg)

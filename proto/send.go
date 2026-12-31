@@ -775,8 +775,8 @@ func openerRelation(q IndexedQuestion, root string) (Relation, error) {
 // screen is A 7.3's secret check over each free text the member posts, its own token included.
 func (c Composer) screen(texts ...string) error {
 	for _, text := range texts {
-		if name, found := SecretShape(text, c.Token); found {
-			return refused(ReasonSecret, name)
+		if name, line, found := SecretLine(text, c.Token); found {
+			return &RefusalError{Reason: ReasonSecret, Detail: name, Line: line}
 		}
 	}
 	return nil

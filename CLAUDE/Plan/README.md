@@ -10,6 +10,8 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Active Plans
 
+- [00043-a-send-refused-as-a-secret-names-the-rule-and-line](00043-a-send-refused-as-a-secret-names-the-rule-and-line/PLAN.md) — In Progress: a send refused as a secret says which rule and line, and a reference or placeholder is not refused (issue 66)
+
 - [00040-move-a-seat-between-teams](00040-move-a-seat-between-teams/PLAN.md) — In Progress: one command to add or remove a seat, then one to move it between teams, with a dry run
 
 - [00001-teamchat-extraction](00001-teamchat-extraction/PLAN.md) — In Progress: receive teamchat from fedora-desktop, gates, v0.1.0 release, consumers
@@ -92,7 +94,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Statistics
 
-- **Total**: 36
-- **Active**: 24
+- **Total**: 37
+- **Active**: 25
 - **Completed**: 11
 - **Cancelled**: 1
