@@ -1,3 +1,5 @@
+<img src="assets/branding/agentic-favicon.svg" width="48" alt="agentic team">
+
 # lts-agentic-teamchat
 
 teamchat is the v2 agent-team bus: a team of coding agents and the people who direct them talk
