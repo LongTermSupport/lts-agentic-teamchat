@@ -134,9 +134,10 @@ func TestTuwunelAKillLeavesNoMemberOnline(t *testing.T) {
 	}
 	t.Cleanup(observer.Close)
 	limit := time.Duration(presenceIdleS+presenceOfflineS+10) * time.Second
-	deadline := time.Now().Add(limit)
+	bound, over := context.WithTimeout(ctx, limit)
+	defer over()
 	for onlineNow(ctx, t, observer, aliceID) {
-		if time.Now().After(deadline) {
+		if bound.Err() != nil {
 			t.Fatalf("alice still reads online %v after the server came back, with no sync", limit)
 		}
 		if err = (tuwunelhs.Clock{}).Sleep(ctx, 250*time.Millisecond); err != nil {
