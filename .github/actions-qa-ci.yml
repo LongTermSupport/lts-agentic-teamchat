@@ -29,17 +29,10 @@ requiredChecks:
   - context: public-safety / Denylist scan (tree and history) (ubuntu-24.04-arm)
     branch: default
 # Both workflows run on every push, documentation-only pushes included: the owner's decision,
-# LongTermSupport/lts-agentic-go-kit issue 2, which covers all three extracted repositories. These two
-# entries become docsOnly.exempt entries once an actions-qa-ci release supports that key
-# (Plan 00001 Task 5.3); the released v0.2.0 reads exceptions only.
-exceptions:
-  - id: actionsqaci.docsOnlyPush
-    path: .github/workflows/ci.yml
-    hazard: "A push that changes only documentation starts a CI run"
-    scope: "Only the CI workflow, which runs on every push because branch protection requires its jobs on every commit main moves to; on a docs-only push go-qa-ci's Scope jobs find documentation only, go-qa runs only its repo-wide defences (seconds) and the cross build's steps skip, so every required check still reports under its own name"
-    decision: https://github.com/LongTermSupport/lts-agentic-go-kit/issues/2
-  - id: actionsqaci.docsOnlyPush
-    path: .github/workflows/public-safety.yml
-    hazard: "A push that changes only documentation starts the gitleaks and public-safety denylist scans of the tree and the whole history"
-    scope: "Only the public-safety workflow, because plans, journals and READMEs are where an install-specific name is most likely written"
-    decision: https://github.com/LongTermSupport/lts-agentic-go-kit/issues/2
+# LongTermSupport/lts-agentic-go-kit issue 2, which covers all three extracted repositories.
+docsOnly:
+  exempt:
+    - workflow: .github/workflows/ci.yml
+      reason: Branch protection requires its jobs on every commit main moves to, and a docs-only push runs only the repo-wide defences (LongTermSupport/lts-agentic-go-kit issue 2)
+    - workflow: .github/workflows/public-safety.yml
+      reason: Plans, journals and READMEs are where an install-specific name is most likely written, so the leak scans see every push (LongTermSupport/lts-agentic-go-kit issue 2)
