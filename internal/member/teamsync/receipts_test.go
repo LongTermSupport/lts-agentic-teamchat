@@ -411,6 +411,9 @@ func TestARefusedOwedPostIsKeptAndPostedOnTheBackoff(t *testing.T) {
 			tm, waits := w.owedTeam(rc)
 			id := w.say(alice, human("one", user(me)))
 			waitMetaJoined(t, tm)
+			// A side room found joined wakes the sender again, with a longer wait than the one
+			// read here, so neither join may still be on its way.
+			leakcheck.Poll(t, func() bool { return tm.ReportsRoom().State == team.ReportsJoined })
 			w.owedSendFault(tc.status, tc.errcode, refusals)
 			rc.addOwed(bounceOf(id))
 			d := <-waits
