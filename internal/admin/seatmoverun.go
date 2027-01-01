@@ -44,11 +44,16 @@ type seatMoveRun struct {
 
 // moveRecord is what a move has done: the destination handle, the step, the source seat's
 // credential sequence as the move last saw it, which every issue and revoke moves on, and once
-// the move's add has claimed the destination seat, when: the proof that the unfinished add of
-// that handle is this move's.
+// the move's add has claimed the destination seat, that seat's since_ms: the proof that a seat
+// of that handle is the move's.
 type moveRecord struct {
 	dest, step       string
 	seatSeq, claimMS int64
+}
+
+// newSeatMove is the move of handle, with its record's file.
+func newSeatMove(sys *System, source, dest paths.TeamID, handle string) seatMoveRun {
+	return seatMoveRun{sys: sys, source: source, dest: dest, handle: handle, file: sys.Host.Root + paths.SeatMove(source, dest, handle)}
 }
 
 // moveSeat runs the move under both teams' locks, taken in the order of their names.
@@ -67,7 +72,7 @@ func moveSeat(ctx context.Context, e Env, sys *System, source, dest paths.TeamID
 	var w work
 	inner, err := teamlock.Take(ctx, sys.Host.LockDir, second, lockSeatMove, SeatWait, sys.Host.Clock, sys.Host.Guard)
 	if err == nil {
-		m := seatMoveRun{sys: sys, source: source, dest: dest, handle: handle, file: sys.Host.Root + paths.SeatMove(source, dest, handle)}
+		m := newSeatMove(sys, source, dest, handle)
 		w, err = m.run(ctx)
 		err = errors.Join(err, inner.Release())
 	}
@@ -100,6 +105,9 @@ func (m seatMoveRun) run(ctx context.Context) (work, error) {
 	}
 	seat := source.roster.Members[m.handle]
 	left := seat.State == apply.MemberParked && seat.CredSeq == rec.seatSeq
+	if found && rec.step == moveDone && !left && made(rec, dest) {
+		return work{}, &refusal{"the earlier move's seat " + rec.dest + " in " + m.dest.String() + " is still there: seat remove it before moving " + m.handle + " again"}
+	}
 	if !found || (rec.step == moveDone && !left) {
 		if rec, err = m.begin(source, dest); err != nil {
 			return work{}, err
@@ -131,7 +139,7 @@ func (m seatMoveRun) goOn(rec moveRecord, source, dest appliedTeam) error {
 		if err := os.Remove(m.file); err != nil {
 			return err
 		}
-		return &refusal{m.handle + " is " + seat.State + " in " + m.source.String() + " and has changed since the move stopped: someone has gone back, so the move is closed and nothing else changed; look with --" + flagDryRun + " before moving again"}
+		return &refusal{m.handle + " is " + seat.State + " in " + m.source.String() + " and has changed since the move stopped: someone has gone back, so the move is closed and nothing else changed; " + m.whose(rec, dest)}
 	}
 	if err := m.onlyItsOwn(rec, source.roster.Pending, dest.roster.Pending); err != nil {
 		return err
@@ -251,9 +259,9 @@ func (m seatMoveRun) add(ctx context.Context, rec moveRecord, seat apply.Member,
 		case rec.step != moveAdding:
 			return work{}, &refusal{rec.dest + " is taken in " + m.dest.String() + " by another add: leave it, bring " + m.handle + " back with member return, then run the move again to close it"}
 		case pending == nil:
-			return work{}, &refusal{rec.dest + " is " + have.State + " in " + m.dest.String() + ": if member list shows it is this move's, member reissue gives its credential; if not, go back"}
-		case pending.SinceMS != rec.claimMS:
-			return work{}, &refusal{"an add of " + rec.dest + " is unfinished in " + m.dest.String() + " and the move cannot tell it is its own: look at member list before finishing or removing it"}
+			return work{}, &refusal{rec.dest + " is " + have.State + " in " + m.dest.String() + ", so the move adds nothing: " + m.whose(rec, dest) + "; member reissue gives the move's seat its credential"}
+		case !made(rec, dest):
+			return work{}, &refusal{"an add of " + rec.dest + " is unfinished in " + m.dest.String() + ": " + m.whose(rec, dest)}
 		}
 	}
 	h, ok := proto.ParseHandle(rec.dest)
@@ -285,10 +293,12 @@ func (m seatMoveRun) add(ctx context.Context, rec moveRecord, seat apply.Member,
 		if err == nil {
 			err = errors.New("no credential was issued")
 		}
-		return work{}, fmt.Errorf("the move stopped while adding %s, run it again or go back: %w", rec.dest, errors.Join(err, m.claimed(rec)))
+		where, cerr := m.claimed(rec)
+		return work{}, fmt.Errorf("the move stopped while adding %s, run it again to finish it; %s: %w", rec.dest, where, errors.Join(err, cerr))
 	}
-	rec.step = moveDone
-	err = errors.Join(err, m.write(rec))
+	after, rerr := readApplied(m.sys, m.dest)
+	rec.step, rec.claimMS = moveDone, after.roster.Members[rec.dest].SinceMS
+	err = errors.Join(err, rerr, m.write(rec))
 	notes := slices.Concat(w.answer.Notes, []string{
 		"then, where the session runs: place that credential",
 		"then the session takes the new seat and releases the old",
@@ -298,22 +308,51 @@ func (m seatMoveRun) add(ctx context.Context, rec moveRecord, seat apply.Member,
 }
 
 // claimed records, after the move's add failed and under the locks it ran under, whether it
-// claimed the destination seat.
-func (m seatMoveRun) claimed(rec moveRecord) error {
+// claimed the destination seat, and says what that means for going back.
+func (m seatMoveRun) claimed(rec moveRecord) (string, error) {
 	dest, err := readApplied(m.sys, m.dest)
 	if err != nil {
+		return "", err
+	}
+	if have, known := dest.roster.Members[rec.dest]; known {
+		rec.claimMS = have.SinceMS
+	} else {
+		rec.step, rec.claimMS = moveParked, 0
+	}
+	return m.whose(rec, dest), m.write(rec)
+}
+
+// made is whether the destination seat the record names is there and is the one the move
+// claimed.
+func made(rec moveRecord, dest appliedTeam) bool {
+	have, known := dest.roster.Members[rec.dest]
+	return known && rec.claimMS != 0 && have.SinceMS == rec.claimMS
+}
+
+// whose says what the move made in the destination, and so what going back removes.
+func (m seatMoveRun) whose(rec moveRecord, dest appliedTeam) string {
+	to := m.dest.String()
+	back := "member return " + m.handle + " in " + m.source.String()
+	_, known := dest.roster.Members[rec.dest]
+	switch {
+	case made(rec, dest):
+		return "the move made " + rec.dest + " in " + to + ": to go back, seat remove it there, then " + back
+	case known && rec.step == moveAdding:
+		return "the move cannot tell whether " + rec.dest + " in " + to + " is its own: to go back, " + back + " and leave that seat unless you know it is"
+	case known:
+		return "the move made nothing in " + to + ": to go back, " + back + " only, and leave " + rec.dest + ", which is not the move's"
+	}
+	return "the move made nothing in " + to + ": to go back, " + back
+}
+
+// underWay refuses a preview of a move that has started and is not finished, saying where it
+// stands.
+func (m seatMoveRun) underWay(dest appliedTeam) error {
+	rec, found, err := m.read()
+	if err != nil || !found || rec.step == moveDone {
 		return err
 	}
-	_, known := dest.roster.Members[rec.dest]
-	switch p := dest.roster.Pending; {
-	case !known:
-		rec.step, rec.claimMS = moveParked, 0
-	case p != nil && p.Op == apply.OpMemberAdd && p.Handle == rec.dest:
-		rec.claimMS = p.SinceMS
-	default:
-		return nil
-	}
-	return m.write(rec)
+	return &refusal{"a move is under way: run it without --" + flagDryRun + " to finish it; " + m.whose(rec, dest)}
 }
 
 // member runs one member verb on team, as the command does, under the lock already held.

@@ -292,3 +292,46 @@ func TestSeatMoveRefusesAForeignRecord(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+// says runs the move, or its preview, and wants a refusal or a stop holding every phrase.
+func (w *world) says(t *testing.T, args []string, phrases ...string) {
+	t.Helper()
+	got := w.verb("", args...)
+	for _, phrase := range phrases {
+		if got.code == term.ExitOK || !strings.Contains(got.stderr, phrase) || got.stdout != "" {
+			t.Fatalf("%v: want %q in %+v", args, phrase, got)
+		}
+	}
+}
+
+// Going back needs to know which seat in the destination is the move's to remove. The stopped
+// move and its preview say so, from the record, never from the number alone.
+func TestSeatMoveSaysWhichSeatItMade(t *testing.T) {
+	preview := append(move(moving), "--dry-run")
+	add := []string{"member", "add", "--team", "beta", "--prefix", prefix, "--seat", "1", "--kind", "podman", "--human-text", "true", "--credential", "password"}
+	t.Run("nothing made, and the number taken since", func(t *testing.T) {
+		w := twoServers(t)
+		w.crash = &crashing{method: "Account", n: 1}
+		w.says(t, move(moving), "the move stopped", "made nothing in beta")
+		w.crash = nil
+		w.ok(t, "", add...)
+		w.says(t, preview, "a move is under way", "made nothing in beta", "leave "+movedTo)
+	})
+	t.Run("made, and finished by another verb", func(t *testing.T) {
+		w := twoServers(t)
+		w.crash = &crashing{method: "CreateAccount", n: 1}
+		w.says(t, move(moving), "the move made "+movedTo+" in beta")
+		w.crash = nil
+		w.ok(t, "", "seat", "add", "--team", "beta", "--prefix", "otherrepo+desk.podman")
+		w.says(t, preview, "the move made "+movedTo+" in beta")
+	})
+}
+
+// A finished move whose old seat alone was brought back is not made a second time while its new
+// seat is still there.
+func TestSeatMoveRefusesWhileTheEarlierMovesSeatIsStillThere(t *testing.T) {
+	w := twoServers(t)
+	w.ok(t, "", move(moving)...)
+	w.ok(t, "", "member", "return", "--team", "alpha", "--handle", moving, "--credential", "password")
+	w.refusedUnchanged(t, movedTo+" in beta is still there")
+}

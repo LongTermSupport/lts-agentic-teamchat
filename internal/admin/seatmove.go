@@ -167,6 +167,12 @@ func seatMove(ctx context.Context, e Env, args []string) term.ExitCode {
 	if err != nil {
 		return failWith(e, err)
 	}
+	// The record's name holds the handle, which is a member handle only once this parses.
+	if h, ok := proto.ParseHandle(v); ok && h.String() == v {
+		if err := newSeatMove(sys, from, to, v).underWay(dest); err != nil {
+			return failWith(e, err)
+		}
+	}
 	handle, problems, err := checkMove(sys, source, dest, v)
 	if err != nil {
 		return failWith(e, err)
