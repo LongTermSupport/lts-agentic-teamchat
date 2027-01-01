@@ -600,13 +600,13 @@ func (w *world) undeclareThenDeclare(between func()) {
 	bare := full
 	bare.Comms = proto.Comms{}
 	bare.Rooms.MailIn, bare.Rooms.MailOut = "", ""
-	w.clk.Advance(time.Second)
+	w.advanceClear(time.Second)
 	w.writeRoster(bare)
-	w.clk.Advance(time.Second)
+	w.advanceClear(time.Second)
 	between()
-	w.clk.Advance(time.Second)
+	w.advanceClear(time.Second)
 	w.writeRoster(full)
-	w.clk.Advance(time.Second)
+	w.advanceClear(time.Second)
 }
 
 // The floor of a room seat is the time its declaration took effect: mail the reader posted since
