@@ -2,6 +2,7 @@ package admin
 
 import (
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -185,5 +186,109 @@ func TestSeatMoveRefusesBeforeAnyChange(t *testing.T) {
 	}
 	if _, err := os.Stat(w.root + paths.SeatMove(alpha(t), beta(t), coord)); !os.IsNotExist(err) {
 		t.Fatalf("a record: %v", err)
+	}
+}
+
+// stoppedBeforeClaim is a move that parked the seat and failed in the add before the new seat
+// was claimed.
+func stoppedBeforeClaim(t *testing.T) *world {
+	t.Helper()
+	w := twoServers(t)
+	w.crash = &crashing{method: "Account", n: 1}
+	if got := w.verb("", move(moving)...); got.code == term.ExitOK {
+		t.Fatalf("the move did not stop: %+v", got)
+	}
+	w.crash = nil
+	return w
+}
+
+// refusedUnchanged runs the move again and wants a refusal that says so and changes no team.
+func (w *world) refusedUnchanged(t *testing.T, says string) {
+	t.Helper()
+	alphaSeq, betaSeq := w.rosterOf(t, alpha(t)).Seq, w.rosterOf(t, beta(t)).Seq
+	got := w.verb("", move(moving)...)
+	if got.code != ExitRefused || !strings.Contains(got.stderr, says) || got.stdout != "" {
+		t.Fatalf("want a refusal saying %q: %+v", says, got)
+	}
+	if w.rosterOf(t, alpha(t)).Seq != alphaSeq || w.rosterOf(t, beta(t)).Seq != betaSeq {
+		t.Fatal("a team changed")
+	}
+}
+
+// An unfinished add of the destination handle that another party asked for is never finished by
+// the move, which would hand over that party's seat.
+func TestSeatMoveNeverFinishesAnotherPartysAdd(t *testing.T) {
+	w := stoppedBeforeClaim(t)
+	w.crash = &crashing{method: "CreateAccount", n: 1}
+	w.verb("", "member", "add", "--team", "beta", "--prefix", prefix, "--seat", "1", "--kind", "podman",
+		"--human-text", "false", "--until", "2999-01-01", "--note", "a short job", "--credential", "password")
+	w.crash = nil
+	w.refusedUnchanged(t, "that is not this move's")
+	// Once their add is finished, the number is theirs.
+	w.ok(t, "", "member", "add", "--team", "beta", "--prefix", prefix, "--seat", "1", "--kind", "podman",
+		"--human-text", "false", "--until", "2999-01-01", "--note", "a short job", "--credential", "password")
+	w.refusedUnchanged(t, "is taken")
+}
+
+// A record that says the add was asked for but not that it claimed the seat proves nothing.
+func TestSeatMoveNeedsProofThatAnUnfinishedAddIsItsOwn(t *testing.T) {
+	w := twoServers(t)
+	w.crash = &crashing{method: "CreateAccount", n: 1}
+	w.verb("", move(moving)...)
+	w.crash = nil
+	name := w.root + paths.SeatMove(alpha(t), beta(t), moving)
+	raw, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unproven := regexp.MustCompile(`"claim_ms":[0-9]+`).ReplaceAll(raw, []byte(`"claim_ms":0`))
+	if err := os.WriteFile(name, unproven, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.refusedUnchanged(t, "cannot tell")
+}
+
+// A finished move is only "done" while both seats are as it left them.
+func TestSeatMoveDoneChecksTheNewSeat(t *testing.T) {
+	w := twoServers(t)
+	w.ok(t, "", move(moving)...)
+	w.ok(t, "", "seat", "remove", "--team", "beta", "--handle", movedTo)
+	w.refusedUnchanged(t, "is parked in beta")
+}
+
+// A seat that was brought back after the move stopped is not moved on the old record, whatever
+// was done with it since.
+func TestSeatMoveClosesARecordTheSeatHasLeftBehind(t *testing.T) {
+	back := []string{"member", "return", "--team", "alpha", "--handle", moving, "--credential", "password"}
+	t.Run("parked again after a return", func(t *testing.T) {
+		w := stoppedBeforeClaim(t)
+		w.ok(t, "", back...)
+		w.ok(t, "", "member", "park", "--team", "alpha", "--handle", moving)
+		w.refusedUnchanged(t, "gone back")
+	})
+	t.Run("returned over an unfinished park", func(t *testing.T) {
+		w := twoServers(t)
+		w.crash = &crashing{method: "ResetPassword", n: 1}
+		w.verb("", move(moving)...)
+		w.crash = nil
+		w.ok(t, "", back...)
+		w.refusedUnchanged(t, "gone back")
+	})
+}
+
+// A move gone on with is held to what a new one is.
+func TestSeatMoveRunAgainRefusesACoordinator(t *testing.T) {
+	w := stoppedBeforeClaim(t)
+	w.editFile(t, paths.RosterFile(alpha(t)), `"coordinator":null`, `"coordinator":"`+moving+`"`)
+	w.refusedUnchanged(t, "is the coordinator")
+}
+
+// A record that names what this move could not have written is refused by name.
+func TestSeatMoveRefusesAForeignRecord(t *testing.T) {
+	w := stoppedBeforeClaim(t)
+	w.editFile(t, paths.SeatMove(alpha(t), beta(t), moving), movedTo, "otherrepo.9+desk.podman")
+	got := w.verb("", move(moving)...)
+	if got.code == term.ExitOK || !strings.Contains(got.stderr, "not a record of this move") || got.stdout != "" {
+		t.Fatalf("%+v", got)
 	}
 }

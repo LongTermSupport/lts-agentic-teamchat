@@ -31,7 +31,8 @@ const (
 	moveMode    = 0o600
 	keyDest     = "dest"
 	keyStep     = "step"
-	keyAskedMS  = "asked_ms"
+	keySeatSeq  = "seat_seq"
+	keyClaimMS  = "claim_ms"
 )
 
 // seatMoveRun is one move of a seat between two teams of this host.
@@ -41,11 +42,13 @@ type seatMoveRun struct {
 	handle, file string
 }
 
-// moveRecord is what a move has done: the destination handle and the step, and once the add has
-// been asked for, when.
+// moveRecord is what a move has done: the destination handle, the step, the source seat's
+// credential sequence as the move last saw it, which every issue and revoke moves on, and once
+// the move's add has claimed the destination seat, when: the proof that the unfinished add of
+// that handle is this move's.
 type moveRecord struct {
-	dest, step string
-	askedMS    int64
+	dest, step       string
+	seatSeq, claimMS int64
 }
 
 // moveSeat runs the move under both teams' locks, taken in the order of their names.
@@ -96,34 +99,106 @@ func (m seatMoveRun) run(ctx context.Context) (work, error) {
 		return work{}, err
 	}
 	seat := source.roster.Members[m.handle]
-	if !found || (rec.step == moveDone && seat.State != apply.MemberParked) {
+	left := seat.State == apply.MemberParked && seat.CredSeq == rec.seatSeq
+	if !found || (rec.step == moveDone && !left) {
 		if rec, err = m.begin(source, dest); err != nil {
 			return work{}, err
 		}
 	}
 	if rec.step == moveDone {
-		return answerMove(rec.dest, nil, []string{"the move is done already: nothing changed; member reissue gives " + rec.dest + " a new credential if the first was lost"}, proto.Value{}), nil
+		return m.done(rec, dest)
 	}
-	if (rec.step == moveParked || rec.step == moveAdding) && seat.State != apply.MemberParked {
-		if err := os.Remove(m.file); err != nil {
-			return work{}, err
-		}
-		return work{}, &refusal{m.handle + " is " + seat.State + " in " + m.source.String() + " again: someone has gone back, so the move is closed and nothing else changed; look with --" + flagDryRun + " before moving again"}
-	}
-	if err := m.onlyItsOwn(rec, source.roster.Pending, dest.roster.Pending); err != nil {
+	if err := m.goOn(rec, source, dest); err != nil {
 		return work{}, err
 	}
 	var changed []string
 	if rec.step == moveParking {
-		if changed, err = m.park(ctx, source); err != nil {
-			return work{}, fmt.Errorf("the move stopped while parking %s, run it again: %w", m.handle, err)
-		}
-		rec.step = moveParked
-		if err := m.write(rec); err != nil {
+		if rec, source, changed, err = m.parked(ctx, rec, source); err != nil {
 			return work{}, err
 		}
 	}
-	return m.add(ctx, rec, seat, dest, changed)
+	return m.add(ctx, rec, source.roster.Members[m.handle], dest, changed)
+}
+
+// goOn is what stands in the way of going on from the record, before anything changes: a source
+// seat that is not as the move left it closes the record, and a move gone on with is held to
+// what a new one is.
+func (m seatMoveRun) goOn(rec moveRecord, source, dest appliedTeam) error {
+	seat := source.roster.Members[m.handle]
+	p := source.roster.Pending
+	parkPending := p != nil && p.Op == apply.OpMemberPark && p.Handle == m.handle
+	if !m.asLeft(rec, seat, parkPending) {
+		if err := os.Remove(m.file); err != nil {
+			return err
+		}
+		return &refusal{m.handle + " is " + seat.State + " in " + m.source.String() + " and has changed since the move stopped: someone has gone back, so the move is closed and nothing else changed; look with --" + flagDryRun + " before moving again"}
+	}
+	if err := m.onlyItsOwn(rec, source.roster.Pending, dest.roster.Pending); err != nil {
+		return err
+	}
+	problems, err := m.held(source, dest, rec.dest)
+	if err == nil && len(problems) > 0 {
+		err = cannotStart(problems)
+	}
+	return err
+}
+
+// parked parks the source seat and records it, with the seat as the park left it.
+func (m seatMoveRun) parked(ctx context.Context, rec moveRecord, source appliedTeam) (moveRecord, appliedTeam, []string, error) {
+	changed, err := m.park(ctx, source)
+	if err != nil {
+		return rec, source, nil, fmt.Errorf("the move stopped while parking %s, run it again: %w", m.handle, err)
+	}
+	if source, err = readApplied(m.sys, m.source); err != nil {
+		return rec, source, nil, err
+	}
+	rec.step, rec.seatSeq = moveParked, source.roster.Members[m.handle].CredSeq
+	return rec, source, changed, m.write(rec)
+}
+
+// asLeft is whether the source seat is as the move could have left it: while parking, still as
+// it was, or in the move's unfinished park, or parked since; after that, as the move parked it.
+func (m seatMoveRun) asLeft(rec moveRecord, seat apply.Member, parkPending bool) bool {
+	parked := seat.State == apply.MemberParked
+	if rec.step != moveParking {
+		return parked && seat.CredSeq == rec.seatSeq
+	}
+	if seat.CredSeq == rec.seatSeq {
+		return seat.State == apply.MemberEnrolled || parkPending
+	}
+	return parked
+}
+
+// held is every reason of the declarations that keeps the seat from moving.
+func (m seatMoveRun) held(source, dest appliedTeam, to string) ([]string, error) {
+	var problems []string
+	coordinator, err := isCoordinator(m.sys, m.source, m.handle)
+	if err != nil {
+		return nil, err
+	}
+	if coordinator {
+		problems = append(problems, m.handle+" is the coordinator of "+m.source.String())
+	}
+	if names(source.file, m.handle) {
+		problems = append(problems, m.source.String()+"'s declaration names "+m.handle+": take it out, approve and apply first")
+	}
+	if names(dest.file, to) {
+		problems = append(problems, m.dest.String()+"'s declaration names "+to)
+	}
+	return problems, nil
+}
+
+// done answers a move already finished, if the new seat is still there.
+func (m seatMoveRun) done(rec moveRecord, dest appliedTeam) (work, error) {
+	have, known := dest.roster.Members[rec.dest]
+	if !known || have.State != apply.MemberEnrolled {
+		state := "no member"
+		if known {
+			state = have.State
+		}
+		return work{}, &refusal{"the move was made, but " + rec.dest + " is " + state + " in " + m.dest.String() + " now and " + m.handle + " is parked in " + m.source.String() + ": member return brings one of them back"}
+	}
+	return answerMove(rec.dest, nil, []string{"the move is done already: nothing changed; member reissue gives " + rec.dest + " a new credential if the first was lost"}, proto.Value{}), nil
 }
 
 // begin checks a new move and writes its record, before anything changes.
@@ -135,7 +210,7 @@ func (m seatMoveRun) begin(source, dest appliedTeam) (moveRecord, error) {
 	if len(problems) > 0 {
 		return moveRecord{}, cannotStart(problems)
 	}
-	rec := moveRecord{dest: seat, step: moveParking}
+	rec := moveRecord{dest: seat, step: moveParking, seatSeq: source.roster.Members[m.handle].CredSeq}
 	return rec, m.write(rec)
 }
 
@@ -171,12 +246,14 @@ func (m seatMoveRun) park(ctx context.Context, source appliedTeam) ([]string, er
 // record cannot prove whose it is.
 func (m seatMoveRun) add(ctx context.Context, rec moveRecord, seat apply.Member, dest appliedTeam, changed []string) (work, error) {
 	if have, known := dest.roster.Members[rec.dest]; known {
-		pending := dest.roster.Pending != nil
+		pending := dest.roster.Pending
 		switch {
-		case rec.step != moveAdding || (pending && have.SinceMS < rec.askedMS):
-			return work{}, &refusal{rec.dest + " is taken in " + m.dest.String() + " by another add: go back, then move again"}
-		case !pending:
+		case rec.step != moveAdding:
+			return work{}, &refusal{rec.dest + " is taken in " + m.dest.String() + " by another add: leave it, bring " + m.handle + " back with member return, then run the move again to close it"}
+		case pending == nil:
 			return work{}, &refusal{rec.dest + " is " + have.State + " in " + m.dest.String() + ": if member list shows it is this move's, member reissue gives its credential; if not, go back"}
+		case pending.SinceMS != rec.claimMS:
+			return work{}, &refusal{"an add of " + rec.dest + " is unfinished in " + m.dest.String() + " and the move cannot tell it is its own: look at member list before finishing or removing it"}
 		}
 	}
 	h, ok := proto.ParseHandle(rec.dest)
@@ -188,7 +265,7 @@ func (m seatMoveRun) add(ctx context.Context, rec moveRecord, seat apply.Member,
 		return work{}, fmt.Errorf("%s names a handle with no seat number", m.file)
 	}
 	if rec.step != moveAdding {
-		rec.step, rec.askedMS = moveAdding, m.sys.Host.Clock.Now().UnixMilli()
+		rec.step = moveAdding
 		if err := m.write(rec); err != nil {
 			return work{}, err
 		}
@@ -208,7 +285,7 @@ func (m seatMoveRun) add(ctx context.Context, rec moveRecord, seat apply.Member,
 		if err == nil {
 			err = errors.New("no credential was issued")
 		}
-		return work{}, fmt.Errorf("the move stopped while adding %s, run it again or go back: %w", rec.dest, err)
+		return work{}, fmt.Errorf("the move stopped while adding %s, run it again or go back: %w", rec.dest, errors.Join(err, m.claimed(rec)))
 	}
 	rec.step = moveDone
 	err = errors.Join(err, m.write(rec))
@@ -218,6 +295,25 @@ func (m seatMoveRun) add(ctx context.Context, rec moveRecord, seat apply.Member,
 		"the work ledger stays with " + m.source.String() + ": close its open rows or hand them on first",
 	})
 	return answerMove(rec.dest, append(changed, w.answer.Changed...), notes, w.bundle), err
+}
+
+// claimed records, after the move's add failed and under the locks it ran under, whether it
+// claimed the destination seat.
+func (m seatMoveRun) claimed(rec moveRecord) error {
+	dest, err := readApplied(m.sys, m.dest)
+	if err != nil {
+		return err
+	}
+	_, known := dest.roster.Members[rec.dest]
+	switch p := dest.roster.Pending; {
+	case !known:
+		rec.step, rec.claimMS = moveParked, 0
+	case p != nil && p.Op == apply.OpMemberAdd && p.Handle == rec.dest:
+		rec.claimMS = p.SinceMS
+	default:
+		return nil
+	}
+	return m.write(rec)
 }
 
 // member runs one member verb on team, as the command does, under the lock already held.
@@ -251,16 +347,37 @@ func (m seatMoveRun) read() (moveRecord, bool, error) {
 	if err != nil || !found {
 		return moveRecord{}, false, err
 	}
-	obj, err := strictObject(raw, "v", keyDest, keyStep, keyAskedMS)
+	rec, err := m.decode(raw)
 	if err != nil {
-		return moveRecord{}, false, fmt.Errorf("%s: %w", m.file, err)
+		return moveRecord{}, false, fmt.Errorf("%s is not a record of this move: %w", m.file, err)
 	}
-	rec := moveRecord{dest: obj[keyDest].Str(), step: obj[keyStep].Str(), askedMS: obj[keyAskedMS].Int()}
-	switch rec.step {
-	case moveParking, moveParked, moveAdding, moveDone:
-		return rec, true, nil
+	return rec, true, nil
+}
+
+// decode reads a record strictly: its destination is a numbered handle of the seat's prefix.
+func (m seatMoveRun) decode(raw []byte) (moveRecord, error) {
+	obj, err := strictObject(raw, "v", keyDest, keyStep, keySeatSeq, keyClaimMS)
+	if err != nil {
+		return moveRecord{}, err
 	}
-	return moveRecord{}, false, fmt.Errorf("%s names no step of a move", m.file)
+	for _, key := range []string{"v", keySeatSeq, keyClaimMS} {
+		if obj[key].Kind() != proto.KindInt {
+			return moveRecord{}, fmt.Errorf("%s is not a number", key)
+		}
+	}
+	if obj["v"].Int() != wireMajor || obj[keyDest].Kind() != proto.KindString || obj[keyStep].Kind() != proto.KindString {
+		return moveRecord{}, errors.New("its version or its words are wrong")
+	}
+	rec := moveRecord{dest: obj[keyDest].Str(), step: obj[keyStep].Str(), seatSeq: obj[keySeatSeq].Int(), claimMS: obj[keyClaimMS].Int()}
+	seat, ok := proto.ParseHandle(m.handle)
+	to, isHandle := proto.ParseHandle(rec.dest)
+	if !ok || !isHandle || to.String() != rec.dest || to.Prefix() != seat.Prefix() {
+		return moveRecord{}, errors.New("its destination is no seat of this one's prefix")
+	}
+	if !slices.Contains([]string{moveParking, moveParked, moveAdding, moveDone}, rec.step) {
+		return moveRecord{}, errors.New("it names no step of a move")
+	}
+	return rec, nil
 }
 
 func (m seatMoveRun) write(rec moveRecord) error {
@@ -269,7 +386,7 @@ func (m seatMoveRun) write(rec moveRecord) error {
 	}
 	doc := proto.Obj(
 		proto.M("v", proto.Int(wireMajor)), proto.M(keyDest, proto.Str(rec.dest)),
-		proto.M(keyStep, proto.Str(rec.step)), proto.M(keyAskedMS, proto.Int(rec.askedMS)),
+		proto.M(keyStep, proto.Str(rec.step)), proto.M(keySeatSeq, proto.Int(rec.seatSeq)), proto.M(keyClaimMS, proto.Int(rec.claimMS)),
 	)
 	return state.WriteFile(m.file, append(doc.Compact(), '\n'), moveMode, -1)
 }

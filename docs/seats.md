@@ -68,9 +68,10 @@ where the session runs. The work ledger stays with the first team.
 Both teams must be served by this host. A move is refused while either team has an unfinished
 operation, while the seat is the coordinator, and while the first team's declaration names it.
 
-A move stopped part way is finished by running it again. To go back instead: `seat remove` the new
-handle from the second team if it is there, then `member return --credential password` the old one
-in the first, and place that credential.
+A move stopped part way is finished by running it again. To go back instead: if `member list` of the
+second team shows the move's new seat, `seat remove` it; never a seat the move says another add
+took. Then `member return --credential password` the old one in the first, and place that
+credential.
 
 ## A running session
 
