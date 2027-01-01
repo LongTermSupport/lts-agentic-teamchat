@@ -248,13 +248,56 @@ func TestAPlainQuestionNumberIsRefusedWhereItsTokenWouldResolve(t *testing.T) {
 	}
 }
 
-// A worker holds no questions room, so its plain number is never looked up.
-func TestAWorkersPlainQuestionNumberIsSent(t *testing.T) {
+// A seat that holds no question index cannot tell whether a plain number names a question, so a
+// text a person reads carries none: backticks say it is something else.
+func TestAWorkersPlainQuestionNumberIsRefusedAndBackticksPassIt(t *testing.T) {
 	w := newWorld(t, state.DeliverySocket)
 	ops := tid(t, "ops")
-	w.sending(ops)
+	f := w.sending(ops)
 	text := "**Point**\nQ3 is done"
-	if d := w.q(wire.OpReport, wire.ReportArgs{Team: &ops}, &text); d.d.Error != nil {
-		t.Errorf("a worker\x27s report: %v", d.d.Error)
+	d := w.q(wire.OpReport, wire.ReportArgs{Team: &ops}, &text)
+	refusedCode(t, "a worker's plain Q3", d.d, exits.CodeBody)
+	toHuman := w.say(&ops, "Q3 is done", "alice")
+	refusedCode(t, "a worker's plain Q3 said to a human", toHuman.d, exits.CodeBody)
+	if !strings.Contains(d.d.Error.Message, "`Q3`") || len(f.notices.sent()) != 0 {
+		t.Errorf("%q, %d sends", d.d.Error.Message, len(f.notices.sent()))
+	}
+	quoted := "**Point**\n`Q3` is done"
+	if d = w.q(wire.OpReport, wire.ReportArgs{Team: &ops}, &quoted); d.d.Error != nil {
+		t.Errorf("in backticks: %v", d.d.Error)
+	}
+	if agentOnly := w.say(&ops, "Q3 is done", "repo.3"); agentOnly.d.Error != nil {
+		t.Errorf("for an agent alone: %v", agentOnly.d.Error)
+	}
+}
+
+// A team with no questions room has no question threads, so a plain number names none.
+func TestAPlainNumberIsSentWhereTheTeamHasNoQuestionsRoom(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	r := sendRoster(ops)
+	r.Rooms.Questions = ""
+	w.sendingUnder(ops, w.newStore(ops), r)
+	if d := w.say(&ops, "Q3 is done", "alice"); d.d.Error != nil {
+		t.Errorf("say to a human = %v", d.d.Error)
+	}
+}
+
+// A new headline given on retitle names no question: it has no room for a link, so a plain
+// number of one and a token are both refused, and the refusal says what passes.
+func TestARetitleIsHeldToTheSameRuleAsOtherText(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	f := w.coordinating(ops)
+	waitingQuestions(t, w, f, ops, 2)
+	for _, headline := range []string{"Follows Q2", "Follows [[Q2]]"} {
+		d := w.q(wire.OpRetitle, wire.RetitleArgs{Q: "Q1"}, new(headline))
+		refusedCode(t, headline, d.d, exits.CodeBody)
+		if !strings.Contains(d.d.Error.Message, "backticks") || len(f.notices.sent()) != 0 {
+			t.Errorf("%s: %q, %d sends", headline, d.d.Error.Message, len(f.notices.sent()))
+		}
+	}
+	if d := w.q(wire.OpRetitle, wire.RetitleArgs{Q: "Q1"}, new("The Q9 plan, after `Q2`")); d.d.Error != nil {
+		t.Errorf("a number of no question, and one in backticks: %v", d.d.Error)
 	}
 }

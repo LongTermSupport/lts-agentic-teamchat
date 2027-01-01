@@ -13,6 +13,8 @@ import (
 const (
 	msgMarkupRefused exits.Template = "the text holds {}, which cannot be expanded: {}; nothing was sent"
 	msgPlainQuestion exits.Template = "the text names {} plainly, which its reader cannot click: write [[{}]], or put it in backticks if it is no question; nothing was sent"
+	msgPlainUnheld   exits.Template = "the text names {} plainly, which its reader cannot click: write it in backticks ({}) if it is no question, or ask the coordinator to send the link; nothing was sent"
+	msgHeadlineRef   exits.Template = "the headline names {}, and a headline holds no link: leave it out, or put it in backticks if it is no question; nothing was sent"
 
 	reasonNoQuestion  = "there is no such question"
 	reasonNotPosted   = "the question is not posted yet"
@@ -77,6 +79,29 @@ func (e *Engine) expandAnswer(ctx context.Context, st sendTeam, text string) (st
 	return e.expandMarkup(ctx, st, text)
 }
 
+// checkHeadline refuses a headline that names a question, by a token or by a plain number whose
+// token would resolve: a headline is too short for a link.
+func (e *Engine) checkHeadline(ctx context.Context, st sendTeam, headline string) error {
+	if markup.HasTokens(headline) {
+		return exits.New(exits.CodeBody, &st.id, msgHeadlineRef, exits.Said("a [[...]] token"))
+	}
+	bare := markup.BareQuestions(headline)
+	if len(bare) == 0 {
+		return nil
+	}
+	view, err := indexView(ctx, st)
+	if err != nil {
+		return err
+	}
+	links := threadLinks{st: st, x: view.Index}
+	for _, n := range bare {
+		if _, err := links.Question(n); err == nil {
+			return exits.New(exits.CodeBody, &st.id, msgHeadlineRef, exits.Name(proto.QuestionName(n)))
+		}
+	}
+	return nil
+}
+
 // readsQuestions is whether this member can tell which plain numbers name a question: the team has
 // a questions room, and this member is the coordinator or the liaison, who alone hold it.
 func readsQuestions(st sendTeam) bool {
@@ -93,11 +118,17 @@ func readsQuestions(st sendTeam) bool {
 // expandMarkup is text with its markup tokens expanded, for a send a human reads. A text with no
 // token and no plain question number is returned as written, without reading the question index.
 // A token that cannot be resolved, and a plain number of a question whose token would resolve,
-// refuse the whole send, naming it, before anything is composed.
+// refuse the whole send, naming it, before anything is composed. A seat that does not hold the
+// index cannot tell which numbers name a question, so where the team has a questions room it is
+// refused any plain number.
 func (e *Engine) expandMarkup(ctx context.Context, st sendTeam, text string) (string, error) {
 	var bare []int
-	if readsQuestions(st) {
+	if st.roster.Rooms.Questions != "" {
 		bare = markup.BareQuestions(text)
+	}
+	if len(bare) > 0 && !readsQuestions(st) {
+		name := proto.QuestionName(bare[0])
+		return "", exits.New(exits.CodeBody, &st.id, msgPlainUnheld, exits.Name(name), exits.Said("`"+name+"`"))
 	}
 	if len(bare) == 0 && !markup.HasTokens(text) {
 		return text, nil

@@ -1016,6 +1016,9 @@ func (e *Engine) retitle(ctx context.Context, a wire.RetitleArgs, stdin *string,
 	if stdin == nil {
 		return doneOf(exits.New(exits.CodeUsage, &st.id, msgRetitleNoText))
 	}
+	if err = e.checkHeadline(ctx, st, *stdin); err != nil {
+		return doneOf(err)
+	}
 	s, v, err := e.retitlePost(ctx, st, n, *stdin)
 	if err != nil {
 		return doneOf(err)
