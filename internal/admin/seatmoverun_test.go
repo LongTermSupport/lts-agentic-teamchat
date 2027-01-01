@@ -143,7 +143,7 @@ func TestSeatMoveAfterGoingBackClosesTheRecord(t *testing.T) {
 
 // A destination seat the record cannot prove finished or unfinished by this move stops the run.
 func TestSeatMoveStopsOnADestinationSeatItCannotClaim(t *testing.T) {
-	for step, says := range map[string]string{moveAdding: "member reissue", moveParked: "is taken"} {
+	for step, says := range map[string]string{moveAdding: "adds nothing", moveParked: "is taken"} {
 		t.Run(step, func(t *testing.T) {
 			w := twoServers(t)
 			w.ok(t, "", move(moving)...)
@@ -316,7 +316,7 @@ func TestSeatMoveSaysWhichSeatItMade(t *testing.T) {
 		w.says(t, move(moving), "the move stopped", "made nothing in beta")
 		w.crash = nil
 		w.ok(t, "", add...)
-		w.says(t, preview, "a move is under way", "made nothing in beta", "leave "+movedTo)
+		w.says(t, preview, "a move is under way", "made nothing in beta", "member list")
 	})
 	t.Run("made, and finished by another verb", func(t *testing.T) {
 		w := twoServers(t)
@@ -384,7 +384,7 @@ func TestSeatMoveSaysARetiredHandleHoldsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := w.verb("", move(moving)...)
-	if got.code == term.ExitOK || !strings.Contains(got.stderr, "nothing to remove") || strings.Contains(got.stderr, "seat remove") {
+	if got.code == term.ExitOK || !strings.Contains(got.stderr, "member list") || strings.Contains(got.stderr, "seat remove") {
 		t.Fatalf("%+v", got)
 	}
 }
@@ -400,7 +400,7 @@ func TestSeatMoveClosedSaysHowToStartAgain(t *testing.T) {
 	w.ok(t, "", "member", "return", "--team", "alpha", "--handle", moving, "--credential", "password")
 	got := w.verb("", move(moving)...)
 	if got.code == term.ExitOK || !strings.Contains(got.stderr, "not as the move recorded it") ||
-		!strings.Contains(got.stderr, "run the move again") || strings.Contains(got.stderr, "member return") {
+		!strings.Contains(got.stderr, "member list") || strings.Contains(got.stderr, "member return") {
 		t.Fatalf("%+v", got)
 	}
 }
