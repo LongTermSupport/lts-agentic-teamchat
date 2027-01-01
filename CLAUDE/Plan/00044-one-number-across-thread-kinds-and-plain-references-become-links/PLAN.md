@@ -1,6 +1,6 @@
 # Plan 00044: one number across thread kinds, and no plain reference reaches a person
 
-**Status**: Not Started
+**Status**: In Progress
 **Created**: 2026-12-31
 **Owner**: dev
 **Priority**: High
@@ -72,10 +72,13 @@ replaces that one point with the shared sequence, and the rest of Plan 00029 sta
 
 - [ ] ❌ **Task 2.1**: sending a refused plain reference as a link. Dropped: rewriting an agent's
   Markdown could change the text it was sent, and the refusal already meets the request.
-- [ ] ⬜ **Task 2.2**: A seat that does not hold the question index. Acceptance: its text for a
-  person with a plain reference is refused too, or the plan records why it cannot be.
-- [ ] ⬜ **Task 2.3**: a new headline given on retitle is held to the same rule as other text.
-  Acceptance: a test seen red.
+- [x] ✅ **Task 2.2**: A seat that does not hold the question index. Acceptance: its text for a
+  person with a plain reference is refused too, or the plan records why it cannot be. Where the
+  team has a questions room, such a seat is refused any plain `Q<n>`, and backticks pass one that
+  is no question.
+- [x] ✅ **Task 2.3**: a new headline given on retitle is held to the same rule as other text.
+  Acceptance: a test seen red. A headline has no room for a link, so one that names a question
+  is refused.
 
 ### Phase 3: numbering
 
