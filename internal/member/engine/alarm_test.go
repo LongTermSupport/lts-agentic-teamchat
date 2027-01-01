@@ -342,7 +342,7 @@ func TestStatusNamesTheAlarmAndTheCheckThatCannotTell(t *testing.T) {
 		t.Fatal("status does not name the silent seat")
 	}
 
-	blind := newDeliveryWorld(t, state.DeliverySocket)
+	blind := buildDeliveryWorld(t, state.DeliverySocket)
 	b := tid(t, "bravo")
 	blind.live(b)
 	check(t, blind.e.SetSession(t.Context(), SessionFacts{Socket: testSocket, Token: testToken}))

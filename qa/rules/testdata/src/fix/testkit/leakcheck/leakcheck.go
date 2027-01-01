@@ -7,6 +7,9 @@ import (
 	"testing"
 )
 
+// Check is the fixture's stand-in for the registration of a leak check.
+func Check(tb testing.TB) { tb.Helper() }
+
 // Poll stands in for the kit's Poll: it yields until the condition holds.
 func Poll(tb testing.TB, cond func() bool) {
 	tb.Helper()
