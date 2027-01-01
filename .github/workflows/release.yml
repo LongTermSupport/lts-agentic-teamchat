@@ -43,7 +43,7 @@ concurrency:
 jobs:
   verify:
     name: Tagged commit passed CI on main
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     permissions:
       contents: read
@@ -205,7 +205,7 @@ jobs:
   release:
     name: Sign and publish
     needs: smoke
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     environment: release
     permissions:
