@@ -107,6 +107,7 @@ type world struct {
 	ports      []int
 	gidErr     error
 	guardErr   error
+	bundleErr  error
 
 	// second is beta's homeserver and secondAdmin its admin, when a test has two teams.
 	second      *fakehs.Server
@@ -234,6 +235,9 @@ func (c inProcessChild) Ask(ctx context.Context, req Request) (Answer, error) {
 
 // Bundle is the seat side's bundle as a test reads it: the handle and the credential.
 func (w *world) Bundle(_ context.Context, team declare.Team, handle, mainRoom string, c apply.Credential, reach Reach) (proto.Value, error) {
+	if w.bundleErr != nil {
+		return proto.Value{}, w.bundleErr
+	}
 	ids := w.roomsOf(w.t, team.ID)
 	if !slices.Contains([]string{ids.Main, ids.MailIn, ids.MailOut}, mainRoom) || mainRoom == "" {
 		return proto.Value{}, errors.New("the bundle's room is none of the team's")

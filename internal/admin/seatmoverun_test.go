@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"errors"
 	"os"
 	"regexp"
 	"slices"
@@ -334,4 +335,56 @@ func TestSeatMoveRefusesWhileTheEarlierMovesSeatIsStillThere(t *testing.T) {
 	w.ok(t, "", move(moving)...)
 	w.ok(t, "", "member", "return", "--team", "alpha", "--handle", moving, "--credential", "password")
 	w.refusedUnchanged(t, movedTo+" in beta is still there")
+}
+
+// A park that someone has since undone is not the move's, even when the seat is parked again.
+func TestSeatMoveClosesWhenAStoppedParkWasUndone(t *testing.T) {
+	w := twoServers(t)
+	w.crash = &crashing{method: "ResetPassword", n: 1}
+	w.verb("", move(moving)...)
+	w.crash = nil
+	w.ok(t, "", "member", "return", "--team", "alpha", "--handle", moving, "--credential", "password")
+	w.ok(t, "", "seat", "remove", "--team", "alpha", "--handle", moving)
+	w.refusedUnchanged(t, "gone back")
+}
+
+// A finished move is not made twice while the seat it made is live, whatever was done with
+// that seat since.
+func TestSeatMoveRefusesASecondSeatAfterTheNewOneWasBroughtBack(t *testing.T) {
+	w := twoServers(t)
+	w.ok(t, "", move(moving)...)
+	w.ok(t, "", "seat", "remove", "--team", "beta", "--handle", movedTo)
+	w.ok(t, "", "member", "return", "--team", "beta", "--handle", movedTo, "--credential", "password")
+	w.ok(t, "", "member", "return", "--team", "alpha", "--handle", moving, "--credential", "password")
+	w.refusedUnchanged(t, movedTo+" in beta is still there")
+}
+
+// An add that made the seat and could not hand over its credential is finished by the next run,
+// which says how to get one.
+func TestSeatMoveFinishesAfterACredentialThatWasNotHandedOver(t *testing.T) {
+	w := twoServers(t)
+	w.bundleErr = errors.New("no bundle")
+	w.says(t, move(moving), "the move stopped", "the move made "+movedTo+" in beta")
+	w.bundleErr = nil
+	d := decodeDoc(t, w.ok(t, "", move(moving)...))
+	if d.Bundle != nil || len(d.Notes) != 1 || !strings.Contains(d.Notes[0], "member reissue") {
+		t.Fatalf("answer %+v", d)
+	}
+	again := decodeDoc(t, w.ok(t, "", move(moving)...))
+	if len(again.Changed) != 0 {
+		t.Fatalf("the record is not done: %+v", again)
+	}
+}
+
+// A handle retired by the add holds nothing to remove, and the words do not ask for it.
+func TestSeatMoveSaysARetiredHandleHoldsNothing(t *testing.T) {
+	w := twoServers(t)
+	w.second.AddUser(movedTo, "pw", false)
+	if err := w.secondAdmin.SetDeactivated(t.Context(), proto.UserID(movedTo, betaServer), true); err != nil {
+		t.Fatal(err)
+	}
+	got := w.verb("", move(moving)...)
+	if got.code == term.ExitOK || !strings.Contains(got.stderr, "nothing to remove") || strings.Contains(got.stderr, "seat remove") {
+		t.Fatalf("%+v", got)
+	}
 }

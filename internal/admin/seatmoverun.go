@@ -105,7 +105,8 @@ func (m seatMoveRun) run(ctx context.Context) (work, error) {
 	}
 	seat := source.roster.Members[m.handle]
 	left := seat.State == apply.MemberParked && seat.CredSeq == rec.seatSeq
-	if found && rec.step == moveDone && !left && made(rec, dest) {
+	// A handle is never used twice, so after a finished move the destination handle is its seat.
+	if found && rec.step == moveDone && !left && live(dest, rec.dest) {
 		return work{}, &refusal{"the earlier move's seat " + rec.dest + " in " + m.dest.String() + " is still there: seat remove it before moving " + m.handle + " again"}
 	}
 	if !found || (rec.step == moveDone && !left) {
@@ -164,17 +165,14 @@ func (m seatMoveRun) parked(ctx context.Context, rec moveRecord, source appliedT
 	return rec, source, changed, m.write(rec)
 }
 
-// asLeft is whether the source seat is as the move could have left it: while parking, still as
-// it was, or in the move's unfinished park, or parked since; after that, as the move parked it.
+// asLeft is whether the source seat is as the move could have left it: while parking, in the
+// move's unfinished park or untouched; after that, as the move parked it. A park that finished
+// with no record of it cannot be told from another's, so it closes the move.
 func (m seatMoveRun) asLeft(rec moveRecord, seat apply.Member, parkPending bool) bool {
-	parked := seat.State == apply.MemberParked
-	if rec.step != moveParking {
-		return parked && seat.CredSeq == rec.seatSeq
+	if rec.step == moveParking {
+		return parkPending || (seat.CredSeq == rec.seatSeq && seat.State == apply.MemberEnrolled)
 	}
-	if seat.CredSeq == rec.seatSeq {
-		return seat.State == apply.MemberEnrolled || parkPending
-	}
-	return parked
+	return seat.State == apply.MemberParked && seat.CredSeq == rec.seatSeq
 }
 
 // held is every reason of the declarations that keeps the seat from moving.
@@ -255,6 +253,13 @@ func (m seatMoveRun) park(ctx context.Context, source appliedTeam) ([]string, er
 func (m seatMoveRun) add(ctx context.Context, rec moveRecord, seat apply.Member, dest appliedTeam, changed []string) (work, error) {
 	if have, known := dest.roster.Members[rec.dest]; known {
 		pending := dest.roster.Pending
+		if rec.step == moveAdding && pending == nil && have.State == apply.MemberEnrolled && made(rec, dest) {
+			rec.step = moveDone
+			if err := m.write(rec); err != nil {
+				return work{}, err
+			}
+			return m.done(rec, dest)
+		}
 		switch {
 		case rec.step != moveAdding:
 			return work{}, &refusal{rec.dest + " is taken in " + m.dest.String() + " by another add: leave it, bring " + m.handle + " back with member return, then run the move again to close it"}
@@ -296,9 +301,8 @@ func (m seatMoveRun) add(ctx context.Context, rec moveRecord, seat apply.Member,
 		where, cerr := m.claimed(rec)
 		return work{}, fmt.Errorf("the move stopped while adding %s, run it again to finish it; %s: %w", rec.dest, where, errors.Join(err, cerr))
 	}
-	after, rerr := readApplied(m.sys, m.dest)
-	rec.step, rec.claimMS = moveDone, after.roster.Members[rec.dest].SinceMS
-	err = errors.Join(err, rerr, m.write(rec))
+	rec.step = moveDone
+	err = errors.Join(err, m.write(rec))
 	notes := slices.Concat(w.answer.Notes, []string{
 		"then, where the session runs: place that credential",
 		"then the session takes the new seat and releases the old",
@@ -322,6 +326,12 @@ func (m seatMoveRun) claimed(rec moveRecord) (string, error) {
 	return m.whose(rec, dest), m.write(rec)
 }
 
+// live is whether the team holds the handle as a seat that can still act.
+func live(team appliedTeam, handle string) bool {
+	have, known := team.roster.Members[handle]
+	return known && have.State != apply.MemberParked && have.State != apply.MemberRetired
+}
+
 // made is whether the destination seat the record names is there and is the one the move
 // claimed.
 func made(rec moveRecord, dest appliedTeam) bool {
@@ -333,8 +343,10 @@ func made(rec moveRecord, dest appliedTeam) bool {
 func (m seatMoveRun) whose(rec moveRecord, dest appliedTeam) string {
 	to := m.dest.String()
 	back := "member return " + m.handle + " in " + m.source.String()
-	_, known := dest.roster.Members[rec.dest]
+	have, known := dest.roster.Members[rec.dest]
 	switch {
+	case known && (have.State == apply.MemberRetired || (made(rec, dest) && have.State == apply.MemberParked)):
+		return rec.dest + " is " + have.State + " in " + to + ", so there is nothing to remove there: to go back, " + back
 	case made(rec, dest):
 		return "the move made " + rec.dest + " in " + to + ": to go back, seat remove it there, then " + back
 	case known && rec.step == moveAdding:
