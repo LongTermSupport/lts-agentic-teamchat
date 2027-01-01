@@ -20,9 +20,11 @@ const (
 	kindLXC  = "lxc"
 )
 
-const seatMoveHelp = `usage: teamchat-admin seat move --from T --to U --handle H --dry-run
-Run by root. Checks that the seat can leave team T for team U and lists the steps of the move,
-changing nothing. Every reason it cannot start is listed. Only --dry-run is built.
+const seatMoveHelp = `usage: teamchat-admin seat move --from T --to U --handle H [--dry-run]
+Run by root. Moves the seat from team T to team U: it leaves T, then joins U, and the answer
+holds its new credential, which teamchat seat place-issued reads on stdin where the session
+runs. A move stopped part way is finished by running it again. --dry-run lists the steps and
+changes nothing.
 `
 
 // appliedTeam is what a dry run reads of one applied team.
@@ -126,9 +128,8 @@ func answerPreview(e Env, handle string, notes []string) term.ExitCode {
 	return answer(e, string(doc.Compact())+"\n")
 }
 
-// seatMove is `seat move` (Plan 00040): the checks and the steps. It takes no lock, as it
-// writes nothing.
-func seatMove(_ context.Context, e Env, args []string) term.ExitCode {
+// seatMove is `seat move` (Plan 00040). Its --dry-run takes no lock, as it writes nothing.
+func seatMove(ctx context.Context, e Env, args []string) term.ExitCode {
 	flags, err := parseFlags(args, []string{flagFrom, flagTo, keyHandle}, flagDryRun)
 	if err != nil {
 		return failWith(e, err)
@@ -151,12 +152,12 @@ func seatMove(_ context.Context, e Env, args []string) term.ExitCode {
 	if _, err := handleArg(v); err != nil {
 		return failWith(e, err)
 	}
-	if flags[flagDryRun] != flagTrue {
-		return failWith(e, &refusal{"only --" + flagDryRun + " is built: move by seat remove, then seat add"})
-	}
 	sys, code := e.system()
 	if code != term.ExitOK {
 		return code
+	}
+	if flags[flagDryRun] != flagTrue {
+		return moveSeat(ctx, e, sys, from, to, v)
 	}
 	source, err := readApplied(sys, from)
 	if err != nil {
@@ -166,12 +167,18 @@ func seatMove(_ context.Context, e Env, args []string) term.ExitCode {
 	if err != nil {
 		return failWith(e, err)
 	}
+	// The record's name holds the handle, which is a member handle only once this parses.
+	if h, ok := proto.ParseHandle(v); ok && h.String() == v {
+		if err := newSeatMove(sys, from, to, v).underWay(dest); err != nil {
+			return failWith(e, err)
+		}
+	}
 	handle, problems, err := checkMove(sys, source, dest, v)
 	if err != nil {
 		return failWith(e, err)
 	}
 	if len(problems) > 0 {
-		return failWith(e, &refusal{"the move cannot start: " + strings.Join(problems, "; ")})
+		return failWith(e, cannotStart(problems))
 	}
 	return answerPreview(e, handle, []string{
 		parkStep(v, from),
@@ -192,6 +199,10 @@ func moveTeam(flags map[string]string, name string) (paths.TeamID, error) {
 		return paths.TeamID{}, usagef("--%s: %v", name, err)
 	}
 	return id, nil
+}
+
+func cannotStart(problems []string) error {
+	return &refusal{"the move cannot start: " + strings.Join(problems, "; ")}
 }
 
 // checkMove is every reason the seat cannot move, and with none the handle it takes in dest:

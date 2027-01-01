@@ -108,6 +108,10 @@ type world struct {
 	gidErr     error
 	guardErr   error
 
+	// second is beta's homeserver and secondAdmin its admin, when a test has two teams.
+	second      *fakehs.Server
+	secondAdmin *matrix.Admin
+
 	files       memFiles
 	rotateWrite host.FileWriter // a CA rotation's writer; nil is state.WriteFile
 	stagedPorts []int
@@ -143,15 +147,23 @@ func newWorld(t *testing.T) *world {
 	for _, h := range []string{coord, other} {
 		w.srv.AddUser(h, "pw", false)
 	}
-	token, err := w.srv.MintToken(proto.AdminID(server))
+	w.admin = w.adminOf(t, w.srv, server)
+	return w
+}
+
+// adminOf is the admin client of the homeserver srv, which serves name.
+func (w *world) adminOf(t *testing.T, srv *fakehs.Server, name string) *matrix.Admin {
+	t.Helper()
+	token, err := srv.MintToken(proto.AdminID(name))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w.admin, err = matrix.NewAdmin(matrix.Config{BaseURL: w.srv.URL(), Token: token, Clock: w}); err != nil {
+	a, err := matrix.NewAdmin(matrix.Config{BaseURL: srv.URL(), Token: token, Clock: w})
+	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(w.admin.Close)
-	return w
+	t.Cleanup(a.Close)
+	return a
 }
 
 // bareWorld is the host tree under a temporary root, with no homeserver yet.
@@ -222,7 +234,7 @@ func (c inProcessChild) Ask(ctx context.Context, req Request) (Answer, error) {
 
 // Bundle is the seat side's bundle as a test reads it: the handle and the credential.
 func (w *world) Bundle(_ context.Context, team declare.Team, handle, mainRoom string, c apply.Credential, reach Reach) (proto.Value, error) {
-	ids := w.rooms(w.t)
+	ids := w.roomsOf(w.t, team.ID)
 	if !slices.Contains([]string{ids.Main, ids.MailIn, ids.MailOut}, mainRoom) || mainRoom == "" {
 		return proto.Value{}, errors.New("the bundle's room is none of the team's")
 	}
@@ -249,10 +261,18 @@ func (w *world) Interfaces() ([]host.Interface, error) {
 // its listen address while that unit is.
 func (w *world) Listeners() ([]host.Listener, error) {
 	var out []host.Listener
-	for _, bound := range [][2]string{{paths.ServerUnit(alpha(w.t)), "127.0.0.1"}, {paths.TLSUnit(alpha(w.t)), "192.0.2.10"}} {
-		unit, addr := bound[0], bound[1]
-		if u := w.units[unit]; u != nil && u.Active == "active" {
-			out = append(out, host.Listener{Addr: netip.MustParseAddrPort(net.JoinHostPort(addr, strconv.Itoa(8448))), Unit: unit})
+	teams := []paths.TeamID{alpha(w.t)}
+	if w.second != nil {
+		teams = append(teams, beta(w.t))
+	}
+	for i, team := range teams {
+		// Each team's port follows the one before.
+		port := 8448 + i
+		for _, bound := range [][2]string{{paths.ServerUnit(team), "127.0.0.1"}, {paths.TLSUnit(team), "192.0.2.10"}} {
+			unit, addr := bound[0], bound[1]
+			if u := w.units[unit]; u != nil && u.Active == "active" {
+				out = append(out, host.Listener{Addr: netip.MustParseAddrPort(net.JoinHostPort(addr, strconv.Itoa(port))), Unit: unit})
+			}
 		}
 	}
 	return out, nil
@@ -332,9 +352,13 @@ func (w *world) ownerGroup() (int, error) { return -1, w.gidErr }
 func (w *world) open(_ context.Context, team paths.TeamID, port int, regKey string) (Opened, error) {
 	w.regKeys = append(w.regKeys, regKey)
 	w.ports = append(w.ports, port)
-	var a apply.Admin = w.admin
+	admin, member := w.admin, w.member
+	if w.second != nil && team == beta(w.t) {
+		admin, member = w.secondAdmin, w.secondMember
+	}
+	var a apply.Admin = admin
 	if w.crash != nil {
-		w.crash.Admin = w.admin
+		w.crash.Admin = admin
 		a = w.crash
 	}
 	return Opened{
@@ -342,7 +366,7 @@ func (w *world) open(_ context.Context, team paths.TeamID, port int, regKey stri
 			Admin: a, Now: w.now, RosterPath: w.root + paths.RosterFile(team), RoomsPath: w.root + paths.RoomsFile(team),
 			GuestDir: w.root + paths.GuestTokenDir(team),
 		},
-		Member:  w.member,
+		Member:  member,
 		Restore: &w.files,
 		Staged:  w.staged,
 	}, nil
@@ -422,8 +446,15 @@ func (f *memFiles) WriteLost(n int64, data []byte) error {
 }
 
 // member is a member client of alpha's homeserver with token.
-func (w *world) member(token string) (*matrix.Client, error) {
-	c, err := matrix.NewMember(matrix.Config{BaseURL: w.url(), Token: token, Clock: w})
+func (w *world) member(token string) (*matrix.Client, error) { return w.memberAt(w.url(), token) }
+
+// secondMember is a member client of beta's homeserver with token.
+func (w *world) secondMember(token string) (*matrix.Client, error) {
+	return w.memberAt(w.second.URL(), token)
+}
+
+func (w *world) memberAt(url, token string) (*matrix.Client, error) {
+	c, err := matrix.NewMember(matrix.Config{BaseURL: url, Token: token, Clock: w})
 	if err == nil {
 		w.t.Cleanup(c.Close)
 	}

@@ -339,6 +339,7 @@ func teamDerived(t *testing.T, team TeamID) map[string][]string {
 		"HomeserverState":        HomeserverState(team),
 		"HomeserverPrivateState": HomeserverPrivateState(team),
 		"AdminState":             AdminState(team),
+		"SeatMove":               SeatMove(team, team, "repo.1+site.type"),
 		"ServerConfig":           ServerConfig(team),
 		"TeamDeclaration":        TeamDeclaration(team),
 		"RestoreBlock":           RestoreBlock(team),

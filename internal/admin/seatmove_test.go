@@ -182,7 +182,6 @@ func TestSeatMoveUsageAndNotYetBuilt(t *testing.T) {
 		"no handle":  {[]string{"seat", "move", "--from", "alpha", "--to", "beta", "--dry-run"}, term.ExitUsage, "--handle is required"},
 		"a bad team": {[]string{"seat", "move", "--from", "-", "--to", "beta", "--handle", sampleHandle, "--dry-run"}, term.ExitUsage, "--from"},
 		"one team":   {[]string{"seat", "move", "--from", "alpha", "--to", "alpha", "--handle", sampleHandle, "--dry-run"}, term.ExitUsage, "two different teams"},
-		"no dry run": {[]string{"seat", "move", "--from", "alpha", "--to", "beta", "--handle", sampleHandle}, ExitRefused, "only --dry-run is built"},
 	} {
 		got := w.verb("", c.args...)
 		if got.code != c.code || !strings.Contains(got.stderr, c.says) || got.stdout != "" {
