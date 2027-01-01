@@ -140,6 +140,18 @@ func RunMember(ctx context.Context, d Deps, team declare.Team, req MemberRequest
 	return r.res, withOp(err, req.Op)
 }
 
+// Preview is the handle RunMember would act on for req over the roster f, refused as it would
+// be by the request and the roster alone. It asks no server and writes nothing.
+func Preview(team declare.Team, f RosterFile, req MemberRequest) (string, error) {
+	r := newRun(Deps{}, team, req.Op)
+	r.files.roster = f
+	h, err := r.target(req)
+	if err == nil {
+		err = r.refuseState(req, h)
+	}
+	return h, withOp(err, req.Op)
+}
+
 // RoleApply converges the coordinator to the applied team's (C 3.6.4, MO6).
 func RoleApply(ctx context.Context, d Deps, team declare.Team) (Result, error) {
 	r := newRun(d, team, OpRoleApply)

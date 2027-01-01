@@ -52,7 +52,7 @@ Add and remove are built first; the move and the end date follow.
 - A temporary seat: `seat add --until <day> --note <text>`, shown by `member list`, which also
   says once the day is over. Nothing is removed by itself: a person or the coordinator decides,
   because a removal revokes the credential of a seat that may still be working.
-- Not yet built: the dry run.
+- `--dry-run` on either previews it from the host's own records.
 
 ## Where a seat's team is named
 
@@ -163,10 +163,10 @@ a separate fix.
 
 ### Phase 2: the build, after the design is reviewed
 
-- [ ] ⬜ **Task 2.1**: the dry run, test first.
+- [x] ✅ **Task 2.1**: the dry run, test first.
 - [ ] ⬜ **Task 2.2**: the move, test first, with a stop after each step proven to resume or report.
 - [ ] ⬜ **Task 2.3**: the owner's page and the coordinator skill.
-- [ ] ⬜ **Task 2.4**: add and remove, test first, with the dry run, the end date and the note.
+- [x] ✅ **Task 2.4**: add and remove, test first, with the dry run, the end date and the note.
 
 ## Success Criteria
 
