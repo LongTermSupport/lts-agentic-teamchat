@@ -68,11 +68,11 @@ where the session runs. The work ledger stays with the first team.
 Both teams must be served by this host. A move is refused while either team has an unfinished
 operation, while the seat is the coordinator, and while the first team's declaration names it.
 
-A move stopped part way is finished by running it again. To go back instead, run it with
-`--dry-run`: it says which seat of the second team, if any, the move made. `seat remove` that one
-and no other, then `member return --credential password` the old seat in the first team and place
-that credential. A seat number alone does not show that a seat is the move's: another add may have
-taken it.
+A move stopped part way is gone on with by running it again, which finishes it or says why it
+cannot. While it is under way, `--dry-run` says what it made in the second team. Before changing a
+seat by hand, look at `member list` of both teams, and never remove from the second team a seat the
+move does not say it made. Bringing the old seat back with `member return` closes a stopped move at
+its next run.
 
 ## A running session
 
