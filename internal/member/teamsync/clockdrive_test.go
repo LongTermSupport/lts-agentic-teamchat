@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 )
 
@@ -173,6 +175,118 @@ func (w *world) driveLooks(t *testing.T, step time.Duration, n int, between func
 			check(t, errors.New(w.lookFailure(look, err)))
 		}
 		w.clk.Advance(step)
+	}
+}
+
+// advanceClear moves the clock on by step once no request deadline lies within it, so the move
+// ends no request in flight. It is the step a loop of a test takes. A wait that does not end
+// inside the world's clock-wait bound fails the test by name.
+func (w *world) advanceClear(step time.Duration) {
+	w.t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), clockWaitBound)
+	defer cancel()
+	trace := func() []string { return withoutOrphanEnds(w.clk.Trace(256)) }
+	if !w.syncAway {
+		check(w.t, waitSyncUnheldOver(ctx, announcePoll, trace, w.clk.Mono))
+	}
+	check(w.t, waitRequestsClear(ctx, announcePoll, trace, w.clk.Mono, step, func() string {
+		return requestsReceived(w.srv.Requests(), receivedNamed) + "; " + inFlightNamed(w.srv.InFlight())
+	}))
+	w.clk.Advance(step)
+}
+
+// withoutOrphanEnds is the record without the fires and cancels whose arm is not in it: the arm
+// of such a timer fell out of the fake's ring, and the timer has ended, so it is no deadline. It
+// is for advanceClear alone, which never moves the clock while a request deadline is within its
+// step, so the record cannot roll past the arm of a request still in flight by its own steps. A
+// line that is no record line is kept, for the reader of the record to refuse by name.
+func withoutOrphanEnds(lines []string) []string {
+	outstanding := map[siteDue]int{}
+	kept := make([]string, 0, len(lines))
+	for _, line := range lines {
+		events, err := parseTrace([]string{line})
+		if err == nil && len(events) == 1 {
+			key := siteDue{events[0].Site, events[0].Due}
+			switch events[0].Kind {
+			case kindArmed:
+				outstanding[key]++
+			case kindFired, kindCancelled:
+				if outstanding[key] == 0 {
+					continue
+				}
+				outstanding[key]--
+			}
+		}
+		kept = append(kept, line)
+	}
+	return kept
+}
+
+func TestARecordsOrphanEndsAreLeftOutAndNothingElse(t *testing.T) {
+	const (
+		orphan = "cancelled due 1h0m15s (armed at client.go:425), the fake at 1h0m0s"
+		armed  = "armed due 1h0m20s (in 20s) at client.go:425, the fake at 1h0m0s"
+		ended  = "cancelled due 1h0m20s (armed at client.go:425), the fake at 1h0m0s"
+		other  = "not a record line"
+	)
+	got := withoutOrphanEnds([]string{orphan, armed, ended, ended, other, armed})
+	if want := []string{armed, ended, other, armed}; !slices.Equal(got, want) {
+		t.Fatalf("kept %q, want %q", got, want)
+	}
+}
+
+// waitSyncUnheldOver is nil once no sync of the member is in flight without the fake homeserver
+// holding it: a sync that is sent and not yet held has its client's limit running, and a step
+// taken then leaves the hold ending no sooner than that limit, which no later wait mends. A
+// record with no sync in flight passes at once. It fails by name when ctx ends first, or when the
+// record cannot be read.
+func waitSyncUnheldOver(ctx context.Context, poll time.Duration, trace func() []string, now func() time.Duration) error {
+	for {
+		lines := trace()
+		due, err := syncDeadlineAhead(lines, now(), requestDeadline)
+		if err != nil {
+			return fmt.Errorf("the record of the fake clock cannot be read: %w", err)
+		}
+		armed, err := armedTimers(lines)
+		if err != nil {
+			return fmt.Errorf("the record of the fake clock cannot be read: %w", err)
+		}
+		if due == "" || slices.ContainsFunc(armed, func(k siteDue) bool { return strings.HasPrefix(k.site, holdSite) }) {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("the homeserver does not hold the sync in flight, due %s, within the bound: %w", due, ctx.Err())
+		case <-time.After(poll):
+		}
+	}
+}
+
+func TestAStepWaitsForASyncInFlightToBeHeld(t *testing.T) {
+	const (
+		sent = "armed due 1h0m55s (in 45s) at client.go:425, the fake at 1h0m10s"
+		held = "armed due 1h0m40s (in 30s) at sync.go:104, the fake at 1h0m10s"
+	)
+	now := func() time.Duration { return time.Hour + 10*time.Second }
+	for name, records := range map[string][][]string{
+		"no sync in flight":           {nil},
+		"a sync already held":         {{sent, held}},
+		"a sync held after two looks": {{sent}, {sent}, {sent, held}},
+	} {
+		polls := 0
+		trace := func() []string {
+			polls++
+			return records[min(polls, len(records))-1]
+		}
+		if err := waitSyncUnheldOver(t.Context(), time.Millisecond, trace, now); err != nil || polls != len(records) {
+			t.Errorf("%s: %d reads and %v, want %d and none", name, polls, err, len(records))
+		}
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	err := waitSyncUnheldOver(ctx, time.Millisecond, func() []string { return []string{sent} }, now)
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "1h0m55s") {
+		t.Errorf("a sync never held gave %v, want the bound and its deadline", err)
 	}
 }
 
@@ -474,6 +588,37 @@ func TestOnlyASyncsDeadlineStandsForTheHeldOne(t *testing.T) {
 		got, err := syncDeadlineAhead([]string{other, held}, at, verdictLook)
 		if err != nil || got != want {
 			t.Errorf("at %v: %q, %v, want %q", at, got, err, want)
+		}
+	}
+}
+
+// A request in flight outlives the steps a test takes: the client's limit runs on the fake clock,
+// so a loop that moves it while the homeserver is slow to answer would end the request (issue 223).
+// The read of main's history is held here until well after the steps would have reached the limit.
+func TestTheClockStepsDoNotEndARequestInFlight(t *testing.T) {
+	w := newCommsWorld(t)
+	w.asRoomSeat()
+	w.writeMirror()
+	w.readerJoinsMailIn()
+	path := strings.ReplaceAll(w.main, "!", "%21") + "/messages"
+	hold := make(chan struct{})
+	w.srv.Inject(fakehs.Fault{Method: http.MethodGet, Path: path, Hold: hold})
+	w.startTeam(w.newTeam())
+	leakcheck.Poll(t, func() bool {
+		return slices.ContainsFunc(w.srv.Requests(), func(r fakehs.Request) bool {
+			return strings.Contains(r.Path, w.main+"/messages") || strings.Contains(r.Path, path)
+		})
+	})
+	release := time.AfterFunc(500*time.Millisecond, func() { close(hold) })
+	defer release.Stop()
+	for range 4 {
+		w.advanceClear(mailRecheck)
+		time.Sleep(20 * time.Millisecond)
+	}
+	<-hold
+	for _, line := range w.clk.Trace(256) {
+		if strings.HasPrefix(line, "fired due ") && strings.Contains(line, "(armed at client.go:") {
+			t.Fatalf("a step of the clock ended a request in flight: %s", line)
 		}
 	}
 }

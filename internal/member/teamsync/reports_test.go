@@ -198,7 +198,7 @@ func TestATransientReportsJoinFailureIsRetriedWithBackoff(t *testing.T) {
 		if b := w.batch(); len(b.Items) != 1 {
 			t.Fatalf("main's item was not delivered while the join failed: %+v", b)
 		}
-		w.clk.Advance(want)
+		w.advanceClear(want)
 	}
 	if rr := nextReports(t, rooms); rr.State != team.ReportsJoined {
 		t.Errorf("the reports room is %+v after the third try", rr)

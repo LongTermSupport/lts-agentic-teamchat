@@ -389,7 +389,7 @@ func TestARefusedOwedPostIsKeptAndPostedOnTheBackoff(t *testing.T) {
 			if d != time.Second || len(rc.leftOwed()) != 1 || w.log.count("receipt for "+id+" kept") < 1 {
 				t.Fatalf("wait %s, owed %+v, log %q", d, rc.leftOwed(), w.log.String())
 			}
-			w.clk.Advance(d)
+			w.advanceClear(d)
 			w.sentOwed(rc)
 			if n := len(w.postedReceipts()); n != 1 || len(rc.leftOwed()) != 0 {
 				t.Fatalf("%d posts, owed %+v", n, rc.leftOwed())

@@ -29,7 +29,7 @@ func (w *world) batchOrWait(r *running) team.Batch {
 		case b := <-w.eng.batches:
 			return b
 		case d := <-r.waits:
-			w.clk.Advance(d)
+			w.advanceClear(d)
 		case <-testwait.Done(w.t):
 			w.t.Fatal("no batch")
 		}

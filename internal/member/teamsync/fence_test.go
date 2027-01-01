@@ -51,7 +51,7 @@ func TestACoordinatorWhoseSyncFailsPastTheFenceIsFenced(t *testing.T) {
 			t.Fatalf("after %s of failure Fenced = %t, want %t", elapsed, got, want)
 		}
 		elapsed += d
-		w.clk.Advance(d)
+		w.advanceClear(d)
 	}
 }
 
@@ -62,7 +62,7 @@ func TestAFenceEndsWhenSyncAnswers(t *testing.T) {
 	for range 20 {
 		d := r.wait(t)
 		elapsed += d
-		w.clk.Advance(d)
+		w.advanceClear(d)
 	}
 	if elapsed < proto.FenceAfter {
 		t.Fatalf("only %s of failure was driven", elapsed)
@@ -86,6 +86,6 @@ func TestASeatThatIsNotTheCoordinatorIsNeverFenced(t *testing.T) {
 			t.Fatalf("a worker is fenced after %s", elapsed)
 		}
 		elapsed += d
-		w.clk.Advance(d)
+		w.advanceClear(d)
 	}
 }

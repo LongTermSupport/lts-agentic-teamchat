@@ -624,6 +624,12 @@ that is all this plan says of it.
   of Plan 00037 Task 3.3 as its fixture. Not yet written: the detector, and the sweep of the
   other single advances for the same shape; none is declared clean.
 
+  The loop class is closed: every loop of the package's tests that moves the clock does so through
+  a step that first waits for the requests in flight, and the check runs over the package's test
+  files, reading the function given to `leakcheck.Poll` as a loop too (issue #223 was one of these
+  sites). The check does not follow a call, so a loop that reaches an advance through a function
+  is not named. The single-advance class above stays open.
+
 - [ ] ⬜ **Task 3.4**: `TestTheCatchUpStopsAtMailTheStoreHolds` ran to the world's watchdog on the
   arm job of run 52271103922 (job 161648140238): "panic: TestTheCatchUpStopsAtMailTheStoreHolds:
   still running after 5m0s, a wait for an event that did not come" (log line 1902), the package

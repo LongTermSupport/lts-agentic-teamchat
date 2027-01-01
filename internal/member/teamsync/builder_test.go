@@ -348,7 +348,7 @@ func TestQX1APageFailingTransientlyTwiceIsTriedAgainWithThePagesKept(t *testing.
 		if d := b.waited(t); d != want {
 			t.Errorf("backoff %v, want %v", d, want)
 		}
-		w.clk.Advance(want)
+		w.advanceClear(want)
 		check(t, g.Held(t.Context()))
 		g.Pass()
 	}
