@@ -281,7 +281,7 @@ func TestAHeldMailThatIsRedactedLeavesTheCount(t *testing.T) {
 	// The seat's passes run as the fake clock moves on; a count read before the first of them is zero
 	// whatever the pager holds, so the count is read after many.
 	for range 40 {
-		w.clk.Advance(mailRecheck)
+		w.advanceClear(mailRecheck)
 		time.Sleep(20 * time.Millisecond)
 	}
 	if n := tm.healthNow().MailBacklog; n != 0 {
@@ -294,7 +294,7 @@ func (w *world) healthBacklog(tm *Team, want func(int64) bool) bool {
 	w.t.Helper()
 	expired := expiresIn(w.t, 15*time.Second)
 	for !expired() {
-		w.clk.Advance(mailRecheck)
+		w.advanceClear(mailRecheck)
 		if want(tm.healthNow().MailBacklog) {
 			return true
 		}
@@ -391,7 +391,7 @@ func (w *world) mailIDsAsTimePasses(n int) []string {
 	var got []string
 	expired := expiresIn(w.t, 20*time.Second)
 	for len(got) < n && !expired() {
-		w.clk.Advance(mailRecheck)
+		w.advanceClear(mailRecheck)
 		select {
 		case b := <-w.eng.batches:
 			for _, it := range b.Items {
@@ -459,7 +459,7 @@ func (w *world) expectNoMoreMail() {
 func (w *world) expectNoMailAsTimePasses() {
 	w.t.Helper()
 	for range 40 {
-		w.clk.Advance(mailRecheck)
+		w.advanceClear(mailRecheck)
 		select {
 		case b := <-w.eng.batches:
 			for _, it := range b.Items {
@@ -480,7 +480,7 @@ func (w *world) drainsAsTimePasses(got []string, total int) []string {
 	expired := expiresIn(w.t, mailDrainBudget)
 	for len(got) < total && !expired() {
 		w.eng.drainMail()
-		w.clk.Advance(mailRecheck)
+		w.advanceClear(mailRecheck)
 		select {
 		case b := <-w.eng.batches:
 			for _, it := range b.Items {
@@ -675,7 +675,7 @@ func (w *world) healthMailFault(tm *Team, wantSet bool) (string, bool) {
 	expired := expiresIn(w.t, 15*time.Second)
 	got := ""
 	for !expired() {
-		w.clk.Advance(mailRecheck)
+		w.advanceClear(mailRecheck)
 		if got = tm.healthNow().MailFault; (got != "") == wantSet {
 			return got, true
 		}
@@ -758,7 +758,7 @@ func TestALastPageWithMailAndNoEndTokenIsTheEnd(t *testing.T) {
 	}
 	w.eng.drainMail()
 	leakcheck.Poll(t, func() bool {
-		w.clk.Advance(mailRecheck)
+		w.advanceClear(mailRecheck)
 		syncs := w.syncTimeouts()
 		return len(syncs) > 0 && syncs[len(syncs)-1] > mailRecheck.Milliseconds()
 	})
@@ -849,7 +849,7 @@ func TestAReaderOrRoomNamedAgainHasItsFloorFromTheLaterNaming(t *testing.T) {
 			first := floorAt(1)
 			// Unchanged, named again by a later roster of the same reader and room: the run is
 			// unbroken and the floor stays at the first naming.
-			w.clk.Advance(time.Second)
+			w.advanceClear(time.Second)
 			w.writeRoster(w.roster)
 			if got := floorAt(2); got != first {
 				t.Fatalf("a roster naming the same reader and room moved the floor to %d, want it kept at %d", got, first)
@@ -857,11 +857,11 @@ func TestAReaderOrRoomNamedAgainHasItsFloorFromTheLaterNaming(t *testing.T) {
 			named := w.roster
 			changed := named
 			other(&changed, w)
-			w.clk.Advance(time.Second)
+			w.advanceClear(time.Second)
 			w.writeRoster(changed)
-			w.clk.Advance(time.Second)
+			w.advanceClear(time.Second)
 			w.writeRoster(named)
-			w.clk.Advance(time.Second)
+			w.advanceClear(time.Second)
 			if got := floorAt(3); got <= first {
 				t.Errorf("the floor of the returning one is %d, want it later than the first naming at %d", got, first)
 			}
@@ -924,9 +924,11 @@ func TestAMailGapInALimitedSyncAnswerIsNotLost(t *testing.T) {
 	w.eng.drainMail()
 	// The next sync waits at the homeserver while the mail is posted, and is answered after it.
 	g := w.srv.Gate(http.MethodGet, "/sync")
+	// The gate keeps that sync from the homeserver's hold, so no step waits for it to be held.
+	w.syncAway = true
 	arrived := false
 	for expired := expiresIn(t, 10*time.Second); !arrived && !expired(); {
-		w.clk.Advance(longPoll)
+		w.advanceClear(longPoll)
 		select {
 		case <-g.Arrived():
 			arrived = true
@@ -942,6 +944,7 @@ func TestAMailGapInALimitedSyncAnswerIsNotLost(t *testing.T) {
 		ids = append(ids, w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("gap %d", i))))
 	}
 	g.Open()
+	w.syncAway = false
 	got = w.drainsAsTimePasses(nil, posted)
 	if !slices.Equal(got, ids) {
 		t.Fatalf("%d mails taken, want the %d posted while the sync waited, once each, in order; first difference at %d; log: %s", len(got), posted, firstDifference(got, ids), w.log.String())

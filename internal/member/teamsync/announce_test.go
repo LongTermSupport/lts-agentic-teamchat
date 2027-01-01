@@ -128,7 +128,7 @@ func (w *world) announceLands(t *testing.T, n int) {
 			t.Fatalf("%d announces in the meta room after %d retries, want %d", len(w.announces()), retries, n)
 		}
 		retries++
-		w.clk.Advance(announceRetryWait)
+		w.advanceClear(announceRetryWait)
 	}
 }
 
@@ -146,7 +146,7 @@ func (w *world) announceTo(t *testing.T, n int) {
 			t.Fatalf("%d announces requested after %d advances of %s, want %d", w.announcePuts(), steps, maxBackoff, n)
 		default:
 		}
-		w.clk.Advance(maxBackoff)
+		w.advanceClear(maxBackoff)
 		w.puts.Within(n, announceSlice)
 	}
 	w.announceLands(t, n)

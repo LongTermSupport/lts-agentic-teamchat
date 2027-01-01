@@ -172,7 +172,7 @@ func (w *world) batchCountingWaits(r *running) (team.Batch, int) {
 			return b, waits
 		case d := <-r.waits:
 			waits++
-			w.clk.Advance(d)
+			w.advanceClear(d)
 		case <-testwait.Done(w.t):
 			w.t.Fatal("no batch")
 			return team.Batch{}, waits

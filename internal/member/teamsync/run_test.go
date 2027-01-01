@@ -162,7 +162,7 @@ func TestTransientFailuresBackOff(t *testing.T) {
 	for range 6 {
 		d := r.wait(t)
 		got = append(got, d)
-		w.clk.Advance(d)
+		w.advanceClear(d)
 	}
 	want := []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second, 30 * time.Second}
 	if !slices.Equal(got, want) {
@@ -196,7 +196,7 @@ func TestADownStreakNamesItsCauseAndAChangeOfIt(t *testing.T) {
 			changedAt = at
 		}
 		at += d
-		w.clk.Advance(d)
+		w.advanceClear(d)
 	}
 	w.batch()
 	r.poll(t)
@@ -231,7 +231,7 @@ func TestADownTeamsHealthCarriesTheCauseTheLogNames(t *testing.T) {
 		} else if h.DownCause != "" {
 			t.Errorf("a team not down has a cause: %+v", h)
 		}
-		w.clk.Advance(d)
+		w.advanceClear(d)
 	}
 	saw502, saw503 := false, false
 	for c := range causes {
@@ -269,7 +269,7 @@ func TestABackTeamIsShownUpAtItsFirstLongPoll(t *testing.T) {
 	w.clk.Advance(longPoll)
 	r.poll(t)
 	for range 6 {
-		w.clk.Advance(r.wait(t))
+		w.advanceClear(r.wait(t))
 	}
 	down := w.eng.lastHealth()
 	if !down.Down {
@@ -315,7 +315,7 @@ func TestAJitterPutsTheDownMarkAfterTheFifthWait(t *testing.T) {
 			}
 		}
 		elapsed += d
-		w.clk.Advance(d)
+		w.advanceClear(d)
 	}
 	if want := 31*time.Second - 4*time.Nanosecond; downAt != want {
 		t.Errorf("marked down %v after the first failure, want %v", downAt, want)
