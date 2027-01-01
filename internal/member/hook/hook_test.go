@@ -713,3 +713,20 @@ func TestMainIsTheVerb(t *testing.T) {
 		t.Fatalf("exit %d, stdout %q", code, w.stdout.String())
 	}
 }
+
+// MainOn's deadline is its clock's: what the link is told to answer by.
+func TestMainOnSendsItsClocksDeadline(t *testing.T) {
+	w := newWorld(t)
+	l := w.listen(`{}`, done0)
+	inv, err := cli.Parse([]string{"hook", "stop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := MainOn(w.env0(), inv, w.clk); w.answer(code) != "{}" {
+		t.Fatalf("answered %q", w.stdout.String())
+	}
+	want := (boot0 + wire.Deadline(wire.OpHookStop, 0)).Milliseconds()
+	if got := l.request(t).req.DeadlineMS; got != want {
+		t.Fatalf("deadline_ms %d, want %d", got, want)
+	}
+}

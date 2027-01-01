@@ -89,7 +89,12 @@ func dialUnix(path string) (*net.UnixConn, error) {
 
 // Main is `teamchat hook <event>`; wiring.Verbs puts it in cli.Env.Verbs as "hook".
 func Main(e cli.Env, inv cli.Invocation) term.ExitCode {
-	return run(e, inv, deps{clock: clock.System(), dial: dialUnix})
+	return MainOn(e, inv, clock.System())
+}
+
+// MainOn is Main on clock c, from which the deadline it tells the link and waits to is read.
+func MainOn(e cli.Env, inv cli.Invocation, c clock.Clock) term.ExitCode {
+	return run(e, inv, deps{clock: c, dial: dialUnix})
 }
 
 func run(e cli.Env, inv cli.Invocation, d deps) term.ExitCode {

@@ -9,8 +9,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
+	"github.com/LongTermSupport/lts-agentic-go-kit/term"
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/hook"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
@@ -34,7 +38,7 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(int(cli.Run(cli.Env{
 			Args: os.Args[1:], Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr,
-			Digest: testDigest, Getenv: os.Getenv, Verbs: Verbs(),
+			Digest: testDigest, Getenv: os.Getenv, Verbs: testVerbs(),
 		})))
 	case agentName:
 		os.Exit(agent(os.Stdin, os.Stdout))
@@ -42,6 +46,34 @@ func TestMain(m *testing.M) {
 		os.Exit(fakeClaude(os.Args[1:], os.Stdin, os.Stdout))
 	}
 	os.Exit(leakcheck.Tests(m).Run())
+}
+
+// envRealDeadline, set, gives the hooks their own deadline, for the rows that are about it.
+const envRealDeadline = "E2E_HOOK_REAL_DEADLINE"
+
+// hookPatience is how much longer than its deadline a row's hook waits for the link.
+const hookPatience = 30 * time.Second
+
+// patient is the system clock for a hook that waits: its deadline, which the link takes from
+// the request, and its own timer both end hookPatience later. A row asks for the link's
+// verdict, which a loaded host gives later than 300 ms.
+type patient struct{ clock.Clock }
+
+func (p patient) Boot() time.Duration { return p.Clock.Boot() + hookPatience }
+
+func (p patient) AfterFunc(d time.Duration, f func()) func() bool {
+	return p.Clock.AfterFunc(d+hookPatience, f)
+}
+
+// testVerbs are the member's verbs, the hook on the patient clock unless the row says otherwise.
+func testVerbs() map[string]cli.RunFunc {
+	verbs := Verbs()
+	if os.Getenv(envRealDeadline) == "" {
+		verbs["hook"] = func(e cli.Env, inv cli.Invocation) term.ExitCode {
+			return hook.MainOn(e, inv, patient{clock.System()})
+		}
+	}
+	return verbs
 }
 
 // The failpoint rows arm a point in the first process of a verb only: envArm is a comma list of
