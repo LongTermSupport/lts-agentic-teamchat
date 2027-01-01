@@ -13,11 +13,13 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/testchild"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/colour"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/hooktext"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/kit"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testfiles"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -140,12 +142,10 @@ func (w *world) claudeSeated(flags ...string) *session {
 }
 
 // startAnswered is the answer of the session's SessionStart hook once the link has answered it.
-// The hook dials the link once and, when the answer is later than its 300 ms deadline (LN2), as
-// it is on a loaded host, gives its own recovery line, which says teamchat is starting or (the
-// link holding link.lock) busy, and the link never learns the session. Claude Code fires
-// SessionStart again on a resume, so the row asks again until the answer is neither line. Only
-// SessionStart: Stop blocks once per pending set, so a Stop the link answered late would answer
-// differently when asked again.
+// The hook dials the link once and, while the link is not yet serving, gives its own recovery
+// line, which says teamchat is starting or (the link holding link.lock) busy, and the link never
+// learns the session. Claude Code fires SessionStart again on a resume, so the row asks again
+// until the answer is neither line.
 func (s *session) startAnswered() string {
 	s.w.t.Helper()
 	starting, busy := withContext(evStart, msgStarting), withContext(evStart, msgBusy)
@@ -279,6 +279,7 @@ func (s *session) lastLink() int {
 // on the two events that take context and {} on the two that do not, each exiting 0. Once the
 // link is continued the hook is answered by the link again.
 func TestClaudeLinkSilent(t *testing.T) {
+	t.Setenv(envRealDeadline, "1")
 	w := newWorld(t, fakeServer(t))
 	s := w.claude(w.desiredFlags(state.InboundAccept)...)
 	link := s.lastLink()
@@ -298,6 +299,32 @@ func TestClaudeLinkSilent(t *testing.T) {
 	if got, want := s.startAnswered(), withContext(evStart, w.frameOf(state.DeliverySocket)); got != want {
 		t.Fatalf("SessionStart with the link continued answered\n%s\nwant\n%s", got, want)
 	}
+}
+
+// A hook row asks for the link's verdict, not the deadline's: on a loaded host the link's
+// answer is later than 300 ms, so the world's hooks wait for it. The link is held stopped past
+// that deadline here, and Stop still gives the block.
+func TestClaudeHooksWaitForALateLink(t *testing.T) {
+	w := newWorld(t, fakeServer(t))
+	s := w.claude(w.desiredFlags(state.InboundRefuse)...)
+	s.startAnswered()
+	s.seatedIn()
+	w.say("first")
+	var owed []map[string]any
+	eventually(t, func() bool {
+		owed = s.records("inbox", "--team", teamName)
+		return len(owed) == 1
+	}, func() string { return "inbox: " + strconv.Itoa(len(owed)) + " owed, want 1" })
+	link := s.lastLink()
+	freeze(t, link)
+	resumed := make(chan error, 1)
+	stop := clock.System().AfterFunc(4*wire.Deadline(wire.OpHookStop, 0), func() { resumed <- syscall.Kill(link, syscall.SIGCONT) })
+	defer stop()
+	want := blocking(hooktext.StopPending(hooktext.Counts{Total: 1, Humans: 1}) + " " + hooktext.StopNoWaker())
+	if got := answer(t, s.hook(evStop)); got != want {
+		t.Fatalf("Stop answered late by the link gave\n%s\nwant\n%s", got, want)
+	}
+	check(t, <-resumed)
 }
 
 // The status line through the command the kit's settings name (SL1, PK1): the team's segment in
