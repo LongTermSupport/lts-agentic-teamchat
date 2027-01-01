@@ -318,7 +318,7 @@ func TestClaudeHooksWaitForALateLink(t *testing.T) {
 	link := s.lastLink()
 	freeze(t, link)
 	resumed := make(chan error, 1)
-	stop := clock.System().AfterFunc(4*wire.Deadline(wire.OpHookStop, 0), func() { resumed <- syscall.Kill(link, syscall.SIGCONT) })
+	stop := clock.System().AfterFunc(14*wire.Deadline(wire.OpHookStop, 0), func() { resumed <- syscall.Kill(link, syscall.SIGCONT) })
 	defer stop()
 	want := blocking(hooktext.StopPending(hooktext.Counts{Total: 1, Humans: 1}) + " " + hooktext.StopNoWaker())
 	if got := answer(t, s.hook(evStop)); got != want {
