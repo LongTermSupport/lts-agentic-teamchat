@@ -94,9 +94,8 @@ The dry run stops here and prints the steps with the destination handle.
 | 4    | the session takes the new seat and releases the old   | relaunch the session                  | the launcher's records are behind      |
 
 The verb does steps 1 and 2 and stops; steps 3 and 4 are on the session's machine, where the verb
-can neither see nor finish them. The seat leaves before it joins, so the move never leaves it able to act in both teams. Bringing
-the source seat back by hand while the destination seat exists would, and the owner's page warns
-of it.
+can neither see nor finish them. The seat leaves before it joins. Undoing a move follows the order
+given below, and the owner's page carries it.
 
 The move keeps a record on the host: both handles and the steps done. The destination handle is
 written there before the add is asked for, so a partly made seat can be told apart. The handle
