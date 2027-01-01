@@ -1,16 +1,18 @@
 name: Public safety
 
 # Keeps this public repository free of secrets and install-specific names, with go-qa-ci's
-# reusable public-safety workflow at the commit ci.yml and qa/go.mod pin. Its two jobs report the
-# required checks below (keep them in step with .github/actions-qa-ci.yml's requiredChecks):
+# reusable public-safety workflow at the commit ci.yml and qa/go.mod pin. Its two scan jobs report
+# the required checks below (keep them in step with .github/actions-qa-ci.yml's requiredChecks);
+# its third, Signed commits, refuses a commit without a signature GitHub verified.
 #
 #   public-safety / Secret scan (gitleaks)            secrets, over the tree and the whole history,
 #                                                      with the gitleaks release go-qa-ci pins.
 #   public-safety / Denylist scan (tree and history)  the denylist over the tree, every ref, commit,
 #                  identity and tag message, and a pull request's title and body. The terms come
-#                  from the PRIVATE_TERMS repository secret at run time and are never printed; a
-#                  run without the secret (unset, or a pull request from a fork) fails rather than
-#                  passing unchecked.
+#                  from the PRIVATE_TERMS repository secret at run time and are never printed. With
+#                  require-private-terms this job fails where the secret is unset; a pull request
+#                  from a fork receives no secrets and only warns here, so ci.yml's Project rules
+#                  tests fails it instead.
 #
 # It runs on every push of any branch or tag and on every pull request, with no path filter,
 # documentation-only pushes included: a leak in documentation is still a leak, and plans, journals
@@ -42,8 +44,9 @@ jobs:
   public-safety:
     permissions:
       contents: read
-    uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-public-safety.yml@e01d4d7d68c1c5928389a90db49793e7adf3e2b6
+    uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-public-safety.yml@da15b3d9d2d6589db340d40482b0dfe1840bd72a
     with:
-      go-qa-ci-ref: e01d4d7d68c1c5928389a90db49793e7adf3e2b6
+      go-qa-ci-ref: da15b3d9d2d6589db340d40482b0dfe1840bd72a
+      require-private-terms: true
     secrets:
       PRIVATE_TERMS: ${{ secrets.PRIVATE_TERMS }}
