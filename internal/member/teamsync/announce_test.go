@@ -152,48 +152,16 @@ func (w *world) announceTo(t *testing.T, n int) {
 	w.announceLands(t, n)
 }
 
-// awaitAnnounceWait is the wait for the announce loop's period timer. An advance of a whole period
-// also passes the deadline of the sync in flight, and ends the session when the fake clock gets
-// there before the answer does (issue 218): the announce loop ends with it, and only the next
-// session's arms the timer, after a backoff that this moves the clock through.
-func (w *world) awaitAnnounceWait(t *testing.T) {
-	t.Helper()
-	over := testwait.DoneWithin(t, announceWithin)
-	for awaitDueWithin(w.clk, announceSlice, proto.KitAnnouncePeriod, "announce") != nil {
-		w.passBackoff()
-		select {
-		case <-over:
-			t.Fatalf("no announce wait was armed within %v; %s", announceWithin,
-				announceStateNamed(w.eng.healths(), w.log.String()))
-		default:
-		}
-	}
-}
+// periodStep is short of both the homeserver's hold of a sync and the client's limit on it, so a
+// period taken in such steps lets each sync in flight be answered before its limit.
+const periodStep = 10 * time.Second
 
-// passBackoff moves the clock through the backoff before the next session, when one is waited for.
-func (w *world) passBackoff() {
-	if awaitDueWithin(w.clk, announceSlice, firstBackoff, "backoff") == nil {
-		w.clk.Advance(firstBackoff)
+// advancePeriod moves the clock on by one announce period in steps that end no request in flight.
+func (w *world) advancePeriod() {
+	w.t.Helper()
+	for left := proto.KitAnnouncePeriod; left > 0; left -= periodStep {
+		w.advanceClear(min(left, periodStep))
 	}
-}
-
-// announcePeriodPosted advances a whole period and waits for one announce more than the room
-// holds, whatever number earlier sessions posted. A session the advance ended posts from the next
-// one, after a backoff.
-func (w *world) announcePeriodPosted(t *testing.T) {
-	t.Helper()
-	n := len(w.announces()) + 1
-	w.clk.Advance(proto.KitAnnouncePeriod)
-	over := testwait.DoneWithin(t, announceWithin)
-	for !w.puts.Within(n, announceSlice) {
-		w.passBackoff()
-		select {
-		case <-over:
-			t.Fatalf("no announce %d within %v; %s", n, announceWithin, announceStateNamed(w.eng.healths(), w.log.String()))
-		default:
-		}
-	}
-	w.announceLands(t, n)
 }
 
 // Plan 00002 Task 1.6a: a link that starts posts one kit announce in the meta room, so the host can
@@ -233,9 +201,10 @@ func TestTheAnnounceIsPostedAgainEachPeriod(t *testing.T) {
 	// it arms next is due exactly one period from now, and each advance below is of the wait the
 	// announce itself armed, never of the time a post takes.
 	w.announceLands(t, 1)
-	for range 3 {
-		w.awaitAnnounceWait(t)
-		w.announcePeriodPosted(t)
+	for n := 2; n <= 4; n++ {
+		w.awaitDue(proto.KitAnnouncePeriod, "announce")
+		w.advancePeriod()
+		w.announceLands(t, n)
 	}
 	if got := w.announces(); len(got) < 4 {
 		t.Fatalf("announces = %v, want one each period", got)
