@@ -535,3 +535,19 @@ func TestMain_(t *testing.T) {
 		t.Fatalf("exit %d", code)
 	}
 }
+
+// MainOn is Main on a clock the caller gives: the request's deadline is read from it.
+func TestMainOnSendsItsClocksDeadline(t *testing.T) {
+	w := newWorld(t)
+	l := w.listen(record1, doneAck)
+	inv, err := cli.Parse([]string{"recv"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := MainOn(inv.Verb.Name, w.clk)(w.cliEnv(), inv); code != term.ExitOK {
+		t.Fatalf("exit %d, stderr %q", code, w.stderr.String())
+	}
+	if req := l.request(t); req.DeadlineMS != (boot0 + 2*time.Second).Milliseconds() {
+		t.Fatalf("request %+v", req)
+	}
+}

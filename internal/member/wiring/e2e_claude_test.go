@@ -327,6 +327,24 @@ func TestClaudeHooksWaitForALateLink(t *testing.T) {
 	check(t, <-resumed)
 }
 
+// The same for a verb a row runs to read the link's state: a status read of a link held
+// stopped past its deadline still gives its records.
+func TestClaudeVerbsWaitForALateLink(t *testing.T) {
+	w := newWorld(t, fakeServer(t))
+	s := w.claude(w.desiredFlags(state.InboundRefuse)...)
+	s.startAnswered()
+	s.seatedIn()
+	link := s.lastLink()
+	freeze(t, link)
+	resumed := make(chan error, 1)
+	stop := clock.System().AfterFunc(2*wire.Deadline(wire.OpStatus, 0), func() { resumed <- syscall.Kill(link, syscall.SIGCONT) })
+	defer stop()
+	if recs := s.records("status", "--team", teamName); len(recs) == 0 {
+		t.Fatal("status answered late by the link gave no record")
+	}
+	check(t, <-resumed)
+}
+
 // The status line through the command the kit's settings name (SL1, PK1): the team's segment in
 // its colour, one row; and, with the link gone and its keeper unable to restart it, the one red
 // form that says teamchat is starting. Both exit 0.
