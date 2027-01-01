@@ -105,11 +105,16 @@ func (w *world) signsIn(t *testing.T, handle, password string) bool {
 
 func (w *world) rooms(t *testing.T) proto.RoomIDs {
 	t.Helper()
-	raw, err := os.ReadFile(w.root + paths.RoomsFile(alpha(t)))
+	return w.roomsOf(t, alpha(t))
+}
+
+func (w *world) roomsOf(t *testing.T, team paths.TeamID) proto.RoomIDs {
+	t.Helper()
+	raw, err := os.ReadFile(w.root + paths.RoomsFile(team))
 	if err != nil {
 		t.Fatal(err)
 	}
-	ids, err := apply.DecodeRooms(raw, alpha(t))
+	ids, err := apply.DecodeRooms(raw, team)
 	if err != nil {
 		t.Fatal(err)
 	}

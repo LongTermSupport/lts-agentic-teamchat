@@ -140,8 +140,8 @@ a separate fix.
 
 - Two teams served by different hosts: proposed, not supported by the first build, and refused by
   name.
-- Whether the destination seat keeps the source seat's `human_text`, end date and note: proposed
-  yes, each shown by the dry run.
+- The destination seat keeps the source seat's `human_text`, end date and note. The dry run names
+  the first two and says there is a note.
 - Step 4 is the launching tool's: whether a running session takes both changes without a relaunch
   has to be confirmed there.
 - The session's machine may not be able to reach or accept the destination homeserver, which the
@@ -164,7 +164,7 @@ a separate fix.
 ### Phase 2: the build, after the design is reviewed
 
 - [x] ✅ **Task 2.1**: the dry run, test first.
-- [ ] ⬜ **Task 2.2**: the move, test first, with a stop after each step proven to resume or report.
+- [x] ✅ **Task 2.2**: the move, test first, with a stop after each step proven to resume or report.
 - [ ] ⬜ **Task 2.3**: the owner's page and the coordinator skill.
 - [x] ✅ **Task 2.4**: add and remove, test first, with the dry run, the end date and the note.
 

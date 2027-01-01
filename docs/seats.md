@@ -56,12 +56,21 @@ It reads the host's own records and asks no server, so the command itself can st
 ## Move a seat to another team
 
 ```
-teamchat-admin seat move --from <team> --to <team> --handle <handle> --dry-run
+teamchat-admin seat move --from <team> --to <team> --handle <handle> [--dry-run]
 ```
 
-It lists the steps of the move and the handle the seat would take, or why the move cannot start.
-It changes nothing. Only the preview is built: move a seat with `seat remove`, then
-`seat add`.
+With `--dry-run` it lists the steps of the move and the handle the seat would take, or why the move
+cannot start, and changes nothing. Without it, the seat leaves the first team (parked, so the move
+can be taken back) and then joins the second under the next free handle, keeping its `human_text`,
+end date and note. The answer holds the new credential; `teamchat seat place-issued` places it
+where the session runs. The work ledger stays with the first team.
+
+Both teams must be served by this host. A move is refused while either team has an unfinished
+operation, while the seat is the coordinator, and while the first team's declaration names it.
+
+A move stopped part way is finished by running it again. To go back instead: `seat remove` the new
+handle from the second team if it is there, then `member return --credential password` the old one
+in the first, and place that credential.
 
 ## A running session
 
