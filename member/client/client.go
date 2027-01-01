@@ -89,9 +89,13 @@ func dialUnix(path string) (*net.UnixConn, error) {
 
 // Main is one of recv, wait, inbox, status, verify, history, reply, say and ping; cmd/teamchat puts it in
 // cli.Env.Verbs under the verb's name.
-func Main(verb string) cli.RunFunc {
+func Main(verb string) cli.RunFunc { return MainOn(verb, clock.System()) }
+
+// MainOn is Main on c, the clock the request's deadline and the wait for its answer are read
+// from.
+func MainOn(verb string, c clock.Clock) cli.RunFunc {
 	return func(e cli.Env, inv cli.Invocation) term.ExitCode {
-		return run(e, inv, verb, deps{clock: clock.System(), dial: dialUnix})
+		return run(e, inv, verb, deps{clock: c, dial: dialUnix})
 	}
 }
 

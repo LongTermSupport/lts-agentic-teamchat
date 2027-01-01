@@ -16,6 +16,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/hook"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
+	"github.com/LongTermSupport/lts-agentic-teamchat/member/client"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
@@ -48,29 +49,36 @@ func TestMain(m *testing.M) {
 	os.Exit(leakcheck.Tests(m).Run())
 }
 
-// envRealDeadline, set, gives the hooks their own deadline, for the rows that are about it.
-const envRealDeadline = "E2E_HOOK_REAL_DEADLINE"
+// envRealDeadline, set, gives the hooks and the link.sock verbs their own deadlines, for the
+// rows that are about them.
+const envRealDeadline = "E2E_REAL_DEADLINE"
 
-// hookPatience is how much longer than its deadline a row's hook waits for the link.
-const hookPatience = 30 * time.Second
+// rowPatience is how much longer than its deadline a row's hook or verb waits for the link.
+const rowPatience = 30 * time.Second
 
-// patient is the system clock for a hook that waits: its deadline, which the link takes from
-// the request, and its own timer both end hookPatience later. A row asks for the link's
-// verdict, which a loaded host gives later than 300 ms.
+// patient is the system clock for a hook or verb that waits: its deadline, which the link takes
+// from the request, and its own timer both end rowPatience later. A row asks for the link's
+// verdict, which a loaded host gives later than a hook's 300 ms or a verb's 2 s.
 type patient struct{ clock.Clock }
 
-func (p patient) Boot() time.Duration { return p.Clock.Boot() + hookPatience }
+func (p patient) Boot() time.Duration { return p.Clock.Boot() + rowPatience }
 
 func (p patient) AfterFunc(d time.Duration, f func()) func() bool {
-	return p.Clock.AfterFunc(d+hookPatience, f)
+	return p.Clock.AfterFunc(d+rowPatience, f)
 }
 
-// testVerbs are the member's verbs, the hook on the patient clock unless the row says otherwise.
+// testVerbs are the member's verbs, on the patient clock unless the row says otherwise. wait
+// keeps its own: its timeout is the row's.
 func testVerbs() map[string]cli.RunFunc {
 	verbs := Verbs()
-	if os.Getenv(envRealDeadline) == "" {
-		verbs["hook"] = func(e cli.Env, inv cli.Invocation) term.ExitCode {
-			return hook.MainOn(e, inv, patient{clock.System()})
+	if os.Getenv(envRealDeadline) != "" {
+		return verbs
+	}
+	clk := patient{clock.System()}
+	verbs["hook"] = func(e cli.Env, inv cli.Invocation) term.ExitCode { return hook.MainOn(e, inv, clk) }
+	for _, name := range clientVerbs {
+		if name != "wait" {
+			verbs[name] = client.MainOn(name, clk)
 		}
 	}
 	return verbs
