@@ -400,7 +400,7 @@ func TestSeatMoveClosedSaysHowToStartAgain(t *testing.T) {
 	w.ok(t, "", "member", "return", "--team", "alpha", "--handle", moving, "--credential", "password")
 	got := w.verb("", move(moving)...)
 	if got.code == term.ExitOK || !strings.Contains(got.stderr, "not as the move recorded it") ||
-		!strings.Contains(got.stderr, "member return") || strings.Contains(got.stderr, "gone back") {
+		!strings.Contains(got.stderr, "run the move again") || strings.Contains(got.stderr, "member return") {
 		t.Fatalf("%+v", got)
 	}
 }
@@ -415,6 +415,19 @@ func TestSeatMoveOffersNoReissueOfAParkedSeat(t *testing.T) {
 	w.ok(t, "", "seat", "remove", "--team", "beta", "--handle", movedTo)
 	got := w.verb("", move(moving)...)
 	if got.code == term.ExitOK || !strings.Contains(got.stderr, "the move adds nothing") || strings.Contains(got.stderr, "member reissue") {
+		t.Fatalf("%+v", got)
+	}
+}
+
+// The preview of a move stopped before its park asks for no return of a seat that never left.
+func TestSeatMovePreviewAsksNoReturnOfAnEnrolledSeat(t *testing.T) {
+	w := twoServers(t)
+	w.crash = &crashing{method: "ResetPassword", n: 1}
+	w.verb("", move(moving)...)
+	w.crash = nil
+	w.ok(t, "", "member", "return", "--team", "alpha", "--handle", moving, "--credential", "password")
+	got := w.verb("", append(move(moving), "--dry-run")...)
+	if got.code == term.ExitOK || !strings.Contains(got.stderr, "under way") || strings.Contains(got.stderr, "member return") {
 		t.Fatalf("%+v", got)
 	}
 }

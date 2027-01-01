@@ -140,7 +140,7 @@ func (m seatMoveRun) goOn(rec moveRecord, source, dest appliedTeam) error {
 		if err := os.Remove(m.file); err != nil {
 			return err
 		}
-		return &refusal{m.handle + " is " + seat.State + " in " + m.source.String() + ", which is not as the move recorded it, so the move is closed and nothing else changed: to move it after all, member return it and run the move again; " + m.whose(rec, dest)}
+		return &refusal{m.handle + " is " + seat.State + " in " + m.source.String() + ", which is not as the move recorded it, so the move is closed and nothing else changed" + again(seat.State) + "; " + m.whose(rec, seat.State, dest)}
 	}
 	if err := m.onlyItsOwn(rec, source.roster.Pending, dest.roster.Pending); err != nil {
 		return err
@@ -150,6 +150,22 @@ func (m seatMoveRun) goOn(rec moveRecord, source, dest appliedTeam) error {
 		err = cannotStart(problems)
 	}
 	return err
+}
+
+// returnable is whether member return takes a seat in this state.
+func returnable(state string) bool {
+	return state == apply.MemberParked || state == apply.MemberLost
+}
+
+// again says how to move a seat whose move has been closed, for the state it is in.
+func again(state string) string {
+	switch {
+	case returnable(state):
+		return ": to move it after all, member return it, unless another parked it since, and run the move again"
+	case state == apply.MemberEnrolled:
+		return ": to move it after all, run the move again"
+	}
+	return ""
 }
 
 // parked parks the source seat and records it, with the seat as the park left it.
@@ -314,13 +330,13 @@ func (m seatMoveRun) taken(rec moveRecord, have apply.Member, dest appliedTeam) 
 	case rec.step != moveAdding:
 		return &refusal{rec.dest + " is taken in " + in + " by another add: leave it, bring " + m.handle + " back with member return, then run the move again to close it"}
 	case pending == nil:
-		says := rec.dest + " is " + have.State + " in " + in + ", so the move adds nothing: " + m.whose(rec, dest)
+		says := rec.dest + " is " + have.State + " in " + in + ", so the move adds nothing: " + m.whose(rec, apply.MemberParked, dest)
 		if have.State == apply.MemberEnrolled {
 			says += "; if it is the move's, member reissue gives it its credential"
 		}
 		return &refusal{says}
 	case !made(rec, dest):
-		return &refusal{"an add of " + rec.dest + " is unfinished in " + in + ": " + m.whose(rec, dest)}
+		return &refusal{"an add of " + rec.dest + " is unfinished in " + in + ": " + m.whose(rec, apply.MemberParked, dest)}
 	}
 	return nil
 }
@@ -337,7 +353,7 @@ func (m seatMoveRun) claimed(rec moveRecord) (string, error) {
 	} else {
 		rec.step, rec.claimMS = moveParked, 0
 	}
-	return m.whose(rec, dest), m.write(rec)
+	return m.whose(rec, apply.MemberParked, dest), m.write(rec)
 }
 
 // live is whether the team holds the handle as a seat that can still act.
@@ -354,9 +370,12 @@ func made(rec moveRecord, dest appliedTeam) bool {
 }
 
 // whose says what the move made in the destination, and so what going back removes.
-func (m seatMoveRun) whose(rec moveRecord, dest appliedTeam) string {
+func (m seatMoveRun) whose(rec moveRecord, source string, dest appliedTeam) string {
 	to := m.dest.String()
-	back := "member return " + m.handle + " in " + m.source.String()
+	back := "leave " + m.handle + " in " + m.source.String() + " as it is"
+	if returnable(source) {
+		back = "member return " + m.handle + " in " + m.source.String()
+	}
 	have, known := dest.roster.Members[rec.dest]
 	switch {
 	case known && (have.State == apply.MemberRetired || (made(rec, dest) && have.State == apply.MemberParked)):
@@ -373,12 +392,12 @@ func (m seatMoveRun) whose(rec moveRecord, dest appliedTeam) string {
 
 // underWay refuses a preview of a move that has started and is not finished, saying where it
 // stands.
-func (m seatMoveRun) underWay(dest appliedTeam) error {
+func (m seatMoveRun) underWay(source, dest appliedTeam) error {
 	rec, found, err := m.read()
 	if err != nil || !found || rec.step == moveDone {
 		return err
 	}
-	return &refusal{"a move is under way: run it without --" + flagDryRun + " to go on with it; " + m.whose(rec, dest)}
+	return &refusal{"a move is under way: run it without --" + flagDryRun + " to go on with it; " + m.whose(rec, source.roster.Members[m.handle].State, dest)}
 }
 
 // member runs one member verb on team, as the command does, under the lock already held.
