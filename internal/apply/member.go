@@ -288,7 +288,12 @@ func (r *run) retryOf(req MemberRequest, handle string, p *Pending) (bool, error
 		return true, nil
 	}
 	if m := r.files.roster.Members[p.Handle]; m.HumanText != req.HumanText || m.Until != req.Until || m.Note != req.Note {
-		return false, refusedf("member.add of %s is pending with human_text %t, end date %q and note %q: ask again with the same arguments, or any other verb finishes it", p.Handle, m.HumanText, m.Until, m.Note)
+		// The note is not repeated: a person runs the add again from what this says.
+		note := "no note"
+		if m.Note != "" {
+			note = "a note (member list shows it)"
+		}
+		return false, refusedf("member.add of %s is pending with human_text %t, end date %q and with %s: ask again with the same arguments, or any other verb finishes it", p.Handle, m.HumanText, m.Until, note)
 	}
 	return true, nil
 }

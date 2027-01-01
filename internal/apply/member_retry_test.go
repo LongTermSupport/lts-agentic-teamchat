@@ -74,6 +74,21 @@ func TestARetryWithOtherArguments(t *testing.T) {
 	if len(w.writes(mark)) != 0 || w.file(t).roster.Pending == nil {
 		t.Fatalf("the refusal wrote %v", w.writes(mark))
 	}
+
+	// The refusal is read by a person who runs the add again: it never repeats a note.
+	w = newWorld(t)
+	team = w.team(t)
+	noted := add(3, credPassword)
+	noted.Note = "Sam's $(job)"
+	bad = &crashing{Admin: w.admin, method: "Invite", n: 1}
+	if _, err := RunMember(t.Context(), w.memberDeps(bad), team, noted); !errors.Is(err, errCrash) {
+		t.Fatalf("err = %v", err)
+	}
+	_, err = RunMember(t.Context(), w.memberDeps(nil), team, add(3, credPassword))
+	refusedAt(t, "add without the note", err, StepFiles, "with a note (member list shows it)")
+	if strings.Contains(err.Error(), "job") {
+		t.Fatalf("the note is in the refusal: %v", err)
+	}
 }
 
 // MO4: an add or a return of a handle whose account is there deactivated records it retired,

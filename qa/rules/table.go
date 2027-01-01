@@ -43,6 +43,7 @@ func All() []*analysis.Analyzer {
 		MessagesLoop, SeatNumberText, TestWaitUnbounded, FakeClockSpan,
 		RoleLiteral, RoleBranch, StartErrorOnlyLogged, TokenBoardLeak, FailuresFile, StatfsBlockSize,
 		ActingCoordinatorWrite, GoschedLoop, LockAcrossWait, LeakCheckOnce,
+		SeatNoteInText,
 	}
 }
 
