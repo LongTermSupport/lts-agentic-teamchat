@@ -3,18 +3,22 @@ package admin
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
 	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/teamlock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
+	"github.com/LongTermSupport/lts-agentic-teamchat/state"
 )
 
 const (
 	flagFrom = "from"
 	flagTo   = "to"
+	kindLXC  = "lxc"
 )
 
 const seatMoveHelp = `usage: teamchat-admin seat move --from T --to U --handle H --dry-run
@@ -30,13 +34,39 @@ type appliedTeam struct {
 	roster apply.RosterFile
 }
 
+// readApplied refuses what a member verb refuses before it reads the roster: the team's guard,
+// and a team with no declaration or no main room.
 func readApplied(sys *System, id paths.TeamID) (appliedTeam, error) {
+	if sys.Host.Guard == nil {
+		return appliedTeam{}, teamlock.ErrNoGuard
+	}
+	if err := sys.Host.Guard(id); err != nil {
+		return appliedTeam{}, err
+	}
 	decl, file, err := readTeamFile(sys.Host.Root, id)
 	if err != nil {
 		return appliedTeam{}, err
 	}
+	if err := hasMainRoom(sys.Host.Root, id); err != nil {
+		return appliedTeam{}, err
+	}
 	roster, err := readRoster(sys, id)
 	return appliedTeam{id: id, decl: decl, file: file, roster: roster}, err
+}
+
+// hasMainRoom refuses a team whose rooms file is missing or names no main room.
+func hasMainRoom(root string, id paths.TeamID) error {
+	raw, found, err := state.ReadFile(root+paths.RoomsFile(id), maxRosterFile)
+	if err != nil {
+		return err
+	}
+	if found {
+		ids, err := apply.DecodeRooms(raw, id)
+		if err != nil || ids.Main != "" {
+			return err
+		}
+	}
+	return &refusal{"team " + id.String() + " has no main room: run team apply first"}
 }
 
 // previewVerb is `seat add` and `seat remove` with --dry-run: the request read and refused as
@@ -62,6 +92,9 @@ func previewVerb(e Env, op string, args []string) term.ExitCode {
 	if err != nil {
 		return failWith(e, err)
 	}
+	if p := team.roster.Pending; p != nil {
+		return failWith(e, &refusal{id.String() + " has an unfinished " + unfinished(p) + ": no preview until it is finished"})
+	}
 	handle, err := apply.Preview(team.decl, team.roster, req)
 	if err == nil && op != apply.OpMemberAdd {
 		err = refuseCoordinator(sys, id, handle)
@@ -70,9 +103,6 @@ func previewVerb(e Env, op string, args []string) term.ExitCode {
 		return failWith(e, &refusal{err.Error()})
 	}
 	var notes []string
-	if p := team.roster.Pending; p != nil {
-		notes = append(notes, "first finishes the unfinished "+unfinished(p))
-	}
 	switch op {
 	case apply.OpMemberAdd:
 		notes = append(notes, "add "+handle+" to "+id.String()+" and print its credential")
@@ -146,7 +176,7 @@ func seatMove(_ context.Context, e Env, args []string) term.ExitCode {
 	}
 	return answerPreview(e, handle, []string{
 		parkStep(v, from),
-		"add " + handle + " to " + to.String() + " and print its credential",
+		"add " + handle + " to " + to.String() + addFlags(source.roster.Members[v]) + " and print its credential",
 		"then, where the session runs: place that credential",
 		"then the session takes the new seat and releases the old",
 		"the work ledger stays with " + from.String() + ": close its open rows or hand them on first",
@@ -188,6 +218,10 @@ func checkMove(sys *System, source, dest appliedTeam, seat string) (string, []st
 	if coordinator {
 		problems = append(problems, seat+" is the coordinator of "+source.id.String())
 	}
+	// An LXC seat's entries are in the team's approval, not in the file names reads.
+	if m.Kind == kindLXC {
+		problems = append(problems, seat+" is an LXC seat: its declaration moves it")
+	}
 	if names(source.file, seat) {
 		problems = append(problems, source.id.String()+"'s declaration names "+seat+": take it out, approve and apply first")
 	}
@@ -205,6 +239,24 @@ func checkMove(sys *System, source, dest appliedTeam, seat string) (string, []st
 		problems = append(problems, dest.id.String()+"'s declaration names "+to)
 	}
 	return to, problems, nil
+}
+
+// addFlags is the add's flags for what the seat has beyond the defaults.
+func addFlags(m apply.Member) string {
+	var out string
+	if !m.HumanText {
+		out += " --" + flagHumanText + " false"
+	}
+	if m.Until != "" {
+		out += " --" + keyUntil + " " + m.Until
+	}
+	if m.Note != "" {
+		out += " --" + keyNote + " " + strconv.Quote(m.Note)
+	}
+	if out == "" {
+		return ""
+	}
+	return " with" + out
 }
 
 // unfinished names a pending operation, with its handle when it has one.

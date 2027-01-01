@@ -51,6 +51,7 @@ A seat the declaration names is changed there: a parked LXC seat comes back at t
 ## Preview
 
 `--dry-run` on `seat add` or `seat remove` says what the command would do, and changes nothing.
+It reads the host's own records and asks no server, so the command itself can still refuse.
 
 ## Move a seat to another team
 
@@ -58,8 +59,8 @@ A seat the declaration names is changed there: a parked LXC seat comes back at t
 teamchat-admin seat move --from <team> --to <team> --handle <handle> --dry-run
 ```
 
-It lists the steps of the move and the handle the seat would take, or every reason the move cannot
-start. It changes nothing. Only the preview is built: move a seat with `seat remove`, then
+It lists the steps of the move and the handle the seat would take, or why the move cannot start.
+It changes nothing. Only the preview is built: move a seat with `seat remove`, then
 `seat add`.
 
 ## A running session

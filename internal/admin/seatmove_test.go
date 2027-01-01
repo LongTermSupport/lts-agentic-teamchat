@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -35,6 +36,7 @@ func twoTeams(t *testing.T) *world {
 	for from, to := range map[string]string{
 		paths.TeamDeclaration(alpha(t)): paths.TeamDeclaration(beta(t)),
 		paths.RosterFile(alpha(t)):      paths.RosterFile(beta(t)),
+		paths.RoomsFile(alpha(t)):       paths.RoomsFile(beta(t)),
 	} {
 		raw, err := os.ReadFile(w.root + from)
 		if err != nil {
@@ -48,6 +50,22 @@ func twoTeams(t *testing.T) *world {
 		}
 	}
 	return w
+}
+
+// asLXC records an alpha member as of the kind lxc.
+func (w *world) asLXC(t *testing.T, handle string) {
+	t.Helper()
+	raw, err := os.ReadFile(w.root + paths.RosterFile(alpha(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := `"` + handle + `":{`
+	before, entry, found := strings.Cut(string(raw), key)
+	entry = strings.Replace(entry, `"kind":"podman"`, `"kind":"lxc"`, 1)
+	if !found || !strings.Contains(entry, `"kind":"lxc"`) {
+		t.Fatalf("roster %s", raw)
+	}
+	w.editFile(t, paths.RosterFile(alpha(t)), string(raw), before+key+entry)
 }
 
 func moveDry(handle string) []string {
@@ -116,6 +134,16 @@ func TestSeatMoveDryRunRefuses(t *testing.T) {
 			t.Helper()
 			w.editFile(t, paths.RosterFile(alpha(t)), `"pending":null`, `"pending":{"op":"team.apply","since_ms":1,"step":"rooms"}`)
 		}, says: []string{"alpha has an unfinished team.apply;"}},
+		"an LXC seat": {handle: sampleHandle, change: func(t *testing.T, w *world) {
+			t.Helper()
+			w.asLXC(t, sampleHandle)
+		}, says: []string{"is an LXC seat"}},
+		"a team with no rooms file": {handle: sampleHandle, change: func(t *testing.T, w *world) {
+			t.Helper()
+			if err := os.Remove(w.root + paths.RoomsFile(beta(t))); err != nil {
+				t.Fatal(err)
+			}
+		}, says: []string{"team beta has no main room"}},
 		"a destination that is not applied": {handle: sampleHandle, change: func(t *testing.T, w *world) {
 			t.Helper()
 			if err := os.Remove(w.root + paths.TeamDeclaration(beta(t))); err != nil {
@@ -193,4 +221,47 @@ func TestSeatAddAndRemoveDryRunsChangeNothing(t *testing.T) {
 		t.Fatalf("roster changed: %+v", after)
 	}
 	w.lockIsFree(t)
+}
+
+// What stops the member verbs from taking a team's lock stops their preview.
+func TestSeatDryRunsAskTheTeamsGuard(t *testing.T) {
+	w := twoTeams(t)
+	w.guardErr = errors.New("a restore of the team is recorded")
+	for _, args := range [][]string{
+		moveDry(sampleHandle),
+		{"seat", "add", "--team", "alpha", "--prefix", prefix, "--dry-run"},
+		{"seat", "remove", "--team", "alpha", "--handle", sampleHandle, "--dry-run"},
+	} {
+		got := w.verb("", args...)
+		if got.code == term.ExitOK || !strings.Contains(got.stderr, "a restore of the team is recorded") || got.stdout != "" {
+			t.Errorf("%v: %+v", args, got)
+		}
+	}
+}
+
+// A pending operation is finished by the next member verb before its own work, which a preview
+// does not foresee: it says so and previews nothing.
+func TestSeatDryRunsRefuseOverAPendingOperation(t *testing.T) {
+	w := twoTeams(t)
+	w.editFile(t, paths.RosterFile(alpha(t)), `"pending":null`, `"pending":{"handle":"`+sampleHandle+`","op":"member.park","since_ms":1,"step":"revoke"}`)
+	for _, args := range [][]string{
+		{"seat", "add", "--team", "alpha", "--prefix", prefix, "--dry-run"},
+		{"seat", "remove", "--team", "alpha", "--handle", sampleHandle, "--dry-run"},
+	} {
+		got := w.verb("", args...)
+		if got.code != ExitRefused || !strings.Contains(got.stderr, "unfinished member.park of "+sampleHandle) || got.stdout != "" {
+			t.Errorf("%v: %+v, want 70", args, got)
+		}
+	}
+}
+
+// A move by hand carries the seat's settings by flags, so the steps name them.
+func TestSeatMoveDryRunNamesTheSettingsToCarry(t *testing.T) {
+	w := twoTeams(t)
+	w.ok(t, "", "seat", "add", "--team", "alpha", "--prefix", prefix, "--seat", "4", "--human-text", "false", "--until", "2999-01-01", "--note", "a short job")
+	d := decodeDoc(t, w.ok(t, "", moveDry("myrepo.4+desk.podman")...))
+	want := `add myrepo.1+desk.podman to beta with --human-text false --until 2999-01-01 --note "a short job" and print its credential`
+	if !slices.Contains(d.Notes, want) {
+		t.Fatalf("notes %q", d.Notes)
+	}
 }
