@@ -130,7 +130,7 @@ func TestSeatMoveAfterGoingBackClosesTheRecord(t *testing.T) {
 	w.ok(t, "", "member", "return", "--team", "alpha", "--handle", moving, "--credential", "password")
 	alphaSeq, betaSeq := w.rosterOf(t, alpha(t)).Seq, w.rosterOf(t, beta(t)).Seq
 	got := w.verb("", move(moving)...)
-	if got.code != ExitRefused || !strings.Contains(got.stderr, "gone back") {
+	if got.code != ExitRefused || !strings.Contains(got.stderr, "not as the move recorded it") {
 		t.Fatalf("%+v", got)
 	}
 	if w.rosterOf(t, alpha(t)).Seq != alphaSeq || w.rosterOf(t, beta(t)).Seq != betaSeq {
@@ -265,7 +265,7 @@ func TestSeatMoveClosesARecordTheSeatHasLeftBehind(t *testing.T) {
 		w := stoppedBeforeClaim(t)
 		w.ok(t, "", back...)
 		w.ok(t, "", "member", "park", "--team", "alpha", "--handle", moving)
-		w.refusedUnchanged(t, "gone back")
+		w.refusedUnchanged(t, "not as the move recorded it")
 	})
 	t.Run("returned over an unfinished park", func(t *testing.T) {
 		w := twoServers(t)
@@ -273,7 +273,7 @@ func TestSeatMoveClosesARecordTheSeatHasLeftBehind(t *testing.T) {
 		w.verb("", move(moving)...)
 		w.crash = nil
 		w.ok(t, "", back...)
-		w.refusedUnchanged(t, "gone back")
+		w.refusedUnchanged(t, "not as the move recorded it")
 	})
 }
 
@@ -345,7 +345,7 @@ func TestSeatMoveClosesWhenAStoppedParkWasUndone(t *testing.T) {
 	w.crash = nil
 	w.ok(t, "", "member", "return", "--team", "alpha", "--handle", moving, "--credential", "password")
 	w.ok(t, "", "seat", "remove", "--team", "alpha", "--handle", moving)
-	w.refusedUnchanged(t, "gone back")
+	w.refusedUnchanged(t, "not as the move recorded it")
 }
 
 // A finished move is not made twice while the seat it made is live, whatever was done with
@@ -385,6 +385,36 @@ func TestSeatMoveSaysARetiredHandleHoldsNothing(t *testing.T) {
 	}
 	got := w.verb("", move(moving)...)
 	if got.code == term.ExitOK || !strings.Contains(got.stderr, "nothing to remove") || strings.Contains(got.stderr, "seat remove") {
+		t.Fatalf("%+v", got)
+	}
+}
+
+// A closed move says what it knows, which is that the seat is not as it was recorded, and how
+// to start again.
+func TestSeatMoveClosedSaysHowToStartAgain(t *testing.T) {
+	w := twoServers(t)
+	w.crash = &crashing{method: "ResetPassword", n: 1}
+	w.verb("", move(moving)...)
+	w.crash = nil
+	w.says(t, append(move(moving), "--dry-run"), "to go on with it")
+	w.ok(t, "", "member", "return", "--team", "alpha", "--handle", moving, "--credential", "password")
+	got := w.verb("", move(moving)...)
+	if got.code == term.ExitOK || !strings.Contains(got.stderr, "not as the move recorded it") ||
+		!strings.Contains(got.stderr, "member return") || strings.Contains(got.stderr, "gone back") {
+		t.Fatalf("%+v", got)
+	}
+}
+
+// A seat that is no longer enrolled is not offered a new credential.
+func TestSeatMoveOffersNoReissueOfAParkedSeat(t *testing.T) {
+	w := twoServers(t)
+	w.crash = &crashing{method: "CreateAccount", n: 1}
+	w.verb("", move(moving)...)
+	w.crash = nil
+	w.ok(t, "", "seat", "add", "--team", "beta", "--prefix", "otherrepo+desk.podman")
+	w.ok(t, "", "seat", "remove", "--team", "beta", "--handle", movedTo)
+	got := w.verb("", move(moving)...)
+	if got.code == term.ExitOK || !strings.Contains(got.stderr, "the move adds nothing") || strings.Contains(got.stderr, "member reissue") {
 		t.Fatalf("%+v", got)
 	}
 }

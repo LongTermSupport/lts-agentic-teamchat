@@ -140,7 +140,7 @@ func (m seatMoveRun) goOn(rec moveRecord, source, dest appliedTeam) error {
 		if err := os.Remove(m.file); err != nil {
 			return err
 		}
-		return &refusal{m.handle + " is " + seat.State + " in " + m.source.String() + " and has changed since the move stopped: someone has gone back, so the move is closed and nothing else changed; " + m.whose(rec, dest)}
+		return &refusal{m.handle + " is " + seat.State + " in " + m.source.String() + ", which is not as the move recorded it, so the move is closed and nothing else changed: to move it after all, member return it and run the move again; " + m.whose(rec, dest)}
 	}
 	if err := m.onlyItsOwn(rec, source.roster.Pending, dest.roster.Pending); err != nil {
 		return err
@@ -260,13 +260,8 @@ func (m seatMoveRun) add(ctx context.Context, rec moveRecord, seat apply.Member,
 			}
 			return m.done(rec, dest)
 		}
-		switch {
-		case rec.step != moveAdding:
-			return work{}, &refusal{rec.dest + " is taken in " + m.dest.String() + " by another add: leave it, bring " + m.handle + " back with member return, then run the move again to close it"}
-		case pending == nil:
-			return work{}, &refusal{rec.dest + " is " + have.State + " in " + m.dest.String() + ", so the move adds nothing: " + m.whose(rec, dest) + "; member reissue gives the move's seat its credential"}
-		case !made(rec, dest):
-			return work{}, &refusal{"an add of " + rec.dest + " is unfinished in " + m.dest.String() + ": " + m.whose(rec, dest)}
+		if err := m.taken(rec, have, dest); err != nil {
+			return work{}, err
 		}
 	}
 	h, ok := proto.ParseHandle(rec.dest)
@@ -309,6 +304,25 @@ func (m seatMoveRun) add(ctx context.Context, rec moveRecord, seat apply.Member,
 		"the work ledger stays with " + m.source.String() + ": close its open rows or hand them on first",
 	})
 	return answerMove(rec.dest, append(changed, w.answer.Changed...), notes, w.bundle), err
+}
+
+// taken refuses to add over a destination seat that is there already, unless it is the move's
+// own unfinished add.
+func (m seatMoveRun) taken(rec moveRecord, have apply.Member, dest appliedTeam) error {
+	pending, in := dest.roster.Pending, m.dest.String()
+	switch {
+	case rec.step != moveAdding:
+		return &refusal{rec.dest + " is taken in " + in + " by another add: leave it, bring " + m.handle + " back with member return, then run the move again to close it"}
+	case pending == nil:
+		says := rec.dest + " is " + have.State + " in " + in + ", so the move adds nothing: " + m.whose(rec, dest)
+		if have.State == apply.MemberEnrolled {
+			says += "; if it is the move's, member reissue gives it its credential"
+		}
+		return &refusal{says}
+	case !made(rec, dest):
+		return &refusal{"an add of " + rec.dest + " is unfinished in " + in + ": " + m.whose(rec, dest)}
+	}
+	return nil
 }
 
 // claimed records, after the move's add failed and under the locks it ran under, whether it
@@ -364,7 +378,7 @@ func (m seatMoveRun) underWay(dest appliedTeam) error {
 	if err != nil || !found || rec.step == moveDone {
 		return err
 	}
-	return &refusal{"a move is under way: run it without --" + flagDryRun + " to finish it; " + m.whose(rec, dest)}
+	return &refusal{"a move is under way: run it without --" + flagDryRun + " to go on with it; " + m.whose(rec, dest)}
 }
 
 // member runs one member verb on team, as the command does, under the lock already held.
