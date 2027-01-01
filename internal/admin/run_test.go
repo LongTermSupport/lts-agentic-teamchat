@@ -105,7 +105,7 @@ func specVerbs() map[string]Class {
 	add(ClassRoot, "member", "list")
 	add(ClassRoot, "role", "apply")
 	// The one-command add and remove of a seat (Plan 00040).
-	add(ClassRoot, "seat", "add", "remove")
+	add(ClassRoot, "seat", "add", "remove", "move")
 	add(ClassRoot, "human", "password", "devices", "logout", "lock", "unlock")
 	for _, v := range []string{"redact", "backup", "backups", "restore", "restore-drill", "health", "check", "footprint"} {
 		add(ClassRoot, v)
@@ -163,6 +163,9 @@ func wantBare(t *testing.T, name string, caller Class, got outcome) {
 	if flagsFirst[name] {
 		code, want = term.ExitUsage, "teamchat-admin: --team is required\n"
 	}
+	if name == "seat move" && caller == ClassRoot {
+		code, want = term.ExitUsage, "teamchat-admin: --from is required\n"
+	}
 	if got.code != code || got.stderr != want || got.stdout != "" {
 		t.Errorf("%s by %v = %+v, want %d %q", name, caller, got, code, want)
 	}
@@ -172,7 +175,7 @@ func wantBare(t *testing.T, name string, caller Class, got outcome) {
 var flagsFirst = map[string]bool{
 	"human password": true, "human logout": true, "human devices": true,
 	"migrate export": true, "migrate export-verify": true, "team traffic": true,
-	"member list": true, "team policy": true, "seat add": true, "seat remove": true,
+	"member list": true, "team policy": true, "seat add": true, "seat remove": true, "seat move": true,
 }
 
 // unbuilt is what a verb this build lacks says, or one built whose seams are not wired.

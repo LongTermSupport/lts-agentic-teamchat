@@ -1,6 +1,6 @@
 # Add or remove a seat
 
-Both commands are run by root on the homeserver host. An ordinary seat is not named in the team's
+All these commands are run by root on the homeserver host. An ordinary seat is not named in the team's
 declaration, so neither needs a declaration edited, approved or applied.
 
 ## Add
@@ -47,6 +47,20 @@ The coordinator is refused: change the declaration and run `team apply` first.
 
 A seat the declaration names is changed there: a parked LXC seat comes back at the next
 `lxc apply`.
+
+## Preview
+
+`--dry-run` on `seat add` or `seat remove` says what the command would do, and changes nothing.
+
+## Move a seat to another team
+
+```
+teamchat-admin seat move --from <team> --to <team> --handle <handle> --dry-run
+```
+
+It lists the steps of the move and the handle the seat would take, or every reason the move cannot
+start. It changes nothing. Only the preview is built: move a seat with `seat remove`, then
+`seat add`.
 
 ## A running session
 
