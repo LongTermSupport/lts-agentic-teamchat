@@ -1,7 +1,7 @@
 # Add or remove a seat
 
-All these commands are run by root on the homeserver host. An ordinary seat is not named in the team's
-declaration, so neither needs a declaration edited, approved or applied.
+The commands here are run by root on the homeserver host. An ordinary seat is not named in the
+team's declaration, so adding or removing one needs no declaration edited, approved or applied.
 
 ## Add
 

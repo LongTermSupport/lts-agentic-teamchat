@@ -3,7 +3,6 @@ package admin
 import (
 	"context"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
@@ -251,13 +250,17 @@ func addFlags(m apply.Member) string {
 		out += " --" + keyUntil + " " + m.Until
 	}
 	if m.Note != "" {
-		out += " --" + keyNote + " " + strconv.Quote(m.Note)
+		out += " --" + keyNote + " " + shellWord(m.Note)
 	}
 	if out == "" {
 		return ""
 	}
 	return " with" + out
 }
+
+// shellWord is s as one word of a shell: the steps are pasted into one, which must run nothing
+// the text holds.
+func shellWord(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 // unfinished names a pending operation, with its handle when it has one.
 func unfinished(p *apply.Pending) string {
