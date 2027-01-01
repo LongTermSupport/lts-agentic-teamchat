@@ -944,6 +944,7 @@ func TestAMailGapInALimitedSyncAnswerIsNotLost(t *testing.T) {
 		ids = append(ids, w.sayIn(w.ids.MailIn, peer, human(fmt.Sprintf("gap %d", i))))
 	}
 	g.Open()
+	w.syncAway = false
 	got = w.drainsAsTimePasses(nil, posted)
 	if !slices.Equal(got, ids) {
 		t.Fatalf("%d mails taken, want the %d posted while the sync waited, once each, in order; first difference at %d; log: %s", len(got), posted, firstDifference(got, ids), w.log.String())

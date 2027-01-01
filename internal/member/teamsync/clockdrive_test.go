@@ -187,7 +187,7 @@ func (w *world) advanceClear(step time.Duration) {
 	defer cancel()
 	trace := func() []string { return withoutOrphanEnds(w.clk.Trace(256)) }
 	if !w.syncAway {
-		check(w.t, waitSyncUnheldOver(ctx, announcePoll, trace, w.clk.Mono))
+		check(w.t, waitSyncUnheldOver(ctx, announcePoll, trace))
 	}
 	check(w.t, waitRequestsClear(ctx, announcePoll, trace, w.clk.Mono, step, func() string {
 		return requestsReceived(w.srv.Requests(), receivedNamed) + "; " + inFlightNamed(w.srv.InFlight())
@@ -235,15 +235,19 @@ func TestARecordsOrphanEndsAreLeftOutAndNothingElse(t *testing.T) {
 	}
 }
 
-// waitSyncUnheldOver is nil once no sync of the member is in flight without the fake homeserver
-// holding it: a sync that is sent and not yet held has its client's limit running, and a step
-// taken then leaves the hold ending no sooner than that limit, which no later wait mends. A
-// record with no sync in flight passes at once. It fails by name when ctx ends first, or when the
-// record cannot be read.
-func waitSyncUnheldOver(ctx context.Context, poll time.Duration, trace func() []string, now func() time.Duration) error {
+// unpolledLimit is the longest limit of a member's request that holds no poll: a sync's limit is
+// its poll and the client's grace, so it is longer.
+const unpolledLimit = 15 * time.Second
+
+// waitSyncUnheldOver is nil once no request that holds a poll is in flight without the fake
+// homeserver holding one: such a sync is sent and not yet held, its client's limit is running,
+// and a step taken then leaves the hold ending no sooner than that limit, which no later wait
+// mends. A record with no sync in flight passes at once. It fails by name when ctx ends first, or
+// when the record cannot be read.
+func waitSyncUnheldOver(ctx context.Context, poll time.Duration, trace func() []string) error {
 	for {
 		lines := trace()
-		due, err := syncDeadlineAhead(lines, now(), requestDeadline)
+		due, err := polledRequestArmed(lines)
 		if err != nil {
 			return fmt.Errorf("the record of the fake clock cannot be read: %w", err)
 		}
@@ -262,29 +266,64 @@ func waitSyncUnheldOver(ctx context.Context, poll time.Duration, trace func() []
 	}
 }
 
+// polledRequestArmed is the due of a request limit still armed that is longer than unpolledLimit,
+// or empty when there is none.
+func polledRequestArmed(lines []string) (string, error) {
+	events, err := parseTrace(lines)
+	if err != nil {
+		return "", err
+	}
+	polled := map[siteDue]bool{}
+	for _, ev := range events {
+		if ev.Kind != kindArmed || !strings.HasPrefix(ev.Site, "client.go:") {
+			continue
+		}
+		span, err := time.ParseDuration(ev.Span)
+		if err != nil {
+			return "", fmt.Errorf("the record line %q arms for %q, which is no duration: %w", ev.Line, ev.Span, err)
+		}
+		if span > unpolledLimit {
+			polled[siteDue{ev.Site, ev.Due}] = true
+		}
+	}
+	armed, err := armedTimers(lines)
+	if err != nil {
+		return "", err
+	}
+	for _, key := range armed {
+		if polled[key] {
+			return key.due, nil
+		}
+	}
+	return "", nil
+}
+
 func TestAStepWaitsForASyncInFlightToBeHeld(t *testing.T) {
 	const (
 		sent = "armed due 1h0m55s (in 45s) at client.go:425, the fake at 1h0m10s"
 		held = "armed due 1h0m40s (in 30s) at sync.go:104, the fake at 1h0m10s"
 	)
-	now := func() time.Duration { return time.Hour + 10*time.Second }
+	// A sync of a short poll has a shorter limit: the poll and the client's grace.
+	const short = "armed due 1h0m30s (in 20s) at client.go:425, the fake at 1h0m10s"
 	for name, records := range map[string][][]string{
-		"no sync in flight":           {nil},
-		"a sync already held":         {{sent, held}},
-		"a sync held after two looks": {{sent}, {sent}, {sent, held}},
+		"no sync in flight":              {nil},
+		"a sync already held":            {{sent, held}},
+		"a sync held after two looks":    {{sent}, {sent}, {sent, held}},
+		"a short poll's sync held later": {{short}, {short, held}},
+		"a request that holds no poll":   {{"armed due 1h0m25s (in 15s) at client.go:425, the fake at 1h0m10s"}},
 	} {
 		polls := 0
 		trace := func() []string {
 			polls++
 			return records[min(polls, len(records))-1]
 		}
-		if err := waitSyncUnheldOver(t.Context(), time.Millisecond, trace, now); err != nil || polls != len(records) {
+		if err := waitSyncUnheldOver(t.Context(), time.Millisecond, trace); err != nil || polls != len(records) {
 			t.Errorf("%s: %d reads and %v, want %d and none", name, polls, err, len(records))
 		}
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
-	err := waitSyncUnheldOver(ctx, time.Millisecond, func() []string { return []string{sent} }, now)
+	err := waitSyncUnheldOver(ctx, time.Millisecond, func() []string { return []string{sent} })
 	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "1h0m55s") {
 		t.Errorf("a sync never held gave %v, want the bound and its deadline", err)
 	}
