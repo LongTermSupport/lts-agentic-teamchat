@@ -20,7 +20,8 @@ name: Release
 # ubuntu-24.04-arm: the release tests natively, and each architecture's binaries executed on a
 # runner of that architecture), release (checksums, signature, publish: only the files smoke ran).
 #
-# Refusals, each before anything is published: the tag's commit is not on main; CI or the public
+# Refusals, each before anything is published: the tag is not signed by a listed key or does not
+# name the version and commit; the tag's commit is not on main; CI or the public
 # safety scans have not passed on that commit; a release test fails on either architecture; a
 # binary is not static, or does not run and name the tagged tree on its own architecture; the
 # release key is missing or its signature does not verify. A release that exists is never
@@ -53,6 +54,21 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # Only a tag signed by a key the repository lists, naming this version and commit, is
+      # released (Plan 00045). The checkout leaves the tag ref at the commit, so the tag object
+      # is fetched; the list is read from main.
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: qa/go.mod
+          cache: false
+      - name: Check the tag's signer
+        env:
+          COMMIT: ${{ github.sha }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git fetch --force origin "+refs/tags/$TAG:refs/tags/$TAG"
+          go -C qa run ./cmd/reltag "$GITHUB_WORKSPACE" "$TAG" "$COMMIT"
       # The listing is unfiltered and matched here: a filtered one (--commit) is answered from an
       # index that can lag by hours.
       - name: Check the tag's commit
