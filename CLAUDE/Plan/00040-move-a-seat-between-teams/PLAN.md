@@ -74,8 +74,8 @@ same one carried across.
 
 A seat's account belongs to one team's server, so a move is: the seat leaves the source team and
 a new seat joins the destination team. The verb is run by root on the homeserver host that serves
-both teams. Two choices here are proposals the teams' operators are to confirm: the seat leaves
-before it joins, and only root runs the verb.
+both teams. The teams' operators have decided two things: the seat leaves before
+it joins, and only root runs the verb.
 
 ### Order of the steps
 
@@ -94,9 +94,8 @@ The dry run stops here and prints the steps with the destination handle.
 | 4    | the session takes the new seat and releases the old   | relaunch the session                  | the launcher's records are behind      |
 
 The verb does steps 1 and 2 and stops; steps 3 and 4 are on the session's machine, where the verb
-can neither see nor finish them. The seat leaves before it joins, so the move never leaves it able to act in both teams. Bringing
-the source seat back by hand while the destination seat exists would, and the owner's page warns
-of it.
+can neither see nor finish them. The seat leaves before it joins. Undoing a move follows the order
+given below, and the owner's page carries it.
 
 The move keeps a record on the host: both handles and the steps done. The destination handle is
 written there before the add is asked for, so a partly made seat can be told apart. The handle
@@ -125,7 +124,8 @@ The source seat is parked, not retired, so the move can be taken back. Its seat 
 Root on the homeserver host, as for the member verbs. A seat that the source declaration does not
 name needs no approval. A seat that it names in any way (coordinator, standby, duty, model,
 nickname, mail part, receipt sender or LXC entry) is refused until that declaration no longer
-names it, approved and applied by the usual route. Anything the destination declaration should
+names it, the change approved and applied. The owner requires that this change goes by the quick
+route for a change of team rows, never through a full release run. Anything the destination declaration should
 say about the new seat is added after the move, never before, so no apply can enrol it while the
 source seat is still live. The verb edits no declaration and approves nothing.
 
