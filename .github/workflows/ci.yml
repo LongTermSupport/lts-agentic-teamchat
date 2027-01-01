@@ -81,9 +81,13 @@ jobs:
   # so a change to internal/ made a table stale unseen until a full run (a push to main) found it.
   # They take well under a minute, so they run in every mode and a stale table is reported on the
   # change that made it.
-  rules:
-    name: Project rules tests
-    runs-on: ubuntu-24.04
+  rules-run:
+    name: Project rules
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -98,12 +102,31 @@ jobs:
       - name: Test the project rules
         run: go -C qa test ./rules/ -count=1
 
+  # The one check branch protection requires for the rules: a matrix job's check runs carry the
+  # runner as a suffix. It passes only when every leg passed.
+  rules:
+    name: Project rules tests
+    needs: rules-run
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - name: Every leg passed
+        env:
+          RESULT: ${{ needs.rules-run.result }}
+        run: |
+          set -euo pipefail
+          if [ "$RESULT" != success ]; then
+            echo "the project rules tests ended $RESULT" >&2
+            exit 1
+          fi
+
   # The scope gate (actions-qa scope, the standard of actionsqaci.scopedRun): the go-qa and
   # cross-build workflows scope themselves, so this answer decides the actions-qa-ci job, which a
   # change to documentation alone skips (a skipped job counts as passed for the required check).
   scope:
     name: Scope of the change
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     permissions:
       contents: read
@@ -114,7 +137,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: LongTermSupport/actions-qa-ci@1ad60094b77f0543260fc5ae1360a25b7c7b3e15 # v0.5.0
+      - uses: LongTermSupport/actions-qa-ci@06ee8cb4154f1fd4304021678d2f461b070d809e # v0.7.14
         with:
           args: version
       - name: Decide the scope of the change
@@ -167,7 +190,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Judge the workflows
-        uses: LongTermSupport/actions-qa-ci@1ad60094b77f0543260fc5ae1360a25b7c7b3e15 # v0.5.0
+        uses: LongTermSupport/actions-qa-ci@06ee8cb4154f1fd4304021678d2f461b070d809e # v0.7.14
 
   # The one check branch protection requires for the judging: a matrix job's check runs carry the
   # runner as a suffix, so no plain name is theirs (actionsqaci.requiredChecks). It passes when
@@ -177,7 +200,7 @@ jobs:
     name: actions-qa-ci
     needs: judge
     if: ${{ always() }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     steps:
       - name: Every leg passed or the gate skipped them
@@ -199,7 +222,7 @@ jobs:
     name: Report a red main
     needs: [go-qa, cross-build, rules, actions-qa-ci]
     if: ${{ always() && (github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     permissions:
       contents: read
