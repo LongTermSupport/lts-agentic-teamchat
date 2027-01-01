@@ -120,6 +120,13 @@ func (f *fakeReceipts) add(r state.Receipt) {
 	f.changeLocked()
 }
 
+// poke is a change of the receipts that adds none: it wakes a sender waiting out its backoff.
+func (f *fakeReceipts) poke() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.changeLocked()
+}
+
 func (f *fakeReceipts) changeLocked() {
 	close(f.changed)
 	f.changed = make(chan struct{})
@@ -205,19 +212,40 @@ func TestAReceiptIsSentOnce(t *testing.T) {
 	}
 }
 
+// refusals is a fault's count that a test does not run out of before it clears the fault.
+const refusals = 1 << 20
+
+// wokenAgain is the wait a sender that was refused arms after one more wake, which it may have
+// at any time, as on a change of the receipts; a post taken on that wake fails the test.
+func wokenAgain[T any](t *testing.T, rc *fakeReceipts, waits chan time.Duration, posted chan T) time.Duration {
+	t.Helper()
+	rc.poke()
+	select {
+	case d := <-waits:
+		return d
+	case p := <-posted:
+		t.Fatalf("posted %+v before the test had looked", p)
+	case <-testwait.Done(t):
+		t.Fatal("the woken sender neither posted nor waited")
+	}
+	return 0
+}
+
 // DV5: a 500 keeps the receipt and retries it after the team's backoff, 1 s first.
 func TestAReceiptIsRetriedAfterA500(t *testing.T) {
 	w := newWorld(t)
 	rc := newFakeReceipts()
 	waits := w.receiptTeam(rc)
 	id := w.say(alice, human("one", user(me)))
-	w.srv.Inject(fakehs.Fault{Method: http.MethodPost, Path: "/receipt/", Status: http.StatusInternalServerError})
+	w.srv.Inject(fakehs.Fault{Method: http.MethodPost, Path: "/receipt/", Status: http.StatusInternalServerError, Times: refusals})
 	rc.add(state.Receipt{ID: id, Room: proto.PurposeMain})
 	d := <-waits
+	again := wokenAgain(t, rc, waits, rc.sent)
 	if d != time.Second || len(rc.left()) != 1 {
 		t.Fatalf("wait %s, left %+v", d, rc.left())
 	}
-	w.clk.Advance(d)
+	w.srv.ClearFaults()
+	w.clk.Advance(again)
 	if got := w.sentReceipt(rc); got != id || len(w.myReceipts()) != 1 {
 		t.Fatalf("sent %s, receipts %+v", got, w.myReceipts())
 	}
@@ -336,10 +364,10 @@ func (w *world) receiptsIn(room string) []map[string]any {
 // owedSendFault answers the next receipt post in the meta room with status and errcode. It is
 // scoped to a receipt's transaction ID ("tc" and a hash), so the kit announce the team posts
 // when it joins the room, under a transaction ID of its own, never takes it (issue 143).
-func (w *world) owedSendFault(status int, errcode string) {
+func (w *world) owedSendFault(status int, errcode string, times int) {
 	w.srv.Inject(fakehs.Fault{
 		Method: http.MethodPut, Path: url.PathEscape(w.ids.Meta) + "/send/" + proto.MessageType + "/tc", Status: status,
-		Body: []byte(`{"errcode":"` + errcode + `","error":"x"}`),
+		Body: []byte(`{"errcode":"` + errcode + `","error":"x"}`), Times: times,
 	})
 }
 
@@ -383,13 +411,18 @@ func TestARefusedOwedPostIsKeptAndPostedOnTheBackoff(t *testing.T) {
 			tm, waits := w.owedTeam(rc)
 			id := w.say(alice, human("one", user(me)))
 			waitMetaJoined(t, tm)
-			w.owedSendFault(tc.status, tc.errcode)
+			// A side room found joined wakes the sender again, with a longer wait than the one
+			// read here, so neither join may still be on its way.
+			leakcheck.Poll(t, func() bool { return tm.ReportsRoom().State == team.ReportsJoined })
+			w.owedSendFault(tc.status, tc.errcode, refusals)
 			rc.addOwed(bounceOf(id))
 			d := <-waits
+			again := wokenAgain(t, rc, waits, rc.owedSent)
 			if d != time.Second || len(rc.leftOwed()) != 1 || w.log.count("receipt for "+id+" kept") < 1 {
 				t.Fatalf("wait %s, owed %+v, log %q", d, rc.leftOwed(), w.log.String())
 			}
-			w.advanceClear(d)
+			w.srv.ClearFaults()
+			w.advanceClear(again)
 			w.sentOwed(rc)
 			if n := len(w.postedReceipts()); n != 1 || len(rc.leftOwed()) != 0 {
 				t.Fatalf("%d posts, owed %+v", n, rc.leftOwed())
@@ -469,7 +502,7 @@ func TestFlushOwedPostsEachReceipt(t *testing.T) {
 	if len(got) != 2 || got[0]["of"] != one || got[1]["of"] != two {
 		t.Fatalf("the meta room holds %+v", got)
 	}
-	w.owedSendFault(http.StatusForbidden, "M_FORBIDDEN")
+	w.owedSendFault(http.StatusForbidden, "M_FORBIDDEN", 1)
 	three, four := w.say(alice, human("three", user(me))), w.say(alice, human("four", user(me)))
 	if err := tm.FlushOwed(t.Context(), []state.Owed{bounceOf(three), bounceOf(four)}); err == nil {
 		t.Fatal("a refused post was taken")
