@@ -16,7 +16,7 @@ name: Release
 # the signature against the release key's public half it pins too:
 #   ssh-keygen -Y verify -f allowed_signers -I release -n file -s sha256sums.txt.sig < sha256sums.txt
 #
-# Jobs: verify (the tag's commit), build (every binary, on amd64), smoke (on ubuntu-24.04 and on
+# Jobs: verify (the tag's commit), build (each on its own architecture), smoke (on ubuntu-24.04 and on
 # ubuntu-24.04-arm: the release tests natively, and each architecture's binaries executed on a
 # runner of that architecture), release (checksums, signature, publish: only the files smoke ran).
 #
