@@ -10,7 +10,7 @@ folder (e.g. `00001-feature-name/`) with a `PLAN.md` file.
 
 ## Active Plans
 
-- [00045-Check-the-signer-of-a-release-tag](00045-Check-the-signer-of-a-release-tag/PLAN.md) — Not Started: a release is cut only from a tag signed by a listed key
+- [00045-Check-the-signer-of-a-release-tag](00045-Check-the-signer-of-a-release-tag/PLAN.md) — In Progress: a release is cut only from a tag signed by a listed key
 
 - [00044-one-number-across-thread-kinds-and-plain-references-become-links](00044-one-number-across-thread-kinds-and-plain-references-become-links/PLAN.md) — In Progress: one number sequence across question and tracker threads, a scalable number form, and a plain reference to a thread is refused in a text a person reads
 

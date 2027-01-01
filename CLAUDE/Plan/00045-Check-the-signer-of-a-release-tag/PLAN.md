@@ -1,6 +1,6 @@
 # Plan 00045: Check the signer of a release tag
 
-**Status**: Not Started
+**Status**: In Progress
 **Created**: 2027-01-01
 **Owner**: dev
 **Priority**: Medium
@@ -31,17 +31,17 @@ cut only from a signed tag whose signer the repository lists.
 
 ## Decisions
 
-- The list holds the one key that signs releases today, so the agent that tags can still sign.
-- The check is a guard against mistakes. No rule or reviewer on the forge is asked for.
+- The list holds the one key that signs releases today.
+- The check is a guard against mistakes.
 
 ## Tasks
 
 ### Phase 1: the check
 
 - [x] ✅ **Task 1.1**: which key is listed (Decisions).
-- [ ] ⬜ **Task 1.2**: the check, test first: unsigned, unlisted signer, wrong name and wrong
+- [x] ✅ **Task 1.2**: the check, test first: unsigned, unlisted signer, wrong name and wrong
   commit each refused.
-- [ ] ⬜ **Task 1.3**: the signers file and the workflow step.
+- [x] ✅ **Task 1.3**: the signers file and the workflow step.
 
 ## Success Criteria
 
