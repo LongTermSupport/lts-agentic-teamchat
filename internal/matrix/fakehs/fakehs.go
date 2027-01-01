@@ -314,6 +314,13 @@ func (s *Server) Inject(f Fault) {
 	s.faults = append(s.faults, &pendingFault{Fault: f, remaining: times})
 }
 
+// ClearFaults drops every queued fault: the next requests are answered as usual.
+func (s *Server) ClearFaults() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.faults = nil
+}
+
 // ForgetTransactions makes the server forget every transaction ID it holds and remember none
 // from now on, as a homeserver past its retention does: a reused one sends a new event.
 func (s *Server) ForgetTransactions() {

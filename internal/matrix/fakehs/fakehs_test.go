@@ -356,6 +356,22 @@ func TestInjectedFaultIsServedOnce(t *testing.T) {
 	}
 }
 
+// A fault of many answers goes on until the test clears it.
+func TestClearFaultsEndsAFaultBeforeItsCount(t *testing.T) {
+	tm := newTeam(t)
+	tm.s.Inject(Fault{
+		Method: "GET", Path: "/account/whoami", Status: 429, Times: 100,
+		Body: []byte(`{"errcode":"M_LIMIT_EXCEEDED","error":"slow down","retry_after_ms":2000}`),
+	})
+	for range 2 {
+		tm.refused(tm.call(tm.agent, "GET", "/_matrix/client/v3/account/whoami", nil, nil), 429, "M_LIMIT_EXCEEDED", "slow down")
+	}
+	tm.s.ClearFaults()
+	if got := tm.ok(tm.call(tm.agent, "GET", "/_matrix/client/v3/account/whoami", nil, nil)); got["user_id"] != tm.agent {
+		t.Fatalf("whoami %v", got)
+	}
+}
+
 func bodyOf(t *testing.T, event any) any { t.Helper(); return field(t, event, "content", "body") }
 
 func TestMessagesPaginates(t *testing.T) {
