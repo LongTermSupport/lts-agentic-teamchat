@@ -81,10 +81,19 @@ jobs:
             echo "$workflow passed on $COMMIT" >&2
           done
 
+  # Each architecture is built on a runner of that architecture.
   build:
-    name: Build
+    name: Build (${{ matrix.arch }})
     needs: verify
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -102,28 +111,28 @@ jobs:
       - name: Build the binaries
         env:
           TAG: ${{ github.ref_name }}
+          ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           digest="$(git rev-parse "${GITHUB_SHA}^{tree}")"
           mkdir dist
-          for arch in amd64 arm64; do
-            for cmd in teamchat teamchat-admin; do
-              CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -buildvcs=false \
-                -tags teamchatrelease -ldflags "-X main.Version=${TAG} -X main.SourceDigest=${digest}" \
-                -o "dist/${cmd}-linux-${arch}" "./cmd/${cmd}"
-              if readelf --dynamic "dist/${cmd}-linux-${arch}" | grep --quiet NEEDED; then
-                echo "::error::dist/${cmd}-linux-${arch} is dynamically linked"
-                exit 1
-              fi
-            done
+          for cmd in teamchat teamchat-admin; do
+            CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -buildvcs=false \
+              -tags teamchatrelease -ldflags "-X main.Version=${TAG} -X main.SourceDigest=${digest}" \
+              -o "dist/${cmd}-linux-${ARCH}" "./cmd/${cmd}"
+            dynamic="$(readelf --dynamic "dist/${cmd}-linux-${ARCH}")"
+            if grep --quiet NEEDED <<<"$dynamic"; then
+              echo "::error::dist/${cmd}-linux-${ARCH} is dynamically linked"
+              exit 1
+            fi
           done
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dist
+          name: dist-${{ matrix.arch }}
           path: dist/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 2
 
   # Each architecture on a runner of that architecture (arm64 is the primary deployment target):
   # the release build's own tests run natively, and the very binaries the release job publishes
@@ -163,7 +172,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: dist
+          name: dist-${{ matrix.arch }}
           path: dist
 
       - name: Run the binaries built for this architecture
@@ -204,7 +213,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: dist
+          pattern: dist-*
+          merge-multiple: true
           path: dist
 
       - name: Write the checksums
