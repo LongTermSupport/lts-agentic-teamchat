@@ -126,8 +126,7 @@ name needs no approval. A seat that it names in any way (coordinator, standby, d
 nickname, mail part, receipt sender or LXC entry) is refused until that declaration no longer
 names it, the change approved and applied. The owner requires that this change goes by the quick
 route for a change of team rows, never through a full release run. Anything the destination declaration should
-say about the new seat is added after the move, never before, so no apply can enrol it while the
-source seat is still live. The verb edits no declaration and approves nothing.
+say about the new seat is added after the move, never before. The verb edits no declaration and approves nothing.
 
 ### The work ledger
 
