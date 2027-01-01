@@ -250,17 +250,14 @@ func addFlags(m apply.Member) string {
 		out += " --" + keyUntil + " " + m.Until
 	}
 	if m.Note != "" {
-		out += " --" + keyNote + " " + shellWord(m.Note)
+		// Free text is not repeated: the answer is pasted from, and its escapes are not a shell's.
+		out += ", its --" + keyNote + " (member list shows it)"
 	}
 	if out == "" {
 		return ""
 	}
 	return " with" + out
 }
-
-// shellWord is s as one word of a shell: the steps are pasted into one, which must run nothing
-// the text holds.
-func shellWord(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 // unfinished names a pending operation, with its handle when it has one.
 func unfinished(p *apply.Pending) string {

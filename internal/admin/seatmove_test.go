@@ -255,13 +255,18 @@ func TestSeatDryRunsRefuseOverAPendingOperation(t *testing.T) {
 	}
 }
 
-// A move by hand carries the seat's settings by flags, so the steps name them.
+// A move by hand carries the seat's settings by flags, so the steps name them. The note is free
+// text and the answer is pasted from, so it is not repeated: the step says where to read it.
 func TestSeatMoveDryRunNamesTheSettingsToCarry(t *testing.T) {
 	w := twoTeams(t)
 	w.ok(t, "", "seat", "add", "--team", "alpha", "--prefix", prefix, "--seat", "4", "--human-text", "false", "--until", "2999-01-01", "--note", "Sam's $(job)")
-	d := decodeDoc(t, w.ok(t, "", moveDry("myrepo.4+desk.podman")...))
-	want := `add myrepo.1+desk.podman to beta with --human-text false --until 2999-01-01 --note 'Sam'\''s $(job)' and print its credential`
+	out := w.ok(t, "", moveDry("myrepo.4+desk.podman")...)
+	d := decodeDoc(t, out)
+	want := "add myrepo.1+desk.podman to beta with --human-text false --until 2999-01-01, its --note (member list shows it) and print its credential"
 	if !slices.Contains(d.Notes, want) {
 		t.Fatalf("notes %q", d.Notes)
+	}
+	if strings.Contains(out.stdout, "job") {
+		t.Fatalf("the note's text is in the answer: %s", out.stdout)
 	}
 }
