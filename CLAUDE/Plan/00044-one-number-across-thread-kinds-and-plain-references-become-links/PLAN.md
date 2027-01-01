@@ -15,7 +15,8 @@ so it does not count up for ever. Every headline starts with its kind's icon.
 
 Today only questions are numbered, from 1 per team. `[[Q<n>]]` becomes a link. Since v0.1.75 a plain
 `Q<n>` of a posted question is refused in a text a person reads from the coordinator or the liaison
-(issue 215), so the refusal half is delivered for them; another seat's text is sent as written. Plan
+(issue 215), so the refusal half is delivered for them. Another seat holds no question index, so it
+is refused any plain `Q<n>` in such a text where the team has a questions room. Plan
 00029 (on its own branch, not on `main`) designs T threads with their own number series; this plan
 replaces that one point with the shared sequence, and the rest of Plan 00029 stands.
 
@@ -47,8 +48,9 @@ replaces that one point with the shared sequence, and the rest of Plan 00029 sta
 
 ## Open points
 
-- A plain number that names no thread is sent as written today (it may be a quarter of a year);
-  proposed to keep that.
+- A plain number that names no thread is sent as written by a seat that holds the index (it may
+  be a quarter of a year); proposed to keep that. A seat without the index cannot tell, so it is
+  refused and writes such a number in backticks.
 - The month repeats each year. Proposed: the record keeps the year, and a typed reference without
   one means the newest thread of that form. A link already sent keeps pointing at its own thread.
 - The month is read in UTC from the homeserver's time of the thread's first post.
@@ -77,8 +79,8 @@ replaces that one point with the shared sequence, and the rest of Plan 00029 sta
   team has a questions room, such a seat is refused any plain `Q<n>`, and backticks pass one that
   is no question.
 - [x] ✅ **Task 2.3**: a new headline given on retitle is held to the same rule as other text.
-  Acceptance: a test seen red. A headline has no room for a link, so one that names a question
-  is refused.
+  Acceptance: a test seen red. A headline has no room for a link, so a new one with a `[[...]]`
+  token, or with a plain number of a question that could be linked, is refused.
 
 ### Phase 3: numbering
 
