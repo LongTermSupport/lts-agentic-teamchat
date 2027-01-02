@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/tuwunelhs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
@@ -37,7 +38,7 @@ func TestTuwunelRegistersTheAdminAndStoresItsToken(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseTeamID: %v", err)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 2*tuwunelhs.StartLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	hs := tuwunelhs.Start(ctx, t, paths.ServerName(team))
 	port := portOf(t, hs.Base)

@@ -11,9 +11,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/pki"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 // The tests are Plan 00246 SPEC-cross-network X32 in the transport: one listen address probed
@@ -170,7 +170,7 @@ func TestReachAnAddressThatHangsEndsAtTheBound(t *testing.T) {
 	w := newTLSWorld()
 	ca := w.ca(t, "team CA")
 	addr := hanging(t)
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	got := make(chan error, 1)
 	go func() { got <- w.reach(ctx, ca, addr, w.clk) }()

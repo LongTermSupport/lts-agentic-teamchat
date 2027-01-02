@@ -40,7 +40,7 @@ func All() []*analysis.Analyzer {
 		ClassWithoutDetail, FloorByTime, QuestionsItem, LedgerBuilt, SeatHoldUnrecorded,
 		ForeignStrictParse, RefusalReasonText, QuestionUnresolved, StoreRefusalLost,
 		PendingLossUnsettled, MemoryAheadOfStore, TrustClassUnproven, MultipartSendUnchecked,
-		MessagesLoop, SeatNumberText, TestWaitUnbounded, FakeClockSpan,
+		MessagesLoop, SeatNumberText, TestWaitUnbounded, FakeClockSpan, TestWaitShort,
 		RoleLiteral, RoleBranch, StartErrorOnlyLogged, TokenBoardLeak, FailuresFile, StatfsBlockSize,
 		ActingCoordinatorWrite, GoschedLoop, LockAcrossWait, LeakCheckOnce,
 		SeatNoteInText, TeamCommand,

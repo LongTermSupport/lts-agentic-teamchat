@@ -15,15 +15,13 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/hostnet"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/tuwunelhs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/teamlock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
-
-const tuwunelTestLimit = 2 * time.Minute
 
 // realUnits is the homeserver unit as systemd would report the running test server, and
 // KillUnit's main-process signal sent to it.
@@ -100,7 +98,7 @@ func takeReal(ctx context.Context, t *testing.T, d Deps, lock *teamlock.Lock, un
 // RT1: two backups, each Tuwunel's next number read by the wait, each tar valid by BK3 and
 // holding the sources, and the listing showing both usable.
 func TestTuwunelBackupRT1(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), tuwunelTestLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	d, lock, units, teamJSON := realTree(ctx, t)
 	team := lock.Team()

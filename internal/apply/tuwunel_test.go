@@ -12,15 +12,13 @@ import (
 	"context"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/declare"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/tuwunelhs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
-
-const tuwunelTestLimit = 2 * time.Minute
 
 // realAdmin registers the server's admin account through the registration key and makes the
 // two members' accounts; the humans' accounts are apply's to make.
@@ -59,7 +57,7 @@ func (w *world) unchanged(t *testing.T, in declare.Input, label string) {
 }
 
 func TestTuwunelApply(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), tuwunelTestLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	hs := tuwunelhs.Start(ctx, t, server)
 	w := &world{admin: realAdmin(ctx, t, hs), approved: approvals{}, dir: t.TempDir()}

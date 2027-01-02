@@ -6,10 +6,10 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/stdinread"
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 )
 
@@ -34,7 +34,7 @@ func TestAPayloadThatHasNotEndedIsSaidThenRead(t *testing.T) {
 	w.stdin = r
 	noticed := w.stderr.await("teamchat status-line: waiting for input on stdin")
 	done := w.async()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Budget)
 	defer cancel()
 	if err := w.clk.AwaitDue(ctx, stdinread.NoticeAfter); err != nil {
 		t.Fatal(err)

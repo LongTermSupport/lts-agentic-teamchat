@@ -22,17 +22,13 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
-// mailDrainBudget is how long a test lets the seat read and take a deep backlog of mail: the test
-// budget, generous on purpose. The judging of four thousand refused mail takes 26 s alone under the
-// race detector and 115 s in the gate, where the packages run together, so the bound is the most any
-// wait here may take, and never a guess at the work.
-const mailDrainBudget = testwait.Budget
-
-// expiresIn answers a function that says whether d has run out, counted by the test's own budget and
-// not by the wall clock the fake one stands in for.
-func expiresIn(tb testing.TB, d time.Duration) func() bool {
+// budgetSpent answers a function that says whether the test budget, counted from this call, has run
+// out: the budget of a loop that moves the fake clock between its looks. It is generous on
+// purpose: judging four thousand refused mail takes 26 s alone under the race detector and 115 s
+// in the gate, where the packages run together.
+func budgetSpent(tb testing.TB) func() bool {
 	tb.Helper()
-	done := testwait.DoneWithin(tb, d)
+	done := testwait.Done(tb)
 	return func() bool {
 		select {
 		case <-done:
@@ -168,7 +164,7 @@ func (w *world) seatReadingPrepared(pages int, prepare func(*Team)) *Team {
 	// persist for ever: the team is let go of by reading them while it stops.
 	w.t.Cleanup(func() {
 		go func() {
-			stop := time.After(30 * time.Second)
+			stop := testwait.Window(testwait.Budget)
 			for {
 				select {
 				case <-w.eng.batches:
@@ -292,7 +288,7 @@ func TestAHeldMailThatIsRedactedLeavesTheCount(t *testing.T) {
 // healthBacklog polls until the team's mail backlog satisfies want, moving the fake clock on.
 func (w *world) healthBacklog(tm *Team, want func(int64) bool) bool {
 	w.t.Helper()
-	expired := expiresIn(w.t, 15*time.Second)
+	expired := budgetSpent(w.t)
 	for !expired() {
 		w.advanceClear(mailRecheck)
 		if want(tm.healthNow().MailBacklog) {
@@ -389,7 +385,7 @@ func (w *world) mailIDs(n int) []string { return w.mailIDsHeld(n, 0) }
 func (w *world) mailIDsAsTimePasses(n int) []string {
 	w.t.Helper()
 	var got []string
-	expired := expiresIn(w.t, 20*time.Second)
+	expired := budgetSpent(w.t)
 	for len(got) < n && !expired() {
 		w.advanceClear(mailRecheck)
 		select {
@@ -423,7 +419,7 @@ func (w *world) mailIDsHeld(n int, held int64) []string {
 				}
 			}
 			heldSoFar += b.MailHeld
-		case <-time.After(15 * time.Second):
+		case <-time.After(testwait.Budget):
 			go func() {
 				for {
 					select {
@@ -477,7 +473,7 @@ func (w *world) expectNoMailAsTimePasses() {
 // got; it answers every id taken, in the order taken.
 func (w *world) drainsAsTimePasses(got []string, total int) []string {
 	w.t.Helper()
-	expired := expiresIn(w.t, mailDrainBudget)
+	expired := budgetSpent(w.t)
 	for len(got) < total && !expired() {
 		w.eng.drainMail()
 		w.advanceClear(mailRecheck)
@@ -580,7 +576,7 @@ func TestTheCatchUpStopsAtMailTheStoreHolds(t *testing.T) {
 func (w *world) expectHeld(n int64) {
 	w.t.Helper()
 	var held int64
-	deadline := time.After(15 * time.Second)
+	deadline := time.After(testwait.Budget)
 	for held < n {
 		select {
 		case b := <-w.eng.batches:
@@ -672,7 +668,7 @@ func TestARestartedSeatFindsTheMailItHeld(t *testing.T) {
 // clock on as time passes; it answers the fault it ended on and whether it is the one wanted.
 func (w *world) healthMailFault(tm *Team, wantSet bool) (string, bool) {
 	w.t.Helper()
-	expired := expiresIn(w.t, 15*time.Second)
+	expired := budgetSpent(w.t)
 	got := ""
 	for !expired() {
 		w.advanceClear(mailRecheck)
@@ -927,7 +923,7 @@ func TestAMailGapInALimitedSyncAnswerIsNotLost(t *testing.T) {
 	// The gate keeps that sync from the homeserver's hold, so no step waits for it to be held.
 	w.syncAway = true
 	arrived := false
-	for expired := expiresIn(t, 10*time.Second); !arrived && !expired(); {
+	for expired := budgetSpent(t); !arrived && !expired(); {
 		w.advanceClear(longPoll)
 		select {
 		case <-g.Arrived():

@@ -11,6 +11,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-go-kit/stdinread"
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 // openPipe is the stdin of a command run with no input in an agent's shell: a pipe whose
@@ -36,7 +37,7 @@ func newOpenPipe(t *testing.T) openPipe {
 // due waits until the world's fake clock has a timer armed at d, then advances to it.
 func (w *world) due(d time.Duration) {
 	w.t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Budget)
 	defer cancel()
 	if err := w.clk.AwaitDue(ctx, d); err != nil {
 		w.t.Fatal(err)

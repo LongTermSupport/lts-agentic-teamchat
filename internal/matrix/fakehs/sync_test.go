@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 func syncFilter(t *testing.T, rooms []string, limit int, lazy bool) string {
@@ -68,7 +70,7 @@ func TestHeldSyncWakesWhenAnEventLands(t *testing.T) {
 		if len(events) != 1 || bodyOf(t, events[0]) != "wake" {
 			t.Fatalf("woke with %v", got)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(testwait.Budget):
 		t.Fatal("the held sync never woke")
 	}
 }
@@ -116,7 +118,7 @@ func TestHeldSyncEndsWhenTheCallerGoes(t *testing.T) {
 	done := make(chan reply, 1)
 	go func() {
 		status, body := tm.s.Handle(ctx, "GET", "/_matrix/client/v3/sync",
-			url.Values{"since": {since}, "timeout": {"30000"}, "filter": {filter}}, nil, tm.tok[tm.agent])
+			url.Values{"since": {since}, "timeout": {strconv.FormatInt((2 * testwait.Budget).Milliseconds(), 10)}, "filter": {filter}}, nil, tm.tok[tm.agent])
 		done <- reply{status, body}
 	}()
 	cancel()
@@ -125,7 +127,7 @@ func TestHeldSyncEndsWhenTheCallerGoes(t *testing.T) {
 		if got.status != 200 {
 			t.Fatalf("an abandoned sync answered %d %s", got.status, got.body)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(testwait.Budget):
 		t.Fatal("the held sync outlived its caller")
 	}
 }

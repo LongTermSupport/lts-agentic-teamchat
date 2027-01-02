@@ -12,14 +12,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/tuwunelhs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
-
-const tuwunelTestLimit = 2 * time.Minute
 
 // realAdmin registers the team's admin account through the registration key, makes every
 // account the roster names, and gives the admin client the engine uses.
@@ -52,7 +50,7 @@ func realAdmin(ctx context.Context, t *testing.T, hs tuwunelhs.Server) *matrix.A
 }
 
 func TestTuwunelConverge(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), tuwunelTestLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	hs := tuwunelhs.Start(ctx, t, server)
 	w := &world{admin: realAdmin(ctx, t, hs), team: Team{Server: server, Team: team, Roster: roster()}}

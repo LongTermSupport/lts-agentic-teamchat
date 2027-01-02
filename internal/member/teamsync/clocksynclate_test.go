@@ -31,7 +31,7 @@ func (w *world) openLate(g *fakehs.Gate, over <-chan struct{}) {
 		return
 	}
 	late := w.clk.Mono() + lateArrival
-	stopped := time.After(openAfter)
+	stopped := testwait.Window(openAfter)
 	for w.clk.Mono() < late {
 		select {
 		case <-stopped:

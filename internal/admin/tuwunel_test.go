@@ -20,7 +20,6 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/backup"
@@ -29,18 +28,18 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/tuwunelhs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/restore"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/teamlock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
 const (
-	tuwunelTestLimit = 4 * time.Minute
-	floorType        = "teamchat.floor"
-	floorAtN         = `{"since_ms":1}`
-	floorAfterN      = `{"since_ms":2}`
-	testSelfBinary   = "/usr/local/bin/teamchat-admin"
-	whomMain         = "main"
+	floorType      = "teamchat.floor"
+	floorAtN       = `{"since_ms":1}`
+	floorAfterN    = `{"since_ms":2}`
+	testSelfBinary = "/usr/local/bin/teamchat-admin"
+	whomMain       = "main"
 )
 
 // liveUnits is the homeserver unit as systemd would report the running server L, and KillUnit's
@@ -351,7 +350,7 @@ func (w *realWorld) wantServed(ctx context.Context, t *testing.T, s tuwunelhs.Se
 // RT2: --restore-backup N serves the restored database in a fresh path, wiping a plant, while
 // L is untouched; restore.secure leaves RT2's list.
 func TestTuwunelRestoreSecureRT2(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), tuwunelTestLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	w := newRealWorld(ctx, t)
 	sc := w.beforeAndAfterN(ctx, t)
@@ -375,7 +374,7 @@ func TestTuwunelRestoreSecureRT2(t *testing.T) {
 func TestTuwunelEpochSurvivesTheStopRT3(t *testing.T) {
 	for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGKILL} {
 		t.Run(sig.String(), func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), tuwunelTestLimit)
+			ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 			defer cancel()
 			w := newRealWorld(ctx, t)
 			sc := w.beforeAndAfterN(ctx, t)
@@ -395,7 +394,7 @@ func TestTuwunelEpochSurvivesTheStopRT3(t *testing.T) {
 // offline, renamed into place by RS16's renames, and the server on the team's path serves the
 // restored database with the raised epoch.
 func TestTuwunelOfflineRestoreRT4(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), tuwunelTestLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	w := newRealWorld(ctx, t)
 	sc := w.beforeAndAfterN(ctx, t)

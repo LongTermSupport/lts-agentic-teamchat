@@ -264,7 +264,7 @@ func TestCloseEndsABlockedWaitAtOnce(t *testing.T) {
 	select {
 	case err := <-closed:
 		check(t, err)
-	case <-time.After(5 * time.Second):
+	case <-time.After(testwait.Budget):
 		t.Fatal("close waited on a blocked wait")
 	}
 }

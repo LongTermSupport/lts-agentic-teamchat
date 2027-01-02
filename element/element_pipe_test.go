@@ -12,6 +12,8 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-go-kit/stdinread"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 // lockedBuffer is a stderr the run and the test both touch.
@@ -80,7 +82,7 @@ func openPipe(t *testing.T) *os.File {
 // giveUp advances clk past the notice, then to the bound, each once its timer is armed.
 func giveUp(t *testing.T, clk *clock.Fake) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Budget)
 	defer cancel()
 	for _, d := range []time.Duration{stdinread.NoticeAfter, stdinread.PipedGiveUp - stdinread.NoticeAfter} {
 		if err := clk.AwaitDue(ctx, d); err != nil {

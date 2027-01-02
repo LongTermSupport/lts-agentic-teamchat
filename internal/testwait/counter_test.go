@@ -32,7 +32,7 @@ func TestAwaitReturnsAtOnceWhenTheCountIsAlreadyReached(t *testing.T) {
 	c := NewCounter("announce posts")
 	c.Add()
 	c.Add()
-	if !c.Await(t, 2, time.Minute) {
+	if !c.Await(t, 2, Budget) {
 		t.Fatal("a count already at 2 must satisfy a wait for 2")
 	}
 }
@@ -43,7 +43,7 @@ func TestAwaitIsReleasedByAnAddFromAnotherGoroutine(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 		c.Add()
 	}()
-	if !c.Await(t, 1, time.Minute) {
+	if !c.Await(t, 1, Budget) {
 		t.Fatal("an Add from another goroutine must release the wait")
 	}
 }
@@ -67,7 +67,7 @@ func TestWithinIsQuietWhenTheCountIsNotReached(t *testing.T) {
 		t.Fatal("nothing was added, so the count of 1 is not reached")
 	}
 	c.Add()
-	if !c.Within(1, time.Minute) {
+	if !c.Within(1, Budget) {
 		t.Fatal("a count of 1 must satisfy a wait for 1")
 	}
 }
@@ -75,14 +75,14 @@ func TestWithinIsQuietWhenTheCountIsNotReached(t *testing.T) {
 func TestAwaitMayBeCalledFromAnyGoroutine(t *testing.T) {
 	c := NewCounter("announce posts")
 	done := make(chan bool, 1)
-	go func() { done <- c.Await(t, 1, time.Minute) }()
+	go func() { done <- c.Await(t, 1, Budget) }()
 	c.Add()
 	select {
 	case ok := <-done:
 		if !ok {
 			t.Fatal("the wait must be satisfied")
 		}
-	case <-time.After(time.Minute):
+	case <-time.After(Budget):
 		t.Fatal("the wait never returned")
 	}
 }

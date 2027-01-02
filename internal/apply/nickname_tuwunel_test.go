@@ -12,10 +12,11 @@ import (
 	"testing"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/tuwunelhs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 func TestTuwunelAdminSetsADisplayNameWhileUsersMayNot(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), tuwunelTestLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	hs := tuwunelhs.StartWith(ctx, t, server, tuwunelhs.Options{
 		DatabasePath: t.TempDir() + "/db", Extra: "enable_set_displayname = false\n",

@@ -12,6 +12,8 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/reexec"
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 var helpers = reexec.Helpers{
@@ -28,7 +30,7 @@ var helpers = reexec.Helpers{
 func TestMain(m *testing.M) { os.Exit(reexec.Main(leakcheck.Tests(m), helpers)) }
 
 // bound is how long a test waits for a real process or the kernel before it fails.
-const bound = 30 * time.Second
+const bound = testwait.Budget
 
 func TestProcStartTicks(t *testing.T) {
 	a, err := procStat{}.StartTicks(os.Getpid())

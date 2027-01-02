@@ -128,7 +128,7 @@ func (w *world) heldWithin(t *testing.T, g *fakehs.Gate, step string) {
 	t.Helper()
 	select {
 	case <-g.Arrived():
-	case <-testwait.DoneWithin(t, 2*time.Minute):
+	case <-testwait.Done(t):
 		w.failWithReads(t, step)
 	}
 }
@@ -138,7 +138,7 @@ func (w *world) endedWithin(t *testing.T, b builds, step string) {
 	t.Helper()
 	select {
 	case <-b.ends:
-	case <-testwait.DoneWithin(t, 2*time.Minute):
+	case <-testwait.Done(t):
 		w.failWithReads(t, step)
 	}
 }

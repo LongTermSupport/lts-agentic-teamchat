@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 type web struct {
@@ -246,7 +248,7 @@ func TestRestartEndsAHeldSync(t *testing.T) {
 		if err == nil {
 			t.Fatal("a held sync survived a restart with an answer")
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(testwait.Budget):
 		t.Fatal("a restart left a held sync running")
 	}
 }

@@ -9,11 +9,12 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"golang.org/x/sys/unix"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 func TestMain(m *testing.M) { os.Exit(leakcheck.Tests(m).Run()) }
@@ -34,7 +35,7 @@ func event(wd int32, mask uint32, name string) []byte {
 
 // patience bounds a wait for an inotify event the kernel has already queued, so a broken
 // watcher fails the test instead of hanging it; no test sleeps.
-const patience = 10 * time.Second
+const patience = testwait.Budget
 
 func watch(t *testing.T, path string) Watcher {
 	t.Helper()

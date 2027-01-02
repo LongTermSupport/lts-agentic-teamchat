@@ -14,6 +14,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-go-kit/stdinread"
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 // lockedBuffer is a stream the run and the test both touch.
@@ -54,7 +55,7 @@ func silentRun(t *testing.T, getenv func(string) string, args ...string) (term.E
 	got := make(chan term.ExitCode, 1)
 	e := Env{Args: args, Stdin: r, Stdout: out, Stderr: errs, Digest: digest, Getenv: getenv, Clock: clk}
 	go func() { got <- Run(e) }()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Budget)
 	defer cancel()
 	for _, d := range []time.Duration{stdinread.NoticeAfter, stdinread.PipedGiveUp - stdinread.NoticeAfter} {
 		if derr := clk.AwaitDue(ctx, d); derr != nil {

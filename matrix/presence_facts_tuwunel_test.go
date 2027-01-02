@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/tuwunelhs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 // onlineNow is whether the observer reads uid as online; a presence not recorded, or not visible
@@ -32,7 +33,7 @@ func onlineNow(ctx context.Context, t *testing.T, observer *Client, uid string) 
 // "online" as "its link is syncing", so a request that marked it would make a stuck link look
 // present.
 func TestTuwunelOnlyASyncMarksAMemberOnline(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), tuwunelTestLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	hs := startTuwunel(ctx, t)
 	admin := hs.operator(ctx, t)
@@ -76,7 +77,7 @@ func TestTuwunelOnlyASyncMarksAMemberOnline(t *testing.T) {
 // A member sets only its own presence: a PUT naming another account is refused and leaves that
 // account's presence as it was.
 func TestTuwunelAMemberSetsOnlyItsOwnPresence(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), tuwunelTestLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	hs := startTuwunel(ctx, t)
 	admin := hs.operator(ctx, t)
@@ -105,7 +106,7 @@ func TestTuwunelAMemberSetsOnlyItsOwnPresence(t *testing.T) {
 // not synced: presence is not carried across as online, so the tick does not read a seat that
 // stopped as present.
 func TestTuwunelAKillLeavesNoMemberOnline(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 2*tuwunelTestLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	db := filepath.Join(t.TempDir(), "db")
 	hs := tuwunel{tuwunelhs.StartWith(ctx, t, serverName, tuwunelhs.Options{DatabasePath: db})}

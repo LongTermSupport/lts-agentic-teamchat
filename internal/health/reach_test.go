@@ -17,6 +17,7 @@ import (
 	tcclock "github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/host"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/pki"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/tlsterm"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -258,7 +259,7 @@ func TestAnAddressThatHangsIsAProblemAtTheBoundAndDelaysNothingElse(t *testing.T
 	w.bounds = bounds
 	viewed := make(chan struct{})
 	w.viewer.during = func() { close(viewed) }
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	tick := w.tick(t)
 	done := make(chan []Outcome, 1)

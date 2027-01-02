@@ -10,17 +10,15 @@ package view
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/apply"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/tuwunelhs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/reissue"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
-
-const tuwunelTestLimit = 2 * time.Minute
 
 // realServer is a Tuwunel with its admin and coord's account signed in on its seat's device; it
 // gives the admin, a client with no token, and coord's password.
@@ -51,7 +49,7 @@ func realServer(ctx context.Context, t *testing.T) (*matrix.Admin, *matrix.Admin
 }
 
 func TestTuwunelSeatWatch(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), tuwunelTestLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	a, anon, password := realServer(ctx, t)
 	roster := apply.NewRosterFile(alphaID(t))
