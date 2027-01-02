@@ -597,7 +597,8 @@ func sendVerbs() []string {
 // pingNotes are help ping's closed verbs an agent sends, each with the reference it takes, from
 // the protocol's verb table.
 func pingNotes() string {
-	return verbRefNotes("the verbs, and the reference each takes after the verb:", false)
+	return verbRefNotes("the verbs, and the reference each takes after the verb:", false) +
+		"\na commit is proven when it is reached from the default branch, or from the branch named with --branch B"
 }
 
 // unnumberedHumanPost is help thread's and help reply's route for a human's post with no
@@ -606,7 +607,8 @@ const unnumberedHumanPost = "a human's post with no Q<n>: teamchat reply '<id>' 
 
 // answerNotes are help reply's answer verbs, each with the --ref it takes.
 func answerNotes() string {
-	return verbRefNotes("--verb, and the --ref each takes (an answer's is normally the reference of the ping it answers):", true)
+	return verbRefNotes("--verb, and the --ref each takes (an answer's is normally the reference of the ping it answers):", true) +
+		"\na --verb answer carries no text, and stdin is not read: send the reason with teamchat say"
 }
 
 // verbRefNotes is heading, then a line per verb an agent sends that is (or is not) an answer:
