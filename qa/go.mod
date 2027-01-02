@@ -8,7 +8,7 @@ tool (
 )
 
 require (
-	github.com/LongTermSupport/go-qa-ci v0.29.0
+	github.com/LongTermSupport/go-qa-ci v0.30.1
 	github.com/LongTermSupport/lts-agentic-go-kit/qa v0.18.0
 	go.yaml.in/yaml/v3 v3.0.5
 	golang.org/x/tools v0.52.0

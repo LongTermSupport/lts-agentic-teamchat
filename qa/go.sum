@@ -1,5 +1,5 @@
-github.com/LongTermSupport/go-qa-ci v0.29.0 h1:OS3uY3WzFQoRudZs2FWvL312S3lCJLeOb0hj0sBYFfc=
-github.com/LongTermSupport/go-qa-ci v0.29.0/go.mod h1:sVPOGZMqYI0D7rPxKBetdHGQq6GpCCIU679Dz7UeKJ0=
+github.com/LongTermSupport/go-qa-ci v0.30.1 h1:sVRYZn2vorPnjp1P6TrO8UdZrx5Lw4o78h32EYg+HhM=
+github.com/LongTermSupport/go-qa-ci v0.30.1/go.mod h1:sVPOGZMqYI0D7rPxKBetdHGQq6GpCCIU679Dz7UeKJ0=
 github.com/LongTermSupport/lts-agentic-go-kit/qa v0.18.0 h1:0a52Tof49OXjOo/U7GAJO823/Zl58/XU/66NHf14+ms=
 github.com/LongTermSupport/lts-agentic-go-kit/qa v0.18.0/go.mod h1:eHXScQYdrwJ5nNLBEtH/8IpEl2f1kEsIxfdllKtAVTA=
 github.com/go-quicktest/qt v1.102.0 h1:HSQxCeh5YZH3EL3W39ixjtyaEhcWSXQHtHnMBzSs474=
