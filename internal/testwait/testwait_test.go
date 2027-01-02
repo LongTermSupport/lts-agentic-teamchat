@@ -19,6 +19,12 @@ func TestDoneWithinClosesWhenTheBudgetRunsOut(t *testing.T) {
 
 // Window delivers once its span has run out, and not before.
 func TestWindowDeliversAfterItsSpan(t *testing.T) {
+	long := testwait.Window(time.Hour)
+	select {
+	case <-long:
+		t.Fatal("the window ran out at once")
+	default:
+	}
 	start := testwait.Window(time.Millisecond)
 	select {
 	case <-start:

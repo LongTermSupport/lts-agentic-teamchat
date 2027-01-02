@@ -43,7 +43,7 @@ func TestAClockWaitIsReleasedByTheTimerItNames(t *testing.T) {
 	clk := clock.NewFake(time.Hour, startMS)
 	stop := clk.AfterFunc(time.Second, func() {})
 	defer stop()
-	if err := awaitDueWithin(clk, 10*testwait.Budget, time.Second, ""); err != nil {
+	if err := awaitDueWithin(clk, testwait.Budget, time.Second, ""); err != nil {
 		t.Fatalf("a wait whose timer is armed failed: %v", err)
 	}
 }

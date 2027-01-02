@@ -597,7 +597,7 @@ func TestARequestWithNoDeadlineInReachIsNoWait(t *testing.T) {
 // A request that finishes during the wait ends it before the bound, which is what makes it a wait
 // and not a sleep.
 func TestARequestThatFinishesDuringTheWaitEndsItEarly(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*testwait.Budget)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Budget)
 	defer cancel()
 	now := func() time.Duration { return heldNow }
 	polls := 0

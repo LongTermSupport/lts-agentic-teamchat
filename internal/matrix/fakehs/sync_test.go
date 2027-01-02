@@ -118,7 +118,7 @@ func TestHeldSyncEndsWhenTheCallerGoes(t *testing.T) {
 	done := make(chan reply, 1)
 	go func() {
 		status, body := tm.s.Handle(ctx, "GET", "/_matrix/client/v3/sync",
-			url.Values{"since": {since}, "timeout": {"30000"}, "filter": {filter}}, nil, tm.tok[tm.agent])
+			url.Values{"since": {since}, "timeout": {strconv.FormatInt((2 * testwait.Budget).Milliseconds(), 10)}, "filter": {filter}}, nil, tm.tok[tm.agent])
 		done <- reply{status, body}
 	}()
 	cancel()

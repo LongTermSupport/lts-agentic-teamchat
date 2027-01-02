@@ -30,11 +30,13 @@ short although the code is right (issue 135).
 Not flagged: a sub-second duration, which is the cadence of a poll or the window of a check that
 something has not happened.
 
-Not caught: a budget held in a variable or a parameter; one a production package declares and a
-test reaches through a function there.
+Not caught: a budget held in a variable, or computed from a parameter before it reaches the
+wait; one handed to Timer.Reset, context.WithDeadline or a function literal; one a production
+package declares and a test reaches through a function there.
 
 How to fix: wait on testwait.Done(t), or bound a context by testwait.Budget. A span that is
-meant to run out (a watch for what must not happen, a hold) is testwait.Window.`,
+meant to run out (a watch for what must not happen, a hold, a sleep) is a receive from
+testwait.Window.`,
 	Run:        perPass(runTestWaitShort),
 	ResultType: noResultType,
 }
