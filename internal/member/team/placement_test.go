@@ -21,8 +21,9 @@ func TestPartWrittenNamesHowMuchWasWrittenAndWrapsTheRefusal(t *testing.T) {
 	}
 }
 
-// Own questions content places a question with its body, a thread post with its form, and nothing
-// for a link-back, content that does not decode, or content that is not a questions post.
+// Own questions content places a question with its body, a thread post with its form and a
+// top-level link as a reply, and nothing for a link in a thread, content that does not decode, or
+// content that is not a questions post.
 func TestPlacementOfPlacesAQuestionAndAThreadPostAndNothingElse(t *testing.T) {
 	ev := "$" + strings.Repeat("p", 43)
 	thread := func(inner string) string {
@@ -46,6 +47,11 @@ func TestPlacementOfPlacesAQuestionAndAThreadPostAndNothingElse(t *testing.T) {
 	if dc, reason := proto.DecodeContent(v, proto.QuestionKeys); reason != "" || dc.Key != proto.KeyThread || dc.Thread.Link != ev {
 		t.Fatalf("the link-back does not decode as one: %+v, reason %q", dc, reason)
 	}
+	// A top-level link answers the post it replies to, so it places as a plain reply to it.
+	ln, ok := PlacementOf("t3", json.RawMessage(linkBack))
+	if !ok || ln.Txn != "t3" || ln.Question != nil || ln.Thread == nil || *ln.Thread != (proto.PlacedThread{ReplyTo: ev}) {
+		t.Errorf("a top-level link: got %+v, %v", ln, ok)
+	}
 	// A question whose number is not a number is refused by the decode, not by the placement.
 	notNumber := `{"body":"Q3 Which?","teamchat.question":{"v":1,"n":"three"}}`
 	v, err = proto.Parse(json.RawMessage(notNumber))
@@ -58,7 +64,6 @@ func TestPlacementOfPlacesAQuestionAndAThreadPostAndNothingElse(t *testing.T) {
 	for name, content := range map[string]string{
 		"not json":               `not json`,
 		"does not decode":        notNumber,
-		"a link-back":            linkBack,
 		"a link in a thread":     thread(`{"v":1,"n":3,"link":"` + ev + `"}`),
 		"not a questions post":   `{"body":"hi","teamchat.text":{"v":1}}`,
 		"neither question nor t": `{"body":"hi"}`,

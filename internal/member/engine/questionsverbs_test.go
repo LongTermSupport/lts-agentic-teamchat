@@ -437,6 +437,33 @@ func TestReplyToATopLevelPostWithQuestionNamesPostsOnlyLinks(t *testing.T) {
 	}
 }
 
+// A reply to a post that no question holds is that post's answer (issue 32): `questions` lists
+// it before the reply and not after.
+func TestReplyTakesTheAnsweredPostOffTheUnattachedList(t *testing.T) {
+	w := newWorld(t, state.DeliverySocket)
+	ops := tid(t, "ops")
+	f := w.coordinating(ops, qHumanTopEv)
+	countQuestion(t, f, ops, evID(qOwnEv), agent(ops, 1), startWall)
+	humanPost(t, f, ops, evID(qHumanTopEv), "cheers", "", startWall+1)
+	listed := func() []records.Unattached {
+		t.Helper()
+		l := w.q(wire.OpQuestions, wire.QuestionsArgs{}, nil)
+		if l.d.Error != nil {
+			t.Fatalf("questions = %v", l.d.Error)
+		}
+		return recordsOf[records.Unattached](l)
+	}
+	if got := listed(); len(got) != 1 || got[0].ID != evID(qHumanTopEv) {
+		t.Fatalf("unattached before the reply = %+v", got)
+	}
+	if a := w.reply(wire.ReplyArgs{ID: evID(qHumanTopEv)}, new("Q1")); a.d.Error != nil {
+		t.Fatalf("reply = %v", a.d.Error)
+	}
+	if got := listed(); len(got) != 0 {
+		t.Errorf("unattached after the reply = %+v, want none", got)
+	}
+}
+
 // Under a human's top-level post nothing else is posted: free text, names with words, a question
 // that is not kept and a question twice are each refused before anything is sent, and the
 // refusal names the route.

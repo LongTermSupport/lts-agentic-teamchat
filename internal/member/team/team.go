@@ -487,7 +487,8 @@ type Placement struct {
 }
 
 // PlacementOf is the placement of an own questions content sent as txn (QX3), false for one
-// that places nothing (a link-back, a retitle, or content that does not decode).
+// that places nothing (a link in a thread, a retitle, or content that does not decode). A
+// top-level link places as a plain reply to the post it answers.
 func PlacementOf(txn string, content json.RawMessage) (Placement, bool) {
 	v, err := proto.Parse(content)
 	if err != nil {
@@ -503,6 +504,8 @@ func PlacementOf(txn string, content json.RawMessage) (Placement, bool) {
 	case dc.Key == proto.KeyThread && dc.Thread.Link == "":
 		th := proto.PlacedThread{N: dc.Thread.N, Close: dc.Thread.Close, Reopen: dc.Thread.Reopen, ReplyTo: dc.Relation.InReplyTo}
 		return Placement{Txn: txn, Thread: &th}, true
+	case dc.Key == proto.KeyThread && dc.Relation.Kind != proto.RelThread:
+		return Placement{Txn: txn, Thread: &proto.PlacedThread{ReplyTo: dc.Relation.InReplyTo}}, true
 	}
 	return Placement{}, false
 }
