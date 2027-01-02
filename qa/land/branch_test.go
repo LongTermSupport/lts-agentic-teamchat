@@ -111,6 +111,13 @@ func TestTheBranchPushDoesNotMoveAnExistingBranchOfARealRemote(t *testing.T) {
 		t.Setenv(who+"_NAME", "test")
 		t.Setenv(who+"_EMAIL", "test@example.test")
 	}
+	// A git hook hands its children its own repository in these; Setenv puts them back.
+	for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_INDEX_FILE"} {
+		t.Setenv(name, "")
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
+	}
 	t.Chdir(t.TempDir())
 	remote := t.TempDir()
 	git := func(args ...string) string {
