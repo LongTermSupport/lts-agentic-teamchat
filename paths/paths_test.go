@@ -2,6 +2,7 @@ package paths
 
 import (
 	"errors"
+	"path"
 	"strings"
 	"testing"
 
@@ -542,4 +543,26 @@ func mustRun(t *testing.T) RunID {
 		t.Fatal(err)
 	}
 	return r
+}
+
+// A seat move's record names a team as either of its two ends, and no team whose id only begins
+// or ends like it.
+func TestSeatMoveNames(t *testing.T) {
+	ops, dev, alike := mustTeam(t, "ops"), mustTeam(t, "dev"), mustTeam(t, "ops-2")
+	const handle = "repo.1+site.type"
+	for name, want := range map[string]bool{
+		path.Base(SeatMove(ops, dev, handle)):   true,
+		path.Base(SeatMove(dev, ops, handle)):   true,
+		path.Base(SeatMove(dev, alike, handle)): false,
+		path.Base(SeatMove(alike, dev, handle)): false,
+		"ops":                                   false,
+		"":                                      false,
+	} {
+		if got := SeatMoveNames(ops, name); got != want {
+			t.Errorf("SeatMoveNames(ops, %q) = %v", name, got)
+		}
+	}
+	if path.Dir(SeatMove(ops, dev, handle)) != SeatMoveDir {
+		t.Errorf("a record is not in %s", SeatMoveDir)
+	}
 }

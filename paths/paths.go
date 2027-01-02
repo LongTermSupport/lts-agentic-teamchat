@@ -291,12 +291,21 @@ func HomeserverPrivateState(t TeamID) string {
 	return HomeserverPrivateStateRoot + "/" + t.text()
 }
 
-// seatMoveDir holds the record of each seat move; no team id starts with an underscore.
-const seatMoveDir = AdminStateRoot + "/_moves"
+// SeatMoveDir holds the record of each seat move; no team id starts with an underscore.
+const SeatMoveDir = AdminStateRoot + "/_moves"
 
 // SeatMove is root's record of the move of a seat, a member handle, from one team to another.
 func SeatMove(from, to TeamID, handle string) string {
-	return seatMoveDir + "/" + from.text() + "." + to.text() + "." + handle + ".json"
+	return SeatMoveDir + "/" + from.text() + "." + to.text() + "." + handle + ".json"
+}
+
+// SeatMoveNames is whether the file of SeatMoveDir called name records a move from or to t. A
+// team id holds no dot, so a name's first two parts are its two teams.
+func SeatMoveNames(t TeamID, name string) bool {
+	team := t.text()
+	from, rest, _ := strings.Cut(name, ".")
+	to, _, moved := strings.Cut(rest, ".")
+	return moved && (from == team || to == team)
 }
 
 // AdminState is the team's root-only records.

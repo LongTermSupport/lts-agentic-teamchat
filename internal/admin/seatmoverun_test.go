@@ -431,3 +431,12 @@ func TestSeatMovePreviewAsksNoReturnOfAnEnrolledSeat(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+// The help says what a run again does: it goes on, and finishes only when it can.
+func TestSeatMoveHelpPromisesNoFinish(t *testing.T) {
+	for _, phrase := range []string{"gone on with by running it again", "finishes it or says why it"} {
+		if !strings.Contains(seatMoveHelp, phrase) {
+			t.Errorf("the help has no %q: %q", phrase, seatMoveHelp)
+		}
+	}
+}

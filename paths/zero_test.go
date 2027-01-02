@@ -60,6 +60,7 @@ func zeroDerivations() map[string]func() string {
 		"HomeserverPrivateState": func() string { return HomeserverPrivateState(team) },
 		"AdminState":             func() string { return AdminState(team) },
 		"SeatMove":               func() string { return SeatMove(team, team, "repo.1+site.type") },
+		"SeatMoveNames":          func() string { return strconv.FormatBool(SeatMoveNames(team, "")) },
 		"ServerConfig":           func() string { return ServerConfig(team) },
 		"TeamDeclaration":        func() string { return TeamDeclaration(team) },
 		"RestoreBlock":           func() string { return RestoreBlock(team) },

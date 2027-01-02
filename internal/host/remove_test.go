@@ -284,6 +284,59 @@ func TestRemovePurge(t *testing.T) {
 	}
 }
 
+// A seat move's record is about the two teams it names. A purge ends a team, so no record naming
+// it may be read against a team made again under that id: they go, whichever end it is. Other
+// teams' records stay, and a plain remove keeps them all.
+func TestPurgeRemovesTheSeatMoveRecordsNamingTheTeam(t *testing.T) {
+	team, other, third, alike := ops(t), mustTeam(t, "dev"), mustTeam(t, "web"), mustTeam(t, "ops-2")
+	const handle = "thing.1+desk.podman"
+	gone := []string{paths.SeatMove(team, other, handle), paths.SeatMove(other, team, handle)}
+	kept := []string{paths.SeatMove(other, third, handle), paths.SeatMove(alike, third, handle)}
+	w := purgeable(t)
+	mkdirAllOrFail(t, w.at(paths.SeatMoveDir))
+	for _, p := range slices.Concat(gone, kept) {
+		w.write(p, "{}")
+	}
+	if _, err := remove(t, w, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range slices.Concat(gone, kept) {
+		if !w.exists(p) {
+			t.Errorf("a plain remove took %s", p)
+		}
+	}
+	lines, err := remove(t, w, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(lines, "seat move records removed") {
+		t.Errorf("lines %q", lines)
+	}
+	for _, p := range gone {
+		if w.exists(p) {
+			t.Errorf("%s is still there", p)
+		}
+	}
+	for _, p := range kept {
+		if !w.exists(p) {
+			t.Errorf("%s was removed", p)
+		}
+	}
+}
+
+// A record that cannot be looked for stops the purge before root state goes, so the next purge
+// finishes it.
+func TestPurgeStopsWhenTheSeatMoveRecordsCannotBeRead(t *testing.T) {
+	w := purgeable(t)
+	w.write(paths.SeatMoveDir, "not a directory")
+	if _, err := remove(t, w, true); err == nil {
+		t.Fatal("the purge went on")
+	}
+	if !w.exists(paths.AdminState(ops(t))) {
+		t.Error("root state was removed")
+	}
+}
+
 // HS14, n2d-H16: a purge after a plain remove still purges, the homeserver's state included,
 // though the drop-in went with the plain remove; one with no state reports only what it removed.
 func TestPurgeAfterRemove(t *testing.T) {

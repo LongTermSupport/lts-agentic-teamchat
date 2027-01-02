@@ -23,8 +23,8 @@ const (
 const seatMoveHelp = `usage: teamchat-admin seat move --from T --to U --handle H [--dry-run]
 Run by root. Moves the seat from team T to team U: it leaves T, then joins U, and the answer
 holds its new credential, which teamchat seat place-issued reads on stdin where the session
-runs. A move stopped part way is finished by running it again. --dry-run lists the steps and
-changes nothing.
+runs. A move stopped part way is gone on with by running it again, which finishes it or says why it
+cannot. --dry-run lists the steps and changes nothing.
 `
 
 // appliedTeam is what a dry run reads of one applied team.

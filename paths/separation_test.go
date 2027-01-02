@@ -147,7 +147,7 @@ func constNames() map[string][]string {
 		"OwnerGroupFile": OwnerGroupFile, "ServerDir": ServerDir, "ServerPinFile": ServerPinFile,
 		"HostKitRoot": HostKitRoot, "HostKitCurrent": HostKitCurrent().String(),
 		"HomeserverStateRoot": HomeserverStateRoot, "HomeserverPrivateStateRoot": HomeserverPrivateStateRoot,
-		"AdminStateRoot": AdminStateRoot, "AdminLXCDir": AdminLXCDir, "LXCStartedFile": LXCStartedFile, "LXCRunningFile": LXCRunningFile, "CtlStateRoot": CtlStateRoot, "TLSStateRoot": TLSStateRoot,
+		"AdminStateRoot": AdminStateRoot, "AdminLXCDir": AdminLXCDir, "SeatMoveDir": SeatMoveDir, "LXCStartedFile": LXCStartedFile, "LXCRunningFile": LXCRunningFile, "CtlStateRoot": CtlStateRoot, "TLSStateRoot": TLSStateRoot,
 		"RestoreProofFile": RestoreProofFile, "StatusRoot": StatusRoot, "StatusInstalledFile": StatusInstalledFile, "FailoverArmedFile": FailoverArmedFile, "LXCRecordDir": LXCRecordDir, "LXCSetStatusFile": LXCSetStatusFile,
 		"AdminRunDir": AdminRunDir, "ServerUnitTemplate": ServerUnitTemplate, "TLSUnitTemplate": TLSUnitTemplate,
 		"FenceUnitTemplate": FenceUnitTemplate, "ServerStateDirectory": ServerStateDirectory,
@@ -465,7 +465,7 @@ func poolDerived(t *testing.T, team TeamID) map[string]string {
 // inbox socket's environment and shape check (its path is sampled as InboxSocket). (A kit's text is sampled as HostKitDir, HostKitCurrent and CCYKitDir.)
 func notName(ident string) bool {
 	_, method, ok := strings.Cut(ident, ".")
-	return strings.HasPrefix(ident, "Parse") || ident == "IsClaimName" || ident == "IsInboxSocket" || ident == "InboxEnvOf" || ident == "CheckoutKeyOf" || strings.HasPrefix(ident, "Valid") || ident == "MaxLXCSeat" || ident == "MaxConnectionsPerSource" || ident == "ErrInvalid" ||
+	return strings.HasPrefix(ident, "Parse") || ident == "IsClaimName" || ident == "IsInboxSocket" || ident == "SeatMoveNames" || ident == "InboxEnvOf" || ident == "CheckoutKeyOf" || strings.HasPrefix(ident, "Valid") || ident == "MaxLXCSeat" || ident == "MaxConnectionsPerSource" || ident == "ErrInvalid" ||
 		ok && slices.Contains([]string{"String", "MarshalText", "UnmarshalText", "Int", "MarshalJSON", "UnmarshalJSON"}, method)
 }
 
