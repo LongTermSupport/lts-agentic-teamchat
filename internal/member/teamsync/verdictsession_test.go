@@ -1,6 +1,7 @@
 package teamsync
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
@@ -21,7 +23,7 @@ const (
 	probeNoTimerWithin = 3 * time.Second
 	// probeSessionEndWithin is how long the probe waits for the session's end to show in the
 	// health: far below the world's watchdog, so a session that never ends fails by name.
-	probeSessionEndWithin = 2 * time.Minute
+	probeSessionEndWithin = testwait.Budget
 )
 
 // awaitSessionError waits, for at most probeSessionEndWithin, until a health with a session error
@@ -32,6 +34,21 @@ func (w *world) awaitSessionError(t *testing.T) {
 	if err := sessionErrorWithin(over, w.eng.healths, w.eng.healthed, w.log.String); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// awaitNoVerdictsTimer waits out probeNoTimerWithin for a verdicts timer and answers the error
+// of the wait: nil says a timer was armed.
+func awaitNoVerdictsTimer(clk *clock.Fake) error {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		select {
+		case <-testwait.Window(probeNoTimerWithin):
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	return clk.AwaitDueFrom(ctx, verdictLook, "verdicts")
 }
 
 // teamLogShown is how many of the team's last log lines the failure of the wait names.
@@ -213,7 +230,7 @@ func TestTheLooksOfTheVerdictLoopCarryOnIntoTheNextSession(t *testing.T) {
 	// The end is read from the health first, so the look below is at a state that stays: the
 	// session is over and the next one's timer is there or it is not.
 	w.awaitSessionError(t)
-	if err := awaitDueWithin(w.clk, probeNoTimerWithin, verdictLook, "verdicts"); err != nil {
+	if err := awaitDueWithin(w.clk, testwait.Budget, verdictLook, "verdicts"); err != nil {
 		t.Fatalf("the looks across the session's end left no verdicts timer to look at: %v", err)
 	}
 }
@@ -241,7 +258,7 @@ func TestAVerdictsTimerAfterTheSessionEndedIsArmedOnlyOnceTheBackoffHasElapsed(t
 		}
 	}
 	w.crossTheHeldDeadline(t, g)
-	if err := awaitDueWithin(w.clk, probeNoTimerWithin, verdictLook, "verdicts"); err == nil {
+	if err := awaitNoVerdictsTimer(w.clk); err == nil {
 		t.Fatal("a verdicts timer was armed after the session ended, before the backoff had elapsed")
 	}
 	w.moveThroughTheBackoff()

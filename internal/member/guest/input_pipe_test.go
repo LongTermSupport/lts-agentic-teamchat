@@ -13,6 +13,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-go-kit/stdinread"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 // lockedBuffer is a stderr the op and the test both touch.
@@ -62,7 +63,7 @@ func newSilentInput(t *testing.T) silentInput {
 // giveUp advances the fake past the notice, then to the bound, each once its timer is armed.
 func (s silentInput) giveUp(t *testing.T) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Budget)
 	defer cancel()
 	for _, d := range []time.Duration{stdinread.NoticeAfter, stdinread.PipedGiveUp - stdinread.NoticeAfter} {
 		if err := s.clk.AwaitDue(ctx, d); err != nil {

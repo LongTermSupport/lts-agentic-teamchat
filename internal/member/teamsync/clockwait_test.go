@@ -15,6 +15,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 // A wait for a timer nobody armed fails inside its bound and says which wait it was and the due time it
@@ -42,7 +43,7 @@ func TestAClockWaitIsReleasedByTheTimerItNames(t *testing.T) {
 	clk := clock.NewFake(time.Hour, startMS)
 	stop := clk.AfterFunc(time.Second, func() {})
 	defer stop()
-	if err := awaitDueWithin(clk, 10*time.Second, time.Second, ""); err != nil {
+	if err := awaitDueWithin(clk, 10*testwait.Budget, time.Second, ""); err != nil {
 		t.Fatalf("a wait whose timer is armed failed: %v", err)
 	}
 }

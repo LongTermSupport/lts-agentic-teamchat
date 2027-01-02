@@ -52,7 +52,7 @@ func (w *world) verdictWords() []string {
 // verdictsLand waits, with the clock still, for n verdict events to be in the meta room.
 func (w *world) verdictsLand(t *testing.T, n int) []string {
 	t.Helper()
-	over := testwait.DoneWithin(t, 10*announceAnswer)
+	over := testwait.Done(t)
 	for {
 		if got := w.verdictWords(); len(got) >= n {
 			return got

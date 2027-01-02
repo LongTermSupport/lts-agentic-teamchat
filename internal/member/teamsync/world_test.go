@@ -32,7 +32,7 @@ import (
 // testBudget is how long one test of this package may run before the watchdog of newWorld ends
 // the run: the longest test takes seconds, and a loaded arm64 runner under the race detector a
 // few times that.
-const testBudget = 5 * time.Minute
+const testBudget = 2 * testwait.Budget
 
 // watchdogReport is what the watchdog ends a hung run with: the test and its budget, the cpus the run
 // had and the host's load (or why it could not be read), and the stack of every goroutine, so the

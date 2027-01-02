@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"testing"
 	"time"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 // A test that waits for a request the code under test makes needs the server to say so when it
@@ -36,7 +38,7 @@ func TestOnRequestIsCalledWithEachRecordedRequest(t *testing.T) {
 		if got := s.Requests(); len(got) != 1 {
 			t.Fatalf("the request was not recorded before the callback: %+v", got)
 		}
-	case <-time.After(time.Minute):
+	case <-time.After(testwait.Budget):
 		t.Fatal("OnRequest was never called")
 	}
 }

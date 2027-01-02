@@ -22,6 +22,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/rooms"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testfiles"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
@@ -38,7 +39,7 @@ const (
 	// mySeat is me's seat, the handle's <seat>.
 	mySeat = "2"
 	// settle bounds a wait for a real process's work: a sync, an end, a notice.
-	settle = 30 * time.Second
+	settle = testwait.Budget
 )
 
 var accounts = []string{alice, coord, me, peer}

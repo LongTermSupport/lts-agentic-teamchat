@@ -24,6 +24,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/kit"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/lock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/client"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
@@ -279,7 +280,7 @@ func (l *link) request(t *testing.T) sent {
 			t.Fatalf("%v: %v", req, err)
 		}
 		return sent{req: req, args: args}
-	case <-time.After(10 * time.Second):
+	case <-time.After(testwait.Budget):
 		t.Fatal("no request")
 	}
 	return sent{}

@@ -46,7 +46,7 @@ func TestAKeeperDeadBeforeTheWatchReadsIsSeen(t *testing.T) {
 	check(t, err)
 	select {
 	case <-w.Exited():
-	case <-time.After(10 * time.Second):
+	case <-time.After(testwait.Budget):
 		t.Error("the watch never saw a keeper that died before it read")
 	}
 	check(t, w.Close())

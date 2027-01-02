@@ -10,6 +10,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/team"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/wire"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/state"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
@@ -130,7 +131,7 @@ func TestATeamThatLearnsItIsAMailAccountBesideAnotherIsTakenDownAlone(t *testing
 	}
 	select {
 	case <-stopped:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testwait.Budget):
 		t.Fatal("the learner's team goroutine was not stopped")
 	}
 	// A request that names the taken-down learner is refused with the one-team reason, as a mail

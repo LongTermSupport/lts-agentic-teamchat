@@ -16,6 +16,7 @@ import (
 	tcclock "github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/teamlock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/status"
@@ -209,7 +210,7 @@ func (g *guests) Probe(_ context.Context, _ paths.TeamID, handle string) (GuestP
 		g.mu.Unlock()
 		select {
 		case <-g.together:
-		case <-time.After(10 * time.Second):
+		case <-time.After(testwait.Budget):
 			return GuestProbe{}, errors.New("the probes ran one at a time")
 		}
 	}

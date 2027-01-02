@@ -13,6 +13,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-go-kit/stdinread"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/member/exits"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 // lockedBuffer is a stderr Place and the test both touch.
@@ -55,7 +56,7 @@ func TestAnIssuedSeatThatNeverComesIsRefusedNamingTheBound(t *testing.T) {
 		_, perr := Place(context.Background(), w.deps, r)
 		got <- perr
 	}()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Budget)
 	defer cancel()
 	for _, d := range []time.Duration{stdinread.NoticeAfter, stdinread.PipedGiveUp - stdinread.NoticeAfter} {
 		if derr := clk.AwaitDue(ctx, d); derr != nil {

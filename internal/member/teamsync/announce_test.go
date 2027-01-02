@@ -57,7 +57,7 @@ const (
 	announceRetryWait = time.Second
 	// announceWithin is how long the wait for a post may last: far past the work of the post, and
 	// below the watchdog of the world, so a post that never comes fails the test by name.
-	announceWithin = 2 * time.Minute
+	announceWithin = testwait.Budget
 )
 
 // announceLanded is whether n announces are in the meta room within announceAnswer: a request the
@@ -66,7 +66,7 @@ const (
 // the client's retry, which waits on the fake clock (issue 104).
 func (w *world) announceLanded(t *testing.T, n int) bool {
 	t.Helper()
-	over := testwait.DoneWithin(t, announceAnswer)
+	over := testwait.Window(announceAnswer)
 	for {
 		if len(w.announces()) >= n {
 			return true

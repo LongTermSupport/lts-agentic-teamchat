@@ -6,9 +6,18 @@ import (
 	"time"
 )
 
+// Budget stands in for the longest a wait may last.
+const Budget = 5 * time.Minute
+
 // Done stands in for the bounded channel.
 func Done(tb testing.TB) <-chan struct{} {
 	tb.Helper()
+	return nil
+}
+
+// Window stands in for the span that is meant to run out.
+func Window(d time.Duration) <-chan time.Time {
+	_ = d
 	return nil
 }
 

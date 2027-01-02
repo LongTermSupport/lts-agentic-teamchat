@@ -8,10 +8,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/stdinread"
 	"github.com/LongTermSupport/lts-agentic-go-kit/term"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/member/cli"
 )
 
@@ -62,7 +62,7 @@ func TestAPayloadThatHasNotEndedIsSaidThenRead(t *testing.T) {
 	e := cli.Env{Stdin: r, Stdout: w, Stderr: stderr, Digest: digest, Getenv: func(k string) string { return w.env[k] }}
 	exit := make(chan term.ExitCode, 1)
 	go func() { exit <- run(e, inv, w.deps()) }()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), testwait.Budget)
 	defer cancel()
 	if err := w.clk.AwaitDue(ctx, stdinread.NoticeAfter); err != nil {
 		t.Fatal(err)

@@ -12,6 +12,7 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/fakehs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 // Plan 00035 Task 3.1: the looks of a test move the fake clock, and a request of the team's
@@ -596,7 +597,7 @@ func TestARequestWithNoDeadlineInReachIsNoWait(t *testing.T) {
 // A request that finishes during the wait ends it before the bound, which is what makes it a wait
 // and not a sleep.
 func TestARequestThatFinishesDuringTheWaitEndsItEarly(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*testwait.Budget)
 	defer cancel()
 	now := func() time.Duration { return heldNow }
 	polls := 0

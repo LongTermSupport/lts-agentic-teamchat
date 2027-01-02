@@ -21,6 +21,8 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/execx"
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/testconn"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 const busConfig = `<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
@@ -215,7 +217,7 @@ func TestSystemdOverARealBus(t *testing.T) {
 	bus := scratchBus(t.Context(), t)
 	unit := testUnit(t)
 	f := exportSystemd(t, bus.address, unit)
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 
 	lost := make(chan struct{}, 4)

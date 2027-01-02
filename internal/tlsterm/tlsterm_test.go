@@ -18,6 +18,7 @@ import (
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/leakcheck"
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/testconn"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/pki"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 // fixedNow is the instant the fake clock reads, and the client's view of the time: a leaf made
@@ -155,7 +156,7 @@ func echo(t *testing.T, c net.Conn, text string) {
 
 // closeWait bounds every wait for the server to close a connection: a close that never comes
 // fails its test, rather than hanging the package until its alarm.
-const closeWait = 30 * time.Second
+const closeWait = testwait.Budget
 
 // closed is whether the next read of c ends in EOF or a reset within closeWait: the server
 // closed it.

@@ -22,6 +22,13 @@ func Done(tb testing.TB) <-chan struct{} {
 	return DoneWithin(tb, Budget)
 }
 
+// Window delivers once d has passed. It is for a span that is meant to run out: how long a test
+// watches for something that must not happen, or holds something back. A wait for something
+// that must happen takes Done.
+func Window(d time.Duration) <-chan time.Time {
+	return time.After(d)
+}
+
 // DoneWithin is Done with a budget of d.
 func DoneWithin(tb testing.TB, d time.Duration) <-chan struct{} {
 	tb.Helper()
