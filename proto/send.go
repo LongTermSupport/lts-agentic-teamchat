@@ -828,13 +828,32 @@ func formattedAfter(content Value, tail string) Value {
 	for _, m := range content.Members() {
 		members = append(members, m)
 		if m.Key == "body" {
-			members = append(members, M(keyFormat, Str(richtext.Format)), M(keyFormattedBody, Str(richtext.HTML(m.Val.Str())+tail)))
+			members = append(members, M(keyFormat, Str(richtext.Format)), M(keyFormattedBody, Str(drawn(content, m.Val.Str())+tail)))
 		}
 	}
 	if with := Obj(members...); with.Size() <= MaxContent {
 		return with
 	}
 	return content
+}
+
+// drawn is body as HTML. Each section of a question is drawn as a document of its own, so a
+// list, quote, fence or table ending one takes in neither the next section nor the options'
+// numbering.
+func drawn(content Value, body string) string {
+	if _, question := content.Get(KeyQuestion); !question {
+		return richtext.HTML(body)
+	}
+	lines := strings.Split(body, "\n")
+	var out strings.Builder
+	start := 0
+	for i := 1; i <= len(lines); i++ {
+		if i == len(lines) || sectionOf(lines[i]) != "" {
+			out.WriteString(richtext.HTML(strings.Join(lines[start:i], "\n")))
+			start = i
+		}
+	}
+	return out.String()
 }
 
 // kitted is a typed object of these members with this kit's `kit` last (A 7.1, C7 of Plan

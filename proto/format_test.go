@@ -60,7 +60,9 @@ func TestComposeFormatsWhatPeopleRead(t *testing.T) {
 
 	c := composer(t, coordID)
 	out = mustSend(t)(c.Question(QuestionPost{Text: goodQuestion, AskedBy: []string{workerID}}))
-	formattedPilled(t, "question", out.Content, "Q1 "+goodQuestion)
+	if got, want := at(t, out.Content, keyFormattedBody).Str(), drawn(out.Content, "Q1 "+goodQuestion)+alicePill; got != want {
+		t.Errorf("question: formatted_body %q, want %q", got, want)
+	}
 	if v := receive(t, out, coordID, coordID); v.Outcome != Index {
 		t.Errorf("a formatted question is not indexed: %v %q", v.Outcome, v.Reason)
 	}
