@@ -61,7 +61,7 @@ LOW
   the rest (an availability attack on the provider account the seats share).
 - **L4** The roster rooms are named mail-in and mail-out; a channel-neutral name per adapter class
   keeps mail from becoming a concept of the chat server, in line with Q165. Naming only.
-- **L5** The hosted provider that stays MX (answer 1) can read all mail: state it for the owner.
+- **L5** The mail route's provider can read all mail: state it for the owner.
 
 Owner rules: Q165 met by the design (the import-ban detector is hygiene; the real guard is the bus
 host's egress rule, which belongs to the infrastructure side and which the plan does not verify:
