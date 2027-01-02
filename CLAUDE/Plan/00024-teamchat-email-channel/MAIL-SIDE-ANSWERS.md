@@ -1,7 +1,7 @@
 # Mail-side answers
 
-Part of [Plan 00024](PLAN.md). The mail side answered [MAIL-SIDE-QUESTIONS.md](MAIL-SIDE-QUESTIONS.md).
-The answers are kept outside this repository; what they ask of the design is below.
+Part of [Plan 00024](PLAN.md); the questions are in [MAIL-SIDE-QUESTIONS.md](MAIL-SIDE-QUESTIONS.md).
+The mail side answered the questions; what follows is what the answers ask of the design.
 
 ## What this changes in the design
 
