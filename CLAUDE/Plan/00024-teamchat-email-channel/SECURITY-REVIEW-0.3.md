@@ -5,8 +5,8 @@ the injection defence and the mail-side answers (the plan's scaffold and decisio
 included). Nothing was run. It was made by a reviewer of **the same agent family as the plan's
 authors**, so it is an additional review and **does not satisfy Decision 4**, which asks for
 another family. Task 0.3 stays open until a review by another family is filed here. The reviewer's
-two messages are filed below as sent (seat names left out), and each finding is answered in the
-last section.
+two messages are filed below with seat names left out and small later edits; # numbers are the
+question numbers in MAIL-SIDE-QUESTIONS.md. Each finding is answered in the last section.
 
 **Verdict: not ready to build; 2 high, 4 medium, 5 low.**
 
@@ -74,7 +74,7 @@ key; every sender marked unverified whatever the headers; the pattern order with
 guard; scrub before send; the sender's own check not counted in the containment.
 
 Not read: anything outside this plan; the job-runner design; the infrastructure side's plan; the
-mail server itself. The mail-side answers are on the operator's word, as the plan marks them.
+mail server itself. The mail-side answers are on the operator's word.
 
 ## How the plan answers
 
