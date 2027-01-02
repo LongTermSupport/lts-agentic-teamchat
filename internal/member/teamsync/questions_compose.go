@@ -163,7 +163,8 @@ func (t *Team) qplace(idx *proto.QuestionIndex, self string, ps []team.Placement
 }
 
 // sendingPlacements are the placements of the questions sends still in `sending`, in order
-// (QX3 after a restart): questions and thread posts; a link-back and a retitle place nothing.
+// (QX3 after a restart): questions, thread posts and top-level links (as replies); a retitle
+// places nothing.
 func sendingPlacements(store state.Store) []team.Placement {
 	var ps []team.Placement
 	for _, x := range store.Outbox.Sending {

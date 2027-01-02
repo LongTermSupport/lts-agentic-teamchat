@@ -3,12 +3,15 @@ package land
 import (
 	"errors"
 	"fmt"
-	"strings"
+	"regexp"
 )
 
 // landingPrefix starts every name a landing merge is pushed under, so the verb can never push to
 // main or to a topic branch.
 const landingPrefix = "ci/land-"
+
+// landingName is a whole landing name: nothing in it can be read as a second ref of a refspec.
+var landingName = regexp.MustCompile(`^` + landingPrefix + `[A-Za-z0-9._-]+$`)
 
 // Branch pushes the landing merge sha to a new branch of the remote and is the line saying so. A
 // name the remote already holds is refused, naming the sha there: its check runs and its history
@@ -21,7 +24,7 @@ func Branch(f Forge, sha, branch string) (string, error) {
 		return "", errors.New("land: no branch given")
 	case !fullSHA.MatchString(sha):
 		return "", fmt.Errorf("land: %q is not a full commit sha", sha)
-	case !strings.HasPrefix(branch, landingPrefix) || branch == landingPrefix:
+	case !landingName.MatchString(branch):
 		return "", fmt.Errorf("land: a landing merge is pushed to a %s<topic> branch, not %q", landingPrefix, branch)
 	}
 	head, found, err := f.BranchHead(branch)

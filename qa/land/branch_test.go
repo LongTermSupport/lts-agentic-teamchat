@@ -44,6 +44,8 @@ func TestBranchPushesOnlyAFullShaToALandingName(t *testing.T) {
 		{merge, "main", "ci/land-"},
 		{merge, "ci/other", "ci/land-"},
 		{merge, "ci/land-", "ci/land-"},
+		{merge, "ci/land-x:refs/heads/main", "ci/land-"},
+		{merge, "ci/land-x y", "ci/land-"},
 	} {
 		f := &Fake{}
 		_, err := Branch(f, tc.sha, tc.branch)

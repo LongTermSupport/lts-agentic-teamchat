@@ -45,7 +45,7 @@ const (
 	msgTooMany         exits.Template = "a ping names at most {} addressees"
 	msgDuplicate       exits.Template = "it was already sent within 60 s; do not resend"
 	msgRate            exits.Template = "team {}'s send rate is spent; wait, do not loop"
-	msgProvenance      exits.Template = "the forge does not show the reference proven: its commit reached from the branch named (else the default branch), or its pull request from a trusted author; for a commit on another branch, name it with --branch, or merge it first; if you pushed it seconds ago, wait a few seconds and send again once"
+	msgProvenance      exits.Template = "the forge does not show the reference proven: its commit reached from the branch named (else the default branch), or its pull request from a trusted author; for a commit on another branch, merge it first (a ping names it with --branch); if you pushed it seconds ago, wait a few seconds and send again once"
 	msgUnresolved      exits.Template = "the forge does not know the reference (its repository, commit, file, pull request or issue); push it first, and if you pushed it seconds ago, wait a few seconds and send again once"
 	msgForgeRate       exits.Template = "the forge's rate limit is spent; wait, do not loop"
 	msgForgeDown       exits.Template = "the forge did not answer; try again later"
