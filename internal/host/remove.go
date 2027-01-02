@@ -244,6 +244,9 @@ func (r *removing) purgeState(context.Context) error {
 	if err := r.homeserverState(); err != nil {
 		return err
 	}
+	if err := r.seatMoves(); err != nil {
+		return err
+	}
 	for _, step := range []struct{ path, line string }{
 		{paths.CtlState(r.team), "ctl state removed"},
 		{paths.ApprovedFile(r.team), "approval removed"},
@@ -287,6 +290,33 @@ func (r *removing) homeserverState() error {
 	}
 	if removed {
 		r.note("homeserver state cleaned")
+	}
+	return nil
+}
+
+// seatMoves removes the record of every seat move from or to the team: a team made again under
+// this id is another one, which no record of this one speaks of.
+func (r *removing) seatMoves() error {
+	dir := r.path(paths.SeatMoveDir)
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	removed := false
+	for _, e := range entries {
+		if !paths.SeatMoveNames(r.team, e.Name()) {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
+			return err
+		}
+		removed = true
+	}
+	if removed {
+		r.note("seat move records removed")
 	}
 	return nil
 }

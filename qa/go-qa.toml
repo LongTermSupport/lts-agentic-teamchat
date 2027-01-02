@@ -29,6 +29,31 @@ history_base = "origin/main"
 claude-opus = "medium"
 claude-sonnet = "low"
 
+# The files outside a package that its tests read, so a run of what changed runs those tests.
+[[test.reads]]
+files = [".github/workflows/**"]
+packages = ["cmd/teamchat", "qa/rules"]
+
+[[test.reads]]
+files = ["cmd/teamchat/**"]
+packages = ["internal/failpoint"]
+
+[[test.reads]]
+files = ["internal/v1names/testdata/**"]
+packages = ["paths"]
+
+[[test.reads]]
+files = ["internal/v1names/testdata/tuwunel/**"]
+packages = ["internal/matrix/fakehs"]
+
+[[test.reads]]
+files = ["plugin/**", "proto/testdata/envelope/**"]
+packages = ["internal/member/kit"]
+
+[[test.reads]]
+files = ["qa/rules/tokenboardleak.go"]
+packages = ["internal/tokenboard/leakcheck"]
+
 [coverage]
 # The floor every package of this module meets, as the code met it in fedora-desktop.
 fail_under_statements = 90
