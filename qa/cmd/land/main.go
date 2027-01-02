@@ -1,5 +1,7 @@
-// Command land checks a merge commit's required checks by its own sha and moves main to it.
+// Command land pushes a landing merge to a new branch, checks its required checks by its own sha
+// and moves main to it.
 //
+//	land branch <sha> <branch>  create the ci/land-<topic> branch at the merge; a held name is refused
 //	land check <sha> <branch>   read the verdict, push nothing
 //	land push <sha> <branch>    the same reads, then push the sha to main
 //

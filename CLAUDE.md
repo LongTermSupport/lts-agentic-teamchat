@@ -83,9 +83,9 @@ against terms kept outside the repository, its gitleaks job for secrets.
   cherry-pick landing or force push, and no linear-history rule: the branch's commits stay in
   the history.
 - **Landing, step by step.** From a `ci/land-<topic>` branch cut from current `origin/main`:
-  make the signed `--no-ff` merge; confirm the remote holds no branch of that name
-  (`git ls-remote --heads <url> <name>` prints nothing) and push the merge to it as a new branch;
-  wait for CI and Public safety; then, from the repository root,
+  make the signed `--no-ff` merge; push it to that name as a new branch with
+  `go -C qa run ./cmd/land branch <merge-sha> <branch>` (from the repository root), which refuses a
+  name the remote holds, naming its sha; wait for CI and Public safety; then,
   `LAND_REQUIRED=../.github/actions-qa-ci.yml go -C qa run ./cmd/land check <merge-sha> <branch>`,
   which exits 0 only when the branch is at that sha and every required check of that file
   completed with success on it. Move `main` with the same command and `push <merge-sha> <branch>` (it
