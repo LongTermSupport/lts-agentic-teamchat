@@ -222,7 +222,7 @@ feature is written.
   event; D2 (a) with (c) as fallback; D3 (a), the allow-list; D6 15 minutes. The two ccy requests
   are filed: lts-agentic-ccy issues 181 (`--session-token-name`) and 182 (`--token-usage --json`
   in a seat, stable fields).
-- **Decided (coordinator, message `$dpouies-bl9Q49Nu8O4h9Is2qtPX-LbESLfxPXR-WzU`, 2026-12-11; the
+- **Decided (coordinator, 2026-12-11; the
   owner can reverse):** ccy#182 is decided: a seat reads its OWN row from inside the seat from a
   read-only per-seat snapshot ccy places in the container; the seat does not run
   `ccy --token-usage --json` and a host-side member does not answer for seats. D1 (a), D3 (a)
