@@ -9,6 +9,15 @@ type Fake struct {
 	RunsErr  error
 	PushErr  error
 	Pushed   []string
+	Branched []string
+}
+
+func (f *Fake) PushBranch(sha, branch string) (string, error) {
+	if f.PushErr != nil {
+		return "", f.PushErr
+	}
+	f.Branched = append(f.Branched, sha+" "+branch)
+	return "new -> " + branch, nil
 }
 
 func (f *Fake) BranchHead(branch string) (string, bool, error) {

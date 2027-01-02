@@ -273,7 +273,8 @@ func (e *RefusedError) Error() string {
 	for _, d := range e.Differences {
 		b.WriteString("\n" + d.Line(e.Team))
 	}
-	b.WriteString("\nthe owner approves with: ccy-teams approve " + e.Team.String())
+	b.WriteString("\nthe owner approves with: teamchat-admin team approve --team " + e.Team.String() +
+		" (the declaration on stdin), or by naming " + e.Team.String() + " in teamchat_approve_teams for the teams play")
 	return b.String()
 }
 

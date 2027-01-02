@@ -152,7 +152,7 @@ var table = []Row{
 	{ExitPartial, "a multi-team verb succeeded for some teams only", []string{CodePartial}, ClassRead, "read the team-failed records"},
 	{ExitRefused, "refused by the protocol rules", []string{CodeSize, CodeSchema, CodeSecret, CodeTarget, CodeVerb, CodeRef, CodeRe, CodeBody, CodeEmpty, CodeOpenLimit}, ClassFix, "fix the message; do not retry it unchanged"},
 	{ExitRole, "refused by role", []string{CodeRole}, ClassFix, "teamchat help names who sends each verb"},
-	{ExitForge, "a reference did not resolve at the forge, or its provenance failed", []string{CodeForge, CodeProvenance}, ClassFix, "push first, or reference what exists"},
+	{ExitForge, "a reference did not resolve at the forge, or its provenance failed", []string{CodeForge, CodeProvenance}, ClassFix, "push first, merge the commit (a ping names its branch with --branch), or reference what exists"},
 	{ExitRate, "rate limited", []string{CodeRate, CodeServerRate, CodeReportRate, CodeForgeRate}, ClassWait, "wait; do not loop"},
 	{ExitDuplicate, "the same message again within the duplicate window", []string{CodeDuplicate}, ClassFix, "it was already sent; do not resend"},
 	{ExitUnreachable, "the homeserver or the forge did not answer, or a room or index the verb needs is not ready yet", []string{CodeUnreachable, CodeForgeDown, CodeNotReady}, ClassWait, "unreachable: the send is queued and the link retries it; forge-down: nothing was sent, send it again later; not-ready comes ready by itself: try again after your next item, or when a teamchat line says it is ready; tell a human if it persists"},

@@ -219,6 +219,26 @@ func TestHelpAskHumanSaysMarkdownRenders(t *testing.T) {
 	}
 }
 
+// help ping says which branch a commit is proven against, and help reply where the reason for a
+// closed-verb answer goes, since such an answer carries no text.
+func TestHelpStatesTheBranchRuleAndWhereAReasonGoes(t *testing.T) {
+	for name, words := range map[string][]string{
+		"ping":  {"default branch", "--branch B"},
+		"reply": {"no text", "teamchat say"},
+	} {
+		v, ok := lookup(name)
+		if !ok {
+			t.Fatalf("no verb %s", name)
+		}
+		got := helpVerb(v)
+		for _, w := range words {
+			if !strings.Contains(got, w) {
+				t.Errorf("help %s says no %q: %q", name, w, got)
+			}
+		}
+	}
+}
+
 func TestVerbsIsACopy(t *testing.T) {
 	v := Verbs()
 	v[0].Flags[0].Name = "changed"

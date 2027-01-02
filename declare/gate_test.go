@@ -275,7 +275,7 @@ func TestHold(t *testing.T) {
 	}
 	err := Hold(nil, in)
 	re, ok := errors.AsType[*RefusedError](err)
-	if !ok || len(re.Differences) != 1 || !strings.Contains(err.Error(), "ccy-teams approve alpha") ||
+	if !ok || len(re.Differences) != 1 || !strings.Contains(err.Error(), "teamchat-admin team approve --team alpha") ||
 		!strings.Contains(err.Error(), "SECURITY\talpha\tteam\t- -> new") {
 		t.Fatalf("an unapproved team: %v", err)
 	}
@@ -390,7 +390,7 @@ func TestApproveRefusesAPlantedEntry(t *testing.T) {
 	if !ok || !slices.Equal(re.Differences, []Difference{{"humans", "-", "mallory"}}) {
 		t.Fatalf("a planted human: %v", err)
 	}
-	if !strings.Contains(err.Error(), "ccy-teams approve alpha") {
+	if !strings.Contains(err.Error(), "teamchat-admin team approve --team alpha") || !strings.Contains(err.Error(), "teamchat_approve_teams") {
 		t.Fatalf("the refusal names no approve: %v", err)
 	}
 }

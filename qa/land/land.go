@@ -31,6 +31,8 @@ type Forge interface {
 	CheckRuns(sha string) ([]CheckRun, error)
 	// PushMain moves main to sha and is the line saying from where to where.
 	PushMain(sha string) (string, error)
+	// PushBranch creates the named branch at sha, and fails when the remote holds the name.
+	PushBranch(sha, branch string) (string, error)
 }
 
 // Check refuses unless branch points at sha on the remote and every required check has
