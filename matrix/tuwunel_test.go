@@ -17,10 +17,10 @@ import (
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/tuwunelhs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 const (
-	tuwunelTestLimit = 2 * time.Minute
 	messageType      = "m.room.message"
 	presenceIdleS    = tuwunelhs.PresenceIdleS
 	presenceOfflineS = tuwunelhs.PresenceOfflineS
@@ -152,7 +152,7 @@ func countOf(t *testing.T, events []json.RawMessage, eventID string) int {
 }
 
 func TestTuwunel(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), tuwunelTestLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	hs := startTuwunel(ctx, t)
 	admin := hs.operator(ctx, t)

@@ -16,10 +16,12 @@ import (
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/testkit/fifotest"
+
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 )
 
 func TestStartAnswersVersions(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), StartLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	hs := Start(ctx, t, "example.org")
 	if len(hs.RegKey) != 64 {
@@ -44,7 +46,7 @@ func TestStartAnswersVersions(t *testing.T) {
 // StartWith places the database where it is told, takes the extra settings, and Signal reaches
 // the server's own process: a SIGUSR2 with admin_signal_execute makes Tuwunel's backup 1.
 func TestStartWithPlacesTheDatabaseAndSignals(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), StartLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	dir := t.TempDir()
 	backups := filepath.Join(dir, "backups")
@@ -76,7 +78,7 @@ func TestStartWithPlacesTheDatabaseAndSignals(t *testing.T) {
 // again by a later run, which takes Args (RT2 proves them with --restore-backup). A SIGKILL is
 // the test's own, so the cleanup does not report it.
 func TestStopThenStartAgainOnTheSamePath(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 2*StartLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	db := filepath.Join(t.TempDir(), "db")
 	for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGKILL} {

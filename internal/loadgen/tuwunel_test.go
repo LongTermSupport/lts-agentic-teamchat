@@ -9,18 +9,16 @@ package loadgen
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/tuwunelhs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/traffic"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
 
-const tuwunelTestLimit = 3 * time.Minute
-
 func TestTuwunelEveryPattern(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), tuwunelTestLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	hs := tuwunelhs.Start(ctx, t, labName)
 	wall := clock.System()

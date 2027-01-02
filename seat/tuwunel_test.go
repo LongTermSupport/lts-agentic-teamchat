@@ -12,15 +12,13 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/tuwunelhs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/paths"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
-
-const tuwunelTestLimit = 2 * time.Minute
 
 // realServer is a running Tuwunel with the team's admin registered and the seat's account
 // made with testPassword.
@@ -82,7 +80,7 @@ func (r realServer) alive(ctx context.Context, token string) bool {
 // TestTuwunelTakeAndRelease is ST6 against the real server: the take ends a kept earlier token
 // of TCSEAT, and the release ends the take's.
 func TestTuwunelTakeAndRelease(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), tuwunelTestLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	clock := newClock()
 	hs := startReal(ctx, t, clock)

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
@@ -74,7 +75,7 @@ func (w *world) mainTyping(ctx context.Context, c *matrix.Client, filter []byte,
 }
 
 func TestTuwunelTypingReachesAMemberSyncUnderTheNarrowFilter(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), tuwunelTestLimit+typingEnds)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	w := tuwunelWorld(t)
 	c := w.client(me)

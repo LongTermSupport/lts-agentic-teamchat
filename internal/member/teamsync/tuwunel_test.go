@@ -9,15 +9,13 @@ package teamsync
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/LongTermSupport/lts-agentic-go-kit/clock"
 	"github.com/LongTermSupport/lts-agentic-teamchat/internal/matrix/tuwunelhs"
+	"github.com/LongTermSupport/lts-agentic-teamchat/internal/testwait"
 	"github.com/LongTermSupport/lts-agentic-teamchat/matrix"
 	"github.com/LongTermSupport/lts-agentic-teamchat/proto"
 )
-
-const tuwunelTestLimit = 2 * time.Minute
 
 // tuwunelWorld is the world on a real Tuwunel, its admin registered through the key.
 func tuwunelWorld(t *testing.T) *world {
@@ -67,7 +65,7 @@ func (w *world) runReal(ctx context.Context) *Team {
 }
 
 func TestTuwunelSync(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), tuwunelTestLimit)
+	ctx, cancel := context.WithTimeout(t.Context(), testwait.Budget)
 	defer cancel()
 	w := tuwunelWorld(t)
 	tm := w.runReal(ctx)
