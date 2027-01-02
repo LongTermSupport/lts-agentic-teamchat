@@ -54,6 +54,11 @@ packages = ["internal/member/kit"]
 files = ["qa/rules/tokenboardleak.go"]
 packages = ["internal/tokenboard/leakcheck"]
 
+# These two walk the whole module: every test file of theirs, and every source file for units.
+[[test.reads]]
+files = ["**"]
+packages = ["internal/member/teamsync", "internal/v1names"]
+
 [coverage]
 # The floor every package of this module meets, as the code met it in fedora-desktop.
 fail_under_statements = 90
