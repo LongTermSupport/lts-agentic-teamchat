@@ -32,7 +32,7 @@ const (
 
 const (
 	msgBumpWhich     exits.Template = "bump takes the questions to bump, such as bump Q4 Q5, or --waiting for every waiting one; not both"
-	msgSkeletonFlags exits.Template = "ask-human --skeleton prints the form and takes no other flag"
+	msgSkeletonFlags exits.Template = "ask-human --skeleton prints the form and takes no flag but --team"
 )
 
 // skeletonText is A 10.2's question form, which ask-human --skeleton prints: the headline line,
@@ -47,9 +47,10 @@ Options:
 2. <the second option>
 `
 
-// skeleton is ask-human --skeleton: the form on stdout, with no session and nothing sent.
+// skeleton is ask-human --skeleton: the form on stdout, with no session and nothing sent. The
+// form is every team's, so a caller that names its team may.
 func skeleton(e cli.Env, inv cli.Invocation) term.ExitCode {
-	for _, f := range []string{"for", "re", "remind-after", "check", "handoff", "direct", "team"} {
+	for _, f := range []string{"for", "re", "remind-after", "check", "handoff", "direct"} {
 		if inv.Has(f) {
 			return exits.Write(e.Stderr, exits.New(exits.CodeUsage, nil, msgSkeletonFlags))
 		}
