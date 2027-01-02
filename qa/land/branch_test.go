@@ -2,6 +2,7 @@ package land
 
 import (
 	"errors"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -98,6 +99,55 @@ func TestABranchPushThatCreatesNothingIsAFailure(t *testing.T) {
 	}
 	_, err := newForge(&script{err: errors.New("stale info")}).PushBranch(merge, freshBranch)
 	refusal(t, err, "stale info")
+}
+
+// git itself, against a temporary bare repository: a name that exists is not moved, even by a
+// commit that descends from the one it holds, which a plain push would accept. This is the name
+// taken between the read of the remote and the push.
+func TestTheBranchPushDoesNotMoveAnExistingBranchOfARealRemote(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	for _, who := range []string{"GIT_AUTHOR", "GIT_COMMITTER"} {
+		t.Setenv(who+"_NAME", "test")
+		t.Setenv(who+"_EMAIL", "test@example.test")
+	}
+	t.Chdir(t.TempDir())
+	remote := t.TempDir()
+	git := func(args ...string) string {
+		t.Helper()
+		out, err := ExecRunner("git", args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q", "--bare", remote)
+	git("init", "-q")
+	const emptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+	first := git("commit-tree", emptyTree, "-m", "one")
+	second := git("commit-tree", emptyTree, "-p", first, "-m", "two")
+	forge := &ExecForge{URL: remote, Run: ExecRunner}
+	held := func() string {
+		t.Helper()
+		head, found, err := forge.BranchHead(freshBranch)
+		if err != nil || !found {
+			t.Fatalf("found %v, err %v", found, err)
+		}
+		return head
+	}
+	if _, err := forge.PushBranch(first, freshBranch); err != nil {
+		t.Fatal(err)
+	}
+	if got := held(); got != first {
+		t.Fatalf("created at %s, want %s", got, first)
+	}
+	_, err := forge.PushBranch(second, freshBranch)
+	refusal(t, err, "stale info")
+	if got := held(); got != first {
+		t.Fatalf("the branch moved to %s from %s", got, first)
+	}
+	_, err = forge.PushBranch(first, freshBranch)
+	refusal(t, err, "not created")
 }
 
 func TestBranchVerbPushesTheMergeAndNeedsNoRequiredFile(t *testing.T) {
