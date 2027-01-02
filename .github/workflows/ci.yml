@@ -56,7 +56,7 @@ jobs:
   go-qa:
     permissions:
       contents: read
-    uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-go-qa.yml@cc7a8cfe8021f8403763241fac274bb6bece2232
+    uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-go-qa.yml@fbdb61c270cecb5b3aee93d75ad62b03d08fdf97
     with:
       scope: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'full' || 'auto' }}
       module-dir: qa
@@ -68,7 +68,7 @@ jobs:
   cross-build:
     permissions:
       contents: read
-    uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-cross-build.yml@cc7a8cfe8021f8403763241fac274bb6bece2232
+    uses: LongTermSupport/go-qa-ci/.github/workflows/reusable-cross-build.yml@fbdb61c270cecb5b3aee93d75ad62b03d08fdf97
     with:
       scope: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'full' || 'auto' }}
       commands: ./...
@@ -149,7 +149,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: LongTermSupport/actions-qa-ci@06ee8cb4154f1fd4304021678d2f461b070d809e # v0.7.14
+      - uses: LongTermSupport/actions-qa-ci@87794676e1cf239c1493c2d129978f8774f535cc # v0.8.7
         with:
           args: version
       - name: Decide the scope of the change
@@ -202,7 +202,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Judge the workflows
-        uses: LongTermSupport/actions-qa-ci@06ee8cb4154f1fd4304021678d2f461b070d809e # v0.7.14
+        uses: LongTermSupport/actions-qa-ci@87794676e1cf239c1493c2d129978f8774f535cc # v0.8.7
 
   # The one check branch protection requires for the judging: a matrix job's check runs carry the
   # runner as a suffix, so no plain name is theirs (actionsqaci.requiredChecks). It passes when

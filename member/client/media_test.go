@@ -24,10 +24,12 @@ func quoted(t *testing.T, s string) string {
 // media's args: the event, --room, --team and --out; a relative --out is made absolute here, as
 // the link runs in another directory than the caller.
 func TestMediaArgs(t *testing.T) {
-	wd, err := os.Getwd()
-	if err != nil {
+	// A working directory of the test's own: the relative cases resolve against it.
+	wd := filepath.Join(t.TempDir(), "cwd")
+	if err := os.Mkdir(wd, 0o700); err != nil {
 		t.Fatal(err)
 	}
+	t.Chdir(wd)
 	id := `"id":"$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"`
 	for _, tc := range []struct {
 		args []string
