@@ -106,6 +106,36 @@ func TestAskHumanSkeletonPrintsTheForm(t *testing.T) {
 	}
 }
 
+// A caller that names its team on every command gets the same form; every other flag of
+// ask-human is still refused, and nothing is printed.
+func TestAskHumanSkeletonTakesTheTeamFlag(t *testing.T) {
+	plain := newWorld(t)
+	plain.env = map[string]string{}
+	if code := plain.do("ask-human", "--skeleton"); code != term.ExitOK {
+		t.Fatalf("exit %d %q", code, plain.stderr.String())
+	}
+	named := newWorld(t)
+	named.env = map[string]string{}
+	if code := named.do("ask-human", "--skeleton", "--team", "alpha"); code != term.ExitOK {
+		t.Fatalf("exit %d %q", code, named.stderr.String())
+	}
+	if named.stdout.String() != plain.stdout.String() {
+		t.Errorf("--team changed the form: %q", named.stdout.String())
+	}
+	for _, args := range [][]string{
+		{"--for", "repo.2"}, {"--re", eventID}, {"--remind-after", "60"}, {"--check"}, {"--handoff"}, {"--direct"},
+	} {
+		w := newWorld(t)
+		w.env = map[string]string{}
+		if code := w.do(append([]string{"ask-human", "--skeleton"}, args...)...); code != exits.ExitUsage {
+			t.Errorf("%v: exit %d", args, code)
+		}
+		if w.stdout.Len() != 0 {
+			t.Errorf("%v: printed %q", args, w.stdout.String())
+		}
+	}
+}
+
 // A close whose question another seat asked is not retitled: the record says so, and so does
 // one stderr line, with exit 0.
 func TestACloseNotRetitledSaysWhyOnStderr(t *testing.T) {
